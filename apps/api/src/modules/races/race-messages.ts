@@ -5,20 +5,15 @@
  */
 import {
   ERGOGENIC_LABELS,
-  FUELING_STEP_PHASE_LABELS,
   FUELING_TRIAL_FOCUS_LABELS,
   formatRaceDistance,
   formatRaceTime,
   type FuelingProtocol,
   type FuelingProtocolStage,
-  type FuelingStepPhase,
   type FuelingTrialPlan,
   type RaceDetails,
 } from '@movivo/shared';
 
-import { bullets, COLOR, heading, paragraph, render } from '../planning/plan-pdf';
-
-const PHASES: readonly FuelingStepPhase[] = ['DAYS_BEFORE', 'RACE_MORNING', 'DURING', 'AFTER'];
 const NOTHING_NEW =
   'Regra de ouro: nada novo no dia da prova. Tudo o que você vai usar é testado antes nos treinos.';
 
@@ -125,60 +120,6 @@ export function raceCanceledText(details: RaceDetails): string {
 
 export function raceUpdatedText(details: RaceDetails): string {
   return `Atualizei os dados de ${raceTitle(details)} e refiz a análise da sua preparação.`;
-}
-
-/** PDF do protocolo de suplementação da prova. */
-export function fuelingProtocolPdf(input: {
-  details: RaceDetails;
-  protocol: FuelingProtocol;
-  stage: FuelingProtocolStage;
-}): Promise<Buffer> {
-  const { details, protocol } = input;
-  return render(`Suplementação: ${details.name}`, (doc) => {
-    paragraph(
-      doc,
-      `${raceTitle(details)}${details.startTime ? `, largada às ${details.startTime}` : ''}. ${
-        input.stage === 'FINAL'
-          ? 'Protocolo do dia da prova, ajustado pelos testes nos treinos.'
-          : 'Protocolo-base, que vamos testar e ajustar nos treinos.'
-      }`,
-      COLOR.musgo,
-      10,
-    );
-    paragraph(doc, protocol.summary);
-    const targets = targetsLine(protocol);
-    if (targets) paragraph(doc, targets);
-    for (const phase of PHASES) {
-      const steps = protocol.steps.filter((step) => step.phase === phase);
-      if (steps.length === 0) continue;
-      heading(doc, FUELING_STEP_PHASE_LABELS[phase]);
-      bullets(
-        doc,
-        steps.map((step) => {
-          const items = step.items.map((item) => `${item.name} (${item.amount})`).join(', ');
-          return `${step.when}: ${step.instruction}${items ? ` ${items}.` : ''}`;
-        }),
-      );
-    }
-    if (protocol.ergogenics.length > 0) {
-      heading(doc, 'Recursos ergogênicos');
-      bullets(
-        doc,
-        protocol.ergogenics.map((e) => `${ERGOGENIC_LABELS[e.kind]}: ${e.dose}, ${e.timing}.`),
-      );
-    }
-    if (protocol.trials.length > 0) {
-      heading(doc, 'Testes nos treinos');
-      bullets(
-        doc,
-        protocol.trials.map(
-          (trial) => `Teste ${trial.stage}: ${trialLine(trial)} ${trial.instructions}`,
-        ),
-      );
-    }
-    heading(doc, 'Cuidados');
-    bullets(doc, [...protocol.cautions, NOTHING_NEW]);
-  });
 }
 
 export function calibrationReminderText(sessionTitle: string): string {

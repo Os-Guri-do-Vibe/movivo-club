@@ -65,7 +65,6 @@ describe('fuelingLimits', () => {
 
   it('metodologia publicada manda: recurso não liberado não aparece', () => {
     const rules = raceFuelingRules({ raceFueling: { allowedErgogenics: ['CAFFEINE'] } });
-    expect(rules.usingDefaults).toBe(false);
     const limits = fuelingLimits({ ...base, rules, expectedMinutes: 30 });
     expect(limits.ergogenics.map((e) => e.kind)).toEqual(['CAFFEINE']);
   });

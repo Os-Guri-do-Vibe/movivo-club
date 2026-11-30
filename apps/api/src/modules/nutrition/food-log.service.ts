@@ -39,6 +39,7 @@ import { todayIn } from '../planning/plan-generation.service';
 import { foodLogTask, type FoodLogInput, type FoodLogOutput } from './food-log-task';
 import { foodResolveTask } from './food-resolve-task';
 import { mealPhotoTask } from '../vision/vision-tasks';
+import { loadRaceDays, targetsForDay } from '../races/race-day';
 
 const NO_CONTEXT = {
   methodology: async () => ({ text: '', versions: {} }),
@@ -525,10 +526,13 @@ export class FoodLogService {
         today,
         date,
         dayType,
+        // A meta do dia conta a suplementação da prova (supercompensação, teste, prova).
         targets: plan
-          ? dayType === 'TRAINING'
-            ? plan.structure.trainingDay
-            : plan.structure.restDay
+          ? targetsForDay(
+              plan.structure,
+              dayType,
+              (await loadRaceDays(tx, userId, date, date)).get(date) ?? null,
+            )
           : null,
         logs: logs.map((l) => ({
           id: l.id,

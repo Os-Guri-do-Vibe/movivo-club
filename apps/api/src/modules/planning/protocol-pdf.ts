@@ -1,6 +1,6 @@
 /**
- * PDFs do protocolo enviados ao aluno pelo WhatsApp: o de treino e o de alimentação. Gerados na
- * hora a partir do plano vigente e nunca armazenados.
+ * PDFs do protocolo enviados ao aluno pelo WhatsApp: o de treino, o de alimentação e o de
+ * suplementação da prova. Gerados na hora a partir do plano vigente e nunca armazenados.
  *
  * Design idêntico ao do PDF da versão anterior (`protocol-pdf.service.ts` da main): folha única
  * contínua (largura A4, altura automática; o aluno lê no celular e nenhuma tabela é cortada),
@@ -21,8 +21,14 @@ import type {
 } from 'pdfmake/interfaces';
 
 import {
+  ERGOGENIC_LABELS,
   externalSportName,
+  formatRaceDistance,
+  formatRaceTime,
+  FUELING_STEP_PHASE_LABELS,
+  FUELING_TRIAL_FOCUS_LABELS,
   normalizeFoodName,
+  RACE_KIND_LABELS,
   paceClock,
   treadmillSpeedLabel,
   HYROX_STATION_LABELS,
@@ -32,11 +38,14 @@ import {
   type EnduranceTarget,
   type FreeMealOption,
   type FreeMeals,
+  type FuelingProtocol,
+  type FuelingProtocolStage,
   type MealOption,
   type NutritionPlanStructure,
   type PaceReference,
   type PlanRead,
   type PlanSession,
+  type RaceDetails,
   type StrengthExercise,
   type Weekday,
 } from '@movivo/shared';
@@ -1589,4 +1598,183 @@ export function nutritionPlanPdf(plan: PlanRead, student?: PdfStudent): Promise<
     },
   ];
   return build(content, 'Protocolo alimentar');
+}
+
+// --- Suplementação da prova ---------------------------------------------------------------------
+
+const RACE_PHASES = ['DAYS_BEFORE', 'RACE_MORNING', 'DURING', 'AFTER'] as const;
+
+/**
+ * Protocolo de suplementação da prova, no mesmo design dos protocolos de treino e alimentação:
+ * dados da prova, como o protocolo funciona, metas por hora, passo a passo por fase, recursos
+ * ergogênicos, testes nos treinos e cuidados.
+ */
+export function raceFuelingPdf(input: {
+  details: RaceDetails;
+  protocol: FuelingProtocol;
+  stage: FuelingProtocolStage;
+  studentName: string | null;
+  expectedMinutes: number;
+}): Promise<Buffer> {
+  const { details, protocol } = input;
+  const targets = protocol.targets;
+  const perHour = (value: number, unit: string) => (value > 0 ? `${kcal(value)} ${unit}` : '-');
+  const content: Content[] = [
+    { text: 'Informações da prova', style: 'h2', margin: [0, 0, 0, 8] },
+    infoGrid(
+      [
+        infoRow('Nome', input.studentName ? t(input.studentName) : '-'),
+        infoRow('Prova', t(details.name)),
+        infoRow('Tipo', RACE_KIND_LABELS[details.kind]),
+        infoRow('Distância', formatRaceDistance(details.distanceMeters), true),
+      ],
+      [
+        infoRow('Data da prova', br(details.date), true),
+        infoRow('Largada', details.startTime ?? 'a confirmar', Boolean(details.startTime)),
+        infoRow('Duração estimada', formatRaceTime(input.expectedMinutes * 60), true),
+        infoRow(
+          'Protocolo',
+          input.stage === 'FINAL' ? 'Final (ajustado nos testes)' : 'Inicial (em teste)',
+        ),
+      ],
+    ),
+    ...sectionTitle('Sobre o seu protocolo', undefined, 4),
+    summaryCard({
+      label: 'Como o protocolo funciona',
+      text: t(protocol.summary),
+      steps:
+        input.stage === 'FINAL'
+          ? [
+              ['01', 'Siga só o que você já testou nos treinos.'],
+              ['02', 'Respeite os horários da refeição e da largada.'],
+              ['03', 'Durante a prova, doses pequenas e regulares, sempre com água.'],
+            ]
+          : [
+              ['01', 'Cada teste acontece num treino longo, um por semana.'],
+              ['02', 'Depois do treino, conte como ficaram o estômago e a energia.'],
+              ['03', 'Nada novo no dia da prova: só entra o que foi testado.'],
+            ],
+    }),
+    ...sectionTitle(
+      'Metas por hora de prova',
+      'Divididas em doses pequenas ao longo de cada hora.',
+    ),
+    styledTable({
+      headerRows: 1,
+      widths: ['*', '*', '*'],
+      body: [
+        [th('Carboidrato', 'center'), th('Líquido', 'center'), th('Sódio', 'center')],
+        [
+          mono(perHour(targets.carbGPerHour, 'g'), { alignment: 'center', bold: true }),
+          mono(perHour(targets.fluidMlPerHour, 'ml'), { alignment: 'center', bold: true }),
+          mono(perHour(targets.sodiumMgPerHour, 'mg'), { alignment: 'center', bold: true }),
+        ],
+      ],
+    }),
+    ...RACE_PHASES.flatMap((phase): Content[] => {
+      const steps = protocol.steps.filter((step) => step.phase === phase);
+      if (steps.length === 0) return [];
+      return [
+        ...sectionTitle(FUELING_STEP_PHASE_LABELS[phase]),
+        styledTable({
+          headerRows: 1,
+          widths: [92, '*', 150],
+          body: [
+            [th('Quando'), th('O que fazer'), th('Itens')],
+            ...steps.map((step): Row => [
+              { text: t(step.when), fontSize: 9, bold: true },
+              { text: t(step.instruction), fontSize: 8.5, lineHeight: 1.3 },
+              {
+                stack:
+                  step.items.length > 0
+                    ? step.items.map((item) => ({
+                        text: [
+                          { text: t(item.name), bold: true },
+                          { text: ` ${t(item.amount)}`, color: COLOR.musgo },
+                        ],
+                        fontSize: 8.5,
+                        margin: [0, 0, 0, 2],
+                      }))
+                    : [{ text: '-', fontSize: 8.5, color: COLOR.musgo }],
+              },
+            ]),
+          ],
+        }),
+      ];
+    }),
+    ...(protocol.ergogenics.length > 0
+      ? [
+          ...sectionTitle(
+            'Recursos ergogênicos',
+            'Dose calculada para o seu peso, dentro da metodologia da nutricionista. Sempre testados antes.',
+          ),
+          styledTable({
+            headerRows: 1,
+            widths: [130, 80, '*'],
+            body: [
+              [th('Recurso'), th('Dose', 'center'), th('Quando')],
+              ...protocol.ergogenics.map((e): Row => [
+                { text: ERGOGENIC_LABELS[e.kind], fontSize: 9, bold: true },
+                mono(t(e.dose), { alignment: 'center' }),
+                { text: t(e.timing), fontSize: 8.5 },
+              ]),
+            ],
+          }),
+        ]
+      : []),
+    ...(protocol.trials.length > 0
+      ? [
+          ...sectionTitle(
+            'Testes nos treinos',
+            'Um por semana, nos treinos longos. Pese-se antes e depois e anote o que bebeu.',
+          ),
+          styledTable({
+            headerRows: 1,
+            widths: [34, 92, 96, '*'],
+            body: [
+              [th('Teste', 'center'), th('Foco'), th('Por hora'), th('Como fazer')],
+              ...protocol.trials.map((trial): Row => [
+                mono(String(trial.stage).padStart(2, '0'), {
+                  alignment: 'center',
+                  bold: true,
+                  color: COLOR.petroleo,
+                }),
+                { text: FUELING_TRIAL_FOCUS_LABELS[trial.focus], fontSize: 9, bold: true },
+                {
+                  stack: [
+                    `${trial.carbGPerHour} g carb.`,
+                    `${trial.fluidMlPerHour} ml líq.`,
+                    `${trial.sodiumMgPerHour} mg sódio`,
+                  ]
+                    .map((text): Content => ({ text, font: 'JetBrainsMono', fontSize: 8.5 }))
+                    .concat(
+                      trial.ergogenic
+                        ? [{ text: ERGOGENIC_LABELS[trial.ergogenic], fontSize: 8.5 }]
+                        : [],
+                    ),
+                },
+                { text: t(trial.instructions), fontSize: 8.5, lineHeight: 1.3 },
+              ]),
+            ],
+          }),
+        ]
+      : []),
+    ...sectionTitle('Cuidados', undefined, 14),
+    guidelinesTable([
+      ...protocol.cautions,
+      'Nada novo no dia da prova: tudo o que você vai usar é testado antes nos treinos.',
+    ]),
+  ];
+  return build(content, `Suplementação da prova ${details.name}`);
+}
+
+export function raceFuelingPdfFileName(raceName: string): string {
+  const slug = raceName
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 40);
+  return `suplementacao-da-prova-${slug || 'prova'}.pdf`;
 }

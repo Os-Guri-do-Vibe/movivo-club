@@ -80,6 +80,8 @@ export function summarizeNutritionWeek(input: {
   trainingDay: DayTargets;
   restDay: DayTargets;
   trainingDates: ReadonlySet<string>;
+  /** Metas de dias específicos (protocolo da prova: supercompensação, teste, prova). */
+  dayOverrides?: ReadonlyMap<string, DayTargets>;
   checkIns: ReadonlyArray<{ date: string; nutrition: string | null }>;
   weights: ReadonlyArray<{ date: string; value: number }>;
 }): NutritionWeek {
@@ -101,7 +103,9 @@ export function summarizeNutritionWeek(input: {
     energy: meals.reduce((t, m) => t + m.energyKcal, 0),
     protein: meals.reduce((t, m) => t + m.proteinG, 0),
     fiber: meals.reduce((t, m) => t + m.fiberG, 0),
-    targets: input.trainingDates.has(date) ? input.trainingDay : input.restDay,
+    targets:
+      input.dayOverrides?.get(date) ??
+      (input.trainingDates.has(date) ? input.trainingDay : input.restDay),
   }));
   const avg = (pick: (t: (typeof totals)[number]) => number) =>
     totals.length > 0 ? round(mean(totals.map(pick)), 0) : null;

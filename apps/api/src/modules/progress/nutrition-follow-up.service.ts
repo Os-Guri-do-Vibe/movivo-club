@@ -47,6 +47,7 @@ import {
   type NutritionFollowUpInput,
 } from './nutrition-follow-up-tasks';
 import { GOAL_DIRECTION } from './weekly-review.service';
+import { loadRaceDays, targetsForDay } from '../races/race-day';
 
 const MARKER_TTL_SECONDS = 10 * 86_400;
 /** Mesmo piso do comando que ajusta a energia do plano. */
@@ -294,6 +295,21 @@ export class NutritionFollowUpService {
     const lastSent = await this.daysSinceLast(userId, today);
 
     const { trainingDay, restDay } = targetsOf(plan.structure);
+    const trainingDates = new Set(trained.map((t) => t.date));
+    const raceDays = await loadRaceDays(tx, userId, from, today);
+    const dayOverrides = new Map(
+      [...raceDays].map(([date, day]) => {
+        const adjusted = targetsForDay(
+          plan.structure,
+          trainingDates.has(date) ? 'TRAINING' : 'REST',
+          day,
+        );
+        return [
+          date,
+          { energyKcal: adjusted.energyKcal, proteinG: adjusted.proteinG, fiberG: adjusted.fiberG },
+        ];
+      }),
+    );
     const week = summarizeNutritionWeek({
       today,
       logs: logs.map((l) => ({
@@ -305,7 +321,8 @@ export class NutritionFollowUpService {
       })),
       trainingDay,
       restDay,
-      trainingDates: new Set(trained.map((t) => t.date)),
+      trainingDates,
+      dayOverrides,
       checkIns,
       weights,
     });

@@ -33,6 +33,7 @@ import {
   goalTasks,
   nutritionPlans,
   planSessions,
+  raceFuelingProtocols,
   safetyEvents,
   scheduledSessions,
   sessionExecutions,
@@ -45,6 +46,7 @@ import {
   studentReports,
   studentPreferences,
   studentProfiles,
+  studentRaces,
   studentStateSnapshots,
   trainingPlans,
   users,
@@ -54,6 +56,7 @@ import {
   TenantDatabase,
   type TenantTransaction,
 } from '../../core/database/tenant-database.service';
+import { loadRaceDays, targetsForDay } from '../races/race-day';
 import { cycleView } from './menstrual-cycle';
 import { hasCycleConsent, loadCycleStarts } from './menstrual-cycle.service';
 
@@ -473,6 +476,62 @@ export class StudentStateReader {
           proteinG: Math.round(totals.proteinG),
           meals: totals.meals,
         })),
+      raceFueling: plan ? await this.raceFueling(tx, userId, plan.structure, isoDay(now)) : null,
+    };
+  }
+
+  /**
+   * Protocolo de suplementação vigente da prova-alvo e o que ele muda HOJE nas metas do plano
+   * (supercompensação, teste no treino, dia da prova): a conversa sobre alimentação o considera.
+   */
+  private async raceFueling(
+    tx: TenantTransaction,
+    userId: string,
+    plan: { trainingDay: DailyTargets; restDay: DailyTargets },
+    today: string,
+  ) {
+    const [row] = await tx
+      .select({
+        raceName: studentRaces.details,
+        raceDate: studentRaces.raceDate,
+        stage: raceFuelingProtocols.stage,
+        protocol: raceFuelingProtocols.protocol,
+      })
+      .from(raceFuelingProtocols)
+      .innerJoin(studentRaces, eq(studentRaces.id, raceFuelingProtocols.raceId))
+      .where(
+        and(
+          eq(raceFuelingProtocols.userId, userId),
+          eq(raceFuelingProtocols.status, 'ACTIVE'),
+          eq(studentRaces.status, 'ACTIVE'),
+          gte(studentRaces.raceDate, today),
+        ),
+      )
+      .orderBy(desc(raceFuelingProtocols.stage), desc(raceFuelingProtocols.version))
+      .limit(1);
+    if (!row) return null;
+    const day = (await loadRaceDays(tx, userId, today, today)).get(today) ?? null;
+    return {
+      race: row.raceName.name,
+      raceDate: row.raceDate,
+      stage: row.stage,
+      targetsPerHour: row.protocol.targets,
+      ergogenics: row.protocol.ergogenics.map((e) => ({
+        kind: e.kind,
+        dose: e.dose,
+        timing: e.timing,
+      })),
+      steps: row.protocol.steps.map((step) => ({
+        phase: step.phase,
+        when: step.when,
+        instruction: step.instruction,
+      })),
+      today: day
+        ? {
+            kind: day.kind,
+            targets: targetsForDay(plan, day.kind === 'CARB_LOADING' ? 'REST' : 'TRAINING', day),
+          }
+        : null,
     };
   }
 

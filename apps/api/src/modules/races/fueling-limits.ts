@@ -34,8 +34,6 @@ export interface RaceFuelingRules {
   nitrateMmol: NumberRange;
   trialsRequired: number;
   lastTrialDaysBeforeRace: number;
-  /** A metodologia publicada ainda não tem a seção: valem os padrões da literatura. */
-  usingDefaults: boolean;
 }
 
 /** Padrões da literatura (os mesmos exemplos do estúdio), até a próxima publicação. */
@@ -59,7 +57,6 @@ export const DEFAULT_RACE_FUELING_RULES: RaceFuelingRules = {
   nitrateMmol: { min: 6, max: 8 },
   trialsRequired: 3,
   lastTrialDaysBeforeRace: 7,
-  usingDefaults: true,
 };
 
 /** 1 mmol de nitrato ≈ 62 mg. */
@@ -105,7 +102,6 @@ export function raceFuelingRules(params: MethodologyParameters | undefined): Rac
     nitrateMmol: asRange(section.nitrateMmol) ?? d.nitrateMmol,
     trialsRequired: asNumber(section.trialsRequired) ?? d.trialsRequired,
     lastTrialDaysBeforeRace: asNumber(section.lastTrialDaysBeforeRace) ?? d.lastTrialDaysBeforeRace,
-    usingDefaults: false,
   };
 }
 

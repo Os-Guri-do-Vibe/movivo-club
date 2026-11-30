@@ -5,7 +5,7 @@
  * protocolo FINAL da prova, refeito com o que os testes mostraram.
  */
 import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
-import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, isNull, lte, ne } from 'drizzle-orm';
 import { Redis } from 'ioredis';
 import { PinoLogger } from 'nestjs-pino';
 
@@ -65,11 +65,11 @@ import { adaptAfterTrial, scaleTrial } from './fueling-adapt';
 import { fallbackProtocol } from './fueling-fallback';
 import { expectedRaceMinutes, fuelingLimits, raceFuelingRules } from './fueling-limits';
 import { measuredByTrials, readAthlete } from './race-data';
+import { raceFuelingPdf, raceFuelingPdfFileName } from '../planning/protocol-pdf';
 import {
   feedbackAckText,
   feedbackRequestText,
   fuelingDeliveryText,
-  fuelingProtocolPdf,
   raceTitle,
   trialReminderText,
 } from './race-messages';
@@ -276,11 +276,6 @@ export class RaceFuelingService implements OnModuleInit, OnModuleDestroy {
             ...(fromModel
               ? []
               : ['Protocolo de reserva montado pelo sistema: revise alimentos e doses.']),
-            ...(rules.usingDefaults
-              ? [
-                  'Metodologia ainda sem a seção "Nutrição de prova": valeram os padrões da literatura.',
-                ]
-              : []),
           ].map((line) => line.slice(0, 300)),
           evidence: [`raceId:${raceId}`],
           assumptions: limits.bodyMassKg === null ? ['Peso não informado: sem doses por kg.'] : [],
@@ -1060,35 +1055,33 @@ export class RaceFuelingService implements OnModuleInit, OnModuleDestroy {
         .select({
           protocol: raceFuelingProtocols.protocol,
           stage: raceFuelingProtocols.stage,
+          limits: raceFuelingProtocols.limits,
           details: studentRaces.details,
+          name: users.name,
         })
         .from(raceFuelingProtocols)
         .innerJoin(studentRaces, eq(studentRaces.id, raceFuelingProtocols.raceId))
+        .innerJoin(users, eq(users.id, raceFuelingProtocols.userId))
         .where(
           and(
             eq(raceFuelingProtocols.userId, userId),
             eq(raceFuelingProtocols.status, 'ACTIVE'),
-            inArray(studentRaces.status, ['ACTIVE']),
+            eq(studentRaces.status, 'ACTIVE'),
           ),
         )
         .orderBy(desc(raceFuelingProtocols.stage), desc(raceFuelingProtocols.version))
         .limit(1),
     );
     if (!row) return null;
-    const slug = row.details.name
-      .normalize('NFD')
-      .replace(/\p{Diacritic}/gu, '')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '')
-      .slice(0, 40);
     return {
-      buffer: await fuelingProtocolPdf({
+      buffer: await raceFuelingPdf({
         details: row.details,
         protocol: row.protocol,
         stage: row.stage as FuelingProtocolStage,
+        studentName: row.name?.trim() || null,
+        expectedMinutes: row.limits.expectedMinutes,
       }),
-      fileName: `MOVIVO-suplementacao-${slug || 'prova'}.pdf`,
+      fileName: raceFuelingPdfFileName(row.details.name),
     };
   }
 

@@ -77,6 +77,7 @@ import {
   mealReminderTask,
   type LoggingGapInput,
 } from './meal-routine-tasks';
+import { loadRaceDays, targetsForDay, type RaceDay } from '../races/race-day';
 
 /** Reminders param de sair depois de tantos dias sem registro: a busca ativa assume. */
 const REMINDER_PAUSE_AFTER_GAP_DAYS = 3;
@@ -102,6 +103,8 @@ interface DayData {
   logs: Array<LoggedMeal & { loggedOn: string }>;
   dayType: 'TRAINING' | 'REST';
   waterMl: number | null;
+  /** Dia do protocolo da prova (supercompensação, teste no treino, prova), se houver. */
+  raceDay: RaceDay | null;
 }
 
 const SLOT_PERIOD: Record<string, 'MORNING' | 'AFTERNOON' | 'EVENING'> = {
@@ -301,8 +304,8 @@ export class MealRoutineService {
     }
     try {
       const totals = dayTotals(todays);
-      const targets: DailyTargets =
-        data.dayType === 'TRAINING' ? data.structure.trainingDay : data.structure.restDay;
+      // A meta do dia conta a suplementação da prova (supercompensação, teste, prova).
+      const targets: DailyTargets = targetsForDay(data.structure, data.dayType, data.raceDay);
       const missing = missingSlots(planned, todays);
       const previous = data.logs.filter((l) => l.loggedOn !== today);
       const byDay = new Map<string, LoggedMeal[]>();
@@ -571,6 +574,7 @@ export class MealRoutineService {
       })),
       dayType: training ? 'TRAINING' : 'REST',
       waterMl: check?.waterMl ?? null,
+      raceDay: (await loadRaceDays(tx, userId, today, today)).get(today) ?? null,
     };
   }
 
