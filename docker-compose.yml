@@ -405,7 +405,7 @@ services:
     # nascia porque o handler de reconexão disparava antes da primeira geração de QR,
     # criando loop infinito ("Conectando" pra sempre, /instance/connect sempre {count:0}).
     # Corrigido na v2.3.7 — fixado (não `latest`) pra não herdar quebras futuras sem querer.
-    image: ${EVOLUTION_API_IMAGE:-evoapicloud/evolution-api:v2.3.7}
+    image: ${EVOLUTION_API_IMAGE:-evoapicloud/evolution-api:v2.3.8}
     container_name: movivo-evolution-api
     depends_on:
       evolution-postgres:
