@@ -101,4 +101,6 @@ export interface MirrorCapture {
   readonly seconds?: number;
   /** `key` do Baileys serializado — a referência que a EvolutionAPI aceita para baixar a mídia. */
   readonly mediaKey?: string;
+  /** Quando a mensagem foi enviada, pelo relógio do WhatsApp (`messageTimestamp`, em segundos). */
+  readonly sentAt?: Date;
 }

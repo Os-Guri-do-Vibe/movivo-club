@@ -1,4 +1,4 @@
-import { isAnalyticsEnabled } from './env';
+import { captureEvent } from './analytics/posthog';
 
 /** Erro de uma chamada do painel à API (status HTTP, mensagem e detalhes opcionais). */
 export class DashboardApiError extends Error {
@@ -17,6 +17,5 @@ export function captureDashboardEvent(
   name: string,
   properties: Record<string, unknown> = {},
 ): void {
-  if (!isAnalyticsEnabled) return;
-  void import('posthog-js').then(({ default: posthog }) => posthog.capture(name, properties));
+  captureEvent(name, properties);
 }

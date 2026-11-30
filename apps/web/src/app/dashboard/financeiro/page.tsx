@@ -1,8 +1,17 @@
-import { SummaryDashboard } from '@/components/dashboard/summary-dashboard';
+import { RevenueDashboard } from '@/components/dashboard/finance/revenue-dashboard';
+import { hasAllCapabilities } from '@/lib/control-center-access';
 
 import { requireDashboardCapability } from '../_lib/session';
 
 export default async function FinancePage() {
-  await requireDashboardCapability('control_center.finance.read', '/dashboard/financeiro');
-  return <SummaryDashboard resource="finance" />;
+  const session = await requireDashboardCapability(
+    'control_center.finance.read',
+    '/dashboard/financeiro',
+  );
+  // O nome do aluno vira link só para quem pode abrir a ficha (Alunos).
+  return (
+    <RevenueDashboard
+      canOpenStudent={hasAllCapabilities(session.capabilities, 'control_center.students.read')}
+    />
+  );
 }

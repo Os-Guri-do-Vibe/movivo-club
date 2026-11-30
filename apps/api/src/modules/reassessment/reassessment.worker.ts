@@ -12,7 +12,7 @@ import { REDIS_CLIENT, REDIS_KEY_BUILDER, type RedisKeyBuilder } from '../../cor
 import { QUEUE } from '../jobs/jobs.config';
 import { QueueManager } from '../jobs/queue-manager.service';
 import { WorkerFactory } from '../jobs/worker.factory';
-import { loadEligibleStudents, localParts } from '../training/eligibility';
+import { loadEligibleStudents, localParts, type ScanOptions } from '../training/eligibility';
 import { CycleRenewalService } from './cycle-renewal.service';
 import { ReassessmentService, type ReassessmentJob } from './reassessment.service';
 
@@ -37,10 +37,12 @@ export class ReassessmentWorker implements OnModuleInit {
   }
 
   async onModuleInit(): Promise<void> {
-    this.workers.create<ReassessmentJob & { force?: boolean }>(QUEUE.cycleReassessment, (job) =>
-      job.data.kind === 'RENEW' && job.data.userId && job.data.reassessmentId
-        ? this.renewal.handle(job.data.userId, job.data.reassessmentId)
-        : this.scan(new Date(), { force: job.data.force === true }),
+    this.workers.create<ReassessmentJob & { force?: boolean; userIds?: string[] }>(
+      QUEUE.cycleReassessment,
+      (job) =>
+        job.data.kind === 'RENEW' && job.data.userId && job.data.reassessmentId
+          ? this.renewal.handle(job.data.userId, job.data.reassessmentId)
+          : this.scan(new Date(), { force: job.data.force === true, userIds: job.data.userIds }),
     );
     await this.queues
       .get(QUEUE.cycleReassessment)
@@ -51,8 +53,8 @@ export class ReassessmentWorker implements OnModuleInit {
       );
   }
 
-  async scan(now = new Date(), options: { force?: boolean } = {}) {
-    const eligible = await loadEligibleStudents(this.db);
+  async scan(now = new Date(), options: ScanOptions = {}) {
+    const eligible = await loadEligibleStudents(this.db, options.userIds);
     let opened = 0;
     for (const student of eligible) {
       const local = localParts(now, student.timezone);

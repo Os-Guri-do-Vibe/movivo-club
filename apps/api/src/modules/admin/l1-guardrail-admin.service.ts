@@ -122,7 +122,7 @@ export class L1GuardrailAdminService {
         .limit(1),
     );
     if (!current) throw new NotFoundException('Guardrail inexistente.');
-    if (current.status === 'RETIRED') throw new BadRequestException('O guardrail já foi retirado.');
+    if (current.status === 'RETIRED') throw new BadRequestException('O guardrail já foi excluído.');
     return this.insertVersion(
       actor,
       input.ruleKey,

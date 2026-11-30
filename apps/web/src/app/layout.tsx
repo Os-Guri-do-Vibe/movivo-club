@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Hanken_Grotesk, JetBrains_Mono } from 'next/font/google';
 
+import { CookieConsent } from '@/components/cookie-consent/cookie-consent';
 import { ThemeProvider } from '@/components/theme-provider';
 import { publicEnv } from '@/lib/env';
 import { HOME_DESCRIPTION } from '@/lib/landing/seo';
@@ -72,6 +73,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="pt-BR" suppressHydrationWarning>
       <body className={`${hankenGrotesk.variable} ${jetbrainsMono.variable}`}>
         <ThemeProvider>{children}</ThemeProvider>
+        <CookieConsent />
       </body>
     </html>
   );

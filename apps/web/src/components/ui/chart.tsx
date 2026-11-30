@@ -45,6 +45,7 @@ function ChartContainer({
   children,
   config,
   initialDimension = INITIAL_DIMENSION,
+  style,
   ...props
 }: React.ComponentProps<'div'> & {
   config: ChartConfig;
@@ -56,12 +57,24 @@ function ChartContainer({
 }) {
   const uniqueId = React.useId();
   const chartId = `chart-${id ?? uniqueId.replace(/:/g, '')}`;
+  /*
+   * Cores das séries como variáveis no atributo `style` do contêiner. A CSP de produção só
+   * aceita `<style>` com nonce (`style-src 'nonce-…'`), mas libera o atributo
+   * (`style-src-attr 'unsafe-inline'`): um `<style>` injetado seria bloqueado e as séries
+   * ficariam pretas. Cores por tema (claro/escuro) ainda dependem do `ChartStyle`.
+   */
+  const colorVars = Object.fromEntries(
+    Object.entries(config)
+      .filter(([, item]) => item.color)
+      .map(([key, item]) => [`--color-${key}`, item.color]),
+  ) as React.CSSProperties;
 
   return (
     <ChartContext.Provider value={{ config }}>
       <div
         data-slot="chart"
         data-chart={chartId}
+        style={{ ...colorVars, ...style }}
         className={cn(
           "flex aspect-video justify-center text-xs [&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border [&_.recharts-sector]:outline-hidden [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-surface]:outline-hidden",
           className,
@@ -77,8 +90,9 @@ function ChartContainer({
   );
 }
 
+/** Só para cores por tema (claro/escuro); cores fixas vão no `style` do contêiner. */
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
-  const colorConfig = Object.entries(config).filter(([, config]) => config.theme ?? config.color);
+  const colorConfig = Object.entries(config).filter(([, config]) => config.theme);
 
   if (!colorConfig.length) {
     return null;

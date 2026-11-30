@@ -13,7 +13,7 @@ import { Injectable } from '@nestjs/common';
 import { and, desc, eq, gte, max } from 'drizzle-orm';
 import { PinoLogger } from 'nestjs-pino';
 
-import { personaOf } from '@movivo/shared';
+import { AGENT_APPROACH_LABELS, personaOf } from '@movivo/shared';
 
 import type { AgentContextSources } from '../../core/agents/agent-context';
 import { AgentRunner, AgentTaskError } from '../../core/agents/agent-runner';
@@ -199,7 +199,7 @@ export class CareService {
             userId,
             kind: 'NO_APPLICABLE_POLICY',
             domain: 'GENERAL',
-            summary: `Aluno sem nenhum sinal há ${facts.daysSilent} dias (degrau ${level} da escada de silêncio). Abordagem dos agentes: ${plan.strategy}. ${plan.rationale}`,
+            summary: `Aluno sem nenhum sinal há ${facts.daysSilent} dias (degrau ${level} da escada de silêncio). Abordagem dos agentes: ${AGENT_APPROACH_LABELS[plan.strategy] ?? 'contato acolhedor'}. ${plan.rationale}`,
             subject: { source: 'SILENCE_LADDER', date: today, level: String(level) },
             priority: level >= 4 ? 'HIGH' : 'NORMAL',
           }),

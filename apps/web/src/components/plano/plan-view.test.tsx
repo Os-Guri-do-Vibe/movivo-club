@@ -131,7 +131,7 @@ describe('PlanView', () => {
     expect(screen.getByText(/Vamos treinar força/)).toBeInTheDocument();
     expect(screen.getByText('Treinar 3 vezes')).toBeInTheDocument();
     expect(screen.getByText(/Cintura 2 cm menor/)).toBeInTheDocument();
-    expect(screen.getByText(/Agachamento com barra — 3 × 8–12 reps/)).toBeInTheDocument();
+    expect(screen.getByText(/Agachamento com barra: 3 × 8–12 reps/)).toBeInTheDocument();
     expect(screen.getByText('Café da manhã', { exact: false })).toBeInTheDocument();
     expect(screen.getByText('Dia de treino')).toBeInTheDocument();
   });

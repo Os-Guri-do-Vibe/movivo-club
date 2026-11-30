@@ -182,3 +182,26 @@ describe('ModelGateway', () => {
     expect(runs.at(-1)).toMatchObject({ status: 'FAILED' });
   });
 });
+
+describe('rotas dedicadas (assistente de ideias)', () => {
+  it('ignoram o tier e passam para a reserva quando a principal está sobrecarregada', async () => {
+    const gemini = new FakeVendor('GEMINI', (call) =>
+      call === 1 ? new VendorError('SERVER', 'GEMINI', '503') : ok('{"reply":"oi"}'),
+    );
+    const { gateway, runs } = setup([gemini], [route('DEEPSEEK', 'pago')]);
+    const result = await gateway.complete({
+      ...request,
+      dataClass: 'NON_HEALTH',
+      routeOverrides: [
+        route('GEMINI', 'gemini-3.8-flash'),
+        route('GEMINI', 'gemini-3.5-flash-lite'),
+      ],
+    });
+    expect(result.model).toBe('gemini-3.5-flash-lite');
+    expect(gemini.calls.map((call) => call.model)).toEqual([
+      'gemini-3.8-flash',
+      'gemini-3.5-flash-lite',
+    ]);
+    expect(runs.at(-1)).toMatchObject({ status: 'COMPLETED', vendor: 'GEMINI', attempt: 2 });
+  });
+});

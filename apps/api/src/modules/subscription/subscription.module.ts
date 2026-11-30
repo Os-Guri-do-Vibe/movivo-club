@@ -26,6 +26,7 @@ import { SubscriptionAccessService } from './subscription-access.service';
 import { SubscriptionController } from './subscription.controller';
 import { SubscriptionPeriodScheduler } from './subscription-period.scheduler';
 import { SubscriptionRepository } from './subscription.repository';
+import { CouponService } from './coupon.service';
 import { SubscriptionService } from './subscription.service';
 
 @Module({
@@ -45,7 +46,12 @@ import { SubscriptionService } from './subscription.service';
       useFactory: (config: AppConfigService, logger: PinoLogger): PaymentGateway => {
         const p = config.payment;
         if (p.provider === 'ASAAS' && p.asaasApiKey) {
-          return new AsaasGateway(p.asaasApiKey, p.asaasWebhookSecret, p.asaasApiUrl, p.timeoutMs);
+          return new AsaasGateway(
+            () => config.payment.asaasApiKey,
+            () => config.payment.asaasWebhookSecret,
+            p.asaasApiUrl,
+            p.timeoutMs,
+          );
         }
         // MOCK é escolha explícita de dev/CI; em produção o schema o rejeita.
         return new MockGateway(logger);
@@ -54,6 +60,8 @@ import { SubscriptionService } from './subscription.service';
     SubscriptionRepository,
     CheckoutTokenService,
     SubscriptionService,
+    // Cupom de influenciador no checkout.
+    CouponService,
     SubscriptionAccessService,
     PaymentWebhookService,
     ConversionSequenceWorker,
@@ -62,6 +70,6 @@ import { SubscriptionService } from './subscription.service';
     // Encerra o período pago sem renovação (ACTIVE → EXPIRED).
     SubscriptionPeriodScheduler,
   ],
-  exports: [SubscriptionService, PAYMENT_GATEWAY],
+  exports: [SubscriptionService, CouponService, PAYMENT_GATEWAY],
 })
 export class SubscriptionModule {}

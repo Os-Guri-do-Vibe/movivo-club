@@ -76,7 +76,7 @@ export function AvatarMenu({
         aria-haspopup="true"
         aria-expanded={open}
         aria-controls={panelId}
-        aria-label={`Menu da conta — ${roleLabel}`}
+        aria-label={`Menu da conta, ${roleLabel}`}
         title={roleLabel}
         onClick={() => setOpen((value) => !value)}
         className="group -mx-2 -my-1.5 flex items-center gap-3 rounded-full px-2 py-1.5 transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"

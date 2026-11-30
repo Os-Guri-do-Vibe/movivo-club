@@ -32,6 +32,7 @@ import {
 import type { TenantTransaction } from '../../core/database/tenant-database.service';
 import { DomainEventRecorder } from '../domain-events/domain-event-recorder';
 import { occurrencesOf, windowsByWeekday } from './calc/plan-check';
+import { nextDeliveredVersion, nextPlanVersion } from './plan-versions';
 import { sessionLoad } from './calc/load';
 import type { HybridRules } from './calc/params';
 import { runningProgressionAdjustment } from './calc/rollover';
@@ -220,15 +221,8 @@ export class PlanPublisher {
 
   // --- Plano de treino ------------------------------------------------------------------
 
-  async nextVersion(tx: TenantTransaction, userId: string, kind: 'training' | 'nutrition') {
-    const table = kind === 'training' ? trainingPlans : nutritionPlans;
-    const [latest] = await tx
-      .select({ version: table.version })
-      .from(table)
-      .where(eq(table.userId, userId))
-      .orderBy(desc(table.version))
-      .limit(1);
-    return (latest?.version ?? 0) + 1;
+  nextVersion(tx: TenantTransaction, userId: string, kind: 'training' | 'nutrition') {
+    return nextPlanVersion(tx, userId, kind);
   }
 
   async createTrainingDraft(
@@ -294,9 +288,11 @@ export class PlanPublisher {
           ),
         );
     }
+    // Chegou ao aluno: só agora ganha o número V (rascunhos anteriores não contam).
+    const deliveredVersion = await nextDeliveredVersion(tx, userId, 'training');
     const [plan] = await tx
       .update(trainingPlans)
-      .set({ status: 'ACTIVE', publishedAt: new Date() })
+      .set({ status: 'ACTIVE', publishedAt: new Date(), deliveredVersion })
       .where(and(eq(trainingPlans.id, planId), eq(trainingPlans.userId, userId)))
       .returning({ version: trainingPlans.version });
     if (!plan) throw new Error('plano de treino não encontrado');
@@ -393,9 +389,10 @@ export class PlanPublisher {
           ne(nutritionPlans.id, input.planId),
         ),
       );
+    const deliveredVersion = await nextDeliveredVersion(tx, input.userId, 'nutrition');
     const [plan] = await tx
       .update(nutritionPlans)
-      .set({ status: 'ACTIVE', publishedAt: new Date() })
+      .set({ status: 'ACTIVE', publishedAt: new Date(), deliveredVersion })
       .where(and(eq(nutritionPlans.id, input.planId), eq(nutritionPlans.userId, input.userId)))
       .returning({ version: nutritionPlans.version });
     if (!plan) throw new Error('plano de nutrição não encontrado');

@@ -4,10 +4,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as ControlCenterApi from '@/lib/control-center-api';
 
-const { getTacoFoods } = vi.hoisted(() => ({ getTacoFoods: vi.fn() }));
+const { getTacoFoods, createTacoFood, updateTacoFood, deleteTacoFood } = vi.hoisted(() => ({
+  getTacoFoods: vi.fn(),
+  createTacoFood: vi.fn(),
+  updateTacoFood: vi.fn(),
+  deleteTacoFood: vi.fn(),
+}));
 vi.mock('@/lib/control-center-api', async (importOriginal) => ({
   ...(await importOriginal<typeof ControlCenterApi>()),
   getTacoFoods,
+  createTacoFood,
+  updateTacoFood,
+  deleteTacoFood,
 }));
 
 import { TacoFoodsTable } from './knowledge-taco-table';
@@ -52,6 +60,9 @@ const FOODS = [
 
 beforeEach(() => {
   getTacoFoods.mockReset().mockResolvedValue({ data: { foods: FOODS }, meta });
+  createTacoFood.mockReset();
+  updateTacoFood.mockReset();
+  deleteTacoFood.mockReset();
 });
 
 async function renderTable() {
@@ -167,5 +178,100 @@ describe('TacoFoodsTable', () => {
     render(<TacoFoodsTable />);
     await waitFor(() => expect(getTacoFoods).toHaveBeenCalled());
     expect(await screen.findByText(/indisponível/)).toBeVisible();
+  });
+
+  describe('edição da base', () => {
+    async function renderEditable(onChanged = vi.fn()) {
+      render(<TacoFoodsTable canEdit onChanged={onChanged} />);
+      const table = within(await screen.findByRole('table', { name: /Alimentos da TACO/ }));
+      return { table, onChanged };
+    }
+
+    it('sem permissão não aparece nenhum botão de edição', async () => {
+      await renderTable();
+      expect(screen.queryByRole('button', { name: 'Novo alimento' })).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Editar / })).toBeNull();
+    });
+
+    it('adiciona um alimento novo e avisa o painel', async () => {
+      const user = userEvent.setup();
+      const created = { ...food(9001, 'Pão de queijo caseiro', 'Panificados'), origin: 'Equipe' };
+      createTacoFood.mockResolvedValue({ data: { foods: [...FOODS, created] }, meta });
+      const { onChanged } = await renderEditable();
+
+      await user.click(screen.getByRole('button', { name: 'Novo alimento' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Novo alimento' });
+      await user.type(
+        within(dialog).getByRole('textbox', { name: 'Nome' }),
+        'Pão de queijo caseiro',
+      );
+      await user.type(within(dialog).getByRole('combobox', { name: 'Categoria' }), 'Panificados');
+      await user.type(within(dialog).getByRole('textbox', { name: 'Energia (kcal)' }), '330');
+      await user.type(within(dialog).getByRole('textbox', { name: 'Proteína (g)' }), '6');
+      await user.type(within(dialog).getByRole('textbox', { name: 'Carboidrato (g)' }), '40');
+      await user.type(within(dialog).getByRole('textbox', { name: 'Lipídeos (g)' }), '16,5');
+      await user.click(within(dialog).getByRole('button', { name: 'Adicionar alimento' }));
+
+      expect(createTacoFood).toHaveBeenCalledWith({
+        name: 'Pão de queijo caseiro',
+        category: 'Panificados',
+        per100g: {
+          energyKcal: 330,
+          proteinG: 6,
+          carbsG: 40,
+          fatG: 16.5,
+          fiberG: null,
+          micros: {},
+        },
+      });
+      expect(await screen.findByText('Alimento adicionado à base.')).toBeVisible();
+      expect(onChanged).toHaveBeenCalled();
+    });
+
+    it('edita um alimento da TACO, com os valores atuais já preenchidos', async () => {
+      const user = userEvent.setup();
+      updateTacoFood.mockResolvedValue({ data: { foods: FOODS }, meta });
+      const { table } = await renderEditable();
+
+      await user.click(table.getByRole('button', { name: 'Editar Arroz, integral, cozido' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Editar alimento' });
+      const energy = within(dialog).getByRole('textbox', { name: 'Energia (kcal)' });
+      expect(energy).toHaveValue('124');
+      await user.clear(energy);
+      await user.type(energy, '130');
+      await user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }));
+      expect(updateTacoFood).toHaveBeenCalledWith(
+        'food-1',
+        expect.objectContaining({
+          name: 'Arroz, integral, cozido',
+          per100g: expect.objectContaining({ energyKcal: 130, carbsG: 25.8 }),
+        }),
+      );
+    });
+
+    it('recusa valores impossíveis antes de enviar', async () => {
+      const user = userEvent.setup();
+      await renderEditable();
+      await user.click(screen.getByRole('button', { name: 'Novo alimento' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Novo alimento' });
+      await user.type(within(dialog).getByRole('textbox', { name: 'Nome' }), 'Teste');
+      await user.type(within(dialog).getByRole('combobox', { name: 'Categoria' }), 'Outros');
+      await user.type(within(dialog).getByRole('textbox', { name: 'Energia (kcal)' }), '2000');
+      await user.click(within(dialog).getByRole('button', { name: 'Adicionar alimento' }));
+      expect(within(dialog).getByRole('alert')).toHaveTextContent('Energia');
+      expect(createTacoFood).not.toHaveBeenCalled();
+    });
+
+    it('exclui com confirmação', async () => {
+      const user = userEvent.setup();
+      deleteTacoFood.mockResolvedValue({ data: { foods: FOODS.slice(1) }, meta });
+      const { table } = await renderEditable();
+      await user.click(table.getByRole('button', { name: 'Excluir Arroz, integral, cozido' }));
+      await user.click(await screen.findByRole('button', { name: 'Excluir' }));
+      await waitFor(() => expect(deleteTacoFood).toHaveBeenCalledWith('food-1'));
+      expect(
+        await screen.findByText('Arroz, integral, cozido foi excluído da base.'),
+      ).toBeVisible();
+    });
   });
 });

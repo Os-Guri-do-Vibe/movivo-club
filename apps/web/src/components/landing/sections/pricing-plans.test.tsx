@@ -1,8 +1,8 @@
 /**
- * Planos: valores vindos do catálogo, destaque só onde é matematicamente verdadeiro,
- * CTA de cada plano preservando o ID até a anamnese e seletor acessível no mobile.
+ * Oferta: plano único, período como a única escolha, valores vindos do catálogo, destaque
+ * só onde é verdade e o período escolhido preservado até a anamnese.
  */
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as AnalyticsModule from '@/lib/landing/analytics';
@@ -20,53 +20,39 @@ import { PricingPlans } from './pricing-plans';
 beforeEach(() => track.mockClear());
 afterEach(() => selectPlan(null));
 
-function normalized(text: string | null): string {
+function normalized(text: string | null | undefined): string {
   return (text ?? '').replace(/\s+/g, ' ');
 }
 
+function cta() {
+  return screen.getByRole('link', { name: /Começar 7 dias grátis/ });
+}
+
 describe('PricingPlans', () => {
-  it('um cartão por plano, cada CTA levando o próprio plano à anamnese', () => {
+  it('um período por opção; começa no recomendado, com o CTA levando o período', () => {
     render(<PricingPlans />);
-    const cards = screen.getAllByRole('article');
-    expect(cards).toHaveLength(4);
-    const hrefs = cards.map((card) =>
-      within(card)
-        .getByRole('link', { name: /Começar 7 dias grátis/ })
-        .getAttribute('href'),
-    );
-    expect(hrefs).toEqual([
-      '/anamnese?plano=MONTHLY',
-      '/anamnese?plano=QUARTERLY',
-      '/anamnese?plano=SEMIANNUAL',
-      '/anamnese?plano=ANNUAL',
-    ]);
-  });
-
-  it('mostra mensal equivalente, total e desconto derivados do catálogo', () => {
-    render(<PricingPlans />);
-    const annual = screen.getByRole('article', { name: 'Anual' });
-    expect(normalized(annual.textContent)).toContain('67,90');
-    expect(normalized(annual.textContent)).toContain('R$ 814,80 por ano');
-    expect(normalized(annual.textContent)).toContain('15% OFF');
-    const quarterly = screen.getByRole('article', { name: 'Trimestral' });
-    expect(normalized(quarterly.textContent)).toContain('R$ 227,70 a cada 3 meses');
-  });
-
-  it('o destaque vai para o plano recomendado pelo catálogo — nada de "mais vendido"', () => {
-    render(<PricingPlans />);
-    const semiannual = screen.getByRole('article', { name: 'Semestral' });
-    expect(within(semiannual).getByText('Recomendado')).toBeInTheDocument();
-    // Cartão semestral + detalhe mobile (que começa no plano recomendado).
-    expect(screen.getAllByText('Recomendado')).toHaveLength(2);
-    expect(within(semiannual).getByRole('link')).toHaveAttribute(
-      'href',
-      '/anamnese?plano=SEMIANNUAL',
-    );
-    expect(screen.queryByText(/Maior economia/)).toBeNull();
+    expect(screen.getAllByRole('radio')).toHaveLength(4);
+    expect(screen.getByRole('radio', { name: /Semestral/ })).toBeChecked();
+    expect(cta()).toHaveAttribute('href', '/anamnese?plano=SEMIANNUAL');
+    expect(screen.getByText('Recomendado')).toBeInTheDocument();
     expect(screen.queryByText(/mais vendido|mais popular|preferido/i)).toBeNull();
   });
 
-  it('o seletor mobile troca o plano, rastreia a escolha e atualiza o CTA', async () => {
+  it('mostra mensal equivalente, total e economia derivados do catálogo', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<PricingPlans />);
+    await user.click(screen.getByRole('radio', { name: /Anual/ }));
+    const text = normalized(container.textContent);
+    expect(text).toContain('67,90');
+    expect(text).toContain('R$ 814,80 por ano');
+    expect(text).toContain('economia de R$ 144,00');
+    expect(text).toContain('15% OFF');
+
+    await user.click(screen.getByRole('radio', { name: /Mensal/ }));
+    expect(normalized(container.textContent)).toContain('Cobrança mensal, sem fidelidade');
+  });
+
+  it('trocar o período rastreia a escolha e atualiza o CTA', async () => {
     const user = userEvent.setup();
     render(<PricingPlans />);
     const quarterly = screen.getByRole('radio', { name: /Trimestral/ });
@@ -74,18 +60,22 @@ describe('PricingPlans', () => {
     expect(quarterly).toBeChecked();
     expect(track).toHaveBeenCalledWith('pricing_select_quarterly', { plan: 'QUARTERLY' });
     expect(getSelectedPlan()).toBe('QUARTERLY');
-    const detailLinks = screen
-      .getAllByRole('link', { name: /Começar 7 dias grátis/ })
-      .map((link) => link.getAttribute('href'));
-    expect(detailLinks.filter((href) => href === '/anamnese?plano=QUARTERLY')).toHaveLength(2);
+    expect(cta()).toHaveAttribute('href', '/anamnese?plano=QUARTERLY');
   });
 
-  it('clicar no CTA de um cartão registra a seleção do plano', async () => {
+  it('clicar no CTA registra o início do fluxo com o período', async () => {
     const user = userEvent.setup();
     render(<PricingPlans />);
-    const monthly = screen.getByRole('article', { name: 'Mensal' });
-    await user.click(within(monthly).getByRole('link'));
-    expect(track).toHaveBeenCalledWith('pricing_select_monthly', { plan: 'MONTHLY' });
-    expect(track).toHaveBeenCalledWith('pricing_start_trial', { plan: 'MONTHLY' });
+    await user.click(cta());
+    expect(track).toHaveBeenCalledWith('pricing_start_trial', { plan: 'SEMIANNUAL' });
+    expect(track).toHaveBeenCalledWith('form_started', { plan: 'SEMIANNUAL' });
+  });
+
+  it('leva à gestão da assinatura (cancelamento) pela página real', () => {
+    render(<PricingPlans />);
+    expect(screen.getByRole('link', { name: 'movivo.com.br/conta' })).toHaveAttribute(
+      'href',
+      '/conta',
+    );
   });
 });

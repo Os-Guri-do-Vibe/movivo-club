@@ -146,6 +146,12 @@ export interface PaymentGateway {
    */
   refundContract(refs: ExternalContractRefs, reason: string): Promise<void>;
   getSubscription(externalSubscriptionId: string): Promise<GatewaySubscription | null>;
+  /**
+   * Troca o valor das próximas cobranças de uma assinatura recorrente (cupom de "só a
+   * primeira cobrança" volta ao preço cheio depois do 1º pagamento). Não mexe no que já foi
+   * cobrado.
+   */
+  updateRecurringValue(externalSubscriptionId: string, valueCents: number): Promise<void>;
 }
 
 export const PAYMENT_GATEWAY = Symbol('MOVIVO_PAYMENT_GATEWAY');

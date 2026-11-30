@@ -78,6 +78,7 @@ export class AuthService {
           role: staff.role,
           passwordHash: staff.passwordHash,
           mfaEnabledAt: staff.mfaEnabledAt,
+          status: staff.status,
         })
         .from(staff)
         .where(eq(staff.email, input.email))
@@ -87,7 +88,8 @@ export class AuthService {
 
     // Verifica sempre (contra o dummy quando não há conta) para não vazar timing.
     const ok = await this.passwords.verify(user?.passwordHash ?? null, input.password);
-    if (!user || !ok) {
+    // Conta desativada, suspensa ou com convite pendente não entra (mesma mensagem genérica).
+    if (!user || !ok || user.status !== 'ACTIVE') {
       // Só conta existente tem `staff.id` para ser o ator da trilha (e-mail desconhecido
       // fica de fora, por design — ver `AuthAuditService`).
       if (user) await this.trail.recordFailedLogin(user.id, meta);
@@ -290,9 +292,7 @@ export class AuthService {
         },
         'refresh reuse — família invalidada',
       );
-      throw new UnauthorizedException(
-        'Refresh token reutilizado — sessão encerrada por segurança.',
-      );
+      throw new UnauthorizedException('Acesso reutilizado. Sessão encerrada por segurança.');
     }
 
     await this.denylist.revoke(rotation.oldJti, denyUntil);
@@ -332,6 +332,8 @@ export class AuthService {
             isNull(authSessions.revokedAt),
             gt(authSessions.expiresAt, new Date()),
             eq(staff.role, role),
+            // Desativar a conta derruba a sessão na próxima requisição.
+            eq(staff.status, 'ACTIVE'),
           ),
         )
         .limit(1),

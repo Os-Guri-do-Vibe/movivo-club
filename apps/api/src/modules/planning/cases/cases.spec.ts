@@ -10,6 +10,7 @@ import { registerPlanningTasks } from '../tasks/registry';
 import { runningTask } from '../tasks/running';
 import { strategyTask } from '../tasks/strategy';
 import { strengthTask } from '../tasks/strength';
+import { trainingPreferencesTask } from '../tasks/training-preferences';
 import { PLANNING_CASES } from './index';
 
 const TASKS = [
@@ -20,6 +21,7 @@ const TASKS = [
   hybridTask,
   nutritionTask,
   coordinatorTask,
+  trainingPreferencesTask,
 ];
 
 describe('casos de avaliação do planejamento', () => {

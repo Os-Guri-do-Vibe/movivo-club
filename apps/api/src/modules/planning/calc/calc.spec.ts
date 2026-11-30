@@ -9,7 +9,7 @@ import {
   estimateExpenditure,
   weeklyLossPct,
 } from './energy';
-import { isHeavyLower, isIntense, srpe, weeklyLoad } from './load';
+import { isHeavyLower, isIntense, loadedLowerGroups, srpe, weeklyLoad } from './load';
 import {
   hybridRules,
   nutritionRules,
@@ -168,6 +168,45 @@ describe('carga', () => {
   });
 });
 
+const ex = (exerciseId: string, sets: number) => ({
+  exerciseId,
+  name: exerciseId,
+  sets,
+  restSeconds: 90,
+  loadStrategy: 'RIR',
+});
+const strength = (focus: string, exercises: ReturnType<typeof ex>[]) =>
+  ({ modality: 'STRENGTH', focus, exercises }) as unknown as PlanSession['content'];
+const PULL = strength('Costas, bíceps e deltoide posterior', [
+  ex('remada_curvada_barra', 4),
+  ex('remada_sentada_maquina', 3),
+  ex('crucifixo_invertido_cabo', 3),
+]);
+const QUADS = strength('Quadríceps', [ex('afundo_barra', 4), ex('leg_press_45_maquina', 4)]);
+const GLUTES = strength('Glúteo e posterior', [
+  ex('elevacao_pelvica_barra', 4),
+  ex('levantamento_terra_romeno_barra', 4),
+]);
+
+describe('inferiores pesada pelos exercícios', () => {
+  it('"deltoide posterior" não faz do treino de costas um treino de perna', () => {
+    expect(isHeavyLower(session({ content: PULL, estimatedRpe: 8 }))).toBe(false);
+    expect(loadedLowerGroups(session({ content: PULL, estimatedRpe: 8 }))).toEqual([]);
+    // Sem exercício conhecido, só o foco decide — e "deltoide posterior" continua sem contar.
+    const unknown = strength('Costas e deltoide posterior', [ex('nao_existe', 4)]);
+    expect(isHeavyLower(session({ content: unknown, estimatedRpe: 8 }))).toBe(false);
+  });
+
+  it('lê os grupos de perna carregados da sessão', () => {
+    expect(loadedLowerGroups(session({ content: QUADS, estimatedRpe: 8 }))).toEqual(['quadríceps']);
+    expect(loadedLowerGroups(session({ content: GLUTES, estimatedRpe: 8 }))?.sort()).toEqual([
+      'glúteo',
+      'posterior de coxa',
+    ]);
+    expect(isHeavyLower(session({ content: GLUTES, estimatedRpe: 8 }))).toBe(true);
+  });
+});
+
 describe('agenda da semana', () => {
   const rules: HybridRules = {
     hoursBetweenHeavyLowerAndIntenseRun: 48,
@@ -202,6 +241,68 @@ describe('agenda da semana', () => {
     // Semana híbrida: as regras da HYBRID valem.
     modalities: ['STRENGTH', 'RUNNING'],
   };
+
+  it('empurrar/puxar/pernas 2× cabe em segunda a sábado (puxar não é perna)', () => {
+    const sixDays = Object.fromEntries(
+      ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'].map((d) => [
+        d,
+        [{ slot: 'MORNING', maxMinutes: 70 }],
+      ]),
+    ) as never;
+    const of = (key: string, content: PlanSession['content'], n: number) => {
+      const s = session({ key, content, estimatedRpe: 8 });
+      return occ({
+        planSessionKey: key,
+        occurrence: n,
+        priority: 'KEY',
+        intense: true,
+        strength: true,
+        heavyLower: isHeavyLower(s),
+        lowerGroups: loadedLowerGroups(s),
+      });
+    };
+    const push = strength('Peito, ombros e tríceps', [ex('desenvolvimento_barra', 4)]);
+    const plan = planWeek({
+      ...base,
+      windows: sixDays,
+      modalities: ['STRENGTH'],
+      occurrences: [1, 2].flatMap((n) => [
+        of('PUSH', push, n),
+        of('PULL', PULL, n),
+        of('LEGS', QUADS, n),
+      ]),
+    });
+    expect(plan.dropped).toEqual([]);
+  });
+
+  it('glúteo e quadríceps podem cair em dias seguidos; o mesmo grupo, não', () => {
+    const twoDays = {
+      MON: [{ slot: 'MORNING', maxMinutes: 60 }],
+      TUE: [{ slot: 'MORNING', maxMinutes: 60 }],
+    } as never;
+    const lower = (key: string, groups: string[]) =>
+      occ({
+        planSessionKey: key,
+        priority: 'KEY',
+        strength: true,
+        heavyLower: true,
+        lowerGroups: groups,
+      });
+    const split = planWeek({
+      ...base,
+      windows: twoDays,
+      modalities: ['STRENGTH'],
+      occurrences: [lower('GLU', ['glúteo']), lower('QUA', ['quadríceps'])],
+    });
+    expect(split.dropped).toEqual([]);
+    const same = planWeek({
+      ...base,
+      windows: twoDays,
+      modalities: ['STRENGTH'],
+      occurrences: [lower('Q1', ['quadríceps']), lower('Q2', ['quadríceps', 'glúteo'])],
+    });
+    expect(same.dropped).toHaveLength(1);
+  });
 
   it('mondayOf devolve a segunda-feira da semana', () => {
     expect(mondayOf('2026-11-05')).toBe('2026-11-02');

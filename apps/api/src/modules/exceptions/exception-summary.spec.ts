@@ -18,6 +18,7 @@ const counts = (partial: Partial<OpenCaseCounts>): OpenCaseCounts => ({
   queueUrgentStudents: 0,
   alertCases: 0,
   alertUrgentCases: 0,
+  unreadCases: 0,
   ...partial,
 });
 
@@ -78,13 +79,21 @@ describe('summaryOf', () => {
 
   it('Alertas seguem por caso e o sino soma os dois painéis', () => {
     const summary = summaryOf(
-      counts({ queueStudents: 2, queueUrgentStudents: 1, alertCases: 3, alertUrgentCases: 2 }),
+      counts({
+        queueStudents: 2,
+        queueUrgentStudents: 1,
+        alertCases: 3,
+        alertUrgentCases: 2,
+        unreadCases: 4,
+      }),
     );
     expect(summary).toEqual({
       open: 5,
       urgent: 3,
       queue: { open: 2, urgent: 1 },
       alerts: { open: 3, urgent: 2 },
+      unread: 4,
+      readAt: null,
     });
   });
 
@@ -99,6 +108,20 @@ describe('summaryOf', () => {
       urgent: 0,
       queue: { open: 0, urgent: 0 },
       alerts: { open: 0, urgent: 0 },
+      unread: 0,
+      readAt: null,
+    });
+  });
+
+  it('não lidas: só os casos criados depois do último "marcar como lidas"', () => {
+    const readAt = new Date('2026-11-28T12:00:00.000Z');
+    const { sql, params } = openCaseCountsQuery(db, null, readAt).toSQL();
+    expect(sql).toContain('"exception_cases"."created_at" >');
+    expect(params).toContain(readAt.toISOString());
+    expect(summaryOf(counts({ alertCases: 3, unreadCases: 1 }), readAt)).toMatchObject({
+      open: 3,
+      unread: 1,
+      readAt: readAt.toISOString(),
     });
   });
 });

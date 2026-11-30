@@ -38,8 +38,9 @@ export class ComplementaryCampaignService {
     private readonly queues: QueueManager,
   ) {}
 
-  async run(): Promise<CampaignResult> {
-    const targets = await this.targets();
+  /** Com `onlyUserIds`, convida só esses alunos (os critérios de elegibilidade continuam valendo). */
+  async run(onlyUserIds?: readonly string[]): Promise<CampaignResult> {
+    const targets = await this.targets(onlyUserIds);
     let invited = 0;
     let failed = 0;
     for (const target of targets) {
@@ -64,7 +65,9 @@ export class ComplementaryCampaignService {
     return { invited, failed };
   }
 
-  private async targets(): Promise<Array<{ id: string; name: string | null }>> {
+  private async targets(
+    onlyUserIds?: readonly string[],
+  ): Promise<Array<{ id: string; name: string | null }>> {
     return this.db.runAsSystem((tx) =>
       tx
         .select({ id: users.id, name: users.name })
@@ -73,6 +76,7 @@ export class ComplementaryCampaignService {
           and(
             eq(users.role, 'USER'),
             isNull(users.anonymizedAt),
+            onlyUserIds?.length ? inArray(users.id, [...onlyUserIds]) : undefined,
             sql`exists (select 1 from ${subscriptions} where ${subscriptions.userId} = ${users.id}
               and ${inArray(subscriptions.status, ['ACTIVE', 'TRIALING', 'PAST_DUE'])})`,
             // Sem aceite vigente do texto de saúde...

@@ -19,6 +19,8 @@ export const MISSED_STRATEGIES = [
 ] as const;
 
 export const missedSessionInputSchema = z.object({
+  /** O aluno pediu: faltou, os dias seguintes continuam como estão (nada de reorganizar). */
+  keepOrderAfterMiss: z.boolean().default(false),
   missed: z
     .array(
       z.object({
@@ -72,6 +74,13 @@ export const ESCALATE_MIN_MISSED = 3;
 export const missedSessionPlanValidators: Validator<MissedSessionInput, MissedSessionPlan>[] = [
   (input, output) => {
     const violations: Violation[] = [];
+    if (output.strategy === 'OFFER_REORGANIZE' && input.keepOrderAfterMiss) {
+      violations.push({
+        path: 'strategy',
+        message:
+          'o aluno pediu para não reorganizar a semana quando faltar ("keepOrderAfterMiss"): escolha outra abordagem',
+      });
+    }
     if (output.strategy === 'ESCALATE' && input.last14Days.missed < ESCALATE_MIN_MISSED) {
       violations.push({
         path: 'strategy',
@@ -106,7 +115,8 @@ Regras:
 2. "freeDays" são os dias sem treino marcado, só contexto para a conversa. "hypotheses" são leituras cautelosas do motivo (rotina, cansaço, estresse, motivação) com base nos dados ("checkIn", "loadMetrics", dias da semana que se repetem). Não afirme motivo.
 3. "question" é UMA pergunta simples, que se responde com uma palavra ou frase curta.
 4. Sem culpa, sem cobrança, sem comparar com outros. Tom de quem está do lado dele.
-5. Nunca sugira treinar com dor, doença ou exaustão.`,
+5. Nunca sugira treinar com dor, doença ou exaustão.
+6. "keepOrderAfterMiss" verdadeiro: o aluno pediu que, quando faltar, os dias seguintes continuem como estão. Nunca use OFFER_REORGANIZE nem proponha repor ou trocar a ordem; olhe para o próximo treino previsto.`,
   tier: 'STANDARD',
   methodology: ['ADHERENCE', 'COMMUNICATION'],
   state: [

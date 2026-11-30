@@ -10,22 +10,42 @@ import type { DatabaseHealthService } from '../../core/database';
 import type { TenantDatabase } from '../../core/database/tenant-database.service';
 import type { RedisHealthService } from '../../core/redis';
 import type { AuditService } from './audit.service';
-import { ControlCenterService } from './control-center.service';
+import { CAPABILITIES_KEY } from '../auth/capabilities.decorator';
+import { STEP_UP_KEY } from '../auth/step-up.guard';
+import { ControlCenterController } from './control-center.controller';
+import { compareVersions, ControlCenterService } from './control-center.service';
 import type { EvolutionTransport } from '../whatsapp/evolution-transport';
+
+const { latestEvolutionRelease } = vi.hoisted(() => ({
+  latestEvolutionRelease: vi.fn(
+    async () => null as { version: string; publishedAt: string | null } | null,
+  ),
+}));
+vi.mock('../whatsapp/evolution-transport', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../whatsapp/evolution-transport')>()),
+  latestEvolutionRelease,
+}));
 
 function build(evolution: Partial<EvolutionTransport>) {
   // `ensureWebhookConfigured` é reafirmado por `integration()` quando o estado vira
   // CONNECTED (US-3.1-EVO); default no-op para os testes que não são sobre isso.
-  const withDefaults = { ensureWebhookConfigured: vi.fn(async () => undefined), ...evolution };
-  const db = {} as unknown as TenantDatabase;
+  const withDefaults = {
+    ensureWebhookConfigured: vi.fn(async () => undefined),
+    serverInfo: vi.fn(async () => ({ version: null, whatsappWebVersion: null })),
+    ...evolution,
+  };
+  const append = vi.fn();
+  const db = {
+    runAsSystem: vi.fn((cb: (tx: unknown) => unknown) => cb({})),
+  } as unknown as TenantDatabase;
   const service = new ControlCenterService(
     db,
     {} as unknown as DatabaseHealthService,
     {} as unknown as RedisHealthService,
-    {} as unknown as AuditService,
+    { append } as unknown as AuditService,
     withDefaults as EvolutionTransport,
   );
-  return service;
+  return Object.assign(service, { append });
 }
 
 describe('ControlCenterService.integration', () => {
@@ -33,7 +53,7 @@ describe('ControlCenterService.integration', () => {
     const connectionState = vi.fn();
     const service = build({ hasCredentials: () => false, connectionState });
     const res = await service.integration();
-    expect(res.data.whatsapp).toEqual({
+    expect(res.data.whatsapp).toMatchObject({
       configured: false,
       instanceName: null,
       status: 'NOT_CONFIGURED',
@@ -48,7 +68,7 @@ describe('ControlCenterService.integration', () => {
       currentInstanceName: vi.fn().mockResolvedValue(null),
     });
     const res = await service.integration();
-    expect(res.data.whatsapp).toEqual({
+    expect(res.data.whatsapp).toMatchObject({
       configured: true,
       instanceName: null,
       status: 'NOT_CONFIGURED',
@@ -63,7 +83,7 @@ describe('ControlCenterService.integration', () => {
       connectionState: vi.fn().mockResolvedValue('CONNECTED'),
     });
     const res = await service.integration();
-    expect(res.data.whatsapp).toEqual({
+    expect(res.data.whatsapp).toMatchObject({
       configured: true,
       instanceName: 'minha-empresa',
       status: 'CONNECTED',
@@ -159,11 +179,82 @@ describe('ControlCenterService.createWhatsappInstance', () => {
     const service = build({ createInstance });
     const result = await service.createWhatsappInstance({ instanceName: 'minha-empresa' });
     expect(createInstance).toHaveBeenCalledWith('minha-empresa');
-    expect(result.data.whatsapp).toEqual({
+    expect(result.data.whatsapp).toMatchObject({
       configured: true,
       instanceName: 'minha-empresa',
       status: 'CONNECTING',
       qrCodeBase64: 'data:image/png;base64,abc',
     });
+  });
+});
+
+describe('versão da Evolution e desconectar', () => {
+  it('mostra a versão no ar e avisa quando há estável mais nova', async () => {
+    latestEvolutionRelease.mockResolvedValueOnce({
+      version: '2.3.8',
+      publishedAt: '2026-11-23T16:52:16Z',
+    });
+    const service = build({
+      hasCredentials: () => true,
+      currentInstanceName: vi.fn().mockResolvedValue('movivo'),
+      connectionState: vi.fn().mockResolvedValue('CONNECTED'),
+      serverInfo: vi.fn(async () => ({ version: '2.3.7', whatsappWebVersion: '2.3000.1' })),
+    });
+    const res = await service.integration();
+    expect(res.data.whatsapp.server).toEqual({
+      version: '2.3.7',
+      whatsappWebVersion: '2.3000.1',
+      latestVersion: '2.3.8',
+      latestPublishedAt: '2026-11-23T16:52:16Z',
+      updateAvailable: true,
+    });
+  });
+
+  it('compara versões: rc é anterior à final', () => {
+    expect(compareVersions('2.3.8', '2.3.7')).toBeGreaterThan(0);
+    expect(compareVersions('2.4.0-rc2', '2.4.0')).toBeLessThan(0);
+    expect(compareVersions('v2.3.7', '2.3.7')).toBe(0);
+    expect(compareVersions('2.10.0', '2.9.9')).toBeGreaterThan(0);
+  });
+
+  it('desconectar chama o logout da instância e audita', async () => {
+    const logout = vi.fn(async () => undefined);
+    const service = build({
+      hasCredentials: () => true,
+      currentInstanceName: vi.fn().mockResolvedValue('movivo'),
+      connectionState: vi.fn().mockResolvedValue('DISCONNECTED'),
+      logout,
+    });
+    const res = await service.logoutWhatsapp({
+      userId: '11111111-1111-4111-8111-111111111111',
+      role: 'ADMIN',
+      jti: 'j',
+    } as never);
+    expect(logout).toHaveBeenCalledWith('movivo');
+    expect(service.append).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ action: 'whatsapp.instance.logout' }),
+    );
+    expect(res.data.whatsapp.status).toBe('DISCONNECTED');
+  });
+
+  it('sem instância, recusa desconectar', async () => {
+    const service = build({
+      hasCredentials: () => true,
+      currentInstanceName: vi.fn().mockResolvedValue(null),
+    });
+    await expect(service.logoutWhatsapp({ userId: 'x' } as never)).rejects.toThrow(
+      /Nenhuma instância/,
+    );
+  });
+});
+
+describe('RBAC do desconectar', () => {
+  it('exige SYSTEM_OPERATE e reconfirmação', () => {
+    const handler = ControlCenterController.prototype.logoutWhatsapp as (...a: never[]) => unknown;
+    expect(Reflect.getMetadata(STEP_UP_KEY, handler)).toBe(true);
+    expect(Reflect.getMetadata(CAPABILITIES_KEY, handler)).toEqual([
+      'control_center.system.operate',
+    ]);
   });
 });

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { weekdaySchema } from '../anamnesis.schema';
 import { nutritionPlanStructureSchema } from '../nutrition/nutrition.schema';
 import { goalStrategySchema } from '../student/goal.schema';
-import { sessionModalitySchema } from '../training/modality.schema';
+import { coachedModalitySchema, sessionModalitySchema } from '../training/modality.schema';
 import {
   daySlotSchema,
   planStatusSchema,
@@ -147,3 +147,40 @@ export const protocolRegenerationResponseSchema = z.object({
   outcome: z.literal('REGENERATION_REQUESTED'),
 });
 export type ProtocolRegenerationResponse = z.infer<typeof protocolRegenerationResponseSchema>;
+
+/**
+ * Protocolo montado pelo profissional (`POST /control-center/protocols/:studentId/manual`):
+ * treino do zero com as modalidades escolhidas, ou o plano alimentar a partir da última proposta
+ * da IA que falhou na conferência. Vira um rascunho na Fila (revisão obrigatória dele); a
+ * resposta traz o caso, que abre direto no editor.
+ */
+export const manualProtocolRequestSchema = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('TRAINING'),
+      modalities: z.array(coachedModalitySchema).min(1).max(3),
+      /** Caso de falha que este rascunho substitui (fecha sem nova tentativa automática). */
+      failureCaseId: z.uuid().optional(),
+    })
+    .strict(),
+  z.object({ kind: z.literal('NUTRITION'), failureCaseId: z.uuid() }).strict(),
+]);
+export type ManualProtocolRequest = z.infer<typeof manualProtocolRequestSchema>;
+
+export const manualProtocolResponseSchema = z.object({ exceptionCaseId: z.uuid() });
+export type ManualProtocolResponse = z.infer<typeof manualProtocolResponseSchema>;
+
+/**
+ * Modalidades novas pedidas pelo profissional (`POST /control-center/protocols/:studentId/modalities`):
+ * o Estado do Aluno passa a ter exatamente estas modalidades e os agentes refazem o protocolo, que
+ * chega à Fila como revisão opcional (o mesmo caminho do pedido do aluno no chat).
+ */
+export const modalityProtocolRequestSchema = z
+  .object({
+    modalities: z.array(coachedModalitySchema).min(1).max(3),
+    instruction: z.string().trim().max(1_000).optional(),
+  })
+  .strict();
+export type ModalityProtocolRequest = z.infer<typeof modalityProtocolRequestSchema>;
+
+export const modalityProtocolResponseSchema = z.object({ status: z.literal('QUEUED') });

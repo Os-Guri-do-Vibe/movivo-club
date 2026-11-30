@@ -31,8 +31,10 @@ import type {
 
 import { Button } from '@/components/ui/button';
 import {
+  addEnduranceSession,
   addExercise,
   addStrengthSession,
+  canAddEnduranceSession,
   canAddStrengthSession,
   exerciseKeys,
   LIMITS,
@@ -75,6 +77,7 @@ import { ExercisePicker } from './exercise-picker';
 import { NumField, RowIssues, SelectField, TextInput } from './plan-fields';
 import { ReorderControls, useDragReorder } from './reorder-controls';
 import { DayControls } from './day-controls';
+import { EnduranceEditor } from './endurance-editor';
 
 type TrainingProtocol = Extract<Protocol, { kind: 'TRAINING' }>;
 export type IssueMap = ReadonlyMap<string, readonly string[]>;
@@ -871,6 +874,30 @@ export function TrainingPlanEditor({
         <Plus aria-hidden="true" className="size-4" />
         Adicionar sessão de musculação
       </button>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {(['RUNNING', 'HYROX'] as const).map((modality) => (
+          <button
+            key={modality}
+            type="button"
+            disabled={!canAddEnduranceSession(structure, modality)}
+            onClick={() => {
+              const next = addEnduranceSession(structure, modality);
+              if (next === structure) return;
+              onChange(next, true);
+              const added = next.sessions.at(-1);
+              if (added) setOpen(refId({ key: added.key, occurrence: 0 }), true);
+              announce(`${added?.title ?? 'Sessão'} adicionada ao protocolo.`);
+            }}
+            className={cn(
+              FOCUS_RING,
+              'flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-input text-label font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:pointer-events-none disabled:opacity-50',
+            )}
+          >
+            <Plus aria-hidden="true" className="size-4" />
+            {modality === 'RUNNING' ? 'Adicionar sessão de corrida' : 'Adicionar sessão de HYROX'}
+          </button>
+        ))}
+      </div>
       <ExercisePicker
         open={picker !== null}
         onOpenChange={(open) => {
@@ -1120,11 +1147,14 @@ function SessionEditor({
                 Adicionar exercício do catálogo
               </button>
             </div>
+          ) : content.modality === 'RUNNING' || content.modality === 'HYROX' ? (
+            <EnduranceEditor session={session} onSession={onSession} />
           ) : (
             <>
               <SessionContent session={session} />
               <p className="border-t border-border px-4 py-2.5 text-xs text-muted-foreground @xl:px-5">
-                O conteúdo de corrida, HYROX e esporte externo muda pelo “Pedir ajuste aos agentes”.
+                O esporte externo segue o que o aluno informou; ajuste pelo “Pedir ajuste aos
+                agentes”.
               </p>
             </>
           )}

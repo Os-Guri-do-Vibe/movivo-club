@@ -35,8 +35,28 @@ import { ForbiddenTopicAdminController } from './forbidden-topic-admin.controlle
 import { ForbiddenTopicAdminService } from './forbidden-topic-admin.service';
 import { ExerciseCatalogAdminController } from './exercise-catalog-admin.controller';
 import { ExerciseCatalogAdminService } from './exercise-catalog-admin.service';
+import { FinanceDashboardController } from './finance-dashboard/finance-dashboard.controller';
+import { CicdController } from './system/cicd.controller';
+import { StaffAdminController, StaffInviteController } from './system/staff-admin.controller';
+import { StaffAdminService } from './system/staff-admin.service';
+import { CicdService } from './system/cicd.service';
+import { PrivacyOverviewController } from './system/privacy-overview.controller';
+import { PrivacyOverviewService } from './system/privacy-overview.service';
+import { SystemOpsController } from './system/system-ops.controller';
+import { SystemSecretsController } from './system/system-secrets.controller';
+import { SystemSecretsService } from './system/system-secrets.service';
+import { SystemOpsService } from './system/system-ops.service';
+import { FinanceDashboardService } from './finance-dashboard/finance-dashboard.service';
+import { CouponsAdminController } from './influencers/coupons-admin.controller';
+import { CouponsAdminService } from './influencers/coupons-admin.service';
+import { InfluencersController } from './influencers/influencers.controller';
+import { InfluencersService } from './influencers/influencers.service';
+import { ResendEmailClient } from './influencers/resend-email.client';
 import { MarketingController } from './marketing.controller';
+import { MarketingInsightsService } from './marketing-insights.service';
 import { MarketingService } from './marketing.service';
+import { PosthogQueryClient } from './web-analytics/posthog-query.client';
+import { WebAnalyticsService } from './web-analytics/web-analytics.service';
 import { L1GuardrailAdminController } from './l1-guardrail-admin.controller';
 import { L1GuardrailAdminService } from './l1-guardrail-admin.service';
 import { KnowledgeAdminController } from './knowledge-admin.controller';
@@ -57,6 +77,15 @@ import { SystemScriptsService } from './system-scripts.service';
     ConversationsController,
     FinanceController,
     MarketingController,
+    InfluencersController,
+    FinanceDashboardController,
+    SystemOpsController,
+    PrivacyOverviewController,
+    CicdController,
+    StaffAdminController,
+    StaffInviteController,
+    SystemSecretsController,
+    CouponsAdminController,
     PartnersController,
     FaqAdminController,
     ForbiddenTopicAdminController,
@@ -73,6 +102,18 @@ import { SystemScriptsService } from './system-scripts.service';
     ConversationsService,
     FinanceService,
     MarketingService,
+    MarketingInsightsService,
+    PosthogQueryClient,
+    WebAnalyticsService,
+    InfluencersService,
+    FinanceDashboardService,
+    SystemOpsService,
+    PrivacyOverviewService,
+    CicdService,
+    StaffAdminService,
+    SystemSecretsService,
+    CouponsAdminService,
+    ResendEmailClient,
     PartnersService,
     FaqAdminService,
     ForbiddenTopicAdminService,

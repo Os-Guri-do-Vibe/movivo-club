@@ -37,6 +37,8 @@ import { apiSentKey, WhatsappMirrorService } from './whatsapp-mirror.service';
 import { WhatsappMirrorWorker } from './whatsapp-mirror.worker';
 import { WhatsappOutboundWorker } from './whatsapp-outbound.worker';
 import { type WhatsappTransport, WHATSAPP_TRANSPORT } from './whatsapp-transport';
+import { WhatsappSandbox } from './whatsapp-sandbox';
+import { WHATSAPP_SANDBOX, WhatsappSandboxController } from './whatsapp-sandbox.controller';
 
 /**
  * `WhatsappModule` — outbound e inbound pela EvolutionAPI. O mesmo transporte atende
@@ -65,27 +67,44 @@ function evolutionWebhookUrl(config: AppConfigService): string {
     // single-instance); trocar por storage Redis ao escalar horizontalmente — igual anamnese.
     ThrottlerModule.forRoot({ throttlers: [{ ttl: 60_000, limit: 120 }] }),
   ],
-  controllers: [WebhookController],
+  controllers: [WebhookController, WhatsappSandboxController],
   providers: [
     {
+      // Sandbox do WhatsApp: só existe com o prefixo configurado e fora de produção.
+      provide: WHATSAPP_SANDBOX,
+      inject: [AppConfigService, REDIS_CLIENT, REDIS_KEY_BUILDER],
+      useFactory: (config: AppConfigService, redis: Redis, keys: RedisKeyBuilder) => {
+        const prefix = config.whatsappSandboxPrefix;
+        return prefix ? new WhatsappSandbox(prefix, redis, keys) : null;
+      },
+    },
+    {
       provide: EVOLUTION_TRANSPORT,
-      inject: [AppConfigService, PinoLogger, REDIS_CLIENT, REDIS_KEY_BUILDER],
+      inject: [AppConfigService, PinoLogger, REDIS_CLIENT, REDIS_KEY_BUILDER, WHATSAPP_SANDBOX],
       useFactory: (
         config: AppConfigService,
         logger: PinoLogger,
         redis: Redis,
         keys: RedisKeyBuilder,
+        sandbox: WhatsappSandbox | null,
       ) =>
         new EvolutionHttpTransport(
           config.evolution.baseUrl,
-          config.evolution.apiKey,
+          () => config.evolution.apiKey,
           logger,
-          { url: evolutionWebhookUrl(config), token: config.evolution.webhookToken },
+          {
+            url: evolutionWebhookUrl(config),
+            // Getter: o token do webhook também pode ser trocado pelo painel.
+            get token() {
+              return config.evolution.webhookToken;
+            },
+          },
           // O eco deste envio chegará pelo webhook como `fromMe`: o espelho precisa saber
           // que não foi digitado no celular.
           async (messageId) => {
             await redis.set(apiSentKey(keys, messageId), '1', 'EX', 3_600);
           },
+          sandbox,
         ),
     },
     {

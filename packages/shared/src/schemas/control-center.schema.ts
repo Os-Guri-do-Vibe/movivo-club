@@ -128,15 +128,30 @@ export const controlCenterOverviewResponseSchema = z.object({
 });
 export type ControlCenterOverviewResponse = z.infer<typeof controlCenterOverviewResponseSchema>;
 
+export const marketingSegmentDimensionSchema = z.enum([
+  'PRIMARY_GOAL',
+  'MODALITY',
+  'TRAINING_LOCATION',
+  'PREFERRED_PERIOD',
+  'AGE_BAND',
+  'BIOLOGICAL_SEX',
+]);
+export type MarketingSegmentDimension = z.infer<typeof marketingSegmentDimensionSchema>;
+
 export const marketingSegmentSchema = z.object({
-  dimension: z.enum(['PRIMARY_GOAL', 'TRAINING_LOCATION', 'PREFERRED_PERIOD', 'AGE_BAND']),
+  dimension: marketingSegmentDimensionSchema,
+  /** Código do vocabulário fechado (ex.: `FULL_GYM`). */
   value: z.string(),
+  /** Rótulo em PT-BR, como o aluno viu no formulário. */
+  label: z.string().min(1),
   count: z.number().int().nonnegative().min(10),
 });
 
-/** Etapa do wizard de onboarding (1=cadastro, 2=anamnese, 3=PAR-Q). */
+/** Etapa do wizard de onboarding (1=Cadastro … 9=PAR-Q). */
 export const anamnesisFunnelStepSchema = z.object({
-  step: z.number().int().min(1).max(3),
+  step: z.number().int().min(1).max(9),
+  /** Última etapa do grupo. Igual a `step` quando a etapa sai sozinha. */
+  toStep: z.number().int().min(1).max(9).optional(),
   label: z.string().min(1),
   /** Sessões encerradas que chegaram a esta etapa. */
   reached: kAnonymousCount,
@@ -155,11 +170,11 @@ export const anamnesisFunnelSchema = z.object({
   /** Vazio quando alguma célula cairia entre 1 e 9: a dimensão inteira é suprimida. */
   steps: z.array(anamnesisFunnelStepSchema),
   /** Etapa com maior taxa de abandono, ou `null` sem amostra publicável. */
-  worstStep: z.number().int().min(1).max(3).nullable(),
+  worstStep: z.number().int().min(1).max(9).nullable(),
   /** Ponto de parada mais frequente dentro da etapa de maior queda. */
   exitPoint: z.object({
     status: dataAvailabilitySchema,
-    step: z.number().int().min(1).max(3).nullable(),
+    step: z.number().int().min(1).max(9).nullable(),
     checkpoint: z.string().nullable(),
     count: kAnonymousCount.nullable(),
     reason: z.string().min(1),
@@ -243,10 +258,31 @@ export const campaignEconomicsSchema = channelEconomicsSchema
   });
 export type CampaignEconomics = z.infer<typeof campaignEconomicsSchema>;
 
+/** Criativo (`utm_content`) com cadastros atribuídos, sob o mesmo k-anonimato. */
+export const creativeRowSchema = z.object({
+  content: z.string().min(1),
+  campaign: z.string().nullable(),
+  students: kAnonymousCount,
+  converted: z.number().int().nonnegative(),
+});
+export type CreativeRow = z.infer<typeof creativeRowSchema>;
+
+/** Investimento em mídia por mês e canal, líquido de estornos. */
+export const monthlySpendRowSchema = z.object({
+  month: z.string().regex(/^\d{4}-\d{2}$/),
+  channel: z.string().min(1),
+  amountBrl: z.number(),
+});
+export type MonthlySpendRow = z.infer<typeof monthlySpendRowSchema>;
+
 export const controlCenterCampaignsResponseSchema = z.object({
   data: z.object({
     campaigns: z.array(campaignEconomicsSchema),
     suppressedCampaigns: z.number().int().nonnegative(),
+    /** Payload anterior sem os campos lê como vazio. */
+    creatives: z.array(creativeRowSchema).default([]),
+    suppressedCreatives: z.number().int().nonnegative().default(0),
+    monthlySpend: z.array(monthlySpendRowSchema).default([]),
     minimumSegmentSize: z.literal(10),
     attributionWindowDays: z.number().int().positive(),
     matureCohorts: z.number().int().nonnegative(),
@@ -682,6 +718,8 @@ export const controlCenterStudentDetailResponseSchema = z.object({
           .nullable(),
         strategy: nullableText,
         goal: nullableText,
+        /** Modalidades do aluno hoje (as da anamnese ou as que ele/profissional mudaram depois). */
+        modalities: z.array(z.enum(['STRENGTH', 'RUNNING', 'HYROX'])).default([]),
       }),
       /** Adesão **verificada** (sessões concluídas / agendadas, 28 dias). */
       adherence: z.object({
@@ -860,6 +898,17 @@ export const controlCenterIntegrationResponseSchema = z.object({
       instanceName: z.string().nullable(),
       status: evolutionConnectionStateSchema,
       qrCodeBase64: z.string().nullable(),
+      /** Versão da Evolution no ar, a do WhatsApp Web e a última estável publicada. */
+      server: z
+        .object({
+          version: z.string().nullable(),
+          whatsappWebVersion: z.string().nullable(),
+          latestVersion: z.string().nullable(),
+          latestPublishedAt: z.string().nullable(),
+          updateAvailable: z.boolean(),
+        })
+        .nullable()
+        .optional(),
     }),
   }),
   meta: controlCenterMetaSchema,
@@ -1165,7 +1214,7 @@ export type DestructiveActionDenied = z.infer<typeof destructiveActionDeniedSche
  * Painel "Sistema → Scripts" — catálogo de crons, rotinas e scripts de terminal, com
  * execução manual forçada dos que podem rodar pelo painel. Execução exige `SYSTEM_OPERATE`.
  */
-export const controlCenterScriptKindSchema = z.enum(['CRON', 'ROUTINE', 'TERMINAL']);
+export const controlCenterScriptKindSchema = z.enum(['CRON', 'ROUTINE', 'TERMINAL', 'HOST_TIMER']);
 export type ControlCenterScriptKind = z.infer<typeof controlCenterScriptKindSchema>;
 
 export const controlCenterScriptRunStateSchema = z.enum([
@@ -1198,14 +1247,87 @@ export const controlCenterScriptSchema = z.object({
       summary: z.string().nullable(),
     })
     .nullable(),
+  /** Aceita uma lista de alunos na execução manual (a varredura passa só por eles). */
+  targetable: z.boolean().optional(),
+  /** TERMINAL: argumentos que o painel pede para montar o comando pronto. */
+  params: z
+    .array(
+      z.object({
+        token: z.string(),
+        label: z.string(),
+        hint: z.string().optional(),
+        kind: z.enum(['STUDENT', 'ACTOR', 'UUID', 'PHONE', 'EMAIL', 'TEXT', 'CHOICE', 'FLAG']),
+        required: z.boolean(),
+        template: z.string().optional(),
+        options: z.array(z.string()).optional(),
+      }),
+    )
+    .optional(),
+  /** CRON: próximo disparo registrado no scheduler do BullMQ (`null` se não estiver registrado). */
+  nextRunAt: z.iso.datetime().nullable().optional(),
+  /** CRON: última execução automática ainda visível na fila. */
+  lastAutoRun: z
+    .object({
+      state: controlCenterScriptRunStateSchema,
+      at: z.iso.datetime().nullable(),
+      summary: z.string().nullable(),
+    })
+    .nullable()
+    .optional(),
 });
 export type ControlCenterScript = z.infer<typeof controlCenterScriptSchema>;
 
+/** Execução manual registrada na trilha de auditoria (quem rodou o quê, e quando). */
+export const controlCenterScriptHistoryItemSchema = z.object({
+  at: z.iso.datetime(),
+  scriptId: z.string(),
+  scriptName: z.string(),
+  kind: controlCenterScriptKindSchema,
+  status: z.enum(['ENQUEUED', 'COMPLETED']),
+  actorName: z.string().nullable(),
+  /** Quantos alunos foram escolhidos; `null` = base toda. */
+  targets: z.number().int().nullable().optional(),
+});
+export type ControlCenterScriptHistoryItem = z.infer<typeof controlCenterScriptHistoryItemSchema>;
+
 export const controlCenterScriptsResponseSchema = z.object({
-  data: z.object({ scripts: z.array(controlCenterScriptSchema) }),
+  data: z.object({
+    scripts: z.array(controlCenterScriptSchema),
+    history: z.array(controlCenterScriptHistoryItemSchema).optional(),
+    /** Conta de quem está no painel: preenche os argumentos de auditoria dos comandos. */
+    actorId: z.uuid().optional(),
+  }),
   meta: controlCenterMetaSchema,
 });
 export type ControlCenterScriptsResponse = z.infer<typeof controlCenterScriptsResponseSchema>;
+
+/** Execução manual: sem `userIds`, roda para toda a base elegível. */
+export const controlCenterScriptRunInputSchema = z.object({
+  userIds: z
+    .array(z.uuid())
+    .min(1, { error: 'Escolha ao menos um aluno.' })
+    .max(50, { error: 'No máximo 50 alunos por execução.' })
+    .optional(),
+});
+export type ControlCenterScriptRunInput = z.infer<typeof controlCenterScriptRunInputSchema>;
+
+/** Busca de alunos para escolher quem recebe uma execução manual. */
+export const controlCenterScriptTargetsResponseSchema = z.object({
+  data: z.object({
+    students: z.array(
+      z.object({
+        id: z.uuid(),
+        name: z.string().nullable(),
+        /** Plano de treino ativo, assinatura ativa/em trial e consentimento de saúde vigente. */
+        eligible: z.boolean(),
+      }),
+    ),
+  }),
+  meta: controlCenterMetaSchema,
+});
+export type ControlCenterScriptTargetsResponse = z.infer<
+  typeof controlCenterScriptTargetsResponseSchema
+>;
 
 export const controlCenterScriptRunResponseSchema = z.object({
   data: z.object({

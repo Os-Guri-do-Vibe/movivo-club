@@ -25,6 +25,7 @@ const PROVIDER_MARKERS = [
   /api\.openai\.com/,
   /api\.anthropic\.com/,
   /api\.groq\.com/,
+  /generativelanguage\.googleapis\.com/,
   /from ['"]openai['"]/,
   /from ['"]@anthropic-ai\//,
 ];

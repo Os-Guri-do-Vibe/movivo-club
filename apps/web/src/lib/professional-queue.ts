@@ -4,7 +4,15 @@
  * `exception_cases` continuam um por proposta; aqui só se agrupa e se traduz para leitura rápida.
  * Nada aqui decide: as regras de obrigatória/opcional vêm prontas do servidor.
  */
-import type { ExceptionDomain, ExceptionListItem } from '@movivo/shared';
+import {
+  ACTION_TYPE_NAMES,
+  actionTypeName,
+  AUTONOMY_LEVEL_NAMES,
+  humanizeSystemText,
+  splitAgentFailure,
+  type ExceptionDomain,
+  type ExceptionListItem,
+} from '@movivo/shared';
 
 export type QueueLineKind =
   | 'TRAINING_PLAN'
@@ -113,7 +121,7 @@ const EDIT_LABEL: Record<QueueLineKind, string | null> = {
   SUBSTITUTION: 'Revisar a troca',
   ADJUSTMENT: 'Revisar o ajuste',
   SWAP_GAP: 'Escolher o exercício',
-  FAILURE: null,
+  FAILURE: 'Editar o protocolo',
   OTHER: 'Abrir a revisão',
 };
 
@@ -228,31 +236,16 @@ export function releaseSentence(autoReleaseAt: string, now: Date = new Date()): 
 /* Detalhes e auditoria: o texto longo da IA, organizado em seções.            */
 /* -------------------------------------------------------------------------- */
 
-const ACTION_NAME: Record<string, string> = {
-  PUBLISH_TRAINING_PLAN: 'publicar o protocolo de treino',
-  PUBLISH_NUTRITION_PLAN: 'publicar o protocolo alimentar',
-  SUBSTITUTE_EXERCISE: 'trocar exercício',
-  ADJUST_WEEKLY_VOLUME: 'ajustar o volume semanal',
-  ADJUST_ENERGY_TARGET: 'ajustar a meta de energia',
-  ADJUST_MEAL_GUIDANCE: 'ajustar a orientação de refeição',
-  RESCHEDULE_WEEK: 'reorganizar a semana',
-  SHORTEN_SESSION: 'encurtar a sessão',
-  DEFINE_STRATEGY: 'definir a estratégia',
-};
+const ACTION_NAME: Readonly<Record<string, string>> = ACTION_TYPE_NAMES;
 
 /** Nome da ação em português ("publicar o protocolo de treino"); código desconhecido vira frase. */
 export function actionName(type: string): string {
-  return (
-    ACTION_NAME[type] ?? (type.toLocaleLowerCase('pt-BR').replace(/_+/g, ' ').trim() || 'esta ação')
-  );
+  return type in ACTION_NAME
+    ? actionTypeName(type)
+    : type.toLocaleLowerCase('pt-BR').replace(/_+/g, ' ').trim() || 'esta ação';
 }
 
-const LEVEL_NAME: Record<string, string> = {
-  AUTO: 'automático',
-  AUTO_WITH_LIMITS: 'automático dentro dos limites',
-  ASK: 'pede revisão',
-  ESCALATE: 'exige profissional',
-};
+const LEVEL_NAME = AUTONOMY_LEVEL_NAMES;
 
 export interface ReasonLine {
   /** Frase em português claro. */
@@ -269,7 +262,7 @@ export function humanizeReason(reason: string): ReasonLine {
   if (policy) {
     const [, version, action, level] = policy as unknown as [string, string, string, string];
     return {
-      text: `Política de autonomia (versão ${version}): ${ACTION_NAME[action] ?? 'esta ação'} é ${LEVEL_NAME[level] ?? level.toLowerCase()}.`,
+      text: `Política de autonomia (versão ${version}): ${ACTION_NAME[action] ?? 'esta ação'} é ${LEVEL_NAME[level] ?? 'definido pela equipe'}.`,
       code: `${action} = ${level}`,
     };
   }
@@ -277,11 +270,11 @@ export function humanizeReason(reason: string): ReasonLine {
   if (fallback) {
     const [, action, level] = fallback as unknown as [string, string, string];
     return {
-      text: `Sem política publicada: ${ACTION_NAME[action] ?? 'esta ação'} segue o padrão conservador (${LEVEL_NAME[level] ?? level.toLowerCase()}).`,
+      text: `Sem política publicada: ${ACTION_NAME[action] ?? 'esta ação'} segue o padrão conservador (${LEVEL_NAME[level] ?? 'exige profissional'}).`,
       code: `${action} = ${level}`,
     };
   }
-  return { text: capitalize(reason.trim()) };
+  return { text: capitalize(humanizeSystemText(reason.trim())) };
 }
 
 export interface LabeledLine {
@@ -326,19 +319,9 @@ export function splitRationale(lines: readonly string[]): ProposalSections {
 }
 
 /**
- * Resumo de uma geração que falhou ("Não foi possível gerar o plano automaticamente: o agente X
- * não produziu uma saída válida: a: b; c: d") → frase principal + cada problema numa linha.
+ * Resumo de uma geração que falhou → frase principal + cada problema numa linha, já em português
+ * (a etapa do agente e os campos traduzidos; vale também para os casos gravados no formato antigo).
  */
 export function splitFailure(summary: string): { headline: string; problems: string[] } {
-  const marker = 'não produziu uma saída válida:';
-  const at = summary.indexOf(marker);
-  if (at >= 0) {
-    const problems = summary
-      .slice(at + marker.length)
-      .split(/;\s+/)
-      .map(trimEnd)
-      .filter(Boolean);
-    return { headline: `${trimEnd(summary.slice(0, at + marker.length - 1))}.`, problems };
-  }
-  return { headline: summary.trim(), problems: [] };
+  return splitAgentFailure(summary);
 }

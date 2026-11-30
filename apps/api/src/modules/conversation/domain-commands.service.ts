@@ -8,8 +8,10 @@ import { and, asc, eq, gte, inArray, isNull, lt } from 'drizzle-orm';
 
 import type {
   AvailabilityWindow,
+  CoachedModality,
   CoachingAction,
   DailyTargets,
+  ModalityExperience,
   NutritionPlanStructure,
   StudentPreference,
   TrainingPlanStructure,
@@ -21,6 +23,7 @@ import {
   scheduledSessions,
   studentConstraints,
   studentPreferences,
+  studentProfiles,
   trainingPlans,
 } from '../../core/database/schema';
 import type { TenantTransaction } from '../../core/database/tenant-database.service';
@@ -28,6 +31,7 @@ import { ExerciseCatalogProvider } from '../catalog/exercises/exercise-catalog-p
 import type { CommandResult } from '../coaching/decision/decision-executor.service';
 import { DomainEventRecorder } from '../domain-events/domain-event-recorder';
 import { sessionLoad } from '../planning/calc/load';
+import { nextDeliveredVersion, nextPlanVersion } from '../planning/plan-versions';
 import { rescaleOption } from '../planning/calc/menu';
 import { ScheduleService } from '../training/schedule.service';
 
@@ -107,6 +111,117 @@ export class DomainCommands {
   ): Promise<CommandResult> {
     const result = await this.schedule.applyReschedule(tx, userId, action, decisionId);
     return { command: 'training.reschedule', result };
+  }
+
+  /**
+   * Mudança de rotina pedida no chat: grava a disponibilidade nova, inclui a modalidade (se
+   * houver) e registra o pedido; o planejamento refaz o protocolo a partir do evento.
+   */
+  async changeRoutine(
+    tx: TenantTransaction,
+    userId: string,
+    action: Action<'RECORD_CONSTRAINT'>,
+    change: {
+      addModality: ModalityExperience | null;
+      removeModalities?: readonly CoachedModality[];
+      instruction: string;
+    },
+    today: string,
+  ): Promise<CommandResult> {
+    const recorded = await this.recordConstraint(tx, userId, action, today);
+    const removed = change.removeModalities ?? [];
+    if (removed.length > 0) {
+      const [row] = await tx
+        .select({ profile: studentProfiles.profile, version: studentProfiles.version })
+        .from(studentProfiles)
+        .where(eq(studentProfiles.userId, userId));
+      const kept = (row?.profile.modalities ?? []).filter((m) => !removed.includes(m.modality));
+      // Nunca deixa o aluno sem modalidade: sem a nova, a remoção não vale.
+      if (row && (kept.length > 0 || change.addModality)) {
+        await tx
+          .update(studentProfiles)
+          .set({ profile: { ...row.profile, modalities: kept }, version: row.version + 1 })
+          .where(eq(studentProfiles.userId, userId));
+      }
+    }
+    if (change.addModality) {
+      const [row] = await tx
+        .select({ profile: studentProfiles.profile, version: studentProfiles.version })
+        .from(studentProfiles)
+        .where(eq(studentProfiles.userId, userId));
+      const current = row?.profile.modalities ?? [];
+      if (row && !current.some((m) => m.modality === change.addModality?.modality)) {
+        await tx
+          .update(studentProfiles)
+          .set({
+            profile: { ...row.profile, modalities: [...current, change.addModality] },
+            version: row.version + 1,
+          })
+          .where(eq(studentProfiles.userId, userId));
+      }
+    }
+    await this.events.record(tx, {
+      userId,
+      type: 'RoutineChangeRequested',
+      payload: {
+        instruction: change.instruction.slice(0, 200),
+        modalityAdded: change.addModality?.modality ?? null,
+        modalitiesRemoved: removed.join(',') || null,
+      },
+    });
+    return {
+      command: 'training.change_routine',
+      result: { ...recorded.result, modalityAdded: change.addModality?.modality ?? null },
+    };
+  }
+
+  /**
+   * As modalidades do aluno passam a ser exatamente estas (pedido do aluno no chat ou escolha do
+   * profissional). A que ele já tinha mantém nível e local; a nova entra como iniciante. Devolve
+   * as modalidades que entraram e as que saíram.
+   */
+  async setModalities(
+    tx: TenantTransaction,
+    userId: string,
+    modalities: readonly CoachedModality[],
+  ): Promise<{ added: CoachedModality[]; removed: CoachedModality[] }> {
+    const [row] = await tx
+      .select({ profile: studentProfiles.profile, version: studentProfiles.version })
+      .from(studentProfiles)
+      .where(eq(studentProfiles.userId, userId));
+    if (!row) return { added: [], removed: [] };
+    const current = row.profile.modalities ?? [];
+    const wanted = [...new Set(modalities)];
+    const next: ModalityExperience[] = wanted.map(
+      (modality) =>
+        current.find((m) => m.modality === modality) ?? {
+          modality,
+          level: 'BEGINNER',
+          wantsToStart: true,
+        },
+    );
+    const added = wanted.filter((m) => !current.some((c) => c.modality === m));
+    const removed = current.map((c) => c.modality).filter((m) => !wanted.includes(m));
+    if (added.length > 0 || removed.length > 0) {
+      await tx
+        .update(studentProfiles)
+        .set({ profile: { ...row.profile, modalities: next }, version: row.version + 1 })
+        .where(eq(studentProfiles.userId, userId));
+    }
+    return { added, removed };
+  }
+
+  async addSession(
+    tx: TenantTransaction,
+    userId: string,
+    action: Action<'ADD_SESSION'>,
+    decisionId: string,
+  ): Promise<CommandResult> {
+    const result = await this.schedule.applyAddSession(tx, userId, action, decisionId);
+    if (!result.scheduledSessionId) {
+      throw new Error('A sessão pedida não está no plano ativo.');
+    }
+    return { command: 'training.add_session', result };
   }
 
   async shortenSession(
@@ -440,7 +555,10 @@ export class DomainCommands {
       .insert(nutritionPlans)
       .values({
         userId,
-        version: current.version + 1,
+        // Sequência interna pelo maior número (um rascunho em revisão pode já ter o seguinte) e
+        // V novo: esta versão chega ao aluno.
+        version: await nextPlanVersion(tx, userId, 'nutrition'),
+        deliveredVersion: await nextDeliveredVersion(tx, userId, 'nutrition'),
         status: 'ACTIVE',
         goalId: current.goalId,
         structure,
@@ -516,7 +634,10 @@ export class DomainCommands {
       .insert(trainingPlans)
       .values({
         userId,
-        version: current.version + 1,
+        // Sequência interna pelo maior número (um rascunho em revisão pode já ter o seguinte) e
+        // V novo: esta versão chega ao aluno.
+        version: await nextPlanVersion(tx, userId, 'training'),
+        deliveredVersion: await nextDeliveredVersion(tx, userId, 'training'),
         status: 'ACTIVE',
         goalId: current.goalId,
         structure,

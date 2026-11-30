@@ -15,7 +15,7 @@ import type {
 } from '@movivo/shared';
 
 import type { Violation } from '../../../core/agents/agent-task';
-import { isHeavyLower, isIntense, weeklyLoad } from './load';
+import { isHeavyLower, isIntense, loadedLowerGroups, weeklyLoad } from './load';
 import { hybridRulesFor, type HybridRules } from './params';
 import { addDays, mondayOf, planWeek, type WeekOccurrence, type WindowOfDay } from './week-planner';
 
@@ -67,6 +67,7 @@ export function occurrencesOf(
         minutes: session.estimatedMinutes,
         intense: isIntense(session),
         heavyLower: isHeavyLower(session),
+        lowerGroups: loadedLowerGroups(session),
         intenseRun: session.content.modality === 'RUNNING' && isIntense(session),
         strength: session.content.modality === 'STRENGTH',
         fixedOn: weekday ? addDays(weekStart, WEEKDAYS.indexOf(weekday)) : undefined,

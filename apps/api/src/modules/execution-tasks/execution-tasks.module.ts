@@ -21,6 +21,7 @@ import {
   foodResolveTask,
 } from '../nutrition/food-resolve-task';
 import { recordUpdateCases, recordUpdateTask } from '../conversation/record-update-task';
+import { scheduleRequestCases, scheduleRequestTask } from '../conversation/schedule-request-task';
 import { commentExamCases, commentExamTask, readExamTask } from '../medical/exam-tasks';
 import { habitsCases, habitsTask, recoveryCases, recoveryTask } from '../progress/analyst-tasks';
 import { trainingFollowUpTask, trainingTalkTask } from '../progress/training-follow-up-tasks';
@@ -87,6 +88,7 @@ export class ExecutionTasksModule implements OnModuleInit {
     this.registry.register(foodLogTask, foodLogCases, foodLogChecks);
     this.registry.register(foodResolveTask, foodResolveCases, foodResolveChecks);
     this.registry.register(recordUpdateTask, recordUpdateCases);
+    this.registry.register(scheduleRequestTask, scheduleRequestCases);
     this.registry.register(classifyTask, classifyCases);
     this.registry.register(answerTask, [...answerCases, ...answerEvidenceCases]);
     for (const task of Object.values(specialistAnswerTasks)) {

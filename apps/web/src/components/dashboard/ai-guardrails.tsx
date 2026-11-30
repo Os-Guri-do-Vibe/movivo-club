@@ -151,14 +151,14 @@ export function AiGuardrailsPanel({ canWrite = false }: { canWrite?: boolean }) 
                       () =>
                         retireL1Guardrail({
                           ruleKey: rule.ruleKey,
-                          changeNote: 'Retirada pelo painel de guardrails',
+                          changeNote: 'Excluída pelo painel de guardrails',
                         }),
-                      'Guardrail retirado; o histórico foi preservado.',
+                      'Guardrail excluído; o histórico foi preservado.',
                     )
                   }
                 >
                   <Trash2 aria-hidden="true" />
-                  Retirar
+                  Excluir
                 </Button>
               </div>
             ) : null}

@@ -13,7 +13,7 @@ export function createEmbedding(config: AppConfigService): EmbeddingPort {
     // `BatchingEmbedding`: agrupa `embed()` concorrentes numa única chamada HTTP — sem
     // isso, uma geração de protocolo sozinha estoura o rate limit da chave (ver doc do
     // decorator).
-    return new BatchingEmbedding(new OpenAiEmbedding(openaiApiKey, timeoutMs));
+    return new BatchingEmbedding(new OpenAiEmbedding(() => config.llm.openaiApiKey, timeoutMs));
   }
   if (config.isProduction) {
     throw new Error(

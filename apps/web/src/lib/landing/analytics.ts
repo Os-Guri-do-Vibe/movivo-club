@@ -8,13 +8,14 @@
  */
 import type { SubscriptionPlanId } from '@movivo/shared';
 
-import { isAnalyticsEnabled } from '@/lib/env';
+import { captureEvent } from '@/lib/analytics/posthog';
 
 export const LANDING_EVENTS = {
   heroStartTrial: 'hero_start_trial',
   heroLearnMore: 'hero_learn_more',
   navStartTrial: 'nav_start_trial',
-  howItWorksStart: 'how_it_works_start',
+  whatsappStart: 'whatsapp_start_trial',
+  followUpStart: 'follow_up_start_trial',
   pricingStartTrial: 'pricing_start_trial',
   stickyMobileStartTrial: 'sticky_mobile_start_trial',
   finalStartTrial: 'final_start_trial',
@@ -25,15 +26,16 @@ export type LandingCtaEvent = (typeof LANDING_EVENTS)[keyof typeof LANDING_EVENT
 
 export const LANDING_SECTIONS = [
   'hero',
-  'pulse',
-  'whatsapp',
+  'problem',
+  'solution',
   'how_it_works',
-  'human',
-  'muscle_map',
-  'adaptive',
-  'day',
-  'club',
+  'whatsapp',
+  'modalities',
+  'nutrition',
+  'follow_up',
+  'audience',
   'pricing',
+  'trust',
   'faq',
 ] as const;
 
@@ -65,11 +67,6 @@ export function trackLandingEvent(
   event: LandingEvent,
   properties?: { plan?: SubscriptionPlanId; item?: string },
 ): void {
-  if (!isAnalyticsEnabled) return;
-  void import('posthog-js')
-    .then(({ default: posthog }) => {
-      posthog.capture(event, properties);
-    })
-    // Analytics nunca derruba a página nem a navegação.
-    .catch(() => undefined);
+  // Sem chave ou sem consentimento de análise, nada é enviado (ver `lib/analytics/posthog`).
+  captureEvent(event, properties);
 }

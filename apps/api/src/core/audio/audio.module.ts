@@ -40,11 +40,14 @@ export function createAudioTranscription(
   if (audio.openaiApiKey && audio.openaiHealthDataApproved) {
     legs.push({
       name: 'OPENAI',
-      port: new OpenAiTranscription(audio.openaiApiKey, audio.timeoutMs),
+      port: new OpenAiTranscription(() => config.audioTranscription.openaiApiKey, audio.timeoutMs),
     });
   }
   if (audio.groqApiKey && audio.groqHealthDataApproved) {
-    legs.push({ name: 'GROQ', port: new GroqTranscription(audio.groqApiKey, audio.timeoutMs) });
+    legs.push({
+      name: 'GROQ',
+      port: new GroqTranscription(() => config.audioTranscription.groqApiKey, audio.timeoutMs),
+    });
   }
   return new AudioTranscriptionCascade(legs, logger);
 }

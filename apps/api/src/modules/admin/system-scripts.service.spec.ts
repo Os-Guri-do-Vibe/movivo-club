@@ -35,11 +35,21 @@ function fakeJob(
   return { data, timestamp: 1_000, ...state };
 }
 
-function setup(jobs: unknown[] = []) {
+function setup(
+  jobs: unknown[] = [],
+  { schedulers = [] as unknown[], auditRows = [] as unknown[] } = {},
+) {
   const getJobs = vi.fn(async () => jobs);
+  const getJobSchedulers = vi.fn(async () => schedulers);
   const enqueue = vi.fn(async () => 'job-1');
-  const queues = { get: vi.fn(() => ({ getJobs })), enqueue } as unknown as QueueManager;
-  const tx = {};
+  const queues = {
+    get: vi.fn(() => ({ getJobs, getJobSchedulers })),
+    enqueue,
+  } as unknown as QueueManager;
+  const chain: Record<string, unknown> = {};
+  for (const name of ['from', 'leftJoin', 'where', 'orderBy']) chain[name] = () => chain;
+  chain.limit = async () => auditRows;
+  const tx = { select: () => chain };
   const db = {
     runAsSystem: vi.fn((cb: (value: unknown) => Promise<unknown>) => cb(tx)),
   } as unknown as TenantDatabase;
@@ -138,7 +148,7 @@ describe('SystemScriptsService.run', () => {
       expect.objectContaining({
         actorId: ADMIN.userId,
         action: 'system.script.run',
-        changes: { script: 'training-daily-scan', kind: 'CRON', status: 'ENQUEUED' },
+        changes: { script: 'training-daily-scan', kind: 'CRON', status: 'ENQUEUED', targets: 0 },
       }),
     );
   });
@@ -201,5 +211,106 @@ describe('SystemScriptsService.run', () => {
     await expect(service.run(ADMIN, 'reset-staff-mfa')).rejects.toBeInstanceOf(BadRequestException);
     await expect(service.run(ADMIN, 'nao-existe')).rejects.toBeInstanceOf(NotFoundException);
     expect(append).not.toHaveBeenCalled();
+  });
+});
+
+describe('SystemScriptsService.list: agenda, execução automática e histórico', () => {
+  it('mostra o próximo disparo e a última execução automática de cada cron', async () => {
+    const auto = {
+      ...fakeJob(
+        { kind: 'SCAN' },
+        { processedOn: 2_000, finishedOn: 3_000, returnvalue: { sent: 4 } },
+      ),
+      repeatJobKey: 'weekly-review-scan',
+    };
+    const { service } = setup([auto], {
+      schedulers: [
+        { key: 'weekly-review-scan', id: 'weekly-review-scan', next: 1_800_000_000_000 },
+      ],
+    });
+    const { data } = await service.list(ADMIN);
+    const weekly = data.scripts.find((script) => script.id === 'weekly-review-scan');
+    expect(weekly?.nextRunAt).toBe(new Date(1_800_000_000_000).toISOString());
+    expect(weekly?.lastAutoRun).toMatchObject({ state: 'COMPLETED' });
+    expect(weekly?.lastRun).toBeNull();
+    const routine = data.scripts.find((script) => script.kind === 'ROUTINE');
+    expect(routine?.nextRunAt).toBeNull();
+  });
+
+  it('histórico vem da auditoria, com o nome de quem rodou; script desconhecido é ignorado', async () => {
+    const { service } = setup([], {
+      auditRows: [
+        {
+          createdAt: new Date('2026-11-30T12:00:00Z'),
+          changes: { script: 'weekly-review-scan', kind: 'CRON', status: 'ENQUEUED' },
+          actorName: 'Rodrigo',
+        },
+        { createdAt: new Date(), changes: { script: 'removido' }, actorName: null },
+      ],
+    });
+    const { data } = await service.list(ADMIN);
+    expect(data.history).toEqual([
+      {
+        at: '2026-11-30T12:00:00.000Z',
+        scriptId: 'weekly-review-scan',
+        scriptName: expect.any(String),
+        kind: 'CRON',
+        status: 'ENQUEUED',
+        actorName: 'Rodrigo',
+        targets: null,
+      },
+    ]);
+  });
+});
+
+describe('SystemScriptsService.run para alunos específicos', () => {
+  const ANA = '33333333-3333-4333-8333-333333333333';
+
+  it('cron que aceita alunos leva a lista no job e na auditoria', async () => {
+    const { service, enqueue, append } = setup();
+    const { data } = await service.run(ADMIN, 'weekly-check-in-scan', { userIds: [ANA, ANA] });
+    expect(enqueue).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.any(String),
+      expect.objectContaining({ force: true, userIds: [ANA] }),
+      expect.anything(),
+    );
+    expect(data.message).toMatch(/1 aluno/);
+    expect(append).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ changes: expect.objectContaining({ targets: 1, userIds: [ANA] }) }),
+    );
+  });
+
+  it('sem lista, roda para a base toda (sem userIds no job)', async () => {
+    const { service, enqueue } = setup();
+    await service.run(ADMIN, 'weekly-check-in-scan', {});
+    const data = (enqueue.mock.calls[0] as unknown[])[2] as Record<string, unknown>;
+    expect(data.userIds).toBeUndefined();
+  });
+
+  it('script da base toda recusa lista de alunos', async () => {
+    const { service } = setup();
+    await expect(
+      service.run(ADMIN, 'outbox-relay-scan', { userIds: [ANA] }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('id que não é UUID é recusado', async () => {
+    const { service } = setup();
+    await expect(service.run(ADMIN, 'care-scan', { userIds: ['abc'] })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+  });
+
+  it('campanha da anamnese complementar convida só os escolhidos', async () => {
+    const { service, campaignRun } = setup();
+    await service.run(ADMIN, 'complementary-anamnesis-campaign', { userIds: [ANA] });
+    expect(campaignRun).toHaveBeenCalledWith([ANA]);
+  });
+
+  it('agendamento da VPS não roda pela API', async () => {
+    const { service } = setup();
+    await expect(service.run(ADMIN, 'timer-backup')).rejects.toBeInstanceOf(BadRequestException);
   });
 });

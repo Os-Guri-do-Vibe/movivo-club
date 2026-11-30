@@ -7,7 +7,8 @@
  *   1. sinal de EMERGÊNCIA ativo → BLOQUEAR tudo, exceto a mensagem de segurança;
  *   2. sinal ativo no escopo da ação → ENCAMINHAR (dor e lesão não entram: a IA ajusta o plano com
  *      cautela e o profissional recebe o alerta, sem trava);
- *   3. aluno pediu revisão humana (LGPD art. 20) → ENCAMINHAR mudanças no plano;
+ *   3. aluno pediu revisão humana (LGPD art. 20) nas últimas 24 h → ENCAMINHAR mudanças no
+ *      protocolo (a agenda da semana segue);
  *   4. nível configurado da ação (sem política publicada: conservador);
  *   5. limite numérico da ação (AUTO_WITH_LIMITS);
  *   6. incerteza alta do agente rebaixa a execução automática;
@@ -46,6 +47,8 @@ export interface PolicyContext {
   reviewRequested: boolean;
   /** Duração prevista da sessão que a proposta quer encurtar. */
   sessionPlannedMinutes?: number;
+  /** Treinos a mais já incluídos na semana da proposta `ADD_SESSION`. */
+  extraSessionsThisWeek?: number;
   /** O aluno exige revisão profissional dos protocolos (PAR-Q de risco na anamnese). */
   requiresProfessionalReview?: boolean;
 }
@@ -73,7 +76,21 @@ const CONSERVATIVE_LEVEL: Readonly<Record<CoachingDomain, AutonomyLevel>> = {
   COMMUNICATION: 'AUTO',
 };
 
-const PLAN_CHANGING: readonly CoachingDomain[] = ['TRAINING', 'NUTRITION', 'GOALS', 'SCHEDULE'];
+/**
+ * Padrão de ações que ainda não existiam quando a metodologia em vigor foi publicada (a tabela
+ * de autonomia é por tipo de ação). Sem isso, uma ação nova cairia no nível conservador do
+ * domínio (encaminhar à equipe) até alguém republicar o documento.
+ */
+const UNPUBLISHED_ACTION_DEFAULTS: Partial<
+  Record<CoachingAction['type'], { level: AutonomyLevel; limit: number }>
+> = {
+  ADD_SESSION: { level: 'AUTO_WITH_LIMITS', limit: 1 },
+};
+
+/** O que o pedido de revisão humana do aluno segura. */
+const REVIEW_HOLD_DOMAINS: readonly CoachingDomain[] = ['TRAINING', 'NUTRITION', 'GOALS'];
+/** Por quanto tempo o pedido de revisão do aluno segura as mudanças automáticas. */
+export const REVIEW_REQUEST_HOLD_MS = 24 * 60 * 60 * 1000;
 
 /** Publicar um protocolo (treino ou alimentação) para o aluno. */
 export function isPlanPublication(action: CoachingAction): boolean {
@@ -122,6 +139,16 @@ function withinLimit(
         ok: action.dropped.length <= limit,
         detail: `${action.dropped.length} sessão(ões) fora da semana (limite ${limit})`,
       };
+    case 'ADD_SESSION': {
+      if (context.extraSessionsThisWeek === undefined) {
+        return { ok: false, detail: 'treinos extras da semana desconhecidos' };
+      }
+      const total = context.extraSessionsThisWeek + 1;
+      return {
+        ok: total <= limit,
+        detail: `${total} treino(s) a mais na semana (limite ${limit})`,
+      };
+    }
     case 'SHORTEN_SESSION': {
       if (!context.sessionPlannedMinutes) {
         return { ok: false, detail: 'duração prevista da sessão desconhecida' };
@@ -181,6 +208,9 @@ export function evaluateAction(
     ? undefined
     : context.activeSignals.find(
         (s) =>
+          // Sinal de ATENÇÃO (ex.: OTHER, mudança de remédio) vai para Alertas e não trava nada:
+          // achado do teste de 2026-11-25, um sinal genérico suspendia toda ação do aluno.
+          s.severity !== 'ATTENTION' &&
           !NON_BLOCKING_SIGNAL_KINDS.includes(s.kind as SafetySignalKind) &&
           SUSPENDED_BY_SCOPE[s.scope].includes(domain),
       );
@@ -191,11 +221,17 @@ export function evaluateAction(
     );
   }
 
-  if (context.reviewRequested && !internal && PLAN_CHANGING.includes(domain)) {
+  // Revisão humana pedida segura o PROTOCOLO (treino, alimentação, metas), não a agenda da
+  // semana: remarcar um dia não espera a equipe (achado: 9 remarcações seguidas viraram "deixo
+  // com a equipe"). O pedido vale por 24 h (ver `REVIEW_REQUEST_HOLD_MS`).
+  if (context.reviewRequested && !internal && REVIEW_HOLD_DOMAINS.includes(domain)) {
     return verdict('ESCALATE', 'o aluno pediu revisão humana: mudanças no plano aguardam a equipe');
   }
 
-  const configured = policy?.byAction[action.type];
+  // Ação criada depois da metodologia publicada: vale o padrão da semente até a próxima versão.
+  const configured = policy
+    ? (policy.byAction[action.type] ?? UNPUBLISHED_ACTION_DEFAULTS[action.type])
+    : undefined;
   const level: AutonomyLevel = configured?.level ?? CONSERVATIVE_LEVEL[domain];
   const reasons: string[] = [
     policy

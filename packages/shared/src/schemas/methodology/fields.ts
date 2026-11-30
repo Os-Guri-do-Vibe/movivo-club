@@ -213,7 +213,7 @@ export function plausibilityIssues(
             row.plausible && (column.kind === 'number' || column.kind === 'range')
               ? { ...column, plausible: row.plausible }
               : column;
-          visit(`${path}.${row.key}.${key}`, `${label} — ${row.label}`, cell, rowValue?.[key]);
+          visit(`${path}.${row.key}.${key}`, `${label}: ${row.label}`, cell, rowValue?.[key]);
         }
       }
       return;

@@ -1,9 +1,10 @@
-import { Controller, Get, HttpCode, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import {
   ControlCenterCapability as Capability,
   controlCenterScriptRunResponseSchema,
   controlCenterScriptsResponseSchema,
+  controlCenterScriptTargetsResponseSchema,
 } from '@movivo/shared';
 
 import { zodSchemaToOpenApi } from '../../core/swagger/zod-openapi.util';
@@ -46,7 +47,7 @@ export class SystemScriptsController {
   @ApiOperation({
     summary: 'Executa à força um cron ou rotina',
     description:
-      'Crons: enfileira um job extra com `force: true`, sem alterar o agendamento padrão. Rotinas: executa na hora. Registra a ação na trilha de auditoria.',
+      'Crons: enfileira um job extra com `force: true`, sem alterar o agendamento padrão. Rotinas: executa na hora. Com `userIds` (só nos scripts que aceitam), roda apenas para esses alunos. Registra a ação na trilha de auditoria.',
   })
   @ApiParam({ name: 'id', description: 'Identificador do script no catálogo.' })
   @ApiResponse({
@@ -58,7 +59,23 @@ export class SystemScriptsController {
   @ApiResponse({ status: 403, description: 'Ator sem permissão para este script.' })
   @ApiResponse({ status: 404, description: 'Script inexistente.' })
   @ApiResponse({ status: 409, description: 'Já existe uma execução manual em andamento.' })
-  run(@CurrentUser() actor: AuthenticatedUser, @Param('id') id: string) {
-    return this.scripts.run(actor, SCRIPT_ID.test(id) ? id : '');
+  run(@CurrentUser() actor: AuthenticatedUser, @Param('id') id: string, @Body() body: unknown) {
+    return this.scripts.run(actor, SCRIPT_ID.test(id) ? id : '', body);
+  }
+
+  @Get('targets')
+  @RequireCapabilities(Capability.SYSTEM_OPERATE)
+  @ApiOperation({
+    summary: 'Busca alunos para uma execução manual',
+    description:
+      'Por nome, no máximo 20. Devolve só id, nome e se o aluno passa nas regras das varreduras. A consulta fica na auditoria.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Alunos encontrados.',
+    schema: zodSchemaToOpenApi(controlCenterScriptTargetsResponseSchema),
+  })
+  targets(@CurrentUser() actor: AuthenticatedUser, @Query('q') query: unknown) {
+    return this.scripts.targets(actor, query);
   }
 }

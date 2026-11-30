@@ -17,7 +17,7 @@ export function LegalPage({ title, document }: { title: string; document: LegalD
       </a>
       <header className={styles.header}>
         <div className={styles.headerInner}>
-          <Link href="/" className={styles.logoLink} aria-label="MOVIVO — página inicial">
+          <Link href="/" className={styles.logoLink} aria-label="MOVIVO, página inicial">
             <MovivoLogo className={styles.logo} />
           </Link>
           <span className={styles.headerLabel}>Documentos legais</span>

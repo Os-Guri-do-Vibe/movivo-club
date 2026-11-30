@@ -49,7 +49,7 @@ function sessionDetail(session: PlanSession): string[] {
         : e.reps
           ? `${e.reps.min}–${e.reps.max} reps`
           : '';
-      return `${e.name} — ${e.sets} × ${amount}`.trim();
+      return `${e.name}: ${e.sets} × ${amount}`.trim();
     });
   }
   if (content.modality === 'RUNNING') {
@@ -67,11 +67,11 @@ function sessionDetail(session: PlanSession): string[] {
       b.type === 'RUN'
         ? `Corrida ${(b.distanceMeters / 1000).toLocaleString('pt-BR')} km`
         : b.type === 'STATION'
-          ? `${HYROX_STATION_LABELS[b.station]}${b.distanceMeters ? ` — ${b.distanceMeters} m` : b.reps ? ` — ${b.reps} reps` : ''}${b.loadKg ? ` (${b.loadKg} kg)` : ''}`
+          ? `${HYROX_STATION_LABELS[b.station]}${b.distanceMeters ? `: ${b.distanceMeters} m` : b.reps ? `: ${b.reps} reps` : ''}${b.loadKg ? ` (${b.loadKg} kg)` : ''}`
           : `Descanso ${b.durationSeconds} s`,
     );
   }
-  return [`${externalSportName(content.sport, content.label)} — ${content.plannedMinutes} min`];
+  return [`${externalSportName(content.sport, content.label)}: ${content.plannedMinutes} min`];
 }
 
 function Targets({ title, targets }: { title: string; targets: DailyTargets }) {

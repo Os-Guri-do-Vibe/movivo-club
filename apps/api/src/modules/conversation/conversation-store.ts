@@ -6,6 +6,7 @@ import { HealthCipherService } from '../../core/database/health-cipher.service';
 import { conversations, users } from '../../core/database/schema';
 import { TenantDatabase } from '../../core/database/tenant-database.service';
 import { ConversationEventsService } from '../../core/event-bus/conversation-events.service';
+import { withoutEmDash } from '../../core/text/punctuation';
 
 @Injectable()
 export class ConversationStore {
@@ -22,7 +23,9 @@ export class ConversationStore {
     validationPassed?: boolean;
     modelUsed?: string | null;
   }): Promise<void> {
-    const content = await this.cipher.encryptText(input.content);
+    // O que a MOVIVO manda sai sem travessão; o que o aluno escreveu fica como veio.
+    const text = input.direction === 'OUTBOUND' ? withoutEmDash(input.content) : input.content;
+    const content = await this.cipher.encryptText(text);
     await this.db.runAsUser(input.userId, 'USER', (tx) =>
       tx.insert(conversations).values({
         userId: input.userId,

@@ -13,11 +13,16 @@ import { QueueManager } from '../jobs/queue-manager.service';
 import type { WhatsappOutboundJob } from '../jobs/whatsapp-outbound.contract';
 import { WorkerFactory } from '../jobs/worker.factory';
 import { mondayOf } from '../planning/calc/week-planner';
-import { firstNameOf, loadEligibleStudents, localParts } from '../training/eligibility';
+import {
+  firstNameOf,
+  loadEligibleStudents,
+  localParts,
+  type ScanOptions,
+} from '../training/eligibility';
 import { TrainingLinkService } from '../training/training-link.service';
 import { CheckInService } from './check-in.service';
 
-type CheckInJob = { kind: 'SCAN'; force?: boolean };
+type CheckInJob = { kind: 'SCAN'; force?: boolean; userIds?: string[] };
 const SEND_TIME = '15:00';
 const MARKER_TTL_SECONDS = 8 * 86_400;
 
@@ -38,7 +43,7 @@ export class CheckInScheduler implements OnModuleInit {
 
   async onModuleInit(): Promise<void> {
     this.workers.create<CheckInJob>(QUEUE.checkIn, (job) =>
-      this.scan(new Date(), { force: job.data.force === true }),
+      this.scan(new Date(), { force: job.data.force === true, userIds: job.data.userIds }),
     );
     await this.queues
       .get(QUEUE.checkIn)
@@ -49,8 +54,8 @@ export class CheckInScheduler implements OnModuleInit {
       );
   }
 
-  async scan(now = new Date(), options: { force?: boolean } = {}) {
-    const eligible = await loadEligibleStudents(this.db);
+  async scan(now = new Date(), options: ScanOptions = {}) {
+    const eligible = await loadEligibleStudents(this.db, options.userIds);
     let sent = 0;
     let failed = 0;
     for (const student of eligible) {

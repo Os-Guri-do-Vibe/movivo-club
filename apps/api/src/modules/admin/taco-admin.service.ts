@@ -1,18 +1,26 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
-import { importTacoSchema, type TacoCatalogResponse, type TacoFoodsResponse } from '@movivo/shared';
-import { eq, sql } from 'drizzle-orm';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  importTacoSchema,
+  tacoFoodInputSchema,
+  type TacoCatalogResponse,
+  type TacoFoodsResponse,
+} from '@movivo/shared';
+import { and, eq, like, sql } from 'drizzle-orm';
 
 import { foodItems } from '../../core/database/schema';
 import { TenantDatabase } from '../../core/database/tenant-database.service';
 import { strictSafeParse } from '../../core/validation/strict-input';
 import type { AuthenticatedUser } from '../auth/jwt.strategy';
 import { FoodCatalogService } from '../catalog/foods/food-catalog.service';
+import { searchName } from '../catalog/foods/food-totals';
 import { parseTacoCsv, tacoImplausibility } from '../catalog/foods/taco-csv';
 import { AuditService } from './audit.service';
 
 const TIMEZONE = 'America/Sao_Paulo' as const;
 /** Quantos problemas listar na recusa: o bastante para achar a coluna errada, sem despejar o arquivo. */
 const MAX_REPORTED_PROBLEMS = 5;
+/** Prefixo do código dos alimentos criados no painel: aparecem com o selo "Equipe". */
+const TEAM_ORIGIN = 'Equipe';
 
 /** Importação e consulta da TACO pelo painel (Base de Conhecimento → TACO). */
 @Injectable()
@@ -42,13 +50,15 @@ export class TacoAdminService {
           name: foodItems.name,
           category: foodItems.category,
           per100g: foodItems.per100g,
+          teamEditedAt: foodItems.teamEditedAt,
         })
         .from(foodItems)
         .where(eq(foodItems.active, true)),
     );
     const foods = rows
-      .flatMap(({ source, sourceCode, ...food }) => {
+      .flatMap(({ source, sourceCode, teamEditedAt, ...rest }) => {
         if (!sourceCode) return [];
+        const food = { ...rest, editedByTeam: teamEditedAt !== null };
         // Complemento: o código vem prefixado pela fonte (`USDA-458`).
         const dash = source === 'TACO' ? -1 : sourceCode.indexOf('-');
         return [
@@ -111,6 +121,121 @@ export class TacoAdminService {
       }),
     );
     return this.envelope(await this.summary({ imported, skipped: parsed.skipped }));
+  }
+
+  /** Alimento novo, criado pela equipe: entra na base com o selo "Equipe" e um número próprio. */
+  async createFood(actor: AuthenticatedUser, body: unknown): Promise<TacoFoodsResponse> {
+    const input = this.parseFood(body);
+    await this.db.runAsSystem(async (tx) => {
+      const [last] = await tx
+        .select({
+          max: sql<
+            number | null
+          >`max((substring(${foodItems.sourceCode} from ${`${TEAM_ORIGIN}-([0-9]+)$`}))::int)`,
+        })
+        .from(foodItems)
+        .where(and(eq(foodItems.source, 'CUSTOM'), like(foodItems.sourceCode, `${TEAM_ORIGIN}-%`)));
+      const code = `${TEAM_ORIGIN}-${Number(last?.max ?? 0) + 1}`;
+      const [row] = await tx
+        .insert(foodItems)
+        .values({
+          source: 'CUSTOM',
+          sourceCode: code,
+          name: input.name,
+          searchName: searchName(input.name),
+          category: input.category,
+          per100g: input.per100g,
+          teamEditedAt: new Date(),
+        })
+        .returning({ id: foodItems.id });
+      await this.audit.append(tx, {
+        actorId: actor.userId,
+        userId: actor.userId,
+        action: 'food.create',
+        entityType: 'food_item',
+        entityId: row?.id ?? actor.userId,
+        changes: { code, name: input.name, category: input.category },
+      });
+    });
+    return this.listFoods();
+  }
+
+  /**
+   * Edita um alimento da base, da TACO ou não. Vale para as próximas refeições e planos; o que já
+   * foi entregue não muda. A reimportação da planilha não desfaz a edição.
+   */
+  async updateFood(
+    actor: AuthenticatedUser,
+    id: string,
+    body: unknown,
+  ): Promise<TacoFoodsResponse> {
+    const input = this.parseFood(body);
+    await this.db.runAsSystem(async (tx) => {
+      const [before] = await tx
+        .select({ name: foodItems.name, category: foodItems.category, per100g: foodItems.per100g })
+        .from(foodItems)
+        .where(and(eq(foodItems.id, id), eq(foodItems.active, true)));
+      if (!before) throw new NotFoundException('Alimento não encontrado.');
+      await tx
+        .update(foodItems)
+        .set({
+          name: input.name,
+          searchName: searchName(input.name),
+          category: input.category,
+          per100g: input.per100g,
+          teamEditedAt: new Date(),
+        })
+        .where(eq(foodItems.id, id));
+      await this.audit.append(tx, {
+        actorId: actor.userId,
+        userId: actor.userId,
+        action: 'food.update',
+        entityType: 'food_item',
+        entityId: id,
+        changes: { before, after: input },
+      });
+    });
+    return this.listFoods();
+  }
+
+  /**
+   * Exclui o alimento da base que os agentes usam (sai das buscas e das próximas refeições). É
+   * lógico: planos e registros antigos que já o usam continuam íntegros, e a reimportação da TACO
+   * não o traz de volta.
+   */
+  async deleteFood(actor: AuthenticatedUser, id: string): Promise<TacoFoodsResponse> {
+    await this.db.runAsSystem(async (tx) => {
+      const [row] = await tx
+        .update(foodItems)
+        .set({ active: false, teamEditedAt: new Date() })
+        .where(and(eq(foodItems.id, id), eq(foodItems.active, true)))
+        .returning({ name: foodItems.name, sourceCode: foodItems.sourceCode });
+      if (!row) throw new NotFoundException('Alimento não encontrado.');
+      await this.audit.append(tx, {
+        actorId: actor.userId,
+        userId: actor.userId,
+        action: 'food.delete',
+        entityType: 'food_item',
+        entityId: id,
+        changes: { name: row.name, code: row.sourceCode },
+      });
+    });
+    return this.listFoods();
+  }
+
+  private parseFood(body: unknown) {
+    const result = strictSafeParse(tacoFoodInputSchema, body);
+    if (!result.success) {
+      throw new BadRequestException({
+        code: 'INVALID_INPUT',
+        message:
+          result.error.issues[0]?.message && /[à-ú ]/i.test(result.error.issues[0].message)
+            ? result.error.issues[0].message
+            : 'Confira o nome, a categoria e os valores por 100 g.',
+        issues: result.error.issues,
+      });
+    }
+    return result.data;
   }
 
   private async summary(lastImport: { imported: number; skipped: number } | null) {

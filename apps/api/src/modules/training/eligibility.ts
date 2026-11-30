@@ -12,8 +12,24 @@ export interface EligibleStudent {
   timezone: string;
 }
 
-/** Plano de treino ativo, assinatura ativa/em trial e consentimento de saúde vigente. */
-export function loadEligibleStudents(db: TenantDatabase): Promise<EligibleStudent[]> {
+/**
+ * Opções das varreduras. `force` ignora o horário (execução manual pelo painel); `userIds`
+ * restringe a varredura a esses alunos (execução para alunos específicos). Sem `userIds`, a
+ * varredura passa por toda a base elegível, como no agendamento.
+ */
+export interface ScanOptions {
+  force?: boolean;
+  userIds?: readonly string[];
+}
+
+/**
+ * Plano de treino ativo, assinatura ativa/em trial e consentimento de saúde vigente. Com
+ * `onlyUserIds`, só entre esses alunos (quem não cumpre as regras continua de fora).
+ */
+export function loadEligibleStudents(
+  db: TenantDatabase,
+  onlyUserIds?: readonly string[],
+): Promise<EligibleStudent[]> {
   return db.runAsSystem((tx) =>
     tx
       .selectDistinct({ userId: trainingPlans.userId, name: users.name, timezone: users.timezone })
@@ -34,6 +50,7 @@ export function loadEligibleStudents(db: TenantDatabase): Promise<EligibleStuden
         and(
           eq(trainingPlans.status, 'ACTIVE'),
           inArray(subscriptions.status, ['ACTIVE', 'TRIALING']),
+          onlyUserIds?.length ? inArray(trainingPlans.userId, [...onlyUserIds]) : undefined,
         ),
       ),
   );

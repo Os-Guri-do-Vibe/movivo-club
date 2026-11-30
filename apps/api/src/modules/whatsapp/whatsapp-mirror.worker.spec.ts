@@ -137,11 +137,13 @@ describe('WhatsappMirrorWorker.process', () => {
     await expect(worker.process(job({ mediaKey: '{}' }))).rejects.toThrow(/instância/);
   });
 
-  it('digitada no celular e não enviada pela API: aparece no painel com o horário da confirmação', async () => {
+  it('digitada no celular e não enviada pela API: aparece no painel no horário em que foi enviada', async () => {
     const { worker, updates, emitMessage, redis } = build();
     await expect(worker.process(job({ fromMe: true }))).resolves.toEqual({ status: 'OK' });
     expect(redis.exists).toHaveBeenCalledWith(apiSentKey(keys, 'WA-1'));
-    expect(updates).toEqual([{ hiddenInPanel: false, createdAt: expect.any(Date) }]);
+    // Só deixa de ficar escondida: o horário não vira o da confirmação (~15 s depois), senão a
+    // mensagem pularia para depois da resposta do aluno.
+    expect(updates).toEqual([{ hiddenInPanel: false }]);
     expect(emitMessage).toHaveBeenCalledWith(USER_ID, 'OUTBOUND', ROW_ID);
   });
 

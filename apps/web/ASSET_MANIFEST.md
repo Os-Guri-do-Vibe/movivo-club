@@ -10,24 +10,20 @@ Legenda de status: **PENDENTE** (ainda não produzido) · **ATIVO** (em uso) · 
 
 ## Mídia
 
-| Asset                           | Status       | Caminho esperado (em `public/`)                  | Formato recomendado                                                       | Dimensões / proporção                      | Uso                                                                                                   |
-| ------------------------------- | ------------ | ------------------------------------------------ | ------------------------------------------------------------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| Filme do Hero (`cena-hero.mp4`) | **ATIVO**    | `/assets/movivo/video/cena-hero.mp4`             | MP4 H.264, sem áudio, 24 fps, remux faststart (sem recompressão)          | 16:9, 1280×720, 13 s, ~12,4 MB (~7,5 Mbps) | Fundo do Hero em todas as larguras (o mobile usa o mesmo filme)                                       |
-| Filme do Hero — WebM            | **PENDENTE** | `/assets/movivo/video/hero-desktop.webm`         | WebM VP9/AV1, sem áudio                                                   | 16:9, mesma duração/corte                  | Fonte preferencial quando existir (entra antes do MP4 no `<video>`)                                   |
-| Filme do Hero — corte mobile    | **PENDENTE** | `/assets/movivo/video/hero-mobile.{webm,mp4}`    | WebM + MP4 H.264 faststart, sem áudio                                     | 9:16 ou 4:5, ≤ ~2–2,5 MB                   | Opcional: substitui o 16:9 abaixo de 768px sem mudar o componente                                     |
-| Pôster do Hero                  | **ATIVO**    | `/assets/movivo/posters/hero-poster.webp`        | WebP q88 (fonte do `next/image`, que entrega WebP q75 por largura)        | 1280×720, 88 KB — quadro 0 do filme        | Primeira pintura/LCP, antes do vídeo tocar, autoplay bloqueado, movimento reduzido, economia de dados |
-| Pôster do Hero — mobile         | **PENDENTE** | `/assets/movivo/posters/hero-mobile.webp`        | WebP                                                                      | Mesma proporção do corte mobile            | Opcional: art direction automática no `HeroPoster`                                                    |
-| Retrato do Leonardo             | **ATIVO**    | `/professional/leonardo-rodrigues.png`           | PNG 1087×1447 (1,8 MB; o next/image entrega WebP/AVIF no tamanho do card) | 3:4 (card recorta em 4:5)                  | Card do Responsável Técnico (seção IA + humano). A mesma foto do dashboard.                           |
-| Workout Share Card              | **PENDENTE** | `/assets/movivo/product/workout-share-card.webp` | WebP                                                                      | 9:16 (Story, 1080×1920)                    | Reservado no registro para uma vitrine futura do card                                                 |
-| Um dia — manhã                  | **PENDENTE** | `/assets/movivo/day/morning.webp`                | WebP                                                                      | 4:3, mínimo 1600×1200                      | A Day with MOVIVO · 07:08                                                                             |
-| Um dia — meio do dia            | **PENDENTE** | `/assets/movivo/day/midday.webp`                 | WebP                                                                      | 4:3                                        | A Day with MOVIVO · 12:42                                                                             |
-| Um dia — pré-treino             | **PENDENTE** | `/assets/movivo/day/pre-workout.webp`            | WebP                                                                      | 4:3                                        | A Day with MOVIVO · 18:24                                                                             |
-| Um dia — treino                 | **PENDENTE** | `/assets/movivo/day/workout.webp`                | WebP                                                                      | 4:3                                        | A Day with MOVIVO · 19:31                                                                             |
-| Um dia — recuperação            | **PENDENTE** | `/assets/movivo/day/recovery.webp`               | WebP                                                                      | 4:3                                        | A Day with MOVIVO · 22:14                                                                             |
-| Imagem Open Graph               | **PENDENTE** | `/assets/movivo/og/movivo-og.jpg`                | JPG (ou PNG)                                                              | 1200×630                                   | Compartilhamento (WhatsApp, redes). Hoje o OG não tem imagem.                                         |
-| Logo horizontal                 | **ATIVO**    | `/brand/movivo-logo-horizontal.svg`              | SVG                                                                       | 1000×260                                   | Vetores reusados inline em `ui/movivo-logo.tsx` (lettering em `currentColor`) e no JSON-LD            |
-| Símbolo MOVIVO                  | **ATIVO**    | `/brand/movivo-symbol.svg`                       | SVG                                                                       | 340×260                                    | Mesmo vetor amostrado pela constelação do MOVIVO CLUB                                                 |
-| Silhueta do hero antigo         | **LEGADO**   | `/hero/hero-atleta.png`                          | PNG 1733×2600 (1,7 MB)                                                    | —                                          | Não usado (estética fora da direção nova). Pode ser removido.                                         |
+| Asset                           | Status       | Caminho esperado (em `public/`)         | Formato recomendado                                                       | Dimensões / proporção          | Uso                                                                                               |
+| ------------------------------- | ------------ | --------------------------------------- | ------------------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------- |
+| Filme do Hero (`cena-hero.mp4`) | **LEGADO**   | `/assets/movivo/video/cena-hero.mp4`    | MP4 H.264, sem áudio, 24 fps, remux faststart                             | 16:9, 1280×720, 13 s, ~12,4 MB | Saiu do Hero (o iPhone com a conversa ocupa o lugar). Pode voltar em outra seção ou ser removido. |
+| Foto — Musculação               | **ATIVO**    | `/assets/movivo/photos/musculacao.webp` | WebP q74, P&B                                                             | 2:3, 933×1400                  | Painel 01 das Modalidades                                                                         |
+| Foto — Corrida                  | **ATIVO**    | `/assets/movivo/photos/corrida.webp`    | WebP q74, P&B                                                             | 2:3, 933×1400                  | Painel 02 das Modalidades                                                                         |
+| Foto — Treino híbrido           | **ATIVO**    | `/assets/movivo/photos/hibrido.webp`    | WebP q74, P&B                                                             | 2:3, 933×1400                  | Painel 04 das Modalidades (corrida na esteira, dentro da academia)                                |
+| Foto — Almoço (prato)           | **ATIVO**    | `/assets/movivo/photos/pf-almoco.webp`  | WebP q78, colorida                                                        | 1:1, 720×720                   | Foto que a aluna manda no WhatsApp (Hero e Como funciona): registro de refeição por foto          |
+| Foto — HYROX                    | **ATIVO**    | `/assets/movivo/photos/hyrox.webp`      | WebP q74, P&B                                                             | 2:3, 933×1400                  | Painel 03 das Modalidades                                                                         |
+| Foto — Sombras de corredores    | **ATIVO**    | `/assets/movivo/photos/sombras.webp`    | WebP q76, P&B                                                             | 2:3, 736×1104                  | CTA final (coluna direita no desktop, fundo no mobile)                                            |
+| Retrato do Leonardo             | **ATIVO**    | `/professional/leonardo-rodrigues.png`  | PNG 1087×1447 (1,8 MB; o next/image entrega WebP/AVIF no tamanho do card) | 3:4 (card recorta em 4:5)      | Card do Responsável Técnico (seção "Quem está por trás"). A mesma foto do dashboard.              |
+| Imagem Open Graph               | **PENDENTE** | `/assets/movivo/og/movivo-og.jpg`       | JPG (ou PNG)                                                              | 1200×630                       | Compartilhamento (WhatsApp, redes). Hoje o OG não tem imagem.                                     |
+| Logo horizontal                 | **ATIVO**    | `/brand/movivo-logo-horizontal.svg`     | SVG                                                                       | 1000×260                       | Vetores reusados inline em `ui/movivo-logo.tsx` (lettering em `currentColor`) e no JSON-LD        |
+| Símbolo MOVIVO                  | **ATIVO**    | `/brand/movivo-symbol.svg`              | SVG                                                                       | 340×260                        | Avatar da MOVIVO nas conversas e notificações ilustrativas                                        |
+| Silhueta do hero antigo         | **LEGADO**   | `/hero/hero-atleta.png`                 | PNG 1733×2600 (1,7 MB)                                                    | —                              | Não usado (estética fora da direção nova). Pode ser removido.                                     |
 
 ### Direção dos assets pendentes (resumo do briefing)
 
@@ -37,30 +33,24 @@ natural). Nada de clichês turísticos, cidades genéricas ou estética bodybuil
 adulta jovem, athleticwear quiet luxury em tons escuros/petróleo com detalhes Verde
 Pulso discretos, sem logos de terceiros. O rosto nunca é a única leitura da composição.
 
-As 4 máscaras do Hero garantem a legibilidade da copy em qualquer quadro. Não aplique
-filtro verde pesado no vídeo: a identidade vem das máscaras, do Pulse e do CTA.
+### Fotografia editorial (Modalidades e CTA final)
 
-### Filme do Hero — como foi preparado e como otimizar
-
-- Origem: `cena-hero.mp4` (raiz do repositório) — movido para `public/assets/movivo/video/`.
-- O arquivo original tinha o átomo `moov` no fim (o navegador precisava buscar o final
-  antes de tocar). Foi feito um **remux sem perdas** (AVFoundation, passthrough, "optimize
-  for network use"): mesmas amostras de vídeo, `moov` no início. Seis quadros comparados
-  byte a byte entre original e remux: idênticos.
-- Não houve recompressão: não havia `ffmpeg` no ambiente. Com `ffmpeg` instalado, as
-  versões recomendadas (sem perda visível perceptível) seriam:
-
-  ```bash
-  # WebM VP9 (fonte preferencial; Chrome/Firefox/Android/Safari 17.4+)
-  ffmpeg -i cena-hero.mp4 -an -c:v libvpx-vp9 -b:v 0 -crf 32 -row-mt 1 -deadline good \
-    -cpu-used 2 public/assets/movivo/video/hero-desktop.webm
-  # MP4 H.264 mais leve, faststart
-  ffmpeg -i cena-hero.mp4 -an -c:v libx264 -preset slow -crf 22 -profile:v high \
-    -pix_fmt yuv420p -movflags +faststart cena-hero-optimized.mp4
-  ```
-
-  Compare quadro a quadro antes de trocar no registro (`desktopVideoWebm` /
-  `desktopVideoMp4`).
+- **Tratamento único**: preto e branco, recorte 2:3, WebP. A cor da página fica com o produto
+  (WhatsApp, Verde Pulso) e com o filme do Hero; o esporte aparece em P&B.
+- **Origem**: imagens de referência fornecidas pelo Rodrigo em `refs-img/` (raiz do repositório).
+  Recortes: `musculacao-2.jpg` (x150–1200, y420–1995, sem a marca da máquina nem o adesivo de
+  aviso), `hyrox-1.jpg` (x0–986), `corrida-urbana-2.jpg` e `corrida-urbana-1.jpg` inteiras.
+  Conversão: `sips` (perfil Generic Gray Gamma 2.2) + `cwebp`.
+- **Não usadas**: `hyrox.jpg` (faixa "FOREVER" e logos) e `musculacao-1.jpg` (marca nas anilhas).
+- **Pendência — direitos de uso**: confirmar licença/autorização de cada foto antes de publicar.
+  Na foto de HYROX o boné tem um logo pequeno; se for um problema, trocar por outra imagem.
+- **Pexels** (licença Pexels: uso comercial gratuito, sem atribuição obrigatória), e o almoço:
+  - Treino híbrido: foto 36387537 (corrida na esteira). Recorte x0–1066 (tira a marca da esteira
+    no canto direito), P&B, 933×1400.
+  - Almoço: não vem do Pexels. É `refs-img/pf-almoco.jpg` (Rodrigo), recorte quadrado no prato
+    (y670–1750), colorida (é a foto de celular que a aluna manda), 720×720. O registro da
+    refeição em `chat-scripts.ts` descreve exatamente esse prato.
+  - Os originais baixados ficaram fora do repositório; para refazer, baixe de novo pelo ID.
 
 ## Fontes
 

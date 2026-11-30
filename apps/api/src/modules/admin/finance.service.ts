@@ -148,7 +148,7 @@ export class FinanceService {
           currency: original.currency,
           category: original.category,
           supplier: original.supplier,
-          description: `Estorno de "${original.description}" — ${input.reason}`,
+          description: `Estorno de "${original.description}": ${input.reason}`,
           receiptRef: original.receiptRef,
           reversesExpenseId: original.id,
           createdBy: actor.userId,

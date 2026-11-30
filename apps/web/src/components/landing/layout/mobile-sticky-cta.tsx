@@ -10,7 +10,11 @@ import { TrialCta } from '../ui/pulse-button';
 
 import styles from './mobile-sticky-cta.module.css';
 
-/** Aparece depois de ~120% da altura da tela; some quando os planos ou o CTA final entram. */
+/**
+ * Aparece depois de ~120% da altura da tela. Some quando os planos, o CTA final ou o rodapé
+ * entram, e também sempre que outro botão de teste grátis da página está visível (nunca dois
+ * CTAs iguais empilhados).
+ */
 const SHOW_AFTER_VIEWPORTS = 1.2;
 
 export function MobileStickyCta() {
@@ -30,9 +34,14 @@ export function MobileStickyCta() {
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll);
 
-    const targets = [SECTION_IDS.pricing, SECTION_IDS.finalCta, 'rodape']
+    const sections = [SECTION_IDS.pricing, SECTION_IDS.finalCta, 'rodape']
       .map((id) => document.getElementById(id))
       .filter((element): element is HTMLElement => element !== null);
+    const inlineCtas = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-analytics-event$="_start_trial"]'),
+      // Fora: o próprio botão fixo e o da navegação (sempre no topo, não conta como CTA da página).
+    ).filter((element) => !element.closest('[data-sticky-cta], header, nav, [role="dialog"]'));
+    const targets = [...sections, ...inlineCtas];
     const visible = new Set<Element>();
     const observer =
       typeof IntersectionObserver === 'function'
@@ -60,8 +69,12 @@ export function MobileStickyCta() {
   const visible = pastHero && !nearConversion;
 
   return (
-    <div className={cn(styles.bar, visible && styles.visible)} data-visible={visible}>
-      <TrialCta event={LANDING_EVENTS.stickyMobileStartTrial} width="full" magnetic={false}>
+    <div
+      className={cn(styles.bar, visible && styles.visible)}
+      data-visible={visible}
+      data-sticky-cta=""
+    >
+      <TrialCta event={LANDING_EVENTS.stickyMobileStartTrial} width="full">
         Começar 7 dias grátis
       </TrialCta>
     </div>

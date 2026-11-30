@@ -16,6 +16,7 @@ import type { FormEvent, ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { Checkbox } from '@/components/ui/checkbox';
 
 /**
  * Padrões de tabela e filtro do Control Center (achado 2026-08-19, spec de Sofia).
@@ -485,12 +486,7 @@ export function FilterMultiSelect({
               key={option.value}
               className="flex h-11 cursor-pointer items-center gap-2 rounded-sm px-2 whitespace-nowrap hover:bg-accent lg:h-9"
             >
-              <input
-                type="checkbox"
-                checked={checked}
-                onChange={() => toggleOption(option.value)}
-                className="size-4 shrink-0 rounded border-input"
-              />
+              <Checkbox checked={checked} onChange={() => toggleOption(option.value)} />
               {option.label}
             </label>
           );
@@ -551,12 +547,15 @@ export const TBODY_ROW =
  */
 export function SortableTh({
   label,
+  title,
   active,
   direction,
   onSort,
   className,
 }: {
   label: string;
+  /** Nome completo quando o rótulo é abreviado ("kcal" → "Energia (kcal)"): leitor de tela e dica. */
+  title?: string;
   active: boolean;
   direction: SortDirection;
   onSort: () => void;
@@ -576,6 +575,7 @@ export function SortableTh({
       <button
         type="button"
         onClick={onSort}
+        title={title}
         className={cn(
           // Padding negativo: cria o alvo de toque sem inflar a altura da linha.
           'group -mx-2 -my-1.5 inline-flex items-center justify-center gap-1.5 rounded-sm px-2 py-1.5 transition-colors hover:text-foreground',
@@ -583,7 +583,14 @@ export function SortableTh({
           FOCUS_RING,
         )}
       >
-        {label}
+        {title ? (
+          <>
+            <span aria-hidden="true">{label}</span>
+            <span className="sr-only">{title}</span>
+          </>
+        ) : (
+          label
+        )}
         <Icon
           aria-hidden="true"
           className={cn(

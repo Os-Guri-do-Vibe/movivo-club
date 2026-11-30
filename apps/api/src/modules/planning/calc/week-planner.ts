@@ -21,11 +21,16 @@ export interface WeekOccurrence {
   minutes: number;
   intense: boolean;
   heavyLower: boolean;
+  /**
+   * Grupos de inferiores carregados (ver `loadedLowerGroups`). Duas sessões pesadas de inferiores
+   * só precisam de 48 h entre si se dividem um grupo; ausente = sem dado, vale sempre a regra.
+   */
+  lowerGroups?: readonly string[] | null;
   /** Corrida intensa: sofre a interferência de uma sessão de inferiores pesada. */
   intenseRun: boolean;
   /**
    * Sessão de musculação. Os dias leves entre sessões intensas vêm da metodologia de CORRIDA
-   * (qualidade) e não valem entre musculações: entre elas vale o descanso de 48 h de inferiores.
+   * (qualidade) e não valem entre musculações: entre elas vale o descanso de 48 h do mesmo grupo de inferiores.
    */
   strength?: boolean;
   /** Dia fixo (esporte externo com dia marcado). */
@@ -120,6 +125,12 @@ function fitSlots(windows: readonly WindowOfDay[], minutes: readonly number[]): 
   return result;
 }
 
+/** Sem dado de grupos em alguma das duas, vale o critério conservador (dividem). */
+function shareLowerGroup(a: WeekOccurrence, b: WeekOccurrence): boolean {
+  if (!a.lowerGroups || !b.lowerGroups) return true;
+  return a.lowerGroups.some((group) => b.lowerGroups?.includes(group));
+}
+
 export function planWeek(input: WeekInput): WeekPlan {
   const rules = hybridRulesFor(input.rules, input.modalities);
   const minEasyDaysBetweenIntense = input.modalities.includes('RUNNING')
@@ -178,8 +189,15 @@ export function planWeek(input: WeekInput): WeekPlan {
       ) {
         return false;
       }
-      // Duas sessões pesadas de inferiores: ao menos 48 h entre elas (dia sim, dia não).
-      if (occ.heavyLower && other.occurrence.heavyLower && gap < 2) return false;
+      // Duas sessões pesadas de inferiores no MESMO grupo: ao menos 48 h entre elas.
+      if (
+        occ.heavyLower &&
+        other.occurrence.heavyLower &&
+        gap < 2 &&
+        shareLowerGroup(occ, other.occurrence)
+      ) {
+        return false;
+      }
       const lowerVsRun =
         (occ.heavyLower && other.occurrence.intenseRun) ||
         (occ.intenseRun && other.occurrence.heavyLower);

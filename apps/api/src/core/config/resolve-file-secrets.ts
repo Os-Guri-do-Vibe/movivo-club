@@ -42,6 +42,7 @@ export const SECRET_KEYS = [
   'DEEPSEEK_API_KEY',
   'OPENAI_API_KEY',
   'ANTHROPIC_API_KEY',
+  'GEMINI_API_KEY',
   // Painel "Sistema → Integração" — chave da EvolutionAPI. OPCIONAL no boot: sem ela o painel mostra
   // "não configurado".
   'EVOLUTION_API_KEY',
@@ -57,6 +58,13 @@ export const SECRET_KEYS = [
   // Strava (OAuth + webhook de atividades). OPCIONAIS no boot: sem eles a integração fica desligada.
   'STRAVA_CLIENT_SECRET',
   'STRAVA_WEBHOOK_VERIFY_TOKEN',
+  // Painel de Marketing — leitura do PostHog pela Query API. OPCIONAL no boot: sem ela o
+  // painel mostra "PostHog não configurado".
+  'POSTHOG_PERSONAL_API_KEY',
+  // Envio de e-mail pela plataforma (Resend). OPCIONAL no boot.
+  'RESEND_API_KEY',
+  'GITHUB_TOKEN',
+  'GRAFANA_OTLP_TOKEN',
   // Sprint 5 - credencial exclusivamente local para o seed do painel CREF.
   'DEV_PROFESSIONAL_PASSWORD',
   // ADR-009 — fornecedor alternativo de STT, só para teste LOCAL (o fornecedor padrão

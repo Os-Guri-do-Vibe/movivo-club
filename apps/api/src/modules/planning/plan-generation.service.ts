@@ -9,14 +9,16 @@
  * o estado do aluno roda numa transação só, com os eventos no outbox.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { createHash } from 'node:crypto';
 
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, like, or, sql } from 'drizzle-orm';
 
 import {
   type CoachedModality,
   type CoachingProposal,
+  formatAgentFailure,
   POSTURE_REGION_LABELS,
   type GoalStrategy,
   type Mesocycle,
@@ -38,8 +40,10 @@ import {
 import type { AgentTask, StateSlice } from '../../core/agents/agent-task';
 import {
   coachingProposals,
+  domainEvents,
   exceptionCases,
   nutritionPlans,
+  studentPreferences,
   trainingPlans,
 } from '../../core/database/schema';
 import {
@@ -68,6 +72,7 @@ import {
   scheduleContextOf,
   strategyInputOf,
   strengthInputOf,
+  viableStrengthExercises,
   withCatalogNames,
 } from './inputs';
 import { PlanDelivery } from './plan-delivery.service';
@@ -80,10 +85,18 @@ import {
 import { parseStateView, type StateView } from './state-view';
 import type { BlockOutput } from './tasks/blocks';
 import { hybridTask, type HybridInput } from './tasks/hybrid';
+import { trainingPreferencesTask } from './tasks/training-preferences';
+import { EQUIPMENT_STYLE_KEY, MUSCLE_PREFERENCE_PREFIX, preferenceViolations } from './inputs';
 import { hyroxTask } from './tasks/hyrox';
 import { coordinatorInputOf, coordinatorTask, type CoordinatorOutput } from './tasks/coordinator';
 import { FoodCandidatesService } from '../nutrition/food-candidates.service';
-import { finalizeNutrition, nutritionTask, type NutritionOutput } from './tasks/nutrition';
+import {
+  finalizeNutrition,
+  nutritionOutputSchema,
+  nutritionTask,
+  type NutritionOutput,
+} from './tasks/nutrition';
+import { manualTrainingSkeleton, modalityName } from './manual-protocol';
 import { runningTask } from './tasks/running';
 import { strategyTask } from './tasks/strategy';
 import { strengthTask } from './tasks/strength';
@@ -117,7 +130,42 @@ export type PlanGenerationResult =
   | { status: 'SKIPPED'; reason: 'SAFETY_SIGNAL' | 'ALREADY_PLANNED' | 'NO_ADJUSTMENT' }
   | { status: 'FAILED'; exceptionCaseId: string; reason: string };
 
-class PlanningBlocked extends Error {
+const WEEKDAY_PT: Record<string, string> = {
+  MON: 'segunda',
+  TUE: 'terça',
+  WED: 'quarta',
+  THU: 'quinta',
+  FRI: 'sexta',
+  SAT: 'sábado',
+  SUN: 'domingo',
+};
+
+/**
+ * Instrução da rodada de correção: o que a verificação final reprovou e a semana real do aluno,
+ * para o agente refazer a divisão (não só repetir a mesma com outra ordem).
+ */
+function repairInstructionOf(
+  violations: readonly { message: string }[],
+  context: PlanCheckContext,
+): string {
+  const days = [...new Set(context.windows.map((w) => w.weekday))]
+    .map(
+      (d) =>
+        `${WEEKDAY_PT[d] ?? d} (até ${Math.max(...context.windows.filter((w) => w.weekday === d).map((w) => w.maxMinutes))} min)`,
+    )
+    .join(', ');
+  return [
+    'A versão anterior do plano foi reprovada na verificação final da agenda:',
+    ...violations.map((v) => `- ${v.message}`),
+    `Dias disponíveis do aluno: ${days}.`,
+    'Refaça a divisão para caber nesses dias: duas sessões que carregam o mesmo grupo de inferiores (quadríceps, glúteo ou posterior de coxa) precisam de 48 h entre si, e a mesma sessão não se repete em dias seguidos. Distribua os grupos de perna entre as sessões ou reduza a frequência de uma sessão em vez de deixá-la sem dia.',
+  ].join('\n');
+}
+
+/** Marca da última leitura do texto de preferências de treino (hash do texto lido). */
+const TRAINING_TEXT_READ_KEY = 'training_text_read';
+
+export class PlanningBlocked extends Error {
   constructor(
     readonly domain: 'TRAINING' | 'NUTRITION' | 'GENERAL',
     message: string,
@@ -331,6 +379,176 @@ export class PlanGenerationService {
   }
 
   /**
+   * O aluno mudou a rotina pelo chat (dias, tempo por treino, modalidade nova): a disponibilidade
+   * e as modalidades já estão no Estado do Aluno; a estratégia e os protocolos são refeitos a partir
+   * de hoje com a orientação do pedido, que vive no evento (no banco, nunca na fila do Redis).
+   */
+  async regenerateForRoutine(
+    userId: string,
+    triggerEventId: string,
+    options: { now?: Date } = {},
+  ): Promise<PlanGenerationResult> {
+    const [event] = await this.db.runAsSystem((tx) =>
+      tx
+        .select({ payload: domainEvents.payload })
+        .from(domainEvents)
+        .where(
+          and(
+            eq(domainEvents.id, triggerEventId),
+            eq(domainEvents.userId, userId),
+            eq(domainEvents.type, 'RoutineChangeRequested'),
+          ),
+        ),
+    );
+    if (!event) return { status: 'SKIPPED', reason: 'NO_ADJUSTMENT' };
+    const instruction = String(event.payload.instruction ?? '').trim();
+    const modality = event.payload.modalityAdded;
+    const removed =
+      typeof event.payload.modalitiesRemoved === 'string'
+        ? event.payload.modalitiesRemoved.split(',').filter(Boolean)
+        : [];
+    return this.generate(userId, {
+      triggerEventId,
+      now: options.now,
+      renewal: {
+        trainingInstruction: `Mudança de rotina pedida pelo aluno no chat: ${instruction}`,
+        nutritionInstruction:
+          'Mantenha a base do plano alimentar atual; ajuste só o que o novo volume de treino pedir.',
+        notes: [
+          `Rotina alterada pelo aluno no chat: ${instruction}${
+            typeof modality === 'string' ? ` (modalidade incluída: ${modalityName(modality)})` : ''
+          }${removed.length > 0 ? ` (modalidade que saiu: ${removed.map(modalityName).join(', ')})` : ''}`,
+        ],
+      },
+    });
+  }
+
+  /**
+   * O profissional monta o protocolo de treino "do zero" com as modalidades que escolheu (o aluno
+   * pediu outra modalidade, ou a geração falhou e não há protocolo entregue para editar). Vira um
+   * rascunho na Fila, revisão obrigatória dele: edita no editor e libera para o aluno.
+   */
+  async createManualTrainingDraft(
+    userId: string,
+    modalities: readonly CoachedModality[],
+    now: Date = new Date(),
+  ): Promise<{ exceptionCaseId: string }> {
+    const { state, view, today } = await this.readState(userId, now);
+    if (!view.goal) throw new PlanningBlocked('TRAINING', 'o aluno não tem objetivo registrado');
+    const [exercise] = viableStrengthExercises(
+      view,
+      levelOf(view, 'STRENGTH'),
+      this.catalog.getAll(),
+    );
+    const structure = manualTrainingSkeleton(
+      modalities,
+      exercise ? { id: exercise.id, name: exercise.name } : null,
+    );
+    if (structure.sessions.length === 0) {
+      throw new PlanningBlocked(
+        'TRAINING',
+        'nenhum exercício de musculação do catálogo é seguro para este aluno',
+      );
+    }
+    const goalId = view.goal.goalId;
+    return this.db.runAsSystem(async (tx) => {
+      const { planId } = await this.publisher.createTrainingDraft(tx, {
+        userId,
+        goalId,
+        structure,
+        startsOn: today,
+        methodologyVersions: {},
+      });
+      const decision = await this.pipeline.decide(tx, {
+        userId,
+        taskId: hybridTask.id,
+        triggerEventId: null,
+        stateVersion: state.version,
+        modelRunId: null,
+        professionalDraft: true,
+        proposal: proposalOf(
+          { type: 'PUBLISH_TRAINING_PLAN', planId },
+          [structure.summary],
+          [],
+          { correctionRounds: 0 },
+          'Aderência às sessões-chave nas primeiras quatro semanas.',
+        ),
+      });
+      if (!decision.exceptionCaseId) throw new Error('o rascunho manual não abriu caso na fila');
+      return { exceptionCaseId: decision.exceptionCaseId };
+    });
+  }
+
+  /**
+   * A geração do plano alimentar falhou e o aluno ainda não tem um entregue: a última proposta do
+   * agente (reprovada na conferência) vira o rascunho que o profissional corrige no editor, com os
+   * problemas apontados. `null` quando o caso não guardou uma proposta aproveitável.
+   */
+  async createNutritionDraftFromFailure(
+    userId: string,
+    failureCaseId: string,
+    now: Date = new Date(),
+  ): Promise<{ exceptionCaseId: string } | null> {
+    const [failure] = await this.db.runAsSystem((tx) =>
+      tx
+        .select({ diagnostics: exceptionCases.diagnostics })
+        .from(exceptionCases)
+        .where(and(eq(exceptionCases.id, failureCaseId), eq(exceptionCases.userId, userId))),
+    );
+    const diagnostics = failure?.diagnostics as
+      { taskId?: unknown; rejectedOutput?: unknown } | null | undefined;
+    if (diagnostics?.taskId !== nutritionTask.id) return null;
+    const parsed = nutritionOutputSchema.safeParse(diagnostics.rejectedOutput);
+    if (!parsed.success) return null;
+
+    const { state, view, today } = await this.readState(userId, now);
+    if (!view.goal) return null;
+    const strategy = await this.savedStrategy(userId, view.goal.goalId);
+    const doc = await this.requireDomain('NUTRITION', 'NUTRITION');
+    const input = nutritionInputOf(view, doc.parameters, {
+      strategy: strategy?.energyStrategy ?? 'MAINTENANCE',
+      sessions: await this.latestTrainingSessions(userId),
+      enduranceFocus: (strategy?.modalityFocus[0] ?? 'STRENGTH') !== 'STRENGTH',
+    });
+    if (!input) return null;
+    const fullInput = {
+      ...input,
+      foods: await this.foods.forStudent(userId, input.dietaryRestrictions),
+      professionalInstruction: undefined,
+    };
+    const structure = finalizeNutrition(parsed.data, fullInput);
+    const goalId = view.goal.goalId;
+    return this.db.runAsSystem(async (tx) => {
+      const { planId } = await this.publisher.createNutritionDraft(tx, {
+        userId,
+        goalId,
+        structure,
+        startsOn: today,
+        methodologyVersions: { NUTRITION: doc.version },
+      });
+      const decision = await this.pipeline.decide(tx, {
+        userId,
+        taskId: nutritionTask.id,
+        triggerEventId: null,
+        stateVersion: state.version,
+        modelRunId: null,
+        professionalDraft: true,
+        proposal: proposalOf(
+          { type: 'PUBLISH_NUTRITION_PLAN', planId },
+          [
+            'Rascunho a partir da última proposta da IA, que não passou na conferência: corrija os pontos apontados antes de liberar.',
+          ],
+          [],
+          { correctionRounds: 0 },
+          'Registro de refeições e proteína na meta em pelo menos cinco dias por semana.',
+        ),
+      });
+      if (!decision.exceptionCaseId) throw new Error('o rascunho manual não abriu caso na fila');
+      return { exceptionCaseId: decision.exceptionCaseId };
+    });
+  }
+
+  /**
    * Um especialista pede o ajuste do protocolo durante o acompanhamento semanal: o agente refaz o
    * treino ou a alimentação com a instrução dele, a partir da estratégia já salva. O rascunho
    * passa pelas políticas como qualquer outro (liberação automática com janela de revisão, ou
@@ -370,7 +588,11 @@ export class PlanGenerationService {
           );
           if (previous) return this.finishAdjust(userId, domain, previous);
         }
-        const { state, view, today } = await this.readState(userId, options.now ?? new Date());
+        let read = await this.readState(userId, options.now ?? new Date());
+        if (await this.readTrainingPreferences(userId, read.view)) {
+          read = await this.readState(userId, options.now ?? new Date());
+        }
+        const { state, view, today } = read;
         if (!view.goal || !view.availability || view.training.modalities.length === 0) {
           throw new PlanningBlocked(domain, 'faltam objetivo, modalidades ou disponibilidade');
         }
@@ -514,20 +736,19 @@ export class PlanGenerationService {
       return await work();
     } catch (error) {
       if (error instanceof PlanningBlocked || error instanceof AgentTaskError) {
-        const reason =
+        // Em português do dia a dia: nem o id da tarefa nem o caminho do campo vão ao painel.
+        const summary =
           error instanceof AgentTaskError
-            ? `o agente ${error.taskId} não produziu uma saída válida: ${error.violations
-                .slice(0, 5)
-                .map((v) => `${v.path}: ${v.message}`)
-                .join('; ')}`
-            : error.message;
+            ? formatAgentFailure(error.taskId, error.violations)
+            : `Não foi possível gerar o plano automaticamente: ${error.message}`;
+        const reason = summary.replace('Não foi possível gerar o plano automaticamente: ', '');
         const domain =
           error instanceof PlanningBlocked ? error.domain : (redo?.domain ?? 'GENERAL');
         const exceptionCaseId = await this.db.runAsSystem((tx) =>
           this.pipeline.openFailureCase(tx, {
             userId,
             domain,
-            summary: `Não foi possível gerar o plano automaticamente: ${reason}`,
+            summary,
             // Encerrar o caso refaz o MESMO pedido (`retryFromFailureCase`), não a geração inicial.
             subject: {
               triggerEventId: triggerEventId ?? 'manual',
@@ -599,10 +820,11 @@ export class PlanGenerationService {
     // Primeira avaliação: as fotos da anamnese viram avaliação física (grupos musculares, postura,
     // faixa de gordura) ANTES da estratégia, para treino, alimentação e recuperação partirem dela.
     // Falta de foto, de consentimento ou de leitura válida não trava o protocolo.
+    const assessed = !renewal && (await this.physique.assessInitial(userId, first.today));
+    // O texto livre de preferências de treino vira regra antes de montar (lido uma vez por texto).
+    const preferencesRead = await this.readTrainingPreferences(userId, first.view);
     const { state, view, today } =
-      !renewal && (await this.physique.assessInitial(userId, first.today))
-        ? await this.readState(userId, now)
-        : first;
+      assessed || preferencesRead ? await this.readState(userId, now) : first;
     if (!view.goal) throw new PlanningBlocked('GENERAL', 'o aluno não tem objetivo registrado');
 
     const nutritionDoc = await this.requireDomain('NUTRITION', 'NUTRITION');
@@ -790,6 +1012,78 @@ export class PlanGenerationService {
     }
   }
 
+  /**
+   * Lê as preferências de treino escritas na anamnese e grava como preferência do aluno (grupo
+   * evitado, estilo de equipamento). Só roda quando o texto é novo (marca com o hash). Devolve se
+   * gravou algo (o estado precisa ser relido). Falha do agente não trava a geração.
+   */
+  private async readTrainingPreferences(userId: string, view: StateView): Promise<boolean> {
+    const text = view.safety.records
+      .filter(
+        (r) => r.kind === 'NOTES' && /^(preferências de treino|prefere evitar):/i.test(r.summary),
+      )
+      .map((r) => r.summary)
+      .join('\n')
+      .slice(0, 1_000);
+    if (!text) return false;
+    const digest = createHash('sha256').update(text).digest('hex').slice(0, 16);
+    const marker = view.preferences.find(
+      (p) => p.domain === 'EXERCISE' && p.key === TRAINING_TEXT_READ_KEY,
+    );
+    if (marker?.value === digest) return false;
+    let output: { avoidMuscleGroups: string[]; equipmentStyle: string | null };
+    try {
+      output = (await this.execute(trainingPreferencesTask, userId, { text })).output;
+    } catch (error) {
+      if (!(error instanceof AgentTaskError)) throw error;
+      this.logger.warn({ userId }, 'preferências de treino sem leitura válida; geração segue');
+      return false;
+    }
+    const rows = [
+      ...output.avoidMuscleGroups.map((group) => ({
+        key: `${MUSCLE_PREFERENCE_PREFIX}${group}`,
+        value: 'DISLIKES',
+      })),
+      ...(output.equipmentStyle
+        ? [{ key: EQUIPMENT_STYLE_KEY, value: output.equipmentStyle }]
+        : []),
+      { key: TRAINING_TEXT_READ_KEY, value: digest },
+    ];
+    await this.db.runAsSystem(async (tx) => {
+      // A leitura anterior do texto (de outra versão da anamnese) é substituída por inteiro.
+      await tx
+        .update(studentPreferences)
+        .set({ supersededAt: new Date() })
+        .where(
+          and(
+            eq(studentPreferences.userId, userId),
+            eq(studentPreferences.domain, 'EXERCISE'),
+            isNull(studentPreferences.supersededAt),
+            or(
+              like(studentPreferences.key, `${MUSCLE_PREFERENCE_PREFIX}%`),
+              inArray(studentPreferences.key, [EQUIPMENT_STYLE_KEY, TRAINING_TEXT_READ_KEY]),
+            ),
+          ),
+        );
+      await tx.insert(studentPreferences).values(
+        rows.map((row) => ({
+          userId,
+          domain: 'EXERCISE' as const,
+          key: row.key,
+          value: row.value,
+          strength: 'STRONG' as const,
+          origin: 'DECLARED' as const,
+          confidence: 85,
+        })),
+      );
+    });
+    this.logger.info(
+      { userId, avoid: output.avoidMuscleGroups, style: output.equipmentStyle },
+      'preferências de treino do texto livre registradas',
+    );
+    return true;
+  }
+
   // --- Montagem -------------------------------------------------------------------------
 
   /** Blocos por modalidade → plano integrado → verificação determinística. */
@@ -810,30 +1104,6 @@ export class PlanGenerationService {
     const activeFocus = focus.filter((m) => allocation[m] !== undefined);
     const domains = await this.requireFocusDomains(activeFocus);
 
-    const blocks = await Promise.all(
-      activeFocus.map(async (modality, index) => ({
-        modality,
-        priority: index + 1,
-        run: await this.buildBlock(modality, view, {
-          userId,
-          sessions: allocation[modality] ?? 1,
-          priority: index + 1,
-          today,
-          primary: index === 0,
-          domains,
-          instruction,
-          mesocycle,
-          otherCardio: {
-            runningSessions: allocation['RUNNING'] ?? 0,
-            externalMinutesPerWeek: external.sessions.reduce(
-              (sum, session) => sum + session.estimatedMinutes * session.weeklyFrequency,
-              0,
-            ),
-          },
-        }),
-      })),
-    );
-
     const runningParameters = domains['RUNNING']?.parameters;
     const checkContext = planCheckContextOf(
       view,
@@ -843,16 +1113,79 @@ export class PlanGenerationService {
       today,
       sessionPlan.weekly,
     );
-    const structure = await this.integrate({
-      userId,
-      view,
-      blocks,
-      external,
-      checkContext,
-      today,
-      instruction,
-    });
-    const violations = checkTrainingPlan(structure, checkContext);
+    // Montagem: blocos por modalidade → plano integrado. Se a verificação final reprova (ex.: a
+    // divisão não cabe na semana do aluno), o agente recebe as violações e refaz UMA vez antes
+    // de o caso ir para a Fila — o mesmo ciclo de correção dos validadores de cada bloco.
+    const assembleBlocks = async (blockInstruction: string | undefined) =>
+      await Promise.all(
+        activeFocus.map(async (modality, index) => ({
+          modality,
+          priority: index + 1,
+          run: await this.buildBlock(modality, view, {
+            userId,
+            sessions: allocation[modality] ?? 1,
+            priority: index + 1,
+            today,
+            primary: index === 0,
+            domains,
+            instruction: blockInstruction,
+            mesocycle,
+            otherCardio: {
+              runningSessions: allocation['RUNNING'] ?? 0,
+              externalMinutesPerWeek: external.sessions.reduce(
+                (sum, session) => sum + session.estimatedMinutes * session.weeklyFrequency,
+                0,
+              ),
+            },
+          }),
+        })),
+      );
+    let blocks: Awaited<ReturnType<typeof assembleBlocks>> = [];
+    const assemble = async (blockInstruction: string | undefined) => {
+      blocks = await assembleBlocks(blockInstruction);
+      return this.integrate({
+        userId,
+        view,
+        blocks,
+        external,
+        checkContext,
+        today,
+        instruction: blockInstruction,
+      });
+    };
+
+    let structure = await assemble(instruction);
+    let violations = checkTrainingPlan(structure, checkContext);
+    let preferenceMisses = preferenceViolations(structure, view, this.catalog.getAll());
+    if (violations.length > 0 || preferenceMisses.length > 0) {
+      this.logger.warn(
+        { userId, violations: [...violations, ...preferenceMisses].map((v) => v.message) },
+        'plano reprovado na verificação final; nova rodada com as violações',
+      );
+      structure = await assemble(
+        [
+          instruction,
+          violations.length > 0 ? repairInstructionOf(violations, checkContext) : undefined,
+          preferenceMisses.length > 0
+            ? [
+                'A versão anterior não respeitou o que o aluno escreveu sobre como gosta de treinar:',
+                ...preferenceMisses.map((v) => `- ${v.message}`),
+              ].join('\n')
+            : undefined,
+        ]
+          .filter(Boolean)
+          .join('\n'),
+      );
+      violations = checkTrainingPlan(structure, checkContext);
+      preferenceMisses = preferenceViolations(structure, view, this.catalog.getAll());
+      // Preferência é pedido, não trava de segurança: o que sobrar vai como nota para a Fila.
+      if (preferenceMisses.length > 0) {
+        this.logger.warn(
+          { userId, misses: preferenceMisses.map((v) => v.message) },
+          'preferência de treino ainda não atendida depois da correção',
+        );
+      }
+    }
     if (violations.length > 0) {
       throw new PlanningBlocked(
         'TRAINING',

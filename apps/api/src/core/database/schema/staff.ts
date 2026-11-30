@@ -56,6 +56,11 @@ export const staff = pgTable(
      */
     mfaLastStep: bigint('mfa_last_step', { mode: 'number' }),
     /**
+     * "Marcar todas como lidas" no sino do painel: o número do sino conta só os casos abertos
+     * criados depois deste instante. `NULL` = nunca marcou (conta todos os abertos).
+     */
+    notificationsReadAt: timestamp('notifications_read_at', { withTimezone: true }),
+    /**
      * SHA-256 dos códigos de recuperação ainda não usados (o código em claro só é mostrado
      * uma vez, na inscrição). Cada uso consome o hash.
      */

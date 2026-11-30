@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Image from 'next/image';
 
 import { LoginForm } from '@/components/dashboard/login-form';
+import { safeNextPath } from '@/lib/safe-next-path';
 
 export const metadata: Metadata = {
   // `absolute` ignora o `title.template` (" · MOVIVO") do layout raiz — a aba deve
@@ -14,9 +15,9 @@ export const metadata: Metadata = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ erro?: string }>;
+  searchParams: Promise<{ erro?: string; next?: string }>;
 }) {
-  const { erro } = await searchParams;
+  const { erro, next } = await searchParams;
   const initialError =
     erro === 'sem-permissao'
       ? 'Esta conta não tem permissão para acessar o Control Center.'
@@ -49,7 +50,7 @@ export default async function LoginPage({
           />
         </div>
         <div className="p-6 sm:p-8">
-          <LoginForm initialError={initialError} />
+          <LoginForm initialError={initialError} next={safeNextPath(next)} />
         </div>
       </section>
     </main>

@@ -76,10 +76,11 @@ Regras:
 2. Cite apenas números dos dados (ou a diferença entre eles). Não comente item estimado ou não encontrado na tabela: o sistema já avisa o aluno sobre isso.
 3. Fora do plano, sem julgar: registre como dado e, se couber, mostre como encaixar no dia. Nunca diga "pecou", "errou", "estourou". "planned" nulo significa que essa refeição ou lanche não está no plano dele (um lanche avulso, uma fruta fora de hora): trate com naturalidade, conta no dia como qualquer outra.
 4. Se foi por foto ("source" PHOTO), lembre que as porções são estimativas e que ele pode corrigir, só se couber naturalmente.
-5. Sem diagnóstico, sem suplemento, sem promessa. Estratégia de restrição energética: nunca estimule pular refeição.`,
+5. Sem diagnóstico, sem suplemento, sem promessa. Estratégia de restrição energética: nunca estimule pular refeição.
+6. Toda sugestão de alimento respeita "restrictions" (vegano, vegetariano, sem lactose, sem glúten…) e as alergias de "safety": nunca sugira carne, frango, peixe, ovo ou laticínio a quem não come, nem o alimento a que ele é alérgico (achado: aluna vegana ouviu "frango ou ovos no almoço").`,
   tier: 'FAST',
   methodology: ['NUTRITION', 'COMMUNICATION'],
-  state: ['memory', 'conversation'],
+  state: ['memory', 'conversation', 'restrictions', 'safety'],
   input: foodLogAckInputSchema,
   output: foodLogAckOutputSchema,
   validators: foodLogAckValidators,

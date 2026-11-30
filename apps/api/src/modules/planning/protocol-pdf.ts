@@ -215,7 +215,7 @@ function closing(): Content[] {
 async function build(content: Content[], docTitle: string): Promise<Buffer> {
   ensureFontsRegistered();
   const definition: TDocumentDefinitions = {
-    info: { title: `MOVIVO — ${docTitle}`, author: 'MOVIVO' },
+    info: { title: `MOVIVO: ${docTitle}`, author: 'MOVIVO' },
     // Folha única contínua (largura A4, altura automática): ninguém imprime o protocolo.
     pageSize: { width: PAGE_WIDTH_PT, height: 'auto' },
     pageMargins: [MARGIN.left, MARGIN.top, MARGIN.right, MARGIN.bottom],

@@ -29,6 +29,8 @@ import { AnamnesisModule } from './modules/anamnesis/anamnesis.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { ConversationModule } from './modules/conversation/conversation.module';
 import { AgentsPanelModule } from './modules/agents-panel/agents-panel.module';
+import { McpModule } from './modules/mcp/mcp.module';
+import { SocialCalendarModule } from './modules/social-calendar/social-calendar.module';
 import { ExceptionsModule } from './modules/exceptions/exceptions.module';
 import { ProgressModule } from './modules/progress/progress.module';
 import { MedicalModule } from './modules/medical/medical.module';
@@ -62,6 +64,8 @@ import { WhatsappModule } from './modules/whatsapp/whatsapp.module';
     MedicalModule,
     ExceptionsModule,
     AgentsPanelModule,
+    SocialCalendarModule,
+    McpModule,
     SubscriptionModule,
     JobsModule,
     DomainEventsModule,

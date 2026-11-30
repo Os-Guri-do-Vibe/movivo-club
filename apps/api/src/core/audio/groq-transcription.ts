@@ -17,6 +17,7 @@
  * (2.000 requests/dia, 28.800s de áudio/dia) — cobre folgado o volume de teste/MVP.
  */
 import type { AudioTranscriptionInput, AudioTranscriptionPort } from './audio-transcription.port';
+import { resolveSecret, type SecretSource } from '../config/secret-source';
 
 const GROQ_TRANSCRIPTION_URL = 'https://api.groq.com/openai/v1/audio/transcriptions';
 const MODEL = 'whisper-large-v3-turbo';
@@ -27,9 +28,14 @@ interface GroqTranscriptionResponse {
 
 export class GroqTranscription implements AudioTranscriptionPort {
   constructor(
-    private readonly apiKey: string,
+    private readonly apiKeySource: SecretSource,
     private readonly timeoutMs: number,
   ) {}
+
+  /** Lida a cada chamada: trocar pelo painel vale sem reiniciar a API. */
+  private get apiKey(): string {
+    return resolveSecret(this.apiKeySource) ?? '';
+  }
 
   async transcribe({ audio, mimeType }: AudioTranscriptionInput): Promise<string> {
     const form = new FormData();

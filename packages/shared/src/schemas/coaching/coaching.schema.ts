@@ -51,6 +51,17 @@ export const coachingActionSchema = z.discriminatedUnion('type', [
     /** Sessões que ficam fora desta semana (nunca empilhadas nos dias seguintes). */
     dropped: z.array(z.string().min(1).max(24)).max(14),
   }),
+  /**
+   * Treino a mais nesta semana: uma ocorrência extra de uma sessão do plano, num dia livre. O
+   * plano não muda; a semana ganha um treino (pedido do aluno, achado do teste de 2026-11-25).
+   */
+  z.object({
+    type: z.literal('ADD_SESSION'),
+    weekStart: isoDate,
+    planSessionKey: z.string().min(1).max(24),
+    date: isoDate,
+    slot: daySlotSchema,
+  }),
   z.object({
     type: z.literal('SUBSTITUTE_EXERCISE'),
     planSessionKey: z.string().min(1).max(24),
@@ -104,6 +115,7 @@ export type CoachingActionType = CoachingAction['type'];
 
 export const coachingActionTypeSchema = z.enum([
   'RESCHEDULE_WEEK',
+  'ADD_SESSION',
   'SUBSTITUTE_EXERCISE',
   'SHORTEN_SESSION',
   'ADJUST_WEEKLY_VOLUME',
@@ -121,6 +133,7 @@ export const coachingActionTypeSchema = z.enum([
 /** Domínio de cada ação (fonte única para o motor de políticas e para o painel). */
 export const ACTION_DOMAIN: Readonly<Record<CoachingActionType, CoachingDomain>> = {
   RESCHEDULE_WEEK: 'SCHEDULE',
+  ADD_SESSION: 'TRAINING',
   SUBSTITUTE_EXERCISE: 'TRAINING',
   SHORTEN_SESSION: 'TRAINING',
   ADJUST_WEEKLY_VOLUME: 'TRAINING',
@@ -190,6 +203,10 @@ export const safetySignalKindSchema = z.enum([
   'EATING_DISORDER_SIGNS',
   'RAPID_WEIGHT_CHANGE',
   'MENTAL_DISTRESS',
+  /** Reação alérgica (garganta, boca, rosto, pele ou respiração) depois de exposição. */
+  'ALLERGIC_REACTION',
+  /** Pressão arterial elevada informada pelo aluno (ex.: "14 por 9"). */
+  'HIGH_BLOOD_PRESSURE',
   'OTHER',
 ]);
 export type SafetySignalKind = z.infer<typeof safetySignalKindSchema>;

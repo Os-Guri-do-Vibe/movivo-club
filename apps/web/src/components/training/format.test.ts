@@ -34,7 +34,7 @@ describe('formatação do treino', () => {
         target: { by: 'ZONE', zone: 'Z2' },
         paceReference: { secondsPerKm, treadmill: false },
       }),
-    ).toBe('Contínuo: 30 min — zona 2 (ritmo ≈ 6:00–6:45/km · esteira ≈ 8,9–10,0 km/h)');
+    ).toBe('Contínuo: 30 min, zona 2 (ritmo ≈ 6:00–6:45/km · esteira ≈ 8,9–10,0 km/h)');
     // Planejado para a esteira, o aluno continua vendo o ritmo para a rua.
     expect(referenceNote({ secondsPerKm, treadmill: true })).toBe(
       ' (ritmo ≈ 6:00–6:45/km · esteira ≈ 8,9–10,0 km/h)',
@@ -52,14 +52,14 @@ describe('formatação do treino', () => {
         distanceMeters: 800,
         target: { by: 'ZONE', zone: 'Z4' },
       }),
-    ).toBe('Esforço: 5 × 800 m — zona 4');
+    ).toBe('Esforço: 5 × 800 m, zona 4');
     const running = enduranceLines({
       modality: 'RUNNING',
       kind: 'EASY',
       terrain: 'ANY',
       segments: [{ type: 'STEADY', distanceMeters: 5_000, target: { by: 'ZONE', zone: 'Z2' } }],
     });
-    expect(running).toEqual(['Rodagem leve', 'Contínuo: 5 km — zona 2']);
+    expect(running).toEqual(['Rodagem leve', 'Contínuo: 5 km, zona 2']);
     const hyrox = enduranceLines({
       modality: 'HYROX',
       kind: 'COMPROMISED_RUNNING',
@@ -71,7 +71,7 @@ describe('formatação do treino', () => {
     });
     expect(hyrox).toEqual([
       '2 voltas do circuito',
-      'Corrida 1 km — zona 3',
+      'Corrida 1 km, zona 3',
       'Sled push: 50 m com 100 kg',
     ]);
   });

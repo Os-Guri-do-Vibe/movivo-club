@@ -10,7 +10,11 @@ export type ModelTier = 'FAST' | 'STANDARD' | 'REASONING' | 'VISION';
 export const MODEL_TIERS: readonly ModelTier[] = ['FAST', 'STANDARD', 'REASONING', 'VISION'];
 
 /** Fornecedor (não o modelo): é a unidade da diligência de dados de saúde. */
-export type ModelVendor = 'DEEPSEEK' | 'OPENAI' | 'ANTHROPIC';
+export type ModelVendor = 'DEEPSEEK' | 'OPENAI' | 'ANTHROPIC' | 'GEMINI';
+/**
+ * Fornecedores dos tiers dos agentes. O Gemini fica de fora de propósito: atende só tarefas sem
+ * dado de aluno por rota dedicada (assistente de ideias), nunca um tier.
+ */
 export const MODEL_VENDORS: readonly ModelVendor[] = ['DEEPSEEK', 'OPENAI', 'ANTHROPIC'];
 
 /** Classe do dado enviado. Ausente ⇒ `HEALTH` (fail-safe). */
@@ -67,6 +71,11 @@ export interface GatewayRequest {
    * antes de trocar a configuração. Produção nunca usa.
    */
   routeOverride?: TierRoute;
+  /**
+   * Rotas dedicadas de uma tarefa SEM dado de aluno (assistente de ideias com o Gemini gratuito),
+   * na ordem de failover. Têm precedência sobre `routeOverride` e sobre o tier.
+   */
+  routeOverrides?: TierRoute[];
 }
 
 export interface GatewayUsage {

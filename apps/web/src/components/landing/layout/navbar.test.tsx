@@ -14,8 +14,11 @@ describe('Navbar', () => {
       within(nav)
         .getAllByRole('link')
         .map((link) => link.getAttribute('href')),
-    ).toEqual(['#como-funciona', '#tecnologia', '#club', '#planos']);
-    expect(screen.getByRole('link', { name: 'Começar grátis' })).toHaveAttribute('href', '#planos');
+    ).toEqual(['#como-funciona', '#modalidades', '#nutricao', '#planos']);
+    expect(screen.getByRole('link', { name: 'Começar grátis' })).toHaveAttribute(
+      'href',
+      '/anamnese?plano=MONTHLY',
+    );
   });
 
   it('ganha fundo depois de 80px de rolagem', async () => {
@@ -66,7 +69,7 @@ describe('MobileStickyCta', () => {
     await waitFor(() => expect(bar).toHaveAttribute('data-visible', 'true'));
     expect(screen.getByRole('link', { name: /Começar 7 dias grátis/ })).toHaveAttribute(
       'href',
-      '#planos',
+      '/anamnese?plano=MONTHLY',
     );
     Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
   });

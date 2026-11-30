@@ -21,6 +21,7 @@ import { habitsTask, recoveryTask } from '../progress/analyst-tasks';
 import { cycleCareTask } from '../progress/cycle-care-tasks';
 import { reviewTask } from '../progress/tasks';
 import { commentExamTask, readExamTask } from '../medical/exam-tasks';
+import { trainingPreferencesTask } from '../planning/tasks/training-preferences';
 
 const TASK_IDS = new Set(
   [
@@ -33,6 +34,7 @@ const TASK_IDS = new Set(
     nutritionTask,
     runningTask,
     strategyTask,
+    trainingPreferencesTask,
     strengthTask,
     reviewTask,
     recoveryTask,
@@ -40,6 +42,7 @@ const TASK_IDS = new Set(
     readExamTask,
     commentExamTask,
     specialistAnswerTasks.HEALTH,
+    specialistAnswerTasks.RECOVERY,
     cycleCareTask,
   ].map((t) => t.id),
 );

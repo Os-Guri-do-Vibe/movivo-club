@@ -14,11 +14,11 @@ import { REDIS_CLIENT, REDIS_KEY_BUILDER, type RedisKeyBuilder } from '../../cor
 import { QUEUE } from '../jobs/jobs.config';
 import { QueueManager } from '../jobs/queue-manager.service';
 import { WorkerFactory } from '../jobs/worker.factory';
-import { firstNameOf, loadEligibleStudents, localParts } from './eligibility';
+import { firstNameOf, loadEligibleStudents, localParts, type ScanOptions } from './eligibility';
 import { ScheduleService } from './schedule.service';
 import { TrainingLinkService } from './training-link.service';
 
-type TrainingDailyJob = { kind: 'SCAN'; force?: boolean };
+type TrainingDailyJob = { kind: 'SCAN'; force?: boolean; userIds?: string[] };
 const SCAN_CRON = '* * * * *';
 const SEND_TIME = '04:00';
 const MARKER_TTL_SECONDS = 48 * 3_600;
@@ -40,7 +40,7 @@ export class TrainingDailyScheduler implements OnModuleInit {
 
   async onModuleInit(): Promise<void> {
     this.workers.create<TrainingDailyJob>(QUEUE.trainingDaily, (job) =>
-      this.scan(new Date(), { force: job.data.force === true }),
+      this.scan(new Date(), { force: job.data.force === true, userIds: job.data.userIds }),
     );
     await this.queues
       .get(QUEUE.trainingDaily)
@@ -51,9 +51,11 @@ export class TrainingDailyScheduler implements OnModuleInit {
       );
   }
 
-  async scan(now = new Date(), options: { force?: boolean } = {}) {
-    const missed = await this.schedule.markMissed(now);
-    const eligible = await loadEligibleStudents(this.db);
+  async scan(now = new Date(), options: ScanOptions = {}) {
+    // Execução para alunos específicos não mexe nas sessões da base inteira: a varredura de
+    // todo minuto continua fechando as sessões vencidas de todos.
+    const missed = options.userIds?.length ? 0 : await this.schedule.markMissed(now);
+    const eligible = await loadEligibleStudents(this.db, options.userIds);
     let sent = 0;
     let failed = 0;
     for (const student of eligible) {

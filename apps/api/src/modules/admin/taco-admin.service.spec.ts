@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { TenantDatabase } from '../../core/database/tenant-database.service';
@@ -24,7 +24,16 @@ function build(selects: unknown[][] = []) {
   const chain: Record<string, unknown> = {};
   for (const method of ['from', 'where', 'groupBy', 'orderBy']) chain[method] = () => chain;
   chain.then = (resolve: (value: unknown) => void) => resolve(queue.shift() ?? []);
-  const tx = { select: vi.fn(() => chain) };
+  const updated: unknown[] = [];
+  const tx = {
+    select: vi.fn(() => chain),
+    update: vi.fn(() => ({
+      set: (values: unknown) => {
+        updated.push(values);
+        return { where: () => ({ returning: () => Promise.resolve([]) }) };
+      },
+    })),
+  };
   const db = {
     runAsSystem: vi.fn((fn: (t: typeof tx) => unknown) => Promise.resolve(fn(tx))),
   } as unknown as TenantDatabase;
@@ -175,4 +184,36 @@ describe('TacoAdminService', () => {
       expect(foods.importTaco).not.toHaveBeenCalled();
     },
   );
+
+  describe('alimentos editados pela equipe', () => {
+    const valid = {
+      name: 'Pão de queijo caseiro',
+      category: 'Panificados',
+      per100g: {
+        energyKcal: 330,
+        proteinG: 6,
+        carbsG: 40,
+        fatG: 16,
+        fiberG: null,
+        micros: {},
+      },
+    };
+
+    it('recusa valores impossíveis em português, sem gravar', async () => {
+      const { service, audit } = build();
+      const absurd = { ...valid, per100g: { ...valid.per100g, proteinG: 60, carbsG: 50 } };
+      await expect(service.createFood(ACTOR, absurd)).rejects.toThrow(BadRequestException);
+      await expect(service.createFood(ACTOR, { ...valid, name: '' })).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(audit.append).not.toHaveBeenCalled();
+    });
+
+    it('excluir um alimento que não existe (ou já excluído) responde 404', async () => {
+      const { service } = build();
+      await expect(
+        service.deleteFood(ACTOR, '33333333-3333-4333-8333-333333333333'),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
 });

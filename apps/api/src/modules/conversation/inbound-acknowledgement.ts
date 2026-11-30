@@ -44,6 +44,23 @@ const ACK_EMOJI = new Set(
     0x1f499, // 💙
     0x1f525, // 🔥
     0x1f197, // 🆗
+    // Achado 2026-11-25: carinho e risada ficavam de fora e o "obrigada ☺️" virava reapresentação.
+    0x263a, // ☺
+    0x1f970, // 🥰
+    0x1f60d, // 😍
+    0x1f917, // 🤗
+    0x1f618, // 😘
+    0x1f605, // 😅
+    0x1f602, // 😂
+    0x1f923, // 🤣
+    0x1f49b, // 💛
+    0x1f49c, // 💜
+    0x1f9e1, // 🧡
+    0x1f90d, // 🤍
+    0x1f496, // 💖
+    0x1f495, // 💕
+    0x2728, // ✨
+    0x1f973, // 🥳
   ].map((codePoint) => String.fromCodePoint(codePoint)),
 );
 
@@ -83,10 +100,20 @@ const CORE_WORDS = [
   'uhum',
   'aham',
   'tabom',
+  'amei',
+  'adorei',
+  'maravilha',
+  'excelente',
+  'otima',
+  'k',
+  'haha',
+  'hahaha',
+  'rs',
+  'rsrs',
 ];
 
 /** Palavras que só acompanham uma confirmação ("tudo certo", "muito obrigado", "ok então"). */
-const MODIFIER_WORDS = ['tudo', 'muito', 'mt', 'demais', 'entao'];
+const MODIFIER_WORDS = ['tudo', 'muito', 'mt', 'demais', 'entao', 'muitissimo', 'novamente'];
 
 /** "Okkk" e "valeuuu" valem como "ok" e "valeu": letras repetidas viram uma só na comparação. */
 function squash(word: string): string {

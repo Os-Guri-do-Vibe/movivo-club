@@ -49,9 +49,18 @@ const NO_CONTEXT = {
  * Contexto extra da conversa: refeição do último lembrete, cardápio do plano, registro a corrigir
  * e o que o aluno acabou de consultar (sem registrar).
  */
+function shiftDay(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00.000Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 export type FoodTextContext = Partial<
   Pick<FoodLogInput, 'pendingMeal' | 'plan' | 'previous' | 'queried'>
->;
+> & {
+  /** O aluno disse que foi ontem ("ontem comi pizza"): o registro vai para ontem. */
+  yesterday?: boolean;
+};
 
 /** Item interpretado (texto ou foto), antes de casar com a base de alimentos. */
 export type InterpretedItem = Pick<FoodLogItem, 'label' | 'grams' | 'portionSource'>;
@@ -92,12 +101,14 @@ export class FoodLogService {
     context: FoodTextContext = {},
   ): Promise<FoodLogDraft> {
     const { today, output } = await this.interpretText(userId, request, now, context);
+    // A refeição que o aluno escreveu vale mais que o palpite do modelo.
+    const loggedOn = context.yesterday ? shiftDay(today, -1) : today;
     return this.saveDraft(
       userId,
-      output.meal,
+      request.meal ?? output.meal,
       output.items,
       'TEXT',
-      today,
+      loggedOn,
       output.needsClarification,
     );
   }

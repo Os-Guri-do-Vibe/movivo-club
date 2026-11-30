@@ -38,3 +38,31 @@ export const auditSearchResponseSchema = z.object({
   meta: controlCenterMetaSchema,
 });
 export type AuditSearchResponse = z.infer<typeof auditSearchResponseSchema>;
+
+/**
+ * Visão geral da trilha: volume, quem agiu, ações mais comuns e a verificação da cadeia de
+ * hashes (cada linha guarda o hash da anterior; o banco recusa UPDATE/DELETE).
+ */
+export const auditOverviewResponseSchema = z.object({
+  data: z.object({
+    total: z.number().int().nonnegative(),
+    last24h: z.number().int().nonnegative(),
+    last7d: z.number().int().nonnegative(),
+    actors7d: z.number().int().nonnegative(),
+    /** Senha/código errados no login, no MFA ou na reconfirmação, nas últimas 24 h. */
+    authFailures24h: z.number().int().nonnegative(),
+    topActions: z.array(z.object({ action: z.string(), total: z.number().int() })),
+    daily: z.array(z.object({ day: z.iso.date(), total: z.number().int() })),
+    integrity: z.object({
+      checked: z.number().int().nonnegative(),
+      /** Linhas cujo hash não bate com o conteúdo: sinal de adulteração. */
+      invalidHash: z.number().int().nonnegative(),
+      /** Linhas que apontam para um hash anterior que não existe mais: sinal de remoção. */
+      orphans: z.number().int().nonnegative(),
+      /** Duas linhas com o mesmo anterior: gravações simultâneas, sem perda de dado. */
+      forks: z.number().int().nonnegative(),
+    }),
+  }),
+  meta: controlCenterMetaSchema,
+});
+export type AuditOverviewResponse = z.infer<typeof auditOverviewResponseSchema>;

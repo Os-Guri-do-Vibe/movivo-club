@@ -7,7 +7,7 @@ import { AlertTriangle, RotateCcw, Undo2, X } from 'lucide-react';
 import type { PaymentMethodId, SubscriptionPlanId, SubscriptionStatus } from '@movivo/shared';
 
 import { Button } from '@/components/ui/button';
-import { isAnalyticsEnabled } from '@/lib/env';
+import { captureEvent } from '@/lib/analytics/posthog';
 import {
   getCheckoutLink,
   manageSubscription,
@@ -24,8 +24,7 @@ import styles from './manage-subscription.module.css';
  * Cancelar é sempre visível e a um toque. Após a ação, revalida o estado do portal.
  */
 function track(event: string, props?: Record<string, unknown>): void {
-  if (!isAnalyticsEnabled) return;
-  void import('posthog-js').then(({ default: posthog }) => posthog.capture(event, props));
+  captureEvent(event, props);
 }
 
 const CAN_CANCEL: SubscriptionStatus[] = [

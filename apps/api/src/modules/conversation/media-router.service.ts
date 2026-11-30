@@ -163,6 +163,7 @@ export class MediaRouterService implements OnModuleInit, OnModuleDestroy {
       type: 'CONVERSATION_MESSAGE',
       text,
       dedupeId,
+      recorded: true,
     };
     await this.queues.enqueue(QUEUE.whatsappOutbound, 'agent-message', job, {
       jobId: `agent-message_${dedupeId}`,

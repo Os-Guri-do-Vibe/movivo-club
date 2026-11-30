@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { LEGAL_LINKS } from '@/lib/landing/site';
 import { formatBRL, getCheckoutSummary, startCheckoutPayment } from '@/lib/subscription-api';
 
+import { CouponBox } from './coupon-box';
 import styles from './plan-selector.module.css';
 
 /** Selo do checkout: a assinatura de marca da MOVIVO, definida pelos fundadores. */
@@ -221,6 +222,16 @@ export function PlanSelector({ token }: { token: string }) {
       setState(next.status === 'REFUSED' || next.status === 'EXPIRED' ? 'ERROR' : 'PENDING');
       if (next.status === 'REFUSED') setError('O pagamento não foi aprovado. Revise os dados.');
     } catch (cause) {
+      // Cupom desativado ou excluído depois de aplicado: nada foi cobrado. O preço volta ao de
+      // tabela no servidor; a tela recarrega o valor e o aluno confirma antes de pagar.
+      if (cause instanceof Error && cause.message.endsWith('_422')) {
+        await loadSummary().catch(() => undefined);
+        setError(
+          'O cupom aplicado não está mais disponível. O valor foi atualizado; confira e continue.',
+        );
+        setState('FORM');
+        return;
+      }
       setError(
         cause instanceof Error && cause.message.endsWith('_409')
           ? 'Já existe uma tentativa em processamento. Aguarde alguns segundos.'
@@ -354,6 +365,22 @@ export function PlanSelector({ token }: { token: string }) {
             </div>
           </dl>
         </div>
+
+        {summary.status !== 'ACTIVE' ? (
+          <CouponBox
+            token={token}
+            summary={server ?? summary}
+            disabled={state === 'SUBMITTING' || waitingForAsaas}
+            planChangedOnScreen={Boolean(server && summary.plan !== server.plan)}
+            onChange={(next) => {
+              setServer(next);
+              setSelectedPlan(next.plan);
+              setError('');
+              // O valor mudou: um Pix/cartão aberto com o preço antigo não vale mais.
+              if (state === 'ERROR' || state === 'PENDING') backToForm();
+            }}
+          />
+        ) : null}
 
         <ul className={styles.benefits} aria-label="Benefícios incluídos">
           <li>

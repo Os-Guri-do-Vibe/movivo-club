@@ -1,14 +1,18 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExceptionListItem } from '@movivo/shared';
 
 import type * as ControlCenterApi from '@/lib/control-center-api';
 
-const { getExceptions } = vi.hoisted(() => ({ getExceptions: vi.fn() }));
+const { getExceptions, resolveException } = vi.hoisted(() => ({
+  getExceptions: vi.fn(),
+  resolveException: vi.fn(),
+}));
 vi.mock('@/lib/control-center-api', async (importOriginal) => ({
   ...(await importOriginal<typeof ControlCenterApi>()),
   getExceptions,
+  resolveException,
 }));
 
 import { ExceptionsQueue } from './exceptions-queue';
@@ -30,21 +34,64 @@ const item = (over: Partial<ExceptionListItem> = {}): ExceptionListItem => ({
   ...over,
 });
 
-beforeEach(() => getExceptions.mockReset());
+beforeEach(() => {
+  getExceptions.mockReset();
+  resolveException.mockReset();
+});
 
 describe('ExceptionsQueue', () => {
-  it('Alertas lista os casos abertos com tipo, prioridade, domínio e idade, com link para o caso', async () => {
+  it('Alertas lista os casos com tipo, prioridade, domínio e idade, e o ícone de detalhes', async () => {
     getExceptions.mockResolvedValue([item()]);
     render(<ExceptionsQueue scope="ALERTS" />);
 
-    const link = await screen.findByRole('link', { name: /Ana Souza/ });
-    expect(link).toHaveAttribute('href', '/dashboard/alertas/11111111-1111-4111-8111-111111111111');
-    expect(link).toHaveTextContent('Sinal de segurança');
-    expect(link).toHaveTextContent('Urgente');
-    expect(link).toHaveTextContent('Médico');
-    expect(link).toHaveTextContent('há 3 h');
+    const row = (await screen.findByText('Ana Souza')).closest('li') as HTMLElement;
+    expect(row).toHaveTextContent('Sinal de segurança');
+    expect(row).toHaveTextContent('Urgente');
+    expect(row).toHaveTextContent('Médico');
+    expect(row).toHaveTextContent('há 3 h');
+    // Nada de código: o sinal sai em português.
+    expect(row).toHaveTextContent('Dor no peito (emergência)');
+    expect(row.textContent).not.toMatch(/CHEST_PAIN|EMERGENCY/);
+    expect(
+      within(row).getByRole('link', { name: 'Ver detalhes: Sinal de segurança de Ana Souza' }),
+    ).toHaveAttribute('href', '/dashboard/alertas/11111111-1111-4111-8111-111111111111');
     expect(getExceptions).toHaveBeenCalledWith('OPEN', 'ALERTS', expect.anything());
-    expect(screen.queryByRole('region', { name: 'Revisão humana obrigatória' })).toBeNull();
+    expect(screen.queryByText(/Monitoramento dos casos extremos/)).toBeNull();
+  });
+
+  it('encerra pelo ícone, com a nota num modal, sem abrir o caso', async () => {
+    getExceptions.mockResolvedValue([item()]);
+    resolveException.mockResolvedValue({ id: item().id, status: 'RESOLVED' });
+    render(<ExceptionsQueue scope="ALERTS" />);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Encerrar caso: Sinal de segurança de Ana Souza' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Encerrar caso' });
+    const confirm = within(dialog).getByRole('button', { name: 'Encerrar' });
+    expect(confirm).toBeDisabled();
+    await userEvent.type(within(dialog).getByRole('textbox'), 'Falei com o aluno, está bem.');
+    getExceptions.mockResolvedValue([]);
+    await userEvent.click(confirm);
+    expect(resolveException).toHaveBeenCalledWith(item().id, 'Falei com o aluno, está bem.');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('o tipo mostra o motivo real do alerta, não a categoria interna', async () => {
+    getExceptions.mockResolvedValue([
+      item({
+        id: '33333333-3333-4333-8333-333333333333',
+        kind: 'NO_APPLICABLE_POLICY',
+        priority: 'NORMAL',
+        source: 'MESSAGE_QUALITY',
+        summary:
+          'Auditoria de qualidade: mensagem do fluxo training merece revisão (mensagem repetida).',
+      }),
+    ]);
+    render(<ExceptionsQueue scope="ALERTS" />);
+    const row = (await screen.findByText('Ana Souza')).closest('li') as HTMLElement;
+    expect(row).toHaveTextContent('Auditoria de qualidade');
+    expect(row).toHaveTextContent('mensagem de acompanhamento do treino merece revisão');
+    expect(row.textContent).not.toMatch(/\btraining\b/);
   });
 
   it('avisa quando o caso é somente leitura para o papel', async () => {

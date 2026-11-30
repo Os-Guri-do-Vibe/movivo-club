@@ -121,3 +121,201 @@ describe('allowlist de PUT do Control Center', () => {
     expect(isAllowedControlPutPath(path)).toBe(false);
   });
 });
+
+describe('rotas de escrita de Marketing', () => {
+  const UUID = '11111111-1111-4111-8111-111111111111';
+
+  it.each([
+    'marketing/ad-spend',
+    `marketing/ad-spend/${UUID}/reverse`,
+    'marketing/influencers',
+    `marketing/influencers/${UUID}/archive`,
+    `marketing/influencers/${UUID}/coupons`,
+    `marketing/influencers/${UUID}/contracts`,
+    `marketing/influencers/${UUID}/payouts`,
+    `marketing/influencers/${UUID}/emails`,
+    `marketing/influencers/payouts/${UUID}/pay`,
+    'marketing/coupons',
+    `marketing/coupons/${UUID}/activate`,
+    `marketing/coupons/${UUID}/deactivate`,
+    `marketing/coupons/${UUID}/delete`,
+  ])('libera POST em %s', (path) => {
+    expect(isAllowedControlMutationPath(path)).toBe(true);
+  });
+
+  it.each([
+    'marketing/web',
+    'marketing/influencers/abc/archive',
+    `marketing/influencers/${UUID}/delete`,
+    `marketing/ad-spend/${UUID}`,
+    `marketing/coupons/${UUID}/archive`,
+    'marketing/coupons/abc/delete',
+  ])('recusa POST em %s', (path) => {
+    expect(isAllowedControlMutationPath(path)).toBe(false);
+  });
+
+  it.each([
+    `marketing/influencers/${UUID}`,
+    `marketing/influencers/coupons/${UUID}`,
+    `marketing/influencers/contracts/${UUID}`,
+    `marketing/coupons/${UUID}`,
+  ])('libera PUT em %s', (path) => {
+    expect(isAllowedControlPutPath(path)).toBe(true);
+  });
+
+  it.each(['marketing/influencers', `marketing/influencers/payouts/${UUID}`])(
+    'recusa PUT em %s',
+    (path) => {
+      expect(isAllowedControlPutPath(path)).toBe(false);
+    },
+  );
+});
+
+describe('rotas de escrita do Financeiro', () => {
+  const UUID = '11111111-1111-4111-8111-111111111111';
+
+  it.each(['finance/expenses', `finance/expenses/${UUID}/reverse`])('libera POST em %s', (path) => {
+    expect(isAllowedControlMutationPath(path)).toBe(true);
+  });
+
+  it.each([
+    'finance/revenue',
+    'finance/expenses/abc/reverse',
+    `finance/expenses/${UUID}`,
+    'finance/model-pricing',
+    'finance/expenses/materialize-recurring',
+  ])('recusa POST em %s', (path) => {
+    expect(isAllowedControlMutationPath(path)).toBe(false);
+  });
+});
+
+describe('rotas de escrita de Sócios', () => {
+  const UUID = '11111111-1111-4111-8111-111111111111';
+
+  it.each(['partners', `partners/documents/${UUID}/delete`])('libera POST em %s', (path) => {
+    expect(isAllowedControlMutationPath(path)).toBe(true);
+  });
+
+  it.each(['partners/people', `partners/documents/${UUID}`, 'partners/documents/abc/delete'])(
+    'recusa POST em %s',
+    (path) => {
+      expect(isAllowedControlMutationPath(path)).toBe(false);
+    },
+  );
+
+  it('libera PUT só nos dados de uma pessoa', () => {
+    expect(isAllowedControlPutPath(`partners/people/${UUID}`)).toBe(true);
+    expect(isAllowedControlPutPath('partners')).toBe(false);
+  });
+});
+
+describe('rotas de escrita do Calendário editorial', () => {
+  const UUID = '11111111-1111-4111-8111-111111111111';
+
+  it.each([
+    'marketing/social/posts',
+    'marketing/social/metrics',
+    'marketing/social/ai/suggest',
+    `marketing/social/posts/${UUID}/status`,
+    `marketing/social/posts/${UUID}/delete`,
+    `marketing/social/media/${UUID}/delete`,
+  ])('libera POST em %s', (path) => {
+    expect(isAllowedControlMutationPath(path)).toBe(true);
+  });
+
+  it.each([
+    'marketing/social',
+    `marketing/social/posts/${UUID}`,
+    'marketing/social/media/abc/delete',
+  ])('recusa POST em %s', (path) => {
+    expect(isAllowedControlMutationPath(path)).toBe(false);
+  });
+
+  it('libera PUT só no post e no perfil de uma rede conhecida', () => {
+    expect(isAllowedControlPutPath(`marketing/social/posts/${UUID}`)).toBe(true);
+    expect(isAllowedControlPutPath('marketing/social/profiles/INSTAGRAM')).toBe(true);
+    expect(isAllowedControlPutPath('marketing/social/profiles/THREADS')).toBe(true);
+    expect(isAllowedControlPutPath('marketing/social/profiles/minha-rede')).toBe(false);
+    expect(isAllowedControlPutPath('marketing/social/profiles/INSTAGRAM/extra')).toBe(false);
+  });
+
+  it('cadastrar e remover rede', () => {
+    expect(isAllowedControlMutationPath('marketing/social/profiles')).toBe(true);
+    expect(isAllowedControlMutationPath('marketing/social/profiles/THREADS/archive')).toBe(true);
+    expect(isAllowedControlMutationPath('marketing/social/profiles/threads/archive')).toBe(false);
+  });
+});
+
+describe('rotas de escrita do Sistema', () => {
+  const UUID = '11111111-1111-4111-8111-111111111111';
+
+  it.each([
+    'system/ops/queues/whatsapp-outbound/retry-failed',
+    'system/ops/queues/whatsapp-outbound/pause',
+    'system/ops/queues/whatsapp-outbound/jobs/123/retry',
+    'system/ops/queues/whatsapp-outbound/jobs/abc:1/remove',
+    'system/secrets/ANTHROPIC_API_KEY/test',
+    'system/secrets/ANTHROPIC_API_KEY/remove',
+    'system/cicd/runs/987654321/rerun',
+    'system/cicd/runs/987654321/rerun-failed',
+    'system/cicd/runs/987654321/cancel',
+    'system/cicd/dispatch',
+    'staff/invite',
+    `staff/${UUID}/resend-invite`,
+    `staff/${UUID}/deactivate`,
+    `staff/${UUID}/activate`,
+    `staff/${UUID}/reset-mfa`,
+    `staff/${UUID}/revoke-sessions`,
+    'integration/whatsapp/logout',
+    'scripts/care-scan/run',
+  ])('libera POST em %s', (path) => {
+    expect(isAllowedControlMutationPath(path)).toBe(true);
+  });
+
+  it.each([
+    'system/secrets/anthropic_api_key/test',
+    'system/secrets/ANTHROPIC_API_KEY/reveal',
+    'system/cicd/runs/abc/rerun',
+    'staff/abc/deactivate',
+    `staff/${UUID}/delete`,
+    `staff/${UUID}/role`,
+  ])('recusa POST em %s', (path) => {
+    expect(isAllowedControlMutationPath(path)).toBe(false);
+  });
+
+  it('PUT só para gravar chave conhecida e mudar papel', () => {
+    expect(isAllowedControlPutPath('system/secrets/OPENAI_API_KEY')).toBe(true);
+    expect(isAllowedControlPutPath('system/secrets/openai')).toBe(false);
+    expect(isAllowedControlPutPath(`staff/${UUID}/role`)).toBe(true);
+    expect(isAllowedControlPutPath('staff/abc/role')).toBe(false);
+  });
+});
+
+describe('rotas de escrita do assistente de ideias e do conector', () => {
+  const UUID = '11111111-1111-4111-8111-111111111111';
+
+  it.each([
+    'marketing/social/assistant/chats',
+    `marketing/social/assistant/chats/${UUID}/messages`,
+    `marketing/social/assistant/chats/${UUID}/delete`,
+    `marketing/social/assistant/chats/${UUID}/ideas/save`,
+    'connector/consent',
+    `connector/grants/${UUID}/revoke`,
+  ])('libera POST em %s', (path) => {
+    expect(isAllowedControlMutationPath(path)).toBe(true);
+  });
+
+  it.each([
+    `marketing/social/assistant/chats/${UUID}`,
+    'marketing/social/assistant/chats/abc/messages',
+    'connector/grants/abc/revoke',
+    'connector/requests/abc',
+  ])('recusa POST em %s', (path) => {
+    expect(isAllowedControlMutationPath(path)).toBe(false);
+  });
+
+  it('PUT só para renomear ou arquivar uma conversa', () => {
+    expect(isAllowedControlPutPath(`marketing/social/assistant/chats/${UUID}`)).toBe(true);
+    expect(isAllowedControlPutPath('marketing/social/assistant/chats/abc')).toBe(false);
+  });
+});

@@ -56,6 +56,11 @@ export function proxy(request: NextRequest) {
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-nonce', nonce);
+  // Caminho pedido, para o painel voltar a ele depois do login (validado no layout).
+  requestHeaders.set(
+    'x-movivo-path',
+    `${request.nextUrl.pathname}${request.nextUrl.search}`.slice(0, 300),
+  );
   requestHeaders.set('Content-Security-Policy', csp);
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });

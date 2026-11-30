@@ -12,7 +12,7 @@ const requestRefund = vi.fn();
 const getCheckoutLink = vi.fn();
 const refresh = vi.fn();
 
-vi.mock('@/lib/env', () => ({ isAnalyticsEnabled: false }));
+vi.mock('@/lib/analytics/posthog', () => ({ captureEvent: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 vi.mock('@/lib/subscription-api', () => ({
   manageSubscription: (...args: unknown[]) => manageSubscription(...args),

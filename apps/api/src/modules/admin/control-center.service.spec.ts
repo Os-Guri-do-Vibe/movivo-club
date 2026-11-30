@@ -524,12 +524,25 @@ describe('ControlCenterService overview (US-7.8)', () => {
 
 describe('ControlCenterService projections', () => {
   /**
-   * Ordem dos `select` em `marketing()`: funil macro, funil da anamnese, ponto de
-   * parada da etapa 1, sazonalidade de cadastro e as quatro dimensões agregadas.
+   * Ordem dos `select` em `marketing()`: funil macro, funil da anamnese (9 etapas), ponto de
+   * parada da etapa 1 e sazonalidade de cadastro. O Perfil de Clientes é um `execute` só, o
+   * último da fila (depois de conversão de trial, coortes e origem por titular).
    */
+  const FUNNEL_9 = {
+    settledSessions: 100,
+    reached2: 60,
+    reached3: 40,
+    reached4: 40,
+    reached5: 40,
+    reached6: 40,
+    reached7: 40,
+    reached8: 40,
+    reached9: 40,
+    submitted: 30,
+  };
   function marketingHead(
     macro: unknown,
-    funnel: unknown = { settledSessions: 100, reached2: 60, reached3: 40, submitted: 30 },
+    funnel: unknown = FUNNEL_9,
     exit: unknown = { identification: 25, codeSent: 15, afterVerification: 0 },
   ) {
     return [
@@ -603,6 +616,20 @@ describe('ControlCenterService projections', () => {
   });
 
   it('suprime segmentos de marketing com menos de 10 registros', async () => {
+    withExecute(
+      [],
+      [],
+      [],
+      [
+        { dimension: 'PRIMARY_GOAL', value: 'GAIN_STRENGTH', total: 9 },
+        { dimension: 'PRIMARY_GOAL', value: 'FAT_LOSS', total: 10 },
+        { dimension: 'TRAINING_LOCATION', value: 'HOME', total: 8 },
+        { dimension: 'PREFERRED_PERIOD', value: 'MORNING', total: 11 },
+        { dimension: 'AGE_BAND', value: '25-34', total: 14 },
+        { dimension: 'MODALITY', value: 'STRENGTH', total: 20 },
+        { dimension: 'MODALITY', value: 'RUNNING', total: 12 },
+      ],
+    );
     const { service } = serviceWithSystemResults(
       ...marketingHead({
         formStarted: 20,
@@ -610,13 +637,6 @@ describe('ControlCenterService projections', () => {
         planActive: 15,
         subscriptionActive: 12,
       }),
-      [
-        { value: 'GAIN_STRENGTH', total: 9 },
-        { value: 'LOSE_FAT', total: 10 },
-      ],
-      [{ value: 'HOME', total: 8 }],
-      [{ value: 'MORNING', total: 11 }],
-      [{ value: '25-34', total: 14 }],
       [],
       [{ total: 0 }],
     );
@@ -624,8 +644,10 @@ describe('ControlCenterService projections', () => {
     const response = await service.marketing();
 
     expect(response.data.segments).toEqual([
-      { dimension: 'PREFERRED_PERIOD', value: 'MORNING', count: 11 },
-      { dimension: 'AGE_BAND', value: '25-34', count: 14 },
+      { dimension: 'MODALITY', value: 'STRENGTH', label: 'Musculação', count: 20 },
+      { dimension: 'MODALITY', value: 'RUNNING', label: 'Corrida', count: 12 },
+      { dimension: 'PREFERRED_PERIOD', value: 'MORNING', label: 'Manhã', count: 11 },
+      { dimension: 'AGE_BAND', value: '25-34', label: '25 a 34 anos', count: 14 },
     ]);
     expect(response.data.suppressedSegments).toBe(3);
     expect(response.data.acquisition).toMatchObject({ value: 0, status: 'AVAILABLE' });
@@ -640,10 +662,6 @@ describe('ControlCenterService projections', () => {
         planActive: 1,
         subscriptionActive: 0,
       }),
-      [],
-      [],
-      [],
-      [],
       [],
       [{ total: 0 }],
     );
@@ -666,6 +684,12 @@ describe('ControlCenterService projections', () => {
   });
 
   it('não devolve valor de segmento fora do vocabulário fechado', async () => {
+    withExecute(
+      [],
+      [],
+      [],
+      [{ dimension: 'PRIMARY_GOAL', value: 'pessoa@example.com', total: 12 }],
+    );
     const { service } = serviceWithSystemResults(
       ...marketingHead({
         formStarted: 20,
@@ -673,10 +697,6 @@ describe('ControlCenterService projections', () => {
         planActive: 20,
         subscriptionActive: 20,
       }),
-      [{ value: 'pessoa@example.com', total: 12 }],
-      [],
-      [],
-      [],
       [],
       [{ total: 0 }],
     );
@@ -697,17 +717,16 @@ describe('ControlCenterService projections', () => {
         subscriptionActive: 20,
       }),
       [],
-      [],
-      [],
-      [],
-      [],
       [{ total: 0 }],
     );
 
     const response = await service.marketing();
     const { anamnesisFunnel, signupSeasonality } = response.data;
 
-    expect(anamnesisFunnel.steps.map((step) => step.abandoned)).toEqual([40, 20, 10]);
+    expect(anamnesisFunnel.steps.map((step) => step.abandoned)).toEqual([
+      40, 20, 0, 0, 0, 0, 0, 0, 10,
+    ]);
+    expect(anamnesisFunnel.steps[8]).toMatchObject({ step: 9, label: 'Etapa 9: PAR-Q' });
     expect(anamnesisFunnel.worstStep).toBe(1);
     expect(anamnesisFunnel.exitPoint).toMatchObject({
       status: 'AVAILABLE',
@@ -728,6 +747,17 @@ describe('ControlCenterService projections', () => {
    * dimensão (segmento, funil da anamnese ou heatmap) reprova aqui.
    */
   it('nenhuma célula entre 1 e 9 sai no payload do Marketing, nem no heatmap de sazonalidade', async () => {
+    withExecute(
+      [],
+      [],
+      [],
+      [
+        { dimension: 'PRIMARY_GOAL', value: 'LOSE_FAT', total: 3 },
+        { dimension: 'TRAINING_LOCATION', value: 'HOME', total: 1 },
+        { dimension: 'PREFERRED_PERIOD', value: 'MORNING', total: 9 },
+        { dimension: 'AGE_BAND', value: '25-34', total: 2 },
+      ],
+    );
     const { service } = serviceWithSystemResults(
       ...marketingHead({
         formStarted: 40,
@@ -735,10 +765,6 @@ describe('ControlCenterService projections', () => {
         planActive: 30,
         subscriptionActive: 25,
       }),
-      [{ value: 'LOSE_FAT', total: 3 }],
-      [{ value: 'HOME', total: 1 }],
-      [{ value: 'MORNING', total: 9 }],
-      [{ value: '25-34', total: 2 }],
       [],
       [{ total: 0 }],
     );
@@ -759,6 +785,7 @@ describe('ControlCenterService projections', () => {
   });
 
   it('não abre drill-down para indivíduo a partir do Marketing', async () => {
+    withExecute([], [], [], [{ dimension: 'PRIMARY_GOAL', value: 'FAT_LOSS', total: 21 }]);
     const { service } = serviceWithSystemResults(
       ...marketingHead({
         formStarted: 40,
@@ -766,10 +793,6 @@ describe('ControlCenterService projections', () => {
         planActive: 30,
         subscriptionActive: 25,
       }),
-      [{ value: 'LOSE_FAT', total: 21 }],
-      [],
-      [],
-      [],
       [],
       [{ total: 0 }],
     );
@@ -781,16 +804,54 @@ describe('ControlCenterService projections', () => {
     expect(payload).not.toMatch(/userId|studentId|subscriptionId|phone|email|birthDate|@/i);
   });
 
-  it('suprime o funil da anamnese inteiro quando uma célula cairia entre 1 e 9', async () => {
+  it('agrupa etapas com queda entre 1 e 9 até o grupo somar 10 ou mais', async () => {
     const { service } = serviceWithSystemResults(
       ...marketingHead(
         { formStarted: 100, formSubmitted: 30, planActive: 25, subscriptionActive: 20 },
-        { settledSessions: 100, reached2: 95, reached3: 90, submitted: 85 },
+        {
+          settledSessions: 100,
+          reached2: 95,
+          reached3: 90,
+          reached4: 80,
+          reached5: 80,
+          reached6: 80,
+          reached7: 80,
+          reached8: 80,
+          reached9: 80,
+          submitted: 70,
+        },
       ),
       [],
-      [],
-      [],
-      [],
+      [{ total: 0 }],
+    );
+
+    const response = await service.marketing();
+    const { steps } = response.data.anamnesisFunnel;
+
+    // 100→95→90 (quedas de 5 e 5) viram um grupo "Etapas 1–2" com queda 10.
+    expect(steps[0]).toMatchObject({ step: 1, toStep: 2, reached: 100, abandoned: 10 });
+    expect(steps.every((step) => step.abandoned === 0 || step.abandoned >= 10)).toBe(true);
+    expect(controlCenterMarketingResponseSchema.safeParse(response).success).toBe(true);
+  });
+
+  it('suprime o funil da anamnese inteiro quando nem agrupando sai do 1–9', async () => {
+    const { service } = serviceWithSystemResults(
+      ...marketingHead(
+        { formStarted: 100, formSubmitted: 30, planActive: 25, subscriptionActive: 20 },
+        {
+          ...FUNNEL_9,
+          settledSessions: 12,
+          reached2: 11,
+          reached3: 11,
+          submitted: 4,
+          reached4: 11,
+          reached5: 11,
+          reached6: 11,
+          reached7: 11,
+          reached8: 11,
+          reached9: 11,
+        },
+      ),
       [],
       [{ total: 0 }],
     );
@@ -830,10 +891,6 @@ describe('ControlCenterService projections', () => {
         planActive: 40,
         subscriptionActive: 30,
       }),
-      [],
-      [],
-      [],
-      [],
       // Aquisição por canal (US-8.2) e origem não capturada.
       [
         { source: 'instagram', medium: 'cpc', total: 40 },
@@ -1294,7 +1351,7 @@ describe('ControlCenterService projections', () => {
     expect(response.data.pendingCapabilities).toHaveLength(2);
     expect(response.data.pendingCapabilities.map((item) => item.plannedFor)).toEqual([
       'Sprint 9',
-      'Fase 6 — Infraestrutura',
+      'Fase 6: Infraestrutura',
     ]);
     expect(JSON.stringify(response.data.pendingCapabilities)).not.toMatch(/Sprint 8/);
     // TASK-7.5.1: nenhum indicador desta tela é atribuído a OpenTelemetry.

@@ -27,6 +27,7 @@ import {
   coachingDecisions,
   coachingProposals,
   conversations,
+  executionSets,
   foodLogs,
   goalMilestones,
   goalTasks,
@@ -289,10 +290,35 @@ export class StudentStateReader {
             weeklyFrequency: planSessions.weeklyFrequency,
             estimatedMinutes: planSessions.estimatedMinutes,
             estimatedLoad: planSessions.estimatedLoad,
+            content: planSessions.content,
           })
           .from(planSessions)
           .where(eq(planSessions.planId, plan.id))
       : [];
+    // Os especialistas precisam ver o TREINO, não só o nome da sessão (achado 2026-11-25: "aqui
+    // aparece apenas o nome da sessão, sem a lista de exercícios"). Versão enxuta do conteúdo.
+    const exerciseNames = new Map<string, string>();
+    const sessionsView = sessions.map(({ content, ...session }) => {
+      if (content.modality !== 'STRENGTH') {
+        return { ...session, kind: 'kind' in content ? content.kind : null };
+      }
+      return {
+        ...session,
+        focus: content.focus,
+        exercises: content.exercises.map((exercise) => {
+          exerciseNames.set(exercise.exerciseId, exercise.name);
+          return {
+            name: exercise.name,
+            sets: exercise.sets,
+            reps: exercise.reps ? `${exercise.reps.min}-${exercise.reps.max}` : null,
+            seconds: exercise.durationSeconds ?? null,
+            rir: exercise.rir ?? null,
+            restSeconds: exercise.restSeconds,
+            technique: exercise.technique ?? null,
+          };
+        }),
+      };
+    });
     const since = isoDay(new Date(now.getTime() - 21 * DAY_MS));
     const executions = await tx
       .select({
@@ -308,14 +334,60 @@ export class StudentStateReader {
       .from(sessionExecutions)
       .where(and(eq(sessionExecutions.userId, userId), gte(sessionExecutions.performedOn, since)))
       .orderBy(desc(sessionExecutions.performedOn));
+    // Últimas cargas por exercício (o dia mais recente de cada um), para responder "você lembra
+    // das minhas cargas?" e orientar a progressão sem pedir print ao aluno.
+    const recentSets = await tx
+      .select({
+        exerciseId: executionSets.exerciseId,
+        setNumber: executionSets.setNumber,
+        reps: executionSets.reps,
+        loadKg: executionSets.loadKg,
+        performedOn: sessionExecutions.performedOn,
+      })
+      .from(executionSets)
+      .innerJoin(sessionExecutions, eq(sessionExecutions.id, executionSets.executionId))
+      .where(and(eq(executionSets.userId, userId), gte(sessionExecutions.performedOn, since)))
+      .orderBy(desc(sessionExecutions.performedOn), asc(executionSets.setNumber))
+      .limit(400);
+    const lastLoads: { exercise: string; date: string; sets: string }[] = [];
+    const seenExercise = new Map<string, string>();
+    for (const row of recentSets) {
+      const date = String(row.performedOn);
+      const known = seenExercise.get(row.exerciseId);
+      if (known !== undefined && known !== date) continue;
+      if (known === undefined) {
+        if (lastLoads.length >= 30) continue;
+        seenExercise.set(row.exerciseId, date);
+        lastLoads.push({
+          exercise: exerciseNames.get(row.exerciseId) ?? row.exerciseId.replace(/_/g, ' '),
+          date,
+          sets: '',
+        });
+      }
+      const entry = lastLoads.find(
+        (l) =>
+          l.date === date &&
+          l.exercise === (exerciseNames.get(row.exerciseId) ?? row.exerciseId.replace(/_/g, ' ')),
+      );
+      if (!entry) continue;
+      const label = [
+        row.loadKg !== null ? `${Number(row.loadKg)} kg` : null,
+        row.reps !== null ? `${row.reps}` : null,
+      ]
+        .filter(Boolean)
+        .join(' × ');
+      entry.sets = entry.sets ? `${entry.sets}, ${label || '—'}` : label || '—';
+    }
     const upcoming = await tx
       .select({
         scheduledOn: scheduledSessions.scheduledOn,
         slot: scheduledSessions.slot,
         status: scheduledSessions.status,
         planSessionId: scheduledSessions.planSessionId,
+        session: planSessions.title,
       })
       .from(scheduledSessions)
+      .leftJoin(planSessions, eq(planSessions.id, scheduledSessions.planSessionId))
       .where(
         and(
           eq(scheduledSessions.userId, userId),
@@ -335,10 +407,11 @@ export class StudentStateReader {
             summary: plan.structure.summary,
             phases: plan.structure.phases,
             modalityPriorities: plan.structure.modalityPriorities,
-            sessions,
+            sessions: sessionsView,
           }
         : null,
       last21Days: executions,
+      lastLoads,
       next7Days: upcoming,
     };
   }

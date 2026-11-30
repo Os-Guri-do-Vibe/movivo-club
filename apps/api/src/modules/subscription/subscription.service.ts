@@ -6,7 +6,14 @@
  * NÃO fala com o gateway direto: usa o `PaymentGateway` confinado (US-4.1.2). Preços em
  * centavos inteiros. Tudo sob RLS via o repositório.
  */
-import { BadRequestException, ConflictException, Inject, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  Optional,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { Redis } from 'ioredis';
 import { PinoLogger } from 'nestjs-pino';
@@ -48,6 +55,7 @@ import {
 } from './payment/payment-gateway.types';
 import { ShortLinkService } from '../short-link/short-link.service';
 import { AccessLinkService } from '../../core/database/access-link.service';
+import { CouponService } from './coupon.service';
 import { CheckoutTokenService } from './checkout-token.service';
 import { SubscriptionRepository } from './subscription.repository';
 
@@ -88,6 +96,8 @@ export class SubscriptionService {
     @Inject(REDIS_KEY_BUILDER) private readonly keys: RedisKeyBuilder,
     private readonly shortLinks: ShortLinkService,
     private readonly accessLinks: AccessLinkService,
+    /** Cupom de influenciador. Opcional só para os testes antigos que montam o serviço à mão. */
+    @Optional() private readonly coupons?: CouponService,
   ) {
     this.logger.setContext(SubscriptionService.name);
   }
@@ -177,6 +187,7 @@ export class SubscriptionService {
           ? hostedUrlOf(sub)
           : undefined,
       repurchaseAt: this.repurchaseAt(sub)?.toISOString() ?? null,
+      coupon: (await this.coupons?.current(userId)) ?? null,
     };
   }
 
@@ -214,7 +225,25 @@ export class SubscriptionService {
       const planChanged = body.plan !== undefined && body.plan !== sub.plan;
       if (body.plan !== undefined && planChanged) {
         sub = await this.switchPlan(userId, sub, body.plan);
+        // O cupom acompanha a troca de plano (ou sai, se não vale para o plano novo).
+        if (this.coupons) {
+          await this.coupons.repriceAfterPlanSwitch(userId);
+          sub = (await this.repo.findByUserId(userId)) ?? sub;
+        }
       }
+      // Cupom desativado/excluído/vencido depois de aplicado: sai antes de cobrar e o aluno vê
+      // o valor novo na tela. Nunca cobra um desconto que a marca já retirou, e nunca cobra
+      // um valor diferente do que está na tela sem avisar.
+      const droppedCoupon = (await this.coupons?.dropIfUnavailable(userId)) ?? null;
+      if (droppedCoupon) {
+        throw new UnprocessableEntityException({
+          code: 'COUPON_UNAVAILABLE',
+          message: `O cupom ${droppedCoupon} não está mais disponível. O valor foi atualizado; confira e continue.`,
+        });
+      }
+      // Cupom aplicado/removido depois da última cobrança aberta: o valor mudou, então a
+      // cobrança anterior não pode ser reaproveitada.
+      const priceChanged = (await this.coupons?.consumePriceChanged(userId)) ?? false;
       const spec = PLAN_CATALOG[sub.plan];
       const installments = body.method === 'CARD' ? body.installments : undefined;
       if (
@@ -232,7 +261,8 @@ export class SubscriptionService {
         sub.status === 'PENDING_PAYMENT' &&
         sub.paymentMethod === body.method &&
         !regenerate &&
-        !planChanged;
+        !planChanged &&
+        !priceChanged;
       const reusableCheckoutUrl =
         retrying && body.method === 'CARD' && this.hostedCard ? hostedUrlOf(sub) : undefined;
       if (reusableCheckoutUrl) {
@@ -343,7 +373,7 @@ export class SubscriptionService {
     const existing = await this.repo.findByUserId(userId);
     if (existing) return existing;
     const trialStartedAt = new Date();
-    return this.repo.insert({
+    const created = await this.repo.insert({
       userId,
       plan,
       priceCents: PLAN_CATALOG[plan].priceCents,
@@ -354,6 +384,12 @@ export class SubscriptionService {
       trialStartedAt,
       trialEndsAt: new Date(trialStartedAt.getTime() + TRIAL_DAYS * DAY_MS),
     });
+    // Cadastro que veio por link com `?cupom=` já entra com o desconto aplicado.
+    if (this.coupons) {
+      await this.coupons.applyFromSignup(userId);
+      return (await this.repo.findByUserId(userId)) ?? created;
+    }
+    return created;
   }
 
   /** Expira o trial somente depois do instante persistido; segura contra job adiantado/repetido. */

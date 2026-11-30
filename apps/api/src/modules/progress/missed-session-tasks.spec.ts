@@ -12,6 +12,7 @@ import {
 const ctx: ValidationContext = { state: {}, methodology: {} };
 
 const input = (over: Partial<MissedSessionInput> = {}): MissedSessionInput => ({
+  keepOrderAfterMiss: false,
   missed: [
     {
       date: '2026-11-02',
@@ -51,6 +52,20 @@ describe('missedSessionPlanValidators', () => {
     expect((await planViolations(input(), escalate)).map((v) => v.path)).toContain('strategy');
     const repeated = input({ last14Days: { planned: 6, done: 2, missed: 3, missedWeekdays: [1] } });
     expect(await planViolations(repeated, escalate)).toEqual([]);
+  });
+});
+
+describe('missedSessionPlanValidators — não remanejar após falta', () => {
+  it('recusa reorganizar quando o aluno pediu para manter a ordem', async () => {
+    const violations = await planViolations(
+      input({ keepOrderAfterMiss: true }),
+      plan({ strategy: 'OFFER_REORGANIZE' }),
+    );
+    expect(violations.map((v) => v.path)).toContain('strategy');
+  });
+
+  it('sem a preferência, reorganizar continua possível', async () => {
+    expect(await planViolations(input(), plan({ strategy: 'OFFER_REORGANIZE' }))).toEqual([]);
   });
 });
 

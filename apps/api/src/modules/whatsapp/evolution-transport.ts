@@ -64,10 +64,12 @@
  * logam e retornam — o
  * worker não pode travar em retry infinito enquanto ninguém escaneou o QR ainda).
  */
+import type { WhatsappSandbox } from './whatsapp-sandbox';
 import { PinoLogger } from 'nestjs-pino';
 
 import { PHONE_VERIFICATION_TEMPLATE, phoneVerificationMessage } from './message-templates';
 import type { OutboundMessage, WhatsappTransport } from './whatsapp-transport';
+import { resolveSecret, type SecretSource } from '../../core/config/secret-source';
 
 export type EvolutionConnectionState =
   'NOT_CONFIGURED' | 'CONNECTING' | 'CONNECTED' | 'DISCONNECTED';
@@ -81,6 +83,10 @@ export interface EvolutionTransport {
   hasCredentials(): boolean;
   createInstance(instanceName: string): Promise<CreateInstanceResult>;
   connectionState(instanceName: string): Promise<EvolutionConnectionState>;
+  /** Desconecta o número; a instância continua existindo para um novo QR Code. */
+  logout(instanceName: string): Promise<void>;
+  /** Versão da Evolution e do WhatsApp Web em uso. */
+  serverInfo(): Promise<{ version: string | null; whatsappWebVersion: string | null }>;
   /** Nome da instância mais recente, ou `null` se nenhuma existe ainda. */
   currentInstanceName(): Promise<string | null>;
   /**
@@ -247,9 +253,14 @@ export class EvolutionHttpTransport implements EvolutionTransport, WhatsappTrans
    */
   private readonly webhookConfigured = new Set<string>();
 
+  private get apiKey(): string | undefined {
+    return resolveSecret(this.apiKeySource);
+  }
+
   constructor(
     private readonly baseUrl: string,
-    private readonly apiKey: string | undefined,
+    /** Lida a cada chamada: trocar pelo painel vale sem reiniciar a API. */
+    private readonly apiKeySource: SecretSource,
     private readonly logger: PinoLogger,
     private readonly inboundWebhook?: EvolutionInboundWebhookConfig,
     /**
@@ -257,6 +268,8 @@ export class EvolutionHttpTransport implements EvolutionTransport, WhatsappTrans
      * "Conversas" usa para distinguir o eco do nosso envio do que foi digitado no celular.
      */
     private readonly onSent?: (messageId: string) => void | Promise<void>,
+    /** Sandbox local: números de teste nunca recebem nada (ver `whatsapp-sandbox.ts`). */
+    private readonly sandbox?: WhatsappSandbox | null,
   ) {
     this.logger.setContext('EvolutionHttpTransport');
     if (!this.apiKey) {
@@ -336,6 +349,34 @@ export class EvolutionHttpTransport implements EvolutionTransport, WhatsappTrans
       }
       throw error;
     }
+  }
+
+  /**
+   * Desconecta o número da instância (`DELETE /instance/logout/{nome}`). A instância continua
+   * existindo: para voltar, o painel gera outro QR Code com o mesmo nome.
+   */
+  async logout(instanceName: string): Promise<void> {
+    await this.request(`/instance/logout/${encodeURIComponent(instanceName)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  /** Versão da Evolution e do WhatsApp Web que ela usa (`GET /`, resposta pública). */
+  async serverInfo(): Promise<{ version: string | null; whatsappWebVersion: string | null }> {
+    const res = await fetch(`${this.baseUrl}/`, {
+      redirect: 'error',
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return { version: null, whatsappWebVersion: null };
+    const body = (await res.json().catch(() => ({}))) as {
+      version?: unknown;
+      whatsappWebVersion?: unknown;
+    };
+    return {
+      version: typeof body.version === 'string' ? body.version : null,
+      whatsappWebVersion:
+        typeof body.whatsappWebVersion === 'string' ? body.whatsappWebVersion : null,
+    };
   }
 
   async connectionState(instanceName: string): Promise<EvolutionConnectionState> {
@@ -444,7 +485,18 @@ export class EvolutionHttpTransport implements EvolutionTransport, WhatsappTrans
    * Sem credencial ou sem instância conectada: no-op logado — nunca lança, pro worker não
    * ficar em retry infinito enquanto ninguém escaneou o QR ainda.
    */
+  /** Número do sandbox: o envio é dado como feito, sem tocar na EvolutionAPI. */
+  private sandboxed(to: string, what: string): boolean {
+    if (!this.sandbox?.isSandboxed(to)) return false;
+    this.logger.info(
+      { event: 'whatsapp_sandbox_suppressed', what },
+      'sandbox: envio não sai do ambiente local',
+    );
+    return true;
+  }
+
   async send(message: OutboundMessage): Promise<void> {
+    if (this.sandboxed(message.to, 'text')) return;
     if (!this.apiKey) {
       this.logger.info('envio de WhatsApp simulado (sem credencial EvolutionAPI)');
       return;
@@ -480,6 +532,7 @@ export class EvolutionHttpTransport implements EvolutionTransport, WhatsappTrans
     caption: string,
     fileName?: string,
   ): Promise<void> {
+    if (this.sandboxed(to, 'document')) return;
     if (!this.apiKey) {
       this.logger.info('envio de WhatsApp simulado (sem credencial EvolutionAPI)');
       return;
@@ -511,6 +564,7 @@ export class EvolutionHttpTransport implements EvolutionTransport, WhatsappTrans
     caption: string,
     fileName: string,
   ): Promise<void> {
+    if (this.sandboxed(to, 'document')) return;
     if (!this.apiKey) {
       this.logger.info('envio de WhatsApp simulado (sem credencial EvolutionAPI)');
       return;
@@ -554,6 +608,12 @@ export class EvolutionHttpTransport implements EvolutionTransport, WhatsappTrans
     mediaKey: string,
   ): Promise<{ base64: string; mimetype: string }> {
     const key = JSON.parse(mediaKey) as unknown;
+    const id = (key as { id?: unknown } | null)?.id;
+    if (this.sandbox && typeof id === 'string' && this.sandbox.isSandboxMessage(id)) {
+      const media = await this.sandbox.media(id);
+      if (!media) throw new Error('mídia do sandbox expirada ou inexistente');
+      return media;
+    }
     const res = await this.request(
       `/chat/getBase64FromMediaMessage/${encodeURIComponent(instanceName)}`,
       { method: 'POST', body: JSON.stringify({ message: { key }, convertToMp4: false }) },
@@ -591,7 +651,7 @@ export class EvolutionHttpTransport implements EvolutionTransport, WhatsappTrans
   }
 
   async fetchProfilePictureUrl(phone: string): Promise<string | null> {
-    if (!this.apiKey) return null;
+    if (!this.apiKey || this.sandbox?.isSandboxed(phone)) return null;
     try {
       const instanceName = await this.currentInstanceName();
       if (!instanceName) return null;
@@ -611,7 +671,7 @@ export class EvolutionHttpTransport implements EvolutionTransport, WhatsappTrans
 
   /** Indicador "digitando…" imediato (US-3.5) — best-effort, nunca lança. */
   async sendTyping(to: string): Promise<void> {
-    if (!this.apiKey) return;
+    if (!this.apiKey || this.sandbox?.isSandboxed(to)) return;
     const instanceName = await this.currentInstanceName().catch(() => null);
     if (!instanceName) return;
     try {
@@ -663,7 +723,7 @@ export class EvolutionHttpTransport implements EvolutionTransport, WhatsappTrans
   private async request(path: string, init: RequestInit): Promise<Response> {
     if (!this.apiKey) {
       throw new Error(
-        'EVOLUTION_API_KEY ausente — configure o secret antes de usar o painel de Integração.',
+        'Chave da EvolutionAPI ausente. Configure o segredo antes de usar o painel de Integração.',
       );
     }
     const res = await fetch(`${this.baseUrl}${path}`, {
@@ -679,4 +739,80 @@ export class EvolutionHttpTransport implements EvolutionTransport, WhatsappTrans
     }
     return res;
   }
+}
+
+/**
+ * Confere se a Evolution aceita a chave (lista as instâncias). Usado por Sistema → Integrações &
+ * Chaves. Fica aqui porque só este arquivo fala HTTP com a Evolution.
+ */
+export async function probeEvolutionKey(
+  baseUrl: string,
+  apiKey: string,
+  timeoutMs = 8000,
+): Promise<{ ok: boolean; message: string }> {
+  try {
+    const response = await fetch(`${baseUrl.replace(/\/+$/, '')}/instance/fetchInstances`, {
+      headers: { apikey: apiKey },
+      redirect: 'error',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (response.ok) return { ok: true, message: 'A Evolution aceitou a chave.' };
+    if (response.status === 401 || response.status === 403) {
+      return { ok: false, message: 'A Evolution recusou a chave.' };
+    }
+    return { ok: false, message: `A Evolution respondeu ${response.status}.` };
+  } catch {
+    return { ok: false, message: 'A Evolution não respondeu (rede ou tempo esgotado).' };
+  }
+}
+
+/**
+ * Endereço pelo id do repositório (EvolutionAPI/evolution-api): o nome mudou e a URL por nome
+ * redireciona. Pelo id, a resposta vem direto e o `redirect: 'error'` continua valendo.
+ */
+const RELEASES_URL = 'https://api.github.com/repositories/651487266/releases/latest';
+/** Falha de consulta é guardada por pouco tempo, para a próxima abertura tentar de novo. */
+const RELEASE_FAILURE_CACHE_MS = 10 * 60 * 1000;
+const RELEASE_CACHE_MS = 6 * 60 * 60 * 1000;
+let releaseCache: {
+  at: number;
+  value: { version: string; publishedAt: string | null } | null;
+} | null = null;
+
+/**
+ * Última versão estável publicada da Evolution (GitHub, sem token: nada nosso vai na chamada).
+ * Fica em memória por 6 h; sem resposta, devolve `null` e o painel só não compara.
+ */
+export async function latestEvolutionRelease(): Promise<{
+  version: string;
+  publishedAt: string | null;
+} | null> {
+  if (
+    releaseCache &&
+    Date.now() - releaseCache.at <
+      (releaseCache.value ? RELEASE_CACHE_MS : RELEASE_FAILURE_CACHE_MS)
+  ) {
+    return releaseCache.value;
+  }
+  let value: { version: string; publishedAt: string | null } | null = null;
+  try {
+    const res = await fetch(RELEASES_URL, {
+      headers: { accept: 'application/vnd.github+json', 'user-agent': 'movivo-panel' },
+      redirect: 'error',
+      signal: AbortSignal.timeout(5000),
+    });
+    if (res.ok) {
+      const body = (await res.json()) as { tag_name?: unknown; published_at?: unknown };
+      if (typeof body.tag_name === 'string') {
+        value = {
+          version: body.tag_name.replace(/^v/, ''),
+          publishedAt: typeof body.published_at === 'string' ? body.published_at : null,
+        };
+      }
+    }
+  } catch {
+    value = null;
+  }
+  releaseCache = { at: Date.now(), value };
+  return value;
 }

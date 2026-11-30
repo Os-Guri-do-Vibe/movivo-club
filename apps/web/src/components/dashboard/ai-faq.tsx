@@ -15,6 +15,7 @@ import {
   Pencil,
   RefreshCw,
   Send,
+  Trash2,
   XCircle,
 } from 'lucide-react';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -231,21 +232,26 @@ export function AiFaqDashboard({
                       Editar
                     </Button>
                     <ConfirmAction
-                      triggerLabel="Retirar"
-                      triggerSize="sm"
+                      triggerLabel="Excluir"
                       destructive
                       disabled={saving}
-                      title={`Retirar “${entry.canonicalQuestion}”?`}
+                      renderTrigger={(open) => (
+                        <Button size="sm" variant="destructive" disabled={saving} onClick={open}>
+                          <Trash2 aria-hidden="true" />
+                          Excluir
+                        </Button>
+                      )}
+                      title={`Excluir “${entry.canonicalQuestion}”?`}
                       description="A resposta deixa de ser usada imediatamente após a nova versão ser registrada. O histórico permanece disponível."
-                      confirmLabel="Confirmar retirada"
+                      confirmLabel="Confirmar exclusão"
                       onConfirm={() =>
                         runMutation(
                           () =>
                             retireFaqEntry({
                               faqKey: entry.faqKey,
-                              changeNote: 'Retirada pelo painel de FAQ',
+                              changeNote: 'Excluída pelo painel de FAQ',
                             }),
-                          'Resposta retirada. O histórico foi preservado.',
+                          'Resposta excluída. O histórico foi preservado.',
                         )
                       }
                     />

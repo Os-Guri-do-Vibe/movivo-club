@@ -106,7 +106,9 @@ beforeEach(() => {
 
 describe('login', () => {
   it('emite access + cookie de refresh para credencial válida', async () => {
-    tx.select.mockReturnValueOnce(q([{ id: 'u1', role: 'PROFESSIONAL', passwordHash: 'ph' }]));
+    tx.select.mockReturnValueOnce(
+      q([{ id: 'u1', role: 'PROFESSIONAL', passwordHash: 'ph', status: 'ACTIVE' }]),
+    );
     passwords.verify.mockResolvedValue(true);
     tx.select.mockReturnValueOnce(q([{ passwordHash: 'ph', role: 'PROFESSIONAL' }]));
     tx.insert.mockReturnValueOnce(q([{ id: 'sess-1' }]));
@@ -139,7 +141,9 @@ describe('login', () => {
   });
 
   it('recusa senha errada', async () => {
-    tx.select.mockReturnValueOnce(q([{ id: 'u1', role: 'ADMIN', passwordHash: 'ph' }]));
+    tx.select.mockReturnValueOnce(
+      q([{ id: 'u1', role: 'ADMIN', passwordHash: 'ph', status: 'ACTIVE' }]),
+    );
     passwords.verify.mockResolvedValue(false);
     await expect(service.login({ email: 'p@movivo.app', password: 'bad' }, META)).rejects.toThrow(
       UnauthorizedException,
@@ -155,6 +159,7 @@ describe('login — segundo fator (MFA)', () => {
     role: 'ADMIN',
     passwordHash: 'ph',
     mfaEnabledAt: new Date(),
+    status: 'ACTIVE',
   };
 
   it('senha certa + MFA ativo: devolve só o desafio — NENHUMA sessão, cookie ou AUTH_LOGIN', async () => {

@@ -67,6 +67,13 @@ function Tile({ label, value, hint }: { label: string; value: string; hint?: str
   );
 }
 
+/*
+ * Os registros do aluno nos gráficos em Verde Pulso (#25E27E). Variáveis de tema em tempo de
+ * execução (`--verde-pulso`, `--chart-4`): as `--color-*` do `@theme inline` não existem no
+ * navegador, então não servem como cor de série.
+ */
+const SERIES_COLOR = 'var(--verde-pulso)';
+
 function LineCard({
   title,
   data,
@@ -80,7 +87,7 @@ function LineCard({
   label: string;
   xKey?: string;
 }) {
-  const config = { [dataKey]: { label, color: 'var(--color-chart-1)' } } satisfies ChartConfig;
+  const config = { [dataKey]: { label, color: SERIES_COLOR } } satisfies ChartConfig;
   return (
     <figure className="rounded-lg border border-border p-3">
       <figcaption className="text-label font-semibold">{title}</figcaption>
@@ -120,8 +127,8 @@ function LineCard({
 
 function WeeklyLoad({ weeks }: { weeks: StudentEvolution['weeks'] }) {
   const config = {
-    plannedLoad: { label: 'Planejada', color: 'var(--color-chart-4)' },
-    realizedLoad: { label: 'Realizada', color: 'var(--color-chart-1)' },
+    plannedLoad: { label: 'Planejada', color: 'var(--chart-4)' },
+    realizedLoad: { label: 'Realizada', color: SERIES_COLOR },
   } satisfies ChartConfig;
   return (
     <figure className="rounded-lg border border-border p-3">

@@ -11,7 +11,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { and, asc, desc, eq, inArray, ne, notInArray } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, lte, ne, notInArray } from 'drizzle-orm';
 
 import {
   ACTION_DOMAIN,
@@ -24,6 +24,9 @@ import {
   type ExceptionDomain,
   type ExceptionScope,
   type ExceptionsSummary,
+  type ManualProtocolRequest,
+  type ManualProtocolResponse,
+  type ModalityProtocolRequest,
   type ProtocolRegenerationResponse,
   QUEUE_EXCEPTION_KINDS,
   type SafetyScope,
@@ -35,8 +38,10 @@ import { HealthCipherService } from '../../core/database/health-cipher.service';
 import {
   coachingDecisions,
   coachingProposals,
+  conversations,
   decisionExecutions,
   exceptionCases,
+  planSessions,
   nutritionPlans,
   safetyEvents,
   staff,
@@ -62,7 +67,12 @@ import { QueueManager } from '../jobs/queue-manager.service';
 import type { WhatsappOutboundJob } from '../jobs/whatsapp-outbound.contract';
 import { examFileOf, examViewOf } from '../medical/medical-exam.service';
 import { signatureHashOf } from '../planning/plan-signature';
-import { todayIn } from '../planning/plan-generation.service';
+import { modalitiesLabel, uniqueModalities } from '../planning/manual-protocol';
+import {
+  PlanGenerationService,
+  PlanningBlocked,
+  todayIn,
+} from '../planning/plan-generation.service';
 import {
   isPublishPlanAction,
   protocolKindOf,
@@ -110,6 +120,25 @@ export interface Actor {
   registeredCouncil: Council | null;
 }
 
+/** Mensagens da conversa mostradas no caso de troca: antes da abertura e logo depois. */
+const CASE_CONVERSATION_BEFORE = 20;
+const CASE_CONVERSATION_AFTER = 10;
+
+export interface CaseConversationMessage {
+  id: string;
+  direction: string;
+  origin: string | null;
+  content: string;
+  createdAt: string;
+  /** Mensagem posterior à abertura do caso (a resposta da IA, a confirmação do aluno). */
+  afterCase: boolean;
+}
+
+/** Caso de troca de exercício: proposta de troca ou troca sem equivalente seguro. */
+function isSwapCase(action: CoachingAction | undefined, subject: Record<string, string>): boolean {
+  return action?.type === 'SUBSTITUTE_EXERCISE' || subject.source === 'SWAP_GAP';
+}
+
 @Injectable()
 export class ExceptionsService {
   constructor(
@@ -128,6 +157,7 @@ export class ExceptionsService {
     private readonly anamnesis: AnamnesisService,
     private readonly commands: DomainCommands,
     private readonly links: TrainingLinkService,
+    private readonly generation: PlanGenerationService,
   ) {}
 
   async actorOf(user: AuthenticatedUser): Promise<Actor> {
@@ -225,8 +255,23 @@ export class ExceptionsService {
    */
   async summary(user: AuthenticatedUser): Promise<ExceptionsSummary> {
     const actor = await this.actorOf(user);
-    const counts = await this.db.runAsSystem((tx) => openCaseCounts(tx, this.domainsOf(actor)));
-    return summaryOf(counts);
+    return this.db.runAsSystem(async (tx) => {
+      const [me] = await tx
+        .select({ readAt: staff.notificationsReadAt })
+        .from(staff)
+        .where(eq(staff.id, actor.staffId));
+      const readAt = me?.readAt ?? null;
+      return summaryOf(await openCaseCounts(tx, this.domainsOf(actor), readAt), readAt);
+    });
+  }
+
+  /** "Marcar todas como lidas" no sino: zera o número até chegar um caso novo. */
+  async markNotificationsRead(user: AuthenticatedUser, now: Date = new Date()) {
+    const actor = await this.actorOf(user);
+    await this.db.runAsSystem((tx) =>
+      tx.update(staff).set({ notificationsReadAt: now }).where(eq(staff.id, actor.staffId)),
+    );
+    return this.summary(user);
   }
 
   private async load(user: AuthenticatedUser, id: string) {
@@ -276,6 +321,7 @@ export class ExceptionsService {
     const canResolveSafetyEvent =
       safety !== null &&
       canCloseSafety(actor, safety.kind as SafetySignalKind, safety.scope as SafetyScope);
+    const swap = isSwapCase(proposal?.action, row.subject);
     return {
       case: { ...row, canResolve: this.canAct(actor, row.domain as ExceptionDomain) },
       student: student ?? null,
@@ -285,6 +331,111 @@ export class ExceptionsService {
       state: stateRead.slices,
       exam,
       exerciseNames: this.exerciseNamesOf(proposal?.action, row.subject),
+      ...(swap
+        ? {
+            swapContext: await this.swapContextOf(proposal?.action, row),
+            conversation: await this.caseConversationOf(actor.staffId, row),
+          }
+        : {}),
+    };
+  }
+
+  /**
+   * A conversa do WhatsApp em volta do pedido de troca (como na Fila da main): as mensagens até a
+   * abertura do caso e as respostas logo depois, para ver o que o aluno pediu, o que a IA
+   * respondeu e se ele confirmou. Na v2 a troca é quase sempre automática: aqui é visualização,
+   * registro e auditoria. Leitura de conversa = dado de saúde, fica na trilha de auditoria.
+   */
+  private async caseConversationOf(
+    staffId: string,
+    row: { id: string; userId: string; createdAt: Date },
+  ) {
+    const columns = {
+      id: conversations.id,
+      direction: conversations.direction,
+      origin: conversations.origin,
+      messageType: conversations.messageType,
+      content: conversations.content,
+      createdAt: conversations.createdAt,
+    };
+    const visible = and(
+      eq(conversations.userId, row.userId),
+      eq(conversations.hiddenInPanel, false),
+    );
+    const { before, after } = await this.db.runAsSystem(async (tx) => {
+      const loaded = {
+        before: await tx
+          .select(columns)
+          .from(conversations)
+          .where(and(visible, lte(conversations.createdAt, row.createdAt)))
+          .orderBy(desc(conversations.createdAt), desc(conversations.id))
+          .limit(CASE_CONVERSATION_BEFORE),
+        after: await tx
+          .select(columns)
+          .from(conversations)
+          .where(and(visible, gt(conversations.createdAt, row.createdAt)))
+          .orderBy(asc(conversations.createdAt), asc(conversations.id))
+          .limit(CASE_CONVERSATION_AFTER),
+      };
+      await this.audit.append(tx, {
+        actorId: staffId,
+        userId: row.userId,
+        action: 'HEALTH_DATA_VIEWED',
+        entityType: 'student_conversation',
+        entityId: row.userId,
+        changes: { purpose: 'swap_review', exceptionCaseId: row.id },
+      });
+      return loaded;
+    });
+    const decrypt = async (
+      message: (typeof before)[number],
+      afterCase: boolean,
+    ): Promise<CaseConversationMessage> => ({
+      id: message.id,
+      direction: message.direction,
+      origin: message.origin ?? null,
+      content: await this.cipher
+        .decryptText(message.content)
+        .catch(() => '[mensagem indisponível]'),
+      createdAt: message.createdAt.toISOString(),
+      afterCase,
+    });
+    return {
+      caseAt: row.createdAt.toISOString(),
+      messages: [
+        ...(await Promise.all([...before].reverse().map((m) => decrypt(m, false)))),
+        ...(await Promise.all(after.map((m) => decrypt(m, true)))),
+      ],
+    };
+  }
+
+  /** O pedido em uma linha: sessão, troca, motivo e alcance (o resto está na proposta). */
+  private async swapContextOf(
+    action: CoachingAction | undefined,
+    row: { userId: string; subject: Record<string, string> },
+  ) {
+    const sessionKey =
+      action?.type === 'SUBSTITUTE_EXERCISE' ? action.planSessionKey : row.subject.planSessionKey;
+    const [session] = sessionKey
+      ? await this.db.runAsSystem((tx) =>
+          tx
+            .select({ title: planSessions.title })
+            .from(planSessions)
+            .innerJoin(trainingPlans, eq(trainingPlans.id, planSessions.planId))
+            .where(
+              and(
+                eq(planSessions.key, sessionKey),
+                eq(trainingPlans.userId, row.userId),
+                eq(trainingPlans.status, 'ACTIVE'),
+              ),
+            )
+            .limit(1),
+        )
+      : [];
+    return {
+      sessionTitle: session?.title ?? null,
+      reason: (action?.type === 'SUBSTITUTE_EXERCISE' ? action.reason : row.subject.reason) ?? null,
+      scope: action?.type === 'SUBSTITUTE_EXERCISE' ? action.scope : null,
     };
   }
 
@@ -1113,6 +1264,155 @@ export class ExceptionsService {
   }
 
   /**
+   * O profissional monta um protocolo: treino do zero com as modalidades que escolheu (o aluno pediu
+   * outra modalidade, ou a geração falhou sem protocolo entregue) ou o plano alimentar a partir da
+   * última proposta da IA que falhou. Vira um rascunho na Fila, revisão obrigatória dele; o caso de
+   * falha que ele substitui fecha sem nova tentativa automática.
+   */
+  async startManualProtocol(
+    user: AuthenticatedUser,
+    studentId: string,
+    request: ManualProtocolRequest,
+    now: Date = new Date(),
+  ): Promise<ManualProtocolResponse> {
+    const actor = await this.actorOf(user);
+    this.assertCanAct(actor, request.kind);
+    await this.assertStudent(studentId);
+    const failureCaseId = request.failureCaseId;
+    if (failureCaseId) await this.openFailureOf(studentId, failureCaseId);
+
+    let created: { exceptionCaseId: string } | null;
+    try {
+      if (request.kind === 'TRAINING') {
+        await this.db.runAsSystem((tx) =>
+          this.commands.setModalities(tx, studentId, request.modalities),
+        );
+        created = await this.generation.createManualTrainingDraft(
+          studentId,
+          request.modalities,
+          now,
+        );
+      } else {
+        created = await this.generation.createNutritionDraftFromFailure(
+          studentId,
+          request.failureCaseId,
+          now,
+        );
+      }
+    } catch (error) {
+      if (error instanceof PlanningBlocked) {
+        throw new ConflictException(`Não foi possível montar o rascunho: ${error.message}.`);
+      }
+      throw error;
+    }
+    if (!created) {
+      throw new ConflictException(
+        'A última tentativa da IA não deixou um plano aproveitável. Use “Regerar protocolo”.',
+      );
+    }
+    const exceptionCaseId = created.exceptionCaseId;
+    await this.db.runAsSystem(async (tx) => {
+      if (failureCaseId) {
+        await tx
+          .update(exceptionCases)
+          .set({
+            status: 'RESOLVED',
+            resolvedAt: now,
+            assignedStaffId: actor.staffId,
+            resolution: {
+              outcome: 'MANUAL_DRAFT',
+              note: 'Substituído por um rascunho montado pelo profissional.',
+              draftCaseId: exceptionCaseId,
+            },
+          })
+          .where(and(eq(exceptionCases.id, failureCaseId), eq(exceptionCases.status, 'OPEN')));
+        await this.recordResolved(tx, studentId, failureCaseId, 'DECISION_FAILURE', 'MANUAL_DRAFT');
+      }
+      await this.audit.append(tx, {
+        actorId: actor.staffId,
+        userId: studentId,
+        action: 'protocol.manual_draft',
+        entityType: 'exception_case',
+        entityId: exceptionCaseId,
+        changes: {
+          kind: request.kind,
+          modalities: request.kind === 'TRAINING' ? request.modalities : null,
+          failureCaseId: failureCaseId ?? null,
+        },
+      });
+    });
+    await this.outbox.flushSoon();
+    return { exceptionCaseId };
+  }
+
+  /**
+   * O profissional define as modalidades do aluno e pede aos agentes o protocolo novo: o mesmo
+   * caminho do pedido do aluno no chat (o protocolo chega à Fila como revisão opcional).
+   */
+  async requestModalityProtocol(
+    user: AuthenticatedUser,
+    studentId: string,
+    request: ModalityProtocolRequest,
+  ): Promise<{ status: 'QUEUED' }> {
+    const actor = await this.actorOf(user);
+    this.assertCanAct(actor, 'TRAINING');
+    await this.assertStudent(studentId);
+    const label = modalitiesLabel(uniqueModalities(request.modalities));
+    const instruction = [
+      `O profissional definiu as modalidades do aluno: ${label}.`,
+      request.instruction?.trim(),
+    ]
+      .filter(Boolean)
+      .join(' ');
+    await this.db.runAsSystem(async (tx) => {
+      const change = await this.commands.setModalities(tx, studentId, request.modalities);
+      await this.events.record(tx, {
+        userId: studentId,
+        type: 'RoutineChangeRequested',
+        payload: {
+          instruction: instruction.slice(0, 200),
+          modalityAdded: change.added[0] ?? null,
+          requestedBy: 'PROFESSIONAL',
+        },
+      });
+      await this.audit.append(tx, {
+        actorId: actor.staffId,
+        userId: studentId,
+        action: 'protocol.modalities_requested',
+        entityType: 'student',
+        entityId: studentId,
+        changes: { modalities: request.modalities, added: change.added, removed: change.removed },
+      });
+    });
+    await this.outbox.flushSoon();
+    return { status: 'QUEUED' };
+  }
+
+  private async assertStudent(studentId: string): Promise<void> {
+    const [student] = await this.db.runAsSystem((tx) =>
+      tx
+        .select({ id: users.id })
+        .from(users)
+        .where(and(eq(users.id, studentId), eq(users.role, 'USER'))),
+    );
+    if (!student) throw new NotFoundException('Aluno não encontrado.');
+  }
+
+  /** O caso de falha precisa ser deste aluno e ainda estar aberto. */
+  private async openFailureOf(studentId: string, failureCaseId: string): Promise<void> {
+    const [failure] = await this.db.runAsSystem((tx) =>
+      tx
+        .select({ kind: exceptionCases.kind, status: exceptionCases.status })
+        .from(exceptionCases)
+        .where(and(eq(exceptionCases.id, failureCaseId), eq(exceptionCases.userId, studentId))),
+    );
+    if (!failure || failure.kind !== 'DECISION_FAILURE') {
+      throw new NotFoundException('Caso de falha não encontrado.');
+    }
+    if (failure.status === 'RESOLVED') throw new ConflictException('Caso já resolvido.');
+  }
+
+  /**
    * Emenda do protocolo ativo: o profissional do domínio altera o que já está em uso. A edição
    * passa pelas mesmas travas da geração, vira a versão seguinte do plano (agenda mantida) e o
    * aluno recebe o protocolo atualizado.
@@ -1226,7 +1526,8 @@ export class ExceptionsService {
       | 'REJECTED'
       | 'RESOLVED'
       | 'ADJUSTMENT_REQUESTED'
-      | 'REGENERATION_REQUESTED',
+      | 'REGENERATION_REQUESTED'
+      | 'MANUAL_DRAFT',
   ) {
     return this.events.record(tx, {
       userId,
@@ -1247,6 +1548,7 @@ export class ExceptionsService {
       type: 'CONVERSATION_MESSAGE',
       text,
       dedupeId: `exception_${exceptionId}`,
+      recorded: true,
     };
     await this.queues.enqueue(QUEUE.whatsappOutbound, 'agent-message', job, {
       jobId: `agent-message_exception_${exceptionId}`,

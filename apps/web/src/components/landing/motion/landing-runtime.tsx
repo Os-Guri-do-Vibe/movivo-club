@@ -14,7 +14,10 @@ import { selectPlan } from '@/lib/landing/plan-selection';
 import { scrollToSection } from '../ui/scroll-to-section';
 import { LANDING_ROOT_SELECTOR } from '../ui/use-landing-portal';
 
-import { loadGsap, MOTION_QUERIES, type MotionConditions } from './gsap';
+import { MOTION_QUERIES } from './gsap';
+
+/** Reveals da página: títulos de cartaz (linha a linha) e fotografias (cortina). */
+const REVEAL_SELECTOR = '[data-reveal-lines], [data-reveal-media]';
 
 const SECTION_SET = new Set<string>(LANDING_SECTIONS);
 
@@ -35,8 +38,9 @@ function isPlainClick(event: MouseEvent): boolean {
  *    esquecido, e quem volta encontra os CTAs genéricos levando aos planos de novo;
  *  - primeiro toque (US-8.2): a query string chega aqui e some ao navegar para a anamnese;
  *  - `section_view_*`: uma vez por seção por visita, quando ~35% dela aparece;
- *  - reveals editoriais (`[data-reveal]`, `[data-reveal-lines]`) via GSAP/ScrollTrigger,
- *    só para o que ainda está abaixo da dobra — nada que já está visível pisca.
+ *  - reveals só onde contam (títulos de cartaz e fotografias), em CSS: o runtime marca o
+ *    que está abaixo da dobra como pendente e um IntersectionObserver o revela uma vez.
+ *    Blocos de texto comuns não animam: quem rola rápido nunca espera pelo conteúdo.
  */
 export function LandingRuntime() {
   /*
@@ -108,69 +112,34 @@ export function LandingRuntime() {
 
   useEffect(() => {
     const root = document.querySelector<HTMLElement>(LANDING_ROOT_SELECTOR);
-    if (!root) return;
-    let cancelled = false;
-    let revert: (() => void) | undefined;
+    if (!root || typeof IntersectionObserver !== 'function') return;
+    if (!window.matchMedia(MOTION_QUERIES.motion).matches) return;
 
-    void loadGsap().then(({ gsap, ScrollTrigger }) => {
-      if (cancelled) return;
-      const mm = gsap.matchMedia(root);
-      mm.add(MOTION_QUERIES, (context) => {
-        const { motion, mobile } = context.conditions as MotionConditions;
-        if (!motion) return;
-        const belowFold = (element: Element) =>
-          element.getBoundingClientRect().top > window.innerHeight * 0.92;
+    // Só o que ainda está abaixo da dobra é preparado: nada que já está visível pisca.
+    const pending = Array.from(root.querySelectorAll<HTMLElement>(REVEAL_SELECTOR)).filter(
+      (element) => element.getBoundingClientRect().top > window.innerHeight * 0.92,
+    );
+    if (!pending.length) return;
 
-        const y = mobile ? 20 : 32;
-        const blur = mobile ? 4 : 8;
-        const duration = mobile ? 0.7 : 0.85;
-        const blocks = gsap.utils.toArray<HTMLElement>('[data-reveal]', root).filter(belowFold);
-        if (blocks.length) gsap.set(blocks, { opacity: 0, y, filter: `blur(${blur}px)` });
-        ScrollTrigger.batch(blocks, {
-          start: 'top 88%',
-          once: true,
-          onEnter: (batch) =>
-            gsap.to(batch, {
-              opacity: 1,
-              y: 0,
-              filter: 'blur(0px)',
-              duration,
-              ease: 'power3.out',
-              stagger: 0.08,
-              overwrite: true,
-              clearProps: 'filter,transform',
-            }),
-        });
-
-        for (const heading of gsap.utils.toArray<HTMLElement>('[data-reveal-lines]', root)) {
-          if (!belowFold(heading)) continue;
-          const lines = heading.querySelectorAll('.mv-line');
-          gsap.set(lines, { yPercent: 105 });
-          ScrollTrigger.create({
-            trigger: heading,
-            start: 'top 86%',
-            once: true,
-            onEnter: () =>
-              gsap.to(lines, {
-                yPercent: 0,
-                duration: mobile ? 0.9 : 1.1,
-                ease: 'power3.out',
-                stagger: 0.1,
-              }),
-          });
+    for (const element of pending) element.setAttribute('data-reveal-pending', '');
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          entry.target.setAttribute('data-revealed', '');
+          observer.unobserve(entry.target);
         }
-      });
-
-      // Fontes trocando de fallback mudam alturas: recalcula os gatilhos uma vez.
-      void document.fonts?.ready.then(() => {
-        if (!cancelled) ScrollTrigger.refresh();
-      });
-      revert = () => mm.revert();
-    });
+      },
+      { rootMargin: '0px 0px -12% 0px' },
+    );
+    pending.forEach((element) => observer.observe(element));
 
     return () => {
-      cancelled = true;
-      revert?.();
+      observer.disconnect();
+      for (const element of pending) {
+        element.removeAttribute('data-reveal-pending');
+        element.removeAttribute('data-revealed');
+      }
     };
   }, []);
 

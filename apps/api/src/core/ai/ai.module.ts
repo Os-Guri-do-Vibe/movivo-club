@@ -4,7 +4,7 @@ import { AppConfigService } from '../config';
 import type { ModelVendorClient } from './ai.types';
 import { MODEL_VENDOR_CLIENTS, ModelGateway, ModelRunRecorder } from './model-gateway';
 import { ModelTierConfig } from './model-tier-config';
-import { AnthropicVendor, DeepSeekVendor, OpenAiVendor } from './vendors';
+import { AnthropicVendor, DeepSeekVendor, GeminiVendor, OpenAiVendor } from './vendors';
 
 /**
  * Gateway de modelos por capacidade. As chaves e os atestados de diligência para dado de saúde
@@ -18,9 +18,10 @@ import { AnthropicVendor, DeepSeekVendor, OpenAiVendor } from './vendors';
       useFactory: (config: AppConfigService): ModelVendorClient[] => {
         const llm = config.llm;
         return [
-          new DeepSeekVendor(llm.deepseekApiKey, llm.deepseekHealthDataApproved),
-          new OpenAiVendor(llm.openaiApiKey, llm.openaiHealthDataApproved),
-          new AnthropicVendor(llm.anthropicApiKey, llm.anthropicHealthDataApproved),
+          new DeepSeekVendor(() => config.llm.deepseekApiKey, llm.deepseekHealthDataApproved),
+          new OpenAiVendor(() => config.llm.openaiApiKey, llm.openaiHealthDataApproved),
+          new AnthropicVendor(() => config.llm.anthropicApiKey, llm.anthropicHealthDataApproved),
+          new GeminiVendor(() => config.llm.geminiApiKey),
         ];
       },
     },

@@ -12,6 +12,7 @@
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
   FileSpreadsheet,
   FileText,
   LayoutGrid,
@@ -957,13 +958,13 @@ export function KnowledgeArticlesPanel({
                   )}
                 />
               </label>
-              <label className="block grow @xl:grow-0">
+              <label className="relative block grow @xl:grow-0">
                 <span className="sr-only">Ordenar por</span>
                 <select
                   value={sort}
                   onChange={(event) => setSort(event.target.value as Sort)}
                   className={cn(
-                    'w-full rounded-md border border-input bg-background px-3 text-label',
+                    'w-full cursor-pointer appearance-none rounded-md border border-input bg-background pr-10 pl-3 text-label',
                     CONTROL_H,
                     FOCUS_RING,
                   )}
@@ -974,6 +975,11 @@ export function KnowledgeArticlesPanel({
                     </option>
                   ))}
                 </select>
+                {/* Seta própria, com folga da borda (a nativa encosta no canto). */}
+                <ChevronDown
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground"
+                />
               </label>
               <div
                 role="group"

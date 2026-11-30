@@ -115,6 +115,83 @@ export function canAddStrengthSession(structure: TrainingPlanStructure): boolean
   );
 }
 
+/** Sessão de corrida ou HYROX nova, com um conteúdo de partida que o profissional ajusta. */
+export function addEnduranceSession(
+  structure: TrainingPlanStructure,
+  modality: 'RUNNING' | 'HYROX',
+): TrainingPlanStructure {
+  if (!canAddEnduranceSession(structure, modality)) return structure;
+  const prefix = modality === 'RUNNING' ? 'RUN' : 'HYX';
+  const taken = new Set(structure.sessions.map((s) => s.key));
+  let letter = 'A';
+  for (let index = 0; index < 40; index += 1) {
+    letter = sessionLetter(index);
+    if (!taken.has(`${prefix}_${letter}`)) break;
+  }
+  const session: PlanSession =
+    modality === 'RUNNING'
+      ? {
+          key: `${prefix}_${letter}`,
+          title: `Corrida ${letter}`,
+          purpose: 'Sessão adicionada pelo profissional na revisão.',
+          priority: 'IMPORTANT',
+          weeklyFrequency: 1,
+          estimatedMinutes: 35,
+          estimatedRpe: 4,
+          content: {
+            modality: 'RUNNING',
+            kind: 'EASY',
+            terrain: 'ANY',
+            segments: [
+              { type: 'WARMUP', durationSeconds: 600, target: { by: 'ZONE', zone: 'Z1' } },
+              { type: 'STEADY', durationSeconds: 1_200, target: { by: 'ZONE', zone: 'Z2' } },
+              { type: 'COOLDOWN', durationSeconds: 300, target: { by: 'ZONE', zone: 'Z1' } },
+            ],
+          },
+        }
+      : {
+          key: `${prefix}_${letter}`,
+          title: `HYROX ${letter}`,
+          purpose: 'Sessão adicionada pelo profissional na revisão.',
+          priority: 'IMPORTANT',
+          weeklyFrequency: 1,
+          estimatedMinutes: 40,
+          estimatedRpe: 6,
+          content: {
+            modality: 'HYROX',
+            kind: 'ENGINE',
+            rounds: 2,
+            blocks: [
+              { type: 'RUN', distanceMeters: 1_000, target: { by: 'ZONE', zone: 'Z2' } },
+              { type: 'STATION', station: 'SKIERG', distanceMeters: 500 },
+              { type: 'REST', durationSeconds: 90 },
+            ],
+          },
+        };
+  const has = structure.modalityPriorities.some((p) => p.modality === modality);
+  return {
+    ...structure,
+    modalityPriorities: has
+      ? structure.modalityPriorities
+      : [
+          ...structure.modalityPriorities,
+          { modality, priority: Math.min(3, structure.modalityPriorities.length + 1) },
+        ],
+    sessions: [...structure.sessions, session],
+  };
+}
+
+export function canAddEnduranceSession(
+  structure: TrainingPlanStructure,
+  modality: 'RUNNING' | 'HYROX',
+): boolean {
+  if (structure.sessions.length >= LIMITS.sessions) return false;
+  return (
+    structure.modalityPriorities.some((p) => p.modality === modality) ||
+    structure.modalityPriorities.length < 3
+  );
+}
+
 /* -------------------------------------------------------------------------- */
 /* Exercícios                                                                 */
 /* -------------------------------------------------------------------------- */

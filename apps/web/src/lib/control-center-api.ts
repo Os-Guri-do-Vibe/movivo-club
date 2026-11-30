@@ -3,6 +3,7 @@ import {
   type StudentEvolution,
   tacoCatalogResponseSchema,
   tacoFoodsResponseSchema,
+  type TacoFoodInput,
   type ImportTacoInput,
   type TacoCatalogResponse,
   type TacoFoodsResponse,
@@ -32,6 +33,10 @@ import {
   type AgentProfileUpdate,
   protocolAdjustmentResponseSchema,
   protocolRegenerationResponseSchema,
+  manualProtocolResponseSchema,
+  modalityProtocolResponseSchema,
+  type ManualProtocolRequest,
+  type ModalityProtocolRequest,
   protocolReviewSchema,
   type EditProtocolRequest,
   type ProtocolReview,
@@ -70,6 +75,11 @@ import {
   controlCenterComplianceResponseSchema,
   controlCenterFinanceResponseSchema,
   controlCenterMarketingResponseSchema,
+  controlCenterMarketingInsightsResponseSchema,
+  controlCenterWebAnalyticsResponseSchema,
+  type ControlCenterMarketingInsightsResponse,
+  type ControlCenterWebAnalyticsResponse,
+  type MarketingPeriodDays,
   controlCenterOverviewResponseSchema,
   controlCenterStudentDetailResponseSchema,
   controlCenterStudentsResponseSchema,
@@ -102,6 +112,10 @@ import {
   controlCenterScriptRunResponseSchema,
   type ControlCenterScriptsResponse,
   type ControlCenterScriptRunResponse,
+  resultDashboardResponseSchema,
+  revenueDashboardResponseSchema,
+  type ResultDashboardResponse,
+  type RevenueDashboardResponse,
 } from '@movivo/shared';
 import { looksPortuguese } from './api-message';
 
@@ -166,6 +180,8 @@ export class ControlCenterApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** Código de negócio vindo da API (ex.: `STEP_UP_REQUIRED`). */
+    readonly code?: string,
   ) {
     super(message);
   }
@@ -287,6 +303,30 @@ export function getMarketing(signal?: AbortSignal): Promise<ControlCenterMarketi
   return request('marketing', controlCenterMarketingResponseSchema, signal);
 }
 
+/** Tráfego do site (PostHog lido pela API). `refresh` fura o cache (no máximo 1×/min). */
+export function getWebAnalytics(
+  days: MarketingPeriodDays,
+  { refresh = false, signal }: { refresh?: boolean; signal?: AbortSignal } = {},
+): Promise<ControlCenterWebAnalyticsResponse> {
+  return request(
+    `marketing/web?days=${days}${refresh ? '&refresh=1' : ''}`,
+    controlCenterWebAnalyticsResponseSchema,
+    signal,
+  );
+}
+
+/** Aquisição no período, do banco da MOVIVO (coorte, ritmo, tempos, origem, planos). */
+export function getMarketingInsights(
+  days: MarketingPeriodDays,
+  signal?: AbortSignal,
+): Promise<ControlCenterMarketingInsightsResponse> {
+  return request(
+    `marketing/insights?days=${days}`,
+    controlCenterMarketingInsightsResponseSchema,
+    signal,
+  );
+}
+
 export function getCampaigns(signal?: AbortSignal): Promise<ControlCenterCampaignsResponse> {
   return request('campaigns', controlCenterCampaignsResponseSchema, signal);
 }
@@ -334,6 +374,22 @@ export function getNewerConversationMessages(
 ): Promise<ControlCenterConversationMessagesResponse> {
   return request(
     `conversations/${encodeURIComponent(studentId)}/messages?after=${encodeURIComponent(after)}`,
+    controlCenterConversationMessagesResponseSchema,
+    signal,
+  );
+}
+
+/**
+ * Só UMA mensagem, pelo id. O tempo real usa quando o aviso traz uma mensagem com horário
+ * anterior à última exibida (a digitada no celular entra no painel depois de confirmada).
+ */
+export function getConversationMessage(
+  studentId: string,
+  messageId: string,
+  signal?: AbortSignal,
+): Promise<ControlCenterConversationMessagesResponse> {
+  return request(
+    `conversations/${encodeURIComponent(studentId)}/messages?id=${encodeURIComponent(messageId)}`,
     controlCenterConversationMessagesResponseSchema,
     signal,
   );
@@ -393,6 +449,16 @@ export function getSystemSummary(signal?: AbortSignal): Promise<ControlCenterSys
 
 export function getFinanceSummary(signal?: AbortSignal): Promise<ControlCenterFinanceResponse> {
   return request('finance', controlCenterFinanceResponseSchema, signal);
+}
+
+/** Financeiro → Receita & Assinaturas. */
+export function getRevenueDashboard(signal?: AbortSignal): Promise<RevenueDashboardResponse> {
+  return request('finance/revenue', revenueDashboardResponseSchema, signal);
+}
+
+/** Financeiro → Resultado & Projeção (inclui as despesas lançadas). */
+export function getResultDashboard(signal?: AbortSignal): Promise<ResultDashboardResponse> {
+  return request('finance/result', resultDashboardResponseSchema, signal);
 }
 
 export function getComplianceSummary(
@@ -610,6 +676,48 @@ export function importTacoCsv(input: ImportTacoInput): Promise<TacoCatalogRespon
   });
 }
 
+const FOOD_MESSAGES = {
+  forbidden: 'Seu papel não pode alterar a base de alimentos.',
+  fallback: 'Não foi possível salvar o alimento.',
+  contract: 'A base de alimentos respondeu fora do contrato esperado.',
+};
+
+/** Alimento novo da equipe na base (devolve a lista atualizada). */
+export function createTacoFood(input: TacoFoodInput): Promise<TacoFoodsResponse> {
+  return mutate('ai/taco/foods', input, tacoFoodsResponseSchema, FOOD_MESSAGES);
+}
+
+/** Exclui (logicamente) um alimento da base: sai das buscas e das próximas refeições. */
+export function deleteTacoFood(id: string): Promise<TacoFoodsResponse> {
+  return mutate(`ai/taco/foods/${id}/retire`, {}, tacoFoodsResponseSchema, {
+    ...FOOD_MESSAGES,
+    fallback: 'Não foi possível excluir o alimento.',
+  });
+}
+
+/** Edita um alimento da base (TACO ou da equipe). */
+export async function updateTacoFood(id: string, input: TacoFoodInput): Promise<TacoFoodsResponse> {
+  const response = await fetch(`/api/dashboard/control/ai/taco/foods/${id}`, {
+    method: 'PUT',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  const value = (await response.json().catch(() => null)) as unknown;
+  if (!response.ok) {
+    const message =
+      isRecord(value) && typeof value.message === 'string' && looksPortuguese(value.message)
+        ? value.message
+        : response.status === 403
+          ? FOOD_MESSAGES.forbidden
+          : FOOD_MESSAGES.fallback;
+    throw new ControlCenterApiError(response.status, message);
+  }
+  const parsed = tacoFoodsResponseSchema.safeParse(value);
+  if (!parsed.success) throw new ControlCenterApiError(502, FOOD_MESSAGES.contract);
+  return parsed.data;
+}
+
 /** Exclui o artigo da base ativa. Sem justificativa. */
 export function deleteKnowledgeDocument(id: string): Promise<KnowledgeDocumentsViewResponse> {
   return mutate(
@@ -673,8 +781,13 @@ export function getSystemScripts(signal?: AbortSignal): Promise<ControlCenterScr
   return request('scripts', controlCenterScriptsResponseSchema, signal);
 }
 
-export function runSystemScript(id: string): Promise<ControlCenterScriptRunResponse> {
-  return mutate(`scripts/${id}/run`, {}, controlCenterScriptRunResponseSchema, {
+/** Sem `userIds`, roda para toda a base elegível; com, só para esses alunos. */
+export function runSystemScript(
+  id: string,
+  userIds?: readonly string[],
+): Promise<ControlCenterScriptRunResponse> {
+  const body = userIds?.length ? { userIds: [...userIds] } : {};
+  return mutate(`scripts/${id}/run`, body, controlCenterScriptRunResponseSchema, {
     forbidden: 'Seu papel não pode executar scripts do sistema.',
     fallback: 'Não foi possível executar o script.',
     contract: 'A execução devolveu dados fora do contrato esperado.',
@@ -698,6 +811,15 @@ export function getExceptions(
 
 export function getExceptionsSummary(signal?: AbortSignal): Promise<ExceptionsSummary> {
   return request('exceptions/summary', exceptionsSummarySchema, signal);
+}
+
+/** "Marcar todas como lidas" no sino: devolve o resumo com o número de não lidas zerado. */
+export function markNotificationsRead(): Promise<ExceptionsSummary> {
+  return mutate('exceptions/notifications/read', {}, exceptionsSummarySchema, {
+    forbidden: 'Seu papel não pode marcar as notificações.',
+    fallback: 'Não foi possível marcar as notificações como lidas.',
+    contract: 'O resumo das notificações veio fora do contrato esperado.',
+  });
 }
 
 export function getException(id: string, signal?: AbortSignal): Promise<ExceptionDetail> {
@@ -801,6 +923,29 @@ export function regenerateProtocol(id: string) {
     `exceptions/${id}/regenerate`,
     {},
     protocolRegenerationResponseSchema,
+    EXCEPTION_MESSAGES,
+  );
+}
+
+/**
+ * O profissional monta um protocolo: treino do zero com as modalidades escolhidas ou o plano
+ * alimentar a partir da última proposta da IA que falhou. Devolve o caso, que abre no editor.
+ */
+export function startManualProtocol(studentId: string, input: ManualProtocolRequest) {
+  return mutate(
+    `protocols/${studentId}/manual`,
+    input,
+    manualProtocolResponseSchema,
+    EXCEPTION_MESSAGES,
+  );
+}
+
+/** Define as modalidades do aluno e pede aos agentes o protocolo novo (chega à Fila). */
+export function requestModalityProtocol(studentId: string, input: ModalityProtocolRequest) {
+  return mutate(
+    `protocols/${studentId}/modalities`,
+    input,
+    modalityProtocolResponseSchema,
     EXCEPTION_MESSAGES,
   );
 }

@@ -8,16 +8,24 @@
  * - Alertas (`ALERTS`): todo o resto que pede um profissional (segurança, pedido de revisão do
  *   aluno, exame, conversa assumida, sem política aplicável).
  */
-import { Bell } from 'lucide-react';
+import { Bell, Check, Eye } from 'lucide-react';
 import Link from 'next/link';
-import { useCallback, useState } from 'react';
-import type { ExceptionListItem, ExceptionScope } from '@movivo/shared';
+import { useCallback, useId, useState } from 'react';
+import { humanizeCaseSummary, type ExceptionListItem, type ExceptionScope } from '@movivo/shared';
 
-import { getExceptions } from '@/lib/control-center-api';
-import { ageLabel, DOMAIN_LABEL, KIND_LABEL, PRIORITY_LABEL } from '@/lib/exception-copy';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { getExceptions, resolveException } from '@/lib/control-center-api';
+import { ageLabel, alertTypeLabel, DOMAIN_LABEL, PRIORITY_LABEL } from '@/lib/exception-copy';
 import { cn } from '@/lib/utils';
 
-import { StatusBadge } from './control-center-table';
+import { FOCUS_RING, ICON_BUTTON, StatusBadge } from './control-center-table';
 import type { StatusTone } from './control-center-table';
 import { ResourceState, SectorHeader, useControlCenterResource } from './control-center-ui';
 import { ProfessionalQueue } from './professional-queue';
@@ -41,8 +49,6 @@ const TONE: Record<ExceptionListItem['priority'], StatusTone> = {
 const ALERTS_COPY = {
   title: 'Alertas',
   basePath: '/dashboard/alertas',
-  intro:
-    'Monitoramento dos casos extremos e de proteção: sinais de segurança, encaminhamentos feitos pelos agentes (dor, condição nova, queda forte de constância), pedidos de revisão do aluno, exames e conversas assumidas. Os agentes seguem acompanhando o aluno; o profissional entra quando o caso pede. Cada profissional vê o domínio do seu conselho.',
   empty: 'Nenhum alerta no seu domínio.',
 } as const;
 
@@ -61,7 +67,7 @@ function AlertsQueue() {
   const { data, error, forbidden, loading, refresh, updatedAt } = useControlCenterResource(load);
 
   return (
-    <section className="space-y-5" aria-labelledby="fila-titulo">
+    <section className="space-y-5" aria-label="Alertas">
       <SectorHeader
         title={copy.title}
         icon={Bell}
@@ -69,9 +75,6 @@ function AlertsQueue() {
         refreshing={loading}
         onRefresh={() => void refresh()}
       />
-      <p id="fila-titulo" className="max-w-prose text-label text-muted-foreground">
-        {copy.intro}
-      </p>
       <div role="tablist" aria-label="Situação do caso" className="flex gap-2">
         {TABS.map((tab) => (
           <button
@@ -105,42 +108,202 @@ function AlertsQueue() {
           {status === 'RESOLVED' ? 'Nenhum caso resolvido no seu domínio.' : copy.empty}
         </p>
       ) : null}
-      {data && data.length > 0 ? <CaseList items={data} basePath={copy.basePath} /> : null}
+      {data && data.length > 0 ? (
+        <CaseList items={data} basePath={copy.basePath} onChanged={() => void refresh()} />
+      ) : null}
     </section>
   );
 }
 
-function CaseList({ items, basePath }: { items: ExceptionListItem[]; basePath: string }) {
+function CaseList({
+  items,
+  basePath,
+  onChanged,
+}: {
+  items: ExceptionListItem[];
+  basePath: string;
+  onChanged: () => void;
+}) {
+  const [closing, setClosing] = useState<ExceptionListItem | null>(null);
   return (
-    <ul className="space-y-3">
-      {items.map((item) => (
-        <li key={item.id}>
-          <Link
-            href={`${basePath}/${item.id}`}
-            className="block rounded-xl border border-border bg-card p-4 transition-colors hover:bg-secondary/60 sm:p-5"
-          >
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <StatusBadge tone={TONE[item.priority]}>{PRIORITY_LABEL[item.priority]}</StatusBadge>
-              <ReviewUrgencyBadge
-                reviewUrgency={item.reviewUrgency}
-                autoReleaseAt={item.autoReleaseAt}
-              />
-              <span className="text-label font-medium">{KIND_LABEL[item.kind]}</span>
-              <span className="text-xs text-muted-foreground">{DOMAIN_LABEL[item.domain]}</span>
-              <span className="ml-auto text-xs text-muted-foreground">
-                {ageLabel(item.createdAt)}
-              </span>
-            </div>
-            <p className="mt-2 text-label">{item.studentName ?? 'Aluno sem nome'}</p>
-            <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{item.summary}</p>
-            {!item.canResolve ? (
-              <p className="mt-2 text-xs text-muted-foreground">
-                Somente leitura para o seu papel.
-              </p>
-            ) : null}
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="space-y-3">
+        {items.map((item) => {
+          const type = alertTypeLabel(item);
+          const student = item.studentName ?? 'Aluno sem nome';
+          const canClose = item.canResolve && item.status !== 'RESOLVED';
+          return (
+            <li
+              key={item.id}
+              className="flex gap-3 rounded-xl border border-border bg-card p-4 sm:p-5"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <StatusBadge tone={TONE[item.priority]}>
+                    {PRIORITY_LABEL[item.priority]}
+                  </StatusBadge>
+                  <ReviewUrgencyBadge
+                    reviewUrgency={item.reviewUrgency}
+                    autoReleaseAt={item.autoReleaseAt}
+                  />
+                  <span className="text-label font-medium">{type}</span>
+                  <span className="text-xs text-muted-foreground">{DOMAIN_LABEL[item.domain]}</span>
+                  <span className="text-xs text-muted-foreground">
+                    · {ageLabel(item.createdAt)}
+                  </span>
+                </div>
+                <p className="mt-2 text-label">{student}</p>
+                <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                  {humanizeCaseSummary(item.summary)}
+                </p>
+                {!item.canResolve ? (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Somente leitura para o seu papel.
+                  </p>
+                ) : null}
+              </div>
+              <div className="flex shrink-0 items-start gap-1">
+                <Link
+                  href={`${basePath}/${item.id}`}
+                  aria-label={`Ver detalhes: ${type} de ${student}`}
+                  title="Ver detalhes do caso"
+                  className={cn(
+                    ICON_BUTTON,
+                    FOCUS_RING,
+                    'grid place-items-center rounded-md text-muted-foreground transition-[color,background-color,transform] duration-150 hover:bg-secondary hover:text-foreground active:scale-[0.97]',
+                  )}
+                >
+                  <Eye aria-hidden="true" className="size-4" />
+                </Link>
+                {canClose ? (
+                  <button
+                    type="button"
+                    aria-label={`Encerrar caso: ${type} de ${student}`}
+                    title="Encerrar caso"
+                    onClick={() => setClosing(item)}
+                    className={cn(
+                      ICON_BUTTON,
+                      FOCUS_RING,
+                      'grid place-items-center rounded-md text-muted-foreground transition-[color,background-color,transform] duration-150 hover:bg-secondary hover:text-foreground active:scale-[0.97]',
+                    )}
+                  >
+                    <Check aria-hidden="true" className="size-4" />
+                  </button>
+                ) : null}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <CloseCaseDialog
+        item={closing}
+        onOpenChange={(open) => {
+          if (!open) setClosing(null);
+        }}
+        onClosed={() => {
+          setClosing(null);
+          onChanged();
+        }}
+      />
+    </>
+  );
+}
+
+/** Encerrar sem abrir o caso: só a nota, que fica na trilha de decisões. */
+function CloseCaseDialog({
+  item,
+  onOpenChange,
+  onClosed,
+}: {
+  item: ExceptionListItem | null;
+  onOpenChange: (open: boolean) => void;
+  onClosed: () => void;
+}) {
+  const noteId = useId();
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const ready = note.trim().length >= 3;
+
+  async function close() {
+    if (!item || !ready) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await resolveException(item.id, note.trim());
+      setNote('');
+      onClosed();
+    } catch (cause) {
+      setError(
+        cause instanceof Error && cause.message
+          ? cause.message
+          : 'Não foi possível encerrar o caso.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog
+      open={item !== null}
+      onOpenChange={(open) => {
+        if (!open) {
+          setNote('');
+          setError(null);
+        }
+        onOpenChange(open);
+      }}
+    >
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Encerrar caso</DialogTitle>
+          <DialogDescription>
+            {item ? `${alertTypeLabel(item)} · ${item.studentName ?? 'Aluno sem nome'}` : null}
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void close();
+          }}
+        >
+          {item?.kind === 'SAFETY' ? (
+            <p className="text-xs text-muted-foreground">
+              O sinal de segurança também será encerrado.
+            </p>
+          ) : null}
+          <div>
+            <label htmlFor={noteId} className="text-xs font-medium text-muted-foreground">
+              Nota (obrigatória, fica na trilha de decisões)
+            </label>
+            <textarea
+              id={noteId}
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              rows={3}
+              maxLength={1000}
+              autoFocus
+              placeholder="Ex.: conversei com o aluno, sem necessidade de ajuste."
+              className="mt-1 w-full rounded-md border border-input bg-card p-2 text-label"
+            />
+          </div>
+          {error ? (
+            <p role="alert" className="text-label text-coral">
+              {error}
+            </p>
+          ) : null}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={!ready || busy}>
+              {busy ? 'Encerrando…' : 'Encerrar'}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

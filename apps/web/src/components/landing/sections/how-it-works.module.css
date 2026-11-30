@@ -4,39 +4,29 @@
 
 .header {
   display: grid;
-  justify-items: center;
   gap: var(--space-6);
-  margin-bottom: clamp(48px, 7vw, 112px);
-  text-align: center;
+  margin-bottom: clamp(40px, 5vw, 72px);
 }
 
-/* Uma linha só, centrada. No celular a frase não cabe inteira no tamanho de título e
- * quebra (continua centrada); do tablet em diante a fonte é limitada pela largura. */
 .title {
-  max-width: none;
+  max-width: 11ch;
 }
 
-@media (min-width: 768px) {
-  .title {
-    font-size: min(var(--text-h2), 5.8vw);
-    white-space: nowrap;
-  }
-}
-
+/* O palco com scroll é só do desktop; no mobile, `HowItWorksSteps` mostra os passos. */
 .layout {
-  display: grid;
-  gap: var(--space-16);
+  display: none;
 }
 
 @media (min-width: 1024px) {
   .layout {
+    display: grid;
     grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
     gap: clamp(48px, 7vw, 128px);
     align-items: start;
   }
 }
 
-/* --- Palco sticky (desktop): o visual acompanha o ato em leitura ------------ */
+/* --- Palco sticky (desktop): o aparelho mostra a tela do passo em leitura --- */
 .stage {
   display: none;
 }
@@ -44,79 +34,91 @@
 @media (min-width: 1024px) {
   .stage {
     position: sticky;
-    top: calc(var(--nav-height) + 6vh);
-    display: block;
+    top: calc(var(--nav-height) + 4vh);
+    display: grid;
+    justify-items: center;
+    gap: var(--space-6);
+    padding-block: var(--space-8);
+    background: var(--color-nevoa);
   }
 }
 
-.stageFrame {
-  position: relative;
-  aspect-ratio: 1;
-  border: var(--border-light);
-  border-radius: var(--radius-xl);
-  background:
-    radial-gradient(70% 60% at 50% 40%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0) 70%),
-    #eef2ed;
+.stagePhone {
+  --phone-w: clamp(260px, calc((100svh - var(--nav-height) - 160px) * 0.482), 330px);
 }
 
-.stageVisual {
+/* A anamnese tem o topo petróleo: barra de status em branco nessa tela. */
+.layout[data-active-act='0'] .stagePhone {
+  --status-color: #fff;
+}
+
+.screenLayer {
   position: absolute;
-  inset: 6%;
-  opacity: 0;
-  transform: translateY(12px);
-  transition:
-    opacity 500ms var(--ease-editorial),
-    transform 700ms var(--ease-editorial);
+  inset: 0;
+  display: flex;
+  flex-direction: column;
 }
 
-.layout[data-active-act='0'] .stageVisual[data-visual='0'],
-.layout[data-active-act='1'] .stageVisual[data-visual='1'],
-.layout[data-active-act='2'] .stageVisual[data-visual='2'],
-.layout[data-active-act='3'] .stageVisual[data-visual='3'] {
+/* Troca de tela: crossfade com 2px de desfoque, que esconde a sobreposição das duas. */
+.stage .screenLayer {
+  opacity: 0;
+  filter: blur(2px);
+  transition:
+    opacity 280ms var(--ease-out),
+    filter 280ms var(--ease-out);
+}
+
+.layout[data-active-act='0'] .screenLayer[data-visual='0'],
+.layout[data-active-act='1'] .screenLayer[data-visual='1'],
+.layout[data-active-act='2'] .screenLayer[data-visual='2'],
+.layout[data-active-act='3'] .screenLayer[data-visual='3'] {
   opacity: 1;
-  transform: none;
+  filter: none;
 }
 
 .progress {
-  position: absolute;
-  left: 50%;
-  bottom: var(--space-5);
   display: flex;
   gap: var(--space-2);
-  transform: translateX(-50%);
+  width: min(300px, 80%);
 }
 
 .progress li {
+  flex: 1;
   display: grid;
-  place-items: center;
-  min-width: 40px;
-  height: 26px;
-  padding-inline: var(--space-2);
-  border: var(--border-light);
-  border-radius: var(--radius-pill);
+  gap: var(--space-2);
   font-size: 0.6875rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  color: var(--color-text-secondary-light);
-  transition:
-    background-color 300ms var(--ease-ui),
-    color 300ms var(--ease-ui),
-    border-color 300ms var(--ease-ui);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  color: var(--color-text-muted-light);
+  transition: color var(--dur-state) var(--ease-out);
+}
+
+.progress li::before {
+  content: '';
+  height: 2px;
+  background: var(--color-border-light);
+  transition: background-color var(--dur-state) var(--ease-out);
 }
 
 .layout[data-active-act='0'] .progress [data-step='0'],
 .layout[data-active-act='1'] .progress [data-step='1'],
 .layout[data-active-act='2'] .progress [data-step='2'],
 .layout[data-active-act='3'] .progress [data-step='3'] {
-  border-color: var(--color-petroleo);
-  background: var(--color-petroleo);
-  color: var(--color-nevoa);
+  color: var(--color-petroleo);
 }
 
-/* --- Atos ---------------------------------------------------------------- */
+.layout[data-active-act='0'] .progress [data-step='0']::before,
+.layout[data-active-act='1'] .progress [data-step='1']::before,
+.layout[data-active-act='2'] .progress [data-step='2']::before,
+.layout[data-active-act='3'] .progress [data-step='3']::before {
+  background: var(--color-petroleo);
+}
+
+/* --- Passos -------------------------------------------------------------- */
 .acts {
   display: grid;
-  gap: var(--space-16);
+  gap: var(--space-20);
 }
 
 @media (min-width: 1024px) {
@@ -125,9 +127,15 @@
   }
 
   .act {
-    display: grid;
     align-content: center;
-    min-height: 72vh;
+    min-height: 62vh;
+  }
+
+  /* O primeiro passo começa alinhado ao topo do aparelho, sem vão acima. */
+  .act:first-child {
+    align-content: start;
+    min-height: 52vh;
+    padding-top: var(--space-16);
   }
 }
 
@@ -136,24 +144,10 @@
   gap: var(--space-4);
 }
 
-.actVisual {
-  width: 100%;
-  max-width: 420px;
-  aspect-ratio: 1.15;
-  margin-bottom: var(--space-2);
-  padding: 4%;
-  border: var(--border-light);
-  border-radius: var(--radius-lg);
-  background: #eef2ed;
-}
-
-@media (min-width: 1024px) {
-  .actVisual {
-    display: none;
-  }
-}
-
 .actLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   font-size: var(--text-eyebrow);
   font-weight: 700;
   letter-spacing: 0.16em;
@@ -161,246 +155,112 @@
   color: var(--color-petroleo);
 }
 
+.actLabel span {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+}
+
 .actTitle {
-  max-width: 16ch;
+  max-width: 17ch;
 }
 
 .act .actTitle {
-  transition: color 400ms var(--ease-ui);
+  transition: color 400ms var(--ease-out);
 }
 
 @media (min-width: 1024px) {
   .act:not([data-active]) .actTitle {
-    /* 0.52 mantém os 3:1 do WCAG AA para texto grande sobre a Névoa (0.42 dava 2,56:1). */
-    color: rgba(20, 32, 28, 0.52);
+    color: rgba(20, 32, 28, 0.32);
   }
 }
 
-/* CTA + nota centrada no eixo do botão. Mobile: botão em largura total. */
-.cta {
+/* --- Fechamento: o canal ------------------------------------------------------ */
+.whatsapp {
   display: grid;
-  gap: var(--space-3);
-  margin-top: clamp(56px, 8vw, 112px);
-  text-align: center;
+  gap: var(--space-10);
+  margin-top: clamp(80px, 10vw, 160px);
+  padding-top: var(--space-10);
+  border-top: 1px solid var(--color-grafite);
 }
 
-@media (min-width: 640px) {
-  .cta {
-    justify-items: center;
-    width: fit-content;
-  }
-}
-
+/* Selo em linha própria; título e os três pontos lado a lado, centralizados entre si. */
 @media (min-width: 1024px) {
-  .cta {
-    margin-left: auto;
+  .whatsapp {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    align-items: center;
+    column-gap: clamp(40px, 5vw, 96px);
+    row-gap: var(--space-10);
+  }
+
+  .whatsappBadge,
+  .whatsappCta {
+    grid-column: 1 / -1;
   }
 }
 
-.ctaNote {
-  font-size: var(--text-small);
+.whatsappHead {
+  display: grid;
+  gap: var(--space-6);
 }
 
-/* --- Gramática dos visuais ------------------------------------------------ */
-.svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-
-.ring {
-  fill: none;
-  stroke: rgba(6, 48, 42, 0.22);
-  stroke-width: 1.2;
-}
-
-.ringSoft {
-  fill: none;
-  stroke: rgba(6, 48, 42, 0.1);
-  stroke-width: 1;
-}
-
-.flow {
-  stroke: rgba(6, 48, 42, 0.2);
-  stroke-width: 1;
-  stroke-dasharray: 3 5;
-}
-
-.node {
-  fill: var(--color-white);
-  stroke: var(--color-petroleo);
-  stroke-width: 1.4;
-}
-
-.core {
-  fill: var(--color-petroleo);
-}
-
-.pulseDot {
-  fill: var(--color-pulso);
-}
-
-.label {
-  font-family: var(--font-body);
-  font-size: 13px;
-  font-weight: 500;
-  fill: var(--color-musgo);
-}
-
-.labelStrong {
-  font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 700;
-  fill: var(--color-grafite);
-}
-
-.block {
-  fill: var(--color-petroleo);
-  transform-box: fill-box;
-  transform-origin: bottom;
-}
-
-.blockToday {
-  fill: var(--color-pulso);
-}
-
-.rest {
-  fill: none;
-  stroke: rgba(6, 48, 42, 0.24);
-  stroke-dasharray: 3 4;
-}
-
-.card {
-  fill: var(--color-white);
-  stroke: rgba(6, 48, 42, 0.16);
-  stroke-width: 1;
-}
-
-.textLine {
-  stroke: rgba(20, 32, 28, 0.14);
-  stroke-width: 8;
-  stroke-linecap: round;
-}
-
-.signature {
-  fill: none;
-  stroke: var(--color-petroleo);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 0;
-}
-
-.sealRing {
-  fill: var(--color-petroleo);
-}
-
-.sealText {
-  font-family: var(--font-body);
-  font-size: 13px;
+.whatsappBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-eyebrow);
   font-weight: 700;
   letter-spacing: 0.14em;
-  fill: var(--color-nevoa);
+  text-transform: uppercase;
+  color: var(--color-petroleo);
 }
 
-.check {
-  fill: none;
-  stroke: var(--color-pulso);
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 0;
+.whatsappIcon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: #1faa59;
 }
 
-.seal {
-  transform-box: fill-box;
-  transform-origin: center;
+.whatsappTitle {
+  max-width: 18ch;
+  font-family: var(--font-display);
+  font-size: clamp(2.25rem, 1rem + 4vw, 4.75rem);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
 }
 
-.bubble {
-  fill: rgba(6, 48, 42, 0.1);
+.whatsappTitle span {
+  color: var(--color-musgo);
 }
 
-.bubbleOut {
-  fill: rgba(37, 226, 126, 0.35);
+.whatsappPoints {
+  display: grid;
+  border-top: var(--border-light);
 }
 
-.wave {
-  fill: none;
-  stroke: var(--color-pulso);
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 0;
+.whatsappPoints li {
+  display: grid;
+  gap: var(--space-1);
+  padding-block: var(--space-5);
+  border-bottom: var(--border-light);
+  color: var(--color-text-secondary-light);
 }
 
-/* Animações só no ato ativo; o estado final é o estilo base (sem JS = completo). */
-@media (prefers-reduced-motion: no-preference) {
-  [data-active] .learnInput {
-    animation: input-in 700ms var(--ease-editorial) backwards;
-  }
-
-  [data-active] .flow {
-    animation: flow 1.6s linear infinite;
-  }
-
-  [data-active] .block {
-    animation: grow 700ms var(--ease-organic) backwards;
-  }
-
-  [data-active] .signature {
-    animation: draw 1.2s var(--ease-editorial) 200ms backwards;
-  }
-
-  [data-active] .seal {
-    animation: seal 700ms var(--ease-organic) 900ms backwards;
-  }
-
-  [data-active] .check {
-    animation: draw 500ms var(--ease-editorial) 1300ms backwards;
-  }
-
-  [data-active] .wave {
-    animation: draw 1.4s var(--ease-editorial) backwards;
-  }
-
-  [data-active] .bubble,
-  [data-active] .bubbleOut {
-    animation: input-in 600ms var(--ease-editorial) backwards;
-  }
+.whatsappPoints strong {
+  font-weight: 700;
+  color: var(--color-grafite);
 }
 
-@keyframes input-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
+.whatsappCta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-6);
 }
 
-@keyframes flow {
-  to {
-    stroke-dashoffset: -16;
-  }
-}
-
-@keyframes grow {
-  from {
-    transform: scaleY(0);
-  }
-}
-
-@keyframes draw {
-  from {
-    stroke-dashoffset: 1;
-  }
-}
-
-@keyframes seal {
-  from {
-    opacity: 0;
-    transform: scale(0.6);
-  }
+.whatsappCta p {
+  font-size: var(--text-small);
+  color: var(--color-text-secondary-light);
 }

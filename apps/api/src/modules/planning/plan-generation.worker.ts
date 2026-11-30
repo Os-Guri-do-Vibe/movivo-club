@@ -49,10 +49,23 @@ export class PlanGenerationWorker implements OnModuleInit {
       handle: (event) => this.enqueue(event),
     });
     this.handlers.register({
+      name: 'planning.regenerate-on-routine-change',
+      eventTypes: ['RoutineChangeRequested'],
+      handle: async (event) => {
+        if (!event.userId) return;
+        const data: PlanGenerationJob = { userId: event.userId, triggerEventId: event.id };
+        await this.queues.enqueue(QUEUE.planGeneration, 'routine', data, {
+          jobId: `plan-routine_${event.id}`,
+        });
+      },
+    });
+    this.handlers.register({
       name: 'planning.generate-on-case-resolved',
       eventTypes: ['ExceptionResolved'],
       handle: async (event) => {
         const outcome = event.payload.outcome;
+        // Falha substituída por um rascunho montado pelo profissional: nada a tentar de novo.
+        if (outcome === 'MANUAL_DRAFT') return;
         if (outcome === 'ADJUSTMENT_REQUESTED') await this.enqueueFromCase(event, 'adjust');
         else if (outcome === 'REGENERATION_REQUESTED') {
           await this.enqueueFromCase(event, 'regenerate');
@@ -72,11 +85,13 @@ export class PlanGenerationWorker implements OnModuleInit {
           ? this.service.adjustFromCase(userId, exceptionCaseId, { triggerEventId })
           : job.name === 'regenerate' && exceptionCaseId
             ? this.service.regenerateFromCase(userId, exceptionCaseId, { triggerEventId })
-            : job.name === 'retry' && exceptionCaseId
-              ? this.service.retryFromFailureCase(userId, exceptionCaseId, {
-                  triggerEventId,
-                })
-              : this.service.generate(userId, { triggerEventId }),
+            : job.name === 'routine' && triggerEventId
+              ? this.service.regenerateForRoutine(userId, triggerEventId)
+              : job.name === 'retry' && exceptionCaseId
+                ? this.service.retryFromFailureCase(userId, exceptionCaseId, {
+                    triggerEventId,
+                  })
+                : this.service.generate(userId, { triggerEventId }),
       );
       this.logger.info(
         { userId, job: job.name, status: result.status, pinnedModel },

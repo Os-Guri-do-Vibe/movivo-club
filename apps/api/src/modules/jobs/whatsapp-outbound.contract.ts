@@ -55,4 +55,10 @@ export interface WhatsappOutboundJob {
    * do envio e mandado como arquivo (sem link). `url`: legado, a EvolutionAPI baixa pela URL.
    */
   documents?: readonly WhatsappDocument[];
+  /**
+   * `true` quando quem enfileirou JÁ gravou o texto em `conversations` (o turno da IA via
+   * `ConversationStore.persistTurn`, a mensagem manual do painel). Sem ele, o outbound grava cada
+   * bolha enviada: toda mensagem que sai pelo WhatsApp precisa aparecer na aba "Conversas".
+   */
+  recorded?: boolean;
 }

@@ -6,28 +6,34 @@ import {
   Brain,
   Cable,
   Calculator,
+  CalendarDays,
   ChevronDown,
   CircleGauge,
   ClipboardCheck,
   ClipboardList,
   Dumbbell,
   FlaskConical,
+  Globe,
   Handshake,
   Landmark,
+  Layers,
   LockKeyhole,
   Megaphone,
   Menu,
   MessageCircle,
   PanelLeftClose,
   PanelLeftOpen,
+  Rocket,
   ScrollText,
   ServerCog,
   Settings,
+  Smartphone,
   Target,
   Terminal,
+  TicketPercent,
+  type LucideIcon,
   UsersRound,
   X,
-  type LucideIcon,
 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -41,11 +47,8 @@ import {
 } from '@/lib/control-center-access';
 import { cn } from '@/lib/utils';
 
-import {
-  ExceptionsBell,
-  ExceptionsSummaryProvider,
-  useExceptionsSummary,
-} from './exceptions-summary';
+import { ExceptionsSummaryProvider, useExceptionsSummary } from './exceptions-summary';
+import { NotificationsBell } from './notifications-bell';
 import { AvatarMenu } from './avatar-menu';
 import { LogoutButton } from './logout-button';
 
@@ -160,6 +163,14 @@ const PILLARS: readonly DashboardNavigationPillar[] = [
     label: 'Marketing',
     items: [
       {
+        // Tudo o que o PostHog mede (visitas, páginas, origem, landing), lido pela API: a
+        // equipe não precisa abrir o PostHog para ver o número.
+        href: '/dashboard/trafego',
+        label: 'Tráfego do site',
+        icon: Globe,
+        capabilities: ['control_center.marketing.read'],
+      },
+      {
         // US-8.8: aquisição por canal, CAC, ROAS e LTV/CAC viraram número na US-8.6 e
         // saem na mesma tela do funil de conversão — os dois itens viraram um só, com
         // link, no lugar de um item de roadmap ao lado de outro já entregue.
@@ -169,9 +180,9 @@ const PILLARS: readonly DashboardNavigationPillar[] = [
         capabilities: ['control_center.marketing.read'],
       },
       {
-        // "Público agregado" (segments por objetivo/local/período/faixa etária) já
-        // existe desde a Sprint 7 na mesma tela de Aquisição & Canais.
-        href: '/dashboard/analytics#publico-agregado',
+        // Página própria desde 2026-11-28 (antes era a âncora `#publico-agregado` dentro de
+        // Aquisição & Canais): seis dimensões do perfil + plano da intenção à contratação.
+        href: '/dashboard/perfil-clientes',
         label: 'Perfil de Clientes',
         icon: Target,
         capabilities: ['control_center.marketing.read'],
@@ -180,6 +191,27 @@ const PILLARS: readonly DashboardNavigationPillar[] = [
         href: '/dashboard/campanhas',
         label: 'Campanhas & Experimentos',
         icon: FlaskConical,
+        capabilities: ['control_center.marketing.read'],
+      },
+      {
+        // Agenda das redes sociais da marca: planejar, produzir e registrar publicações.
+        href: '/dashboard/calendario',
+        label: 'Calendário editorial',
+        icon: CalendarDays,
+        capabilities: ['control_center.marketing.read'],
+      },
+      {
+        // Todos os cupons: da própria marca (campanhas e promoções) e de influenciadores.
+        href: '/dashboard/cupons',
+        label: 'Cupons de desconto',
+        icon: TicketPercent,
+        capabilities: ['control_center.marketing.read'],
+      },
+      {
+        // Parceiros da marca: link de afiliado, cupons, contratos, comissões e e-mails.
+        href: '/dashboard/influenciadores',
+        label: 'Influenciadores',
+        icon: Smartphone,
         capabilities: ['control_center.marketing.read'],
       },
     ],
@@ -222,6 +254,20 @@ const PILLARS: readonly DashboardNavigationPillar[] = [
         capabilities: ['control_center.system.read'],
       },
       {
+        // Trabalho em segundo plano: filas BullMQ, falhas para reprocessar, pausar/retomar.
+        href: '/dashboard/sistema/filas',
+        label: 'Filas & Jobs',
+        icon: Layers,
+        capabilities: ['control_center.system.read'],
+      },
+      {
+        // GitHub Actions: execuções de CI e deploy, versão no ar, rodar de novo e disparar deploy.
+        href: '/dashboard/sistema/cicd',
+        label: 'CI/CD & Versões',
+        icon: Rocket,
+        capabilities: ['control_center.system.read'],
+      },
+      {
         href: '/dashboard/compliance',
         label: 'Compliance & Privacidade',
         icon: LockKeyhole,
@@ -239,7 +285,7 @@ const PILLARS: readonly DashboardNavigationPillar[] = [
         // capability da "Saúde & Disponibilidade", ao lado): é literalmente uma operação
         // de sistema, não uma capacidade própria.
         href: '/dashboard/sistema/integracao',
-        label: 'Integração',
+        label: 'Integrações & Chaves',
         icon: Cable,
         capabilities: ['control_center.system.read'],
       },
@@ -255,7 +301,7 @@ const PILLARS: readonly DashboardNavigationPillar[] = [
         href: '/dashboard/administracao',
         label: 'Administração',
         icon: Settings,
-        capabilities: ['control_center.admin.destructive.request'],
+        capabilities: ['control_center.staff.manage'],
       },
     ],
   },
@@ -392,7 +438,8 @@ function DashboardNavigation({
                       </li>
                     );
                   }
-                  const current = isCurrent(pathname, href);
+                  // Só o item mais específico fica ativo (Filas & Jobs não acende Saúde junto).
+                  const current = activeItemFor(pathname)?.href === href;
                   const unreadCount =
                     badge === 'queue' ? queue.open : badge === 'alerts' ? alerts.open : 0;
                   const accessibleLabel =
@@ -746,7 +793,7 @@ export function DashboardShell({
             </p>
           </div>
           <div className="flex items-center gap-3">
-            {hasExceptions ? <ExceptionsBell /> : null}
+            {hasExceptions ? <NotificationsBell /> : null}
             <AvatarMenu role={role} name={name} avatarUrl={avatarUrl} />
             <LogoutButton />
           </div>

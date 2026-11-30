@@ -170,7 +170,7 @@ export class ExerciseCatalogAdminService {
     );
     if (!current) throw new NotFoundException('Exercício inexistente.');
     if (current.status === 'RETIRED') {
-      throw new BadRequestException('O exercício está retirado do catálogo.');
+      throw new BadRequestException('O exercício foi excluído do catálogo.');
     }
   }
 
@@ -200,7 +200,7 @@ export class ExerciseCatalogAdminService {
     );
     if (!current) throw new NotFoundException('Exercício inexistente.');
     if (current.status === 'RETIRED') {
-      throw new BadRequestException('O exercício já está retirado.');
+      throw new BadRequestException('O exercício já foi excluído.');
     }
     const candidate: CatalogExerciseCandidate = {
       name: current.name,

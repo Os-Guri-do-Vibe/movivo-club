@@ -84,9 +84,10 @@ export function canActOnCase(actor: QueueActor, domain: ExceptionDomain): boolea
 }
 
 /**
- * Pode encerrar um sinal de segurança ativo? Sinal CLÍNICO (dor no peito, PAR-Q positivo, gestação,
- * saúde mental...) exige registro de CRM ativo, na conta de profissional ou de ADMIN: é decisão
- * clínica, e o papel de administrador não a substitui. O ADMIN encerra os demais sinais.
+ * Pode encerrar um sinal de segurança ativo? A conta ADMIN (fundadores) pode tudo, sem restrição,
+ * inclusive sinal clínico (decisão de 2026-11-28). O profissional encerra o que é do domínio do
+ * conselho com registro ATIVO na conta: sinal clínico (dor no peito, PAR-Q positivo, gestação,
+ * saúde mental...) só com CRM.
  *
  * `registeredCouncil` é o conselho com registro ATIVO cadastrado na conta (nulo se não houver).
  */
@@ -95,8 +96,6 @@ export function canCloseSafety(
   kind: SafetySignalKind,
   scope: SafetyScope,
 ): boolean {
-  if (actor.registeredCouncil && canResolveSafety(actor.registeredCouncil, kind, scope)) {
-    return true;
-  }
-  return actor.role === 'ADMIN' && safetyDomainOf(kind, scope) !== 'MEDICAL';
+  if (actor.role === 'ADMIN') return true;
+  return actor.registeredCouncil !== null && canResolveSafety(actor.registeredCouncil, kind, scope);
 }

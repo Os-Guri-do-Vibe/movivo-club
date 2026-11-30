@@ -52,7 +52,7 @@ describe('mensagens do registro alimentar', () => {
       estimatedLabels: ['pizza de calabresa'],
       unmatchedLabels: ['farofa da vó'],
     });
-    expect(text).toMatch(/Não encontrei pizza de calabresa na tabela TACO/);
+    expect(text).toMatch(/Pizza de calabresa não está na tabela de referência/);
     expect(text).toMatch(/usei uma estimativa/);
     expect(text).toMatch(/Não consegui calcular farofa da vó/);
     expect(text).toMatch(/estimadas pela foto/);

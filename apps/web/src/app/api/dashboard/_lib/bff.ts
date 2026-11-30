@@ -19,6 +19,12 @@ import { trustedOrigins } from '../../_lib/trusted-origins';
 
 export const BFF_ACCESS_COOKIE = 'movivo_bff_access';
 export const BFF_REFRESH_COOKIE = 'movivo_bff_refresh';
+/**
+ * Token da reconfirmação (senha + código) para ações críticas. httpOnly e de 5 minutos: o
+ * JavaScript da página nunca o vê; o BFF o repassa à API no cabeçalho `x-step-up-token`.
+ */
+export const BFF_STEP_UP_COOKIE = 'movivo_bff_step_up';
+export const STEP_UP_MAX_AGE_SECONDS = 300;
 const BACKEND_REFRESH_COOKIE = 'movivo_refresh';
 const ACCESS_MAX_AGE_SECONDS = 15 * 60;
 const REFRESH_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
@@ -100,7 +106,7 @@ function extractRefreshMaxAge(setCookie: string | null): number | null {
     : null;
 }
 
-function sessionCookieOptions(maxAge: number) {
+export function sessionCookieOptions(maxAge: number) {
   return {
     httpOnly: true,
     secure: secureCookies,
@@ -125,6 +131,7 @@ export async function clearSession(): Promise<void> {
   const store = await cookies();
   store.delete(BFF_ACCESS_COOKIE);
   store.delete(BFF_REFRESH_COOKIE);
+  store.delete(BFF_STEP_UP_COOKIE);
 }
 
 function toDashboardSession(payload: AuthPayload): DashboardSession {
@@ -333,6 +340,8 @@ async function requestWithAccess(
 ): Promise<Response> {
   const headers = new Headers(init.headers);
   headers.set('Authorization', `Bearer ${access}`);
+  const stepUp = (await cookies()).get(BFF_STEP_UP_COOKIE)?.value;
+  if (stepUp && /^[\w-]{20,100}$/.test(stepUp)) headers.set('x-step-up-token', stepUp);
   if (!headers.has('Accept')) headers.set('Accept', 'application/json');
   return fetch(`${API_BASE}${path}`, { ...init, headers, cache: 'no-store' });
 }

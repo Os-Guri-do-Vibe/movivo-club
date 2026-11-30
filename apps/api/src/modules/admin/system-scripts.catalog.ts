@@ -7,7 +7,13 @@
  *  - `ROUTINE`: rotinas internas (timer em memória ou acionamento manual) que rodam dentro
  *    do processo da API; o botão executa na hora.
  *  - `TERMINAL`: scripts de linha de comando (precisam de argumento, acesso à VPS/Docker ou
- *    são destrutivos). Ficam listados para o mapa ser completo, mas NÃO executam pelo painel.
+ *    são destrutivos). Ficam listados para o mapa ser completo, mas NÃO executam pelo painel;
+ *    os que pedem argumento têm `params`, e o painel monta o comando pronto para copiar.
+ *  - `HOST_TIMER`: agendamentos do systemd na VPS (backup, certificados, limpeza). Rodam no
+ *    servidor, fora da API: o painel mostra a agenda e o comando para disparar na mão.
+ *
+ * Crons e rotinas com `targetable` aceitam uma lista de alunos na execução manual: a varredura
+ * passa só por eles (as regras de elegibilidade continuam valendo).
  *
  * `system-scripts.catalog.spec.ts` falha se surgir um cron ou script novo fora desta lista.
  */
@@ -19,7 +25,26 @@ interface ScriptBase {
   description: string;
 }
 
-export interface CronScript extends ScriptBase {
+/** Como o painel pede cada argumento de um script de terminal. */
+export interface TerminalParam {
+  /** Trecho exato do comando que o valor substitui (ex.: `<telefone>`, `[--user <aluno>]`). */
+  token: string;
+  label: string;
+  hint?: string;
+  /** STUDENT abre a busca de alunos; ACTOR usa a conta de quem está no painel. */
+  kind: 'STUDENT' | 'ACTOR' | 'UUID' | 'PHONE' | 'EMAIL' | 'TEXT' | 'CHOICE' | 'FLAG';
+  required: boolean;
+  /** Como o valor entra no comando; `{}` é o valor. Padrão: só o valor. */
+  template?: string;
+  options?: readonly string[];
+}
+
+interface Targetable {
+  /** Aceita uma lista de alunos na execução manual. */
+  targetable?: boolean;
+}
+
+export interface CronScript extends ScriptBase, Targetable {
   kind: 'CRON';
   /** Fila BullMQ do scheduler e o `schedulerId` passado a `upsertJobScheduler`. */
   queue: QueueName;
@@ -32,7 +57,7 @@ export interface CronScript extends ScriptBase {
   resultLabels: Readonly<Record<string, string>>;
 }
 
-export interface RoutineScript extends ScriptBase {
+export interface RoutineScript extends ScriptBase, Targetable {
   kind: 'ROUTINE';
   schedule: string | null;
   runEffect: string;
@@ -44,17 +69,27 @@ export interface TerminalScript extends ScriptBase {
   file: string;
   command: string;
   notRunnableReason: string;
+  params?: readonly TerminalParam[];
 }
 
-export type ScriptDefinition = CronScript | RoutineScript | TerminalScript;
+export interface HostTimerScript extends ScriptBase {
+  kind: 'HOST_TIMER';
+  /** Arquivo `.timer` do systemd no repositório. */
+  file: string;
+  schedule: string;
+  command: string;
+}
+
+export type ScriptDefinition = CronScript | RoutineScript | TerminalScript | HostTimerScript;
 
 export const CRON_SCRIPTS: readonly CronScript[] = [
   {
     id: 'training-daily-scan',
+    targetable: true,
     kind: 'CRON',
-    name: 'Link diário do treino',
+    name: 'Link do dia (check-in e treino)',
     description:
-      'Envia por WhatsApp o link do treino do dia a cada aluno com plano ativo e marca como perdidas as sessões que ficaram para trás. A varredura roda a cada minuto e dispara às 04:00 do fuso de cada aluno.',
+      'Envia por WhatsApp o link do dia a cada aluno com plano ativo: a página abre o check-in diário em etapas, o cartão do treino e o registro. Também marca como perdidas as sessões que ficaram para trás. A varredura roda a cada minuto e dispara às 04:00 do fuso de cada aluno.',
     queue: QUEUE.trainingDaily,
     schedulerId: 'daily-training-scan',
     cron: '* * * * * (UTC)',
@@ -69,6 +104,7 @@ export const CRON_SCRIPTS: readonly CronScript[] = [
   },
   {
     id: 'plan-rollover-scan',
+    targetable: true,
     kind: 'CRON',
     name: 'Agenda de treino sempre à frente',
     description:
@@ -83,6 +119,7 @@ export const CRON_SCRIPTS: readonly CronScript[] = [
   },
   {
     id: 'specialist-follow-up-scan',
+    targetable: true,
     kind: 'CRON',
     name: 'Revisão semanal dos especialistas',
     description:
@@ -112,6 +149,7 @@ export const CRON_SCRIPTS: readonly CronScript[] = [
   },
   {
     id: 'care-scan',
+    targetable: true,
     kind: 'CRON',
     name: 'Cuidado diário do aluno',
     description:
@@ -127,6 +165,7 @@ export const CRON_SCRIPTS: readonly CronScript[] = [
   },
   {
     id: 'cycle-reassessment-scan',
+    targetable: true,
     kind: 'CRON',
     name: 'Reavaliação de fim de ciclo',
     description:
@@ -141,6 +180,7 @@ export const CRON_SCRIPTS: readonly CronScript[] = [
   },
   {
     id: 'weekly-check-in-scan',
+    targetable: true,
     kind: 'CRON',
     name: 'Check-in adaptativo semanal',
     description:
@@ -155,6 +195,7 @@ export const CRON_SCRIPTS: readonly CronScript[] = [
   },
   {
     id: 'weekly-review-scan',
+    targetable: true,
     kind: 'CRON',
     name: 'Revisão semanal do progresso',
     description:
@@ -210,6 +251,7 @@ export const ROUTINE_SCRIPTS: readonly RoutineScript[] = [
   },
   {
     id: 'complementary-anamnesis-campaign',
+    targetable: true,
     kind: 'ROUTINE',
     name: 'Campanha da anamnese complementar',
     description:
@@ -230,8 +272,8 @@ export const ROUTINE_SCRIPTS: readonly RoutineScript[] = [
 ];
 
 const OPERATOR_ONLY =
-  'Exige argumento, acesso à VPS/Docker ou é uma operação pontual — só no terminal.';
-const ARGUMENT_REQUIRED = 'Exige um argumento (telefone, e-mail ou ID) — só no terminal.';
+  'Exige argumento, acesso à VPS/Docker ou é uma operação pontual. Só no terminal.';
+const ARGUMENT_REQUIRED = 'Exige um argumento (telefone, e-mail ou ID). Só no terminal.';
 
 export const TERMINAL_SCRIPTS: readonly TerminalScript[] = [
   {
@@ -243,6 +285,15 @@ export const TERMINAL_SCRIPTS: readonly TerminalScript[] = [
     file: 'apps/api/src/scripts/eval.ts',
     command: 'pnpm --filter @movivo/api run eval --task <id-da-tarefa>',
     notRunnableReason: ARGUMENT_REQUIRED,
+    params: [
+      {
+        token: '<id-da-tarefa>',
+        label: 'Tarefa',
+        hint: 'Id da tarefa de agente (ex.: planning.training).',
+        kind: 'TEXT',
+        required: true,
+      },
+    ],
   },
   {
     id: 'make-vision-fixtures',
@@ -252,7 +303,7 @@ export const TERMINAL_SCRIPTS: readonly TerminalScript[] = [
       'Redesenha as telas sintéticas (prints de relógio e uma tela que não é treino) usadas nos casos de avaliação da leitura de imagem e regrava o arquivo de fixtures. Só é preciso rodar se os valores esperados mudarem.',
     file: 'apps/api/scripts/make-vision-fixtures.mjs',
     command: 'node apps/api/scripts/make-vision-fixtures.mjs',
-    notRunnableReason: 'Reescreve um arquivo do repositório — só no terminal.',
+    notRunnableReason: 'Reescreve um arquivo do repositório. Só no terminal.',
   },
   {
     id: 'import-taco',
@@ -263,6 +314,15 @@ export const TERMINAL_SCRIPTS: readonly TerminalScript[] = [
     file: 'apps/api/src/scripts/import-taco.ts',
     command: 'node --enable-source-maps dist/scripts/import-taco.js <arquivo.csv>',
     notRunnableReason: ARGUMENT_REQUIRED,
+    params: [
+      {
+        token: '<arquivo.csv>',
+        label: 'Arquivo CSV',
+        hint: 'Caminho do CSV exportado da planilha oficial.',
+        kind: 'TEXT',
+        required: true,
+      },
+    ],
   },
   {
     id: 'rag-eval',
@@ -285,6 +345,31 @@ export const TERMINAL_SCRIPTS: readonly TerminalScript[] = [
     command:
       'docker compose exec api node --enable-source-maps dist/scripts/regenerate-plan.js --user <aluno> --case <caso> --actor <staff> --vendor DEEPSEEK --model deepseek-v4-pro [--reasoning-effort high]',
     notRunnableReason: ARGUMENT_REQUIRED,
+    params: [
+      { token: '<aluno>', label: 'Aluno', kind: 'STUDENT', required: true },
+      {
+        token: '<caso>',
+        label: 'Caso da Fila',
+        hint: 'Id do caso de falha (DECISION_FAILURE).',
+        kind: 'UUID',
+        required: true,
+      },
+      {
+        token: '<staff>',
+        label: 'Quem pediu',
+        hint: 'Sua conta, para a auditoria.',
+        kind: 'ACTOR',
+        required: true,
+      },
+      {
+        token: '[--reasoning-effort high]',
+        label: 'Raciocínio (thinking)',
+        kind: 'CHOICE',
+        required: false,
+        template: '--reasoning-effort {}',
+        options: ['low', 'high', 'max'],
+      },
+    ],
   },
   {
     id: 'regenerate-protocol',
@@ -296,6 +381,23 @@ export const TERMINAL_SCRIPTS: readonly TerminalScript[] = [
     command:
       'docker compose exec api node --enable-source-maps dist/scripts/regenerate-protocol.js --user <aluno> --case <caso> --actor <staff>',
     notRunnableReason: ARGUMENT_REQUIRED,
+    params: [
+      { token: '<aluno>', label: 'Aluno', kind: 'STUDENT', required: true },
+      {
+        token: '<caso>',
+        label: 'Caso da Fila',
+        hint: 'Id do caso de revisão.',
+        kind: 'UUID',
+        required: true,
+      },
+      {
+        token: '<staff>',
+        label: 'Quem pediu',
+        hint: 'Sua conta, para a auditoria.',
+        kind: 'ACTOR',
+        required: true,
+      },
+    ],
   },
   {
     id: 'repair-anamnesis-notes',
@@ -307,6 +409,23 @@ export const TERMINAL_SCRIPTS: readonly TerminalScript[] = [
     command:
       'docker compose exec api node --enable-source-maps dist/scripts/repair-anamnesis-notes.js [--user <aluno>] [--dry-run]',
     notRunnableReason: OPERATOR_ONLY,
+    params: [
+      {
+        token: '[--user <aluno>]',
+        label: 'Só este aluno',
+        hint: 'Vazio: todos os alunos.',
+        kind: 'STUDENT',
+        required: false,
+        template: '--user {}',
+      },
+      {
+        token: '[--dry-run]',
+        label: 'Só simular (não grava)',
+        kind: 'FLAG',
+        required: false,
+        template: '--dry-run',
+      },
+    ],
   },
   {
     id: 'build-default-knowledge',
@@ -327,6 +446,15 @@ export const TERMINAL_SCRIPTS: readonly TerminalScript[] = [
     file: 'apps/api/src/scripts/generate-training-magic-link.ts',
     command: 'pnpm exec tsx src/scripts/generate-training-magic-link.ts <telefone>',
     notRunnableReason: ARGUMENT_REQUIRED,
+    params: [
+      {
+        token: '<telefone>',
+        label: 'Telefone do aluno',
+        hint: 'Com DDI e DDD, só números.',
+        kind: 'PHONE',
+        required: true,
+      },
+    ],
   },
   {
     id: 'reset-staff-mfa',
@@ -338,6 +466,7 @@ export const TERMINAL_SCRIPTS: readonly TerminalScript[] = [
     command:
       'cd /opt/movivo && docker compose run --rm migrate node dist/scripts/reset-staff-mfa.js <email>',
     notRunnableReason: 'Recuperação de acesso: por desenho, não existe caminho pela interface.',
+    params: [{ token: '<email>', label: 'E-mail da conta interna', kind: 'EMAIL', required: true }],
   },
   {
     id: 'rotate-health-cipher',
@@ -347,7 +476,16 @@ export const TERMINAL_SCRIPTS: readonly TerminalScript[] = [
       'Decifra e verifica (padrão) ou recifra com a chave ativa (--apply) os campos de saúde. Preservar backup e chaves antigas.',
     file: 'apps/api/src/scripts/rotate-health-cipher.ts',
     command: 'pnpm exec tsx src/scripts/rotate-health-cipher.ts --apply --actor=<uuid>',
-    notRunnableReason: 'Manutenção de chaves de criptografia — só no terminal, com backup.',
+    notRunnableReason: 'Manutenção de chaves de criptografia. Só no terminal, com backup.',
+    params: [
+      {
+        token: '<uuid>',
+        label: 'Quem rodou',
+        hint: 'Sua conta, para a auditoria.',
+        kind: 'ACTOR',
+        required: true,
+      },
+    ],
   },
   {
     id: 'db-migrate',
@@ -413,6 +551,15 @@ export const TERMINAL_SCRIPTS: readonly TerminalScript[] = [
     file: 'scripts/infra.sh',
     command: 'bash scripts/infra.sh <psql|psql-admin|pools|redis-cli|sentinel|knowledge-status>',
     notRunnableReason: OPERATOR_ONLY,
+    params: [
+      {
+        token: '<psql|psql-admin|pools|redis-cli|sentinel|knowledge-status>',
+        label: 'Comando',
+        kind: 'CHOICE',
+        required: true,
+        options: ['psql', 'psql-admin', 'pools', 'redis-cli', 'sentinel', 'knowledge-status'],
+      },
+    ],
   },
   {
     id: 'provision-security',
@@ -432,7 +579,7 @@ export const TERMINAL_SCRIPTS: readonly TerminalScript[] = [
       'Renova os certificados internos quando entram na janela de 30 dias e recria os serviços afetados.',
     file: 'scripts/renew-security-certificates.sh',
     command: 'APP_DIR=/opt/movivo bash renew-security-certificates.sh',
-    notRunnableReason: 'Recria serviços de produção — só na VPS.',
+    notRunnableReason: 'Recria serviços de produção. Só na VPS.',
   },
   {
     id: 'setup-branch-protection',
@@ -460,7 +607,7 @@ export const TERMINAL_SCRIPTS: readonly TerminalScript[] = [
       'Abre o volume criptografado da VPS após reinício e sobe o Vault e a stack de produção.',
     file: 'scripts/unlock-vps-storage.sh',
     command: 'bash scripts/unlock-vps-storage.sh',
-    notRunnableReason: 'Usa a chave de armazenamento do operador — só na estação do operador.',
+    notRunnableReason: 'Usa a chave de armazenamento do operador. Só na estação do operador.',
   },
   {
     id: 'verify-access-links',
@@ -534,7 +681,271 @@ export const TERMINAL_SCRIPTS: readonly TerminalScript[] = [
     description: 'Sobe o servidor MCP da Hostinger restrito a VPS para uso no Claude Code.',
     file: 'scripts/mcp/hostinger-vps.sh',
     command: 'bash scripts/mcp/hostinger-vps.sh',
-    notRunnableReason: 'Usa o token da Hostinger do operador — só no terminal.',
+    notRunnableReason: 'Usa o token da Hostinger do operador. Só no terminal.',
+  },
+];
+
+const ON_THE_VPS = 'Roda na VPS ou na máquina de um fundador, com acesso SSH. Só no terminal.';
+const CONTAINER_ENTRYPOINTS = [
+  'infra/security/http-tls.sh',
+  'infra/security/pgbouncer-tls.sh',
+  'infra/security/postgres-tls.sh',
+  'infra/security/redis-tls.sh',
+  'infra/security/vault-tls.sh',
+  'infra/nginx/start-safe.sh',
+  'infra/postgres/init/02-roles.sh',
+] as const;
+
+/**
+ * Scripts de entrada de container (TLS, Nginx, roles do Postgres): rodam sozinhos quando o
+ * container sobe e não são comandos de operador. Ficam fora do catálogo de propósito.
+ */
+export const INFRA_ENTRYPOINTS: readonly string[] = CONTAINER_ENTRYPOINTS;
+
+export const INFRA_SCRIPTS: readonly TerminalScript[] = [
+  {
+    id: 'vps-deploy',
+    kind: 'TERMINAL',
+    name: 'Deploy de produção',
+    description:
+      'Publica a versão na VPS: configuração, segredos, certificado, imagens, migração, app e teste pelo Cloudflare. Também faz rollback para a versão anterior.',
+    file: 'infra/vps/deploy.sh',
+    command: 'infra/vps/deploy.sh <modo>',
+    notRunnableReason:
+      'O deploy do painel é o de CI/CD & Versões. Este é o caminho manual, do Mac.',
+    params: [
+      {
+        token: '<modo>',
+        label: 'Modo',
+        hint: '--build constrói na VPS; --rollback volta à versão anterior.',
+        kind: 'CHOICE',
+        required: true,
+        options: ['--build', '--rollback'],
+      },
+    ],
+  },
+  {
+    id: 'vps-bootstrap',
+    kind: 'TERMINAL',
+    name: 'Preparar uma VPS nova',
+    description:
+      'Configura do zero uma VPS recém-criada (Ubuntu). Idempotente: rodar de novo só reaplica.',
+    file: 'infra/vps/bootstrap.sh',
+    command: 'sudo bash infra/vps/bootstrap.sh',
+    notRunnableReason: ON_THE_VPS,
+  },
+  {
+    id: 'vps-gen-prod-secrets',
+    kind: 'TERMINAL',
+    name: 'Gerar segredos internos de produção',
+    description:
+      'Cria na própria VPS os segredos internos (banco, Redis, cifras). Os valores nunca saem do servidor.',
+    file: 'infra/vps/gen-prod-secrets.sh',
+    command: 'bash infra/vps/gen-prod-secrets.sh',
+    notRunnableReason: ON_THE_VPS,
+  },
+  {
+    id: 'vps-update-provider-secret',
+    kind: 'TERMINAL',
+    name: 'Trocar chave de fornecedor na VPS',
+    description:
+      'Grava uma chave de fornecedor nos segredos da VPS a partir de um arquivo privado. Prefira Integrações & Chaves; este é o caminho pelo servidor.',
+    file: 'infra/vps/update-provider-secret.sh',
+    command: './infra/vps/update-provider-secret.sh <nome-do-segredo> < arquivo-privado',
+    notRunnableReason: ON_THE_VPS,
+    params: [
+      {
+        token: '<nome-do-segredo>',
+        label: 'Segredo',
+        hint: 'Ex.: openai_api_key.',
+        kind: 'TEXT',
+        required: true,
+      },
+    ],
+  },
+  {
+    id: 'vps-activate-asaas-production',
+    kind: 'TERMINAL',
+    name: 'Ativar a conta Asaas de produção',
+    description:
+      'Troca a conta do Asaas na VPS e desfaz configuração e segredos se a API não subir.',
+    file: 'infra/vps/activate-asaas-production.sh',
+    command: 'bash infra/vps/activate-asaas-production.sh',
+    notRunnableReason: ON_THE_VPS,
+  },
+  {
+    id: 'vps-cloudflare-origin',
+    kind: 'TERMINAL',
+    name: 'Certificado de origem do Cloudflare',
+    description:
+      'Gera a chave na VPS, pede o certificado de origem ao Cloudflare e liga o SSL Full (strict).',
+    file: 'infra/vps/cloudflare-origin.sh',
+    command: 'bash infra/vps/cloudflare-origin.sh',
+    notRunnableReason: ON_THE_VPS,
+  },
+  {
+    id: 'vps-hostinger-firewall',
+    kind: 'TERMINAL',
+    name: 'Firewall da Hostinger',
+    description: 'Reaplica de forma atômica as regras do firewall da VPS na borda da Hostinger.',
+    file: 'infra/vps/hostinger-firewall.sh',
+    command: 'bash infra/vps/hostinger-firewall.sh',
+    notRunnableReason: ON_THE_VPS,
+  },
+  {
+    id: 'vps-deploy-convite',
+    kind: 'TERMINAL',
+    name: 'Publicar a página de convite',
+    description: 'Publica a página de convite em convite.movivo.com.br.',
+    file: 'infra/vps/deploy-convite.sh',
+    command: 'infra/vps/deploy-convite.sh',
+    notRunnableReason: ON_THE_VPS,
+  },
+  {
+    id: 'vps-backup',
+    kind: 'TERMINAL',
+    name: 'Backup cifrado',
+    description:
+      'Faz o backup cifrado do Postgres, da Evolution e dos uploads, com 7 diários e 4 semanais. Roda sozinho às 03:30 pelo timer da VPS.',
+    file: 'infra/vps/backup/movivo-backup.sh',
+    command: 'sudo systemctl start movivo-backup.service',
+    notRunnableReason: ON_THE_VPS,
+  },
+  {
+    id: 'vps-restore-test',
+    kind: 'TERMINAL',
+    name: 'Teste de restauração dos backups',
+    description:
+      'Restaura o backup mais recente num Postgres descartável, confere e destrói. Roda sozinho aos domingos pelo timer da VPS.',
+    file: 'infra/vps/backup/movivo-restore-test.sh',
+    command: 'sudo systemctl start movivo-restore-test.service',
+    notRunnableReason: ON_THE_VPS,
+  },
+  {
+    id: 'vps-pull-offsite',
+    kind: 'TERMINAL',
+    name: 'Cópia dos backups para fora do provedor',
+    description:
+      'Puxa as cópias semanais cifradas da VPS para a máquina de um fundador. As chaves de decifragem não trafegam.',
+    file: 'infra/vps/backup/pull-offsite.sh',
+    command: 'bash infra/vps/backup/pull-offsite.sh',
+    notRunnableReason: ON_THE_VPS,
+  },
+  {
+    id: 'vps-docker-prune',
+    kind: 'TERMINAL',
+    name: 'Limpeza do Docker',
+    description:
+      'Remove cache e imagens sem uso, preservando a versão atual, a anterior (rollback) e volumes. Roda sozinho aos domingos.',
+    file: 'infra/vps/maintenance/movivo-docker-prune.sh',
+    command: 'sudo /opt/movivo/bin/movivo-docker-prune.sh [--dry-run]',
+    notRunnableReason: ON_THE_VPS,
+    params: [
+      {
+        token: '[--dry-run]',
+        label: 'Só simular',
+        kind: 'FLAG',
+        required: false,
+        template: '--dry-run',
+      },
+    ],
+  },
+  {
+    id: 'vps-docker-prune-test',
+    kind: 'TERMINAL',
+    name: 'Autoteste da limpeza do Docker',
+    description: 'Confere a regra que decide quais imagens a limpeza preserva.',
+    file: 'infra/vps/maintenance/movivo-docker-prune.test.sh',
+    command: 'bash infra/vps/maintenance/movivo-docker-prune.test.sh',
+    notRunnableReason: OPERATOR_ONLY,
+  },
+  {
+    id: 'vps-storage-prepare',
+    kind: 'TERMINAL',
+    name: 'Preparar o disco cifrado',
+    description:
+      'Cria o volume cifrado (LUKS) da VPS. Roda uma vez, como root, com a chave pelo SSH.',
+    file: 'infra/vps/storage/prepare-movivo-storage.sh',
+    command: 'sudo bash infra/vps/storage/prepare-movivo-storage.sh',
+    notRunnableReason: ON_THE_VPS,
+  },
+  {
+    id: 'vps-storage-activate',
+    kind: 'TERMINAL',
+    name: 'Migrar dados para o disco cifrado',
+    description:
+      'Janela única de migração dos dados vivos para o volume cifrado. Backup e restauração precisam passar antes.',
+    file: 'infra/vps/storage/activate-movivo-storage.sh',
+    command: 'sudo bash infra/vps/storage/activate-movivo-storage.sh',
+    notRunnableReason: ON_THE_VPS,
+  },
+  {
+    id: 'vps-storage-mount',
+    kind: 'TERMINAL',
+    name: 'Montar o disco cifrado',
+    description:
+      'Monta o volume cifrado já desbloqueado. Sem chave no servidor e sem cair para disco aberto.',
+    file: 'infra/vps/storage/movivo-storage-mount.sh',
+    command: 'sudo systemctl start movivo-storage-mount.service',
+    notRunnableReason: ON_THE_VPS,
+  },
+  {
+    id: 'vps-storage-verify',
+    kind: 'TERMINAL',
+    name: 'Verificar o disco cifrado',
+    description:
+      'Só leitura: confirma que os dados vivos estão no volume cifrado e que o boot falha fechado.',
+    file: 'infra/vps/storage/verify-movivo-storage.sh',
+    command: 'sudo bash infra/vps/storage/verify-movivo-storage.sh',
+    notRunnableReason: ON_THE_VPS,
+  },
+];
+
+export const HOST_TIMERS: readonly HostTimerScript[] = [
+  {
+    id: 'timer-backup',
+    kind: 'HOST_TIMER',
+    name: 'Backup diário',
+    description: 'Backup cifrado do Postgres, da Evolution e dos uploads.',
+    file: 'infra/vps/backup/movivo-backup.timer',
+    schedule: 'Todo dia às 03:30 (Brasília), com até 10 min de folga',
+    command: 'sudo systemctl start movivo-backup.service',
+  },
+  {
+    id: 'timer-restore-test',
+    kind: 'HOST_TIMER',
+    name: 'Teste de restauração',
+    description: 'Restaura os backups mais recentes num banco descartável e confere.',
+    file: 'infra/vps/backup/movivo-restore-test.timer',
+    schedule: 'Domingo às 04:30 (Brasília), com até 10 min de folga',
+    command: 'sudo systemctl start movivo-restore-test.service',
+  },
+  {
+    id: 'timer-certificate-renewal',
+    kind: 'HOST_TIMER',
+    name: 'Renovação dos certificados internos',
+    description: 'Verifica e renova os certificados TLS entre os serviços.',
+    file: 'infra/security/movivo-certificate-renewal.timer',
+    schedule: 'Todo dia às 05:30 (Brasília), com até 10 min de folga',
+    command: 'sudo systemctl start movivo-certificate-renewal.service',
+  },
+  {
+    id: 'timer-docker-prune',
+    kind: 'HOST_TIMER',
+    name: 'Limpeza semanal do Docker',
+    description: 'Remove cache e imagens antigas, preservando a versão atual e a anterior.',
+    file: 'infra/vps/maintenance/movivo-docker-prune.timer',
+    schedule: 'Domingo às 05:30 (Brasília), com até 20 min de folga',
+    command: 'sudo systemctl start movivo-docker-prune.service',
+  },
+  {
+    id: 'timer-vault-unseal',
+    kind: 'HOST_TIMER',
+    name: 'Recuperar o Vault após reinício',
+    description: 'Sobe e destrava o Vault quando a VPS reinicia.',
+    file: 'infra/security/movivo-vault-unseal.timer',
+    schedule: '1 minuto depois de cada reinício da VPS',
+    command: 'sudo systemctl start movivo-vault-unseal.service',
   },
 ];
 
@@ -542,4 +953,6 @@ export const ALL_SCRIPTS: readonly ScriptDefinition[] = [
   ...CRON_SCRIPTS,
   ...ROUTINE_SCRIPTS,
   ...TERMINAL_SCRIPTS,
+  ...INFRA_SCRIPTS,
+  ...HOST_TIMERS,
 ];

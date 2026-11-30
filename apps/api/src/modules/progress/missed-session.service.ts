@@ -9,7 +9,7 @@
  * No máximo uma busca a cada dois dias. A MOVIVO é uma consultoria 24/7: não há janela de horário.
  */
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, gte, inArray, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lte } from 'drizzle-orm';
 import { Redis } from 'ioredis';
 import { PinoLogger } from 'nestjs-pino';
 
@@ -22,6 +22,7 @@ import {
   planSessions,
   scheduledSessions,
   sessionExecutions,
+  studentPreferences,
 } from '../../core/database/schema';
 import { TenantDatabase } from '../../core/database/tenant-database.service';
 import { REDIS_CLIENT, REDIS_KEY_BUILDER, type RedisKeyBuilder } from '../../core/redis';
@@ -32,6 +33,7 @@ import { PublishedMethodologyReader } from '../methodology/published-methodology
 import { addDays } from '../planning/calc/week-planner';
 import { todayIn } from '../planning/plan-generation.service';
 import { StudentStateReader } from '../student-state/student-state.reader';
+import { KEEP_ORDER_AFTER_MISS } from '../student-state/onboarding-projection';
 import { AgentMessenger } from './agent-messenger';
 import { loadMetricsView } from './load-metrics';
 import { collectLoadMetrics } from './load-metrics-data';
@@ -234,7 +236,21 @@ export class MissedSessionService {
       .orderBy(desc(dailyCheckIns.onDate))
       .limit(1);
 
+    const [keepOrder] = await tx
+      .select({ value: studentPreferences.value })
+      .from(studentPreferences)
+      .where(
+        and(
+          eq(studentPreferences.userId, userId),
+          eq(studentPreferences.domain, 'SCHEDULE'),
+          eq(studentPreferences.key, KEEP_ORDER_AFTER_MISS),
+          isNull(studentPreferences.supersededAt),
+        ),
+      )
+      .orderBy(desc(studentPreferences.createdAt))
+      .limit(1);
     return {
+      keepOrderAfterMiss: keepOrder?.value === 'YES',
       missed: missed.map((s) => ({
         date: s.date,
         title: s.title,

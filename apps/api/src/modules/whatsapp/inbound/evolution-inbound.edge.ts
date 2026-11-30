@@ -326,7 +326,15 @@ export class EvolutionInboundEdge implements WhatsappInboundEdge {
     const phone = resolveSenderPhone(key);
     if (!phone) return null;
 
-    const base = { messageId: key.id, phone, fromMe: key.fromMe === true };
+    const sentSeconds = Number(messageTimestamp);
+    const base = {
+      messageId: key.id,
+      phone,
+      fromMe: key.fromMe === true,
+      ...(Number.isFinite(sentSeconds) && sentSeconds > 0
+        ? { sentAt: new Date(sentSeconds * 1000) }
+        : {}),
+    };
     const buttonId = firstNonEmpty(
       message?.buttonsResponseMessage?.selectedButtonId,
       message?.templateButtonReplyMessage?.selectedId,

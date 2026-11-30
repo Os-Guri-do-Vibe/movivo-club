@@ -8,7 +8,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 
-import { safetyDomainOf } from '@movivo/shared';
+import { SAFETY_SEVERITY_NAMES, safetyDomainOf, safetySignalName } from '@movivo/shared';
 import type { SafetyScope, SafetySeverity, SafetySignal } from '@movivo/shared';
 
 import { exceptionCases, safetyEvents } from '../../../core/database/schema';
@@ -118,7 +118,7 @@ export class SafetyService {
             priority: PRIORITY[signal.severity],
             domain: safetyDomainOf(signal.kind, signal.scope),
             subject: { safetyEventId: row.id },
-            summary: `Sinal de segurança: ${signal.kind} (${signal.severity}). ${signal.evidence}`,
+            summary: `Sinal de segurança: ${safetySignalName(signal.kind)} (${SAFETY_SEVERITY_NAMES[signal.severity] ?? 'atenção'}). ${signal.evidence}`,
           })
           .returning({ id: exceptionCases.id });
         if (!exception) throw new Error('falha ao abrir caso de segurança');

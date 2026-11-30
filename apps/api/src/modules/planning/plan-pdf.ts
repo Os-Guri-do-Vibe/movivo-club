@@ -15,6 +15,7 @@ import {
   type PaceReference,
   type PlanSession,
 } from '@movivo/shared';
+import { withoutEmDash } from '../../core/text/punctuation';
 
 export const COLOR = {
   petroleo: '#06302A',
@@ -70,9 +71,10 @@ export type PlanPdfKind = keyof typeof PLAN_PDF_KINDS;
 
 /** Mantém o que a fonte padrão do PDF desenha (Latin-1 e pontuação comum); o resto sai. */
 export function pdfText(text: string): string {
-  return text
-    .normalize('NFC')
-    .replace(/[^\n\x20-\x7E\u00A0-\u00FF–—‘’“”•…]/gu, '')
+  // Sem travessão no documento do aluno (decisão de 2026-11-29): vira pontuação comum.
+  const drawable = text.normalize('NFC').replace(/[^\n\x20-\x7E\u00A0-\u00FF–—‘’“”•…]/gu, '');
+  return withoutEmDash(drawable)
+    .replace(/[ \t]+,/g, ',')
     .trim();
 }
 
@@ -144,7 +146,7 @@ export function sessionLines(session: PlanSession): string[] {
         const warmup = e.warmup?.length
           ? ` (aquecimento: ${e.warmup.map((w) => `${w.sets} × ${w.reps ? `${w.reps.min}–${w.reps.max}` : volume(undefined, w.durationSeconds)}`).join(', ')})`
           : '';
-        return `${i + 1}. ${e.name} — ${amount} · ${extras.join(' · ')}${warmup}${e.notes ? `. ${e.notes}` : ''}`;
+        return `${i + 1}. ${e.name}: ${amount} · ${extras.join(' · ')}${warmup}${e.notes ? `. ${e.notes}` : ''}`;
       }),
     ];
   }
@@ -167,7 +169,7 @@ export function sessionLines(session: PlanSession): string[] {
         }
         if (b.type === 'REST') return `Pausa ${volume(undefined, b.durationSeconds)}`;
         const amount = b.reps ? `${b.reps} reps` : volume(b.distanceMeters, b.durationSeconds);
-        return `${HYROX_STATION_LABELS[b.station]} — ${amount}${b.loadKg ? ` (${b.loadKg} kg)` : ''}`;
+        return `${HYROX_STATION_LABELS[b.station]}: ${amount}${b.loadKg ? ` (${b.loadKg} kg)` : ''}`;
       }),
     ];
   }
@@ -182,7 +184,7 @@ export function render(title: string, build: (doc: Doc) => void): Promise<Buffer
       size: 'A4',
       margins: { top: MARGIN, bottom: MARGIN + 24, left: MARGIN, right: MARGIN },
       bufferPages: true,
-      info: { Title: `MOVIVO — ${title}`, Author: 'MOVIVO' },
+      info: { Title: `MOVIVO: ${title}`, Author: 'MOVIVO' },
     });
     const chunks: Buffer[] = [];
     doc.on('data', (chunk: Buffer) => chunks.push(chunk));

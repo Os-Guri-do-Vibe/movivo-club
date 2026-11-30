@@ -33,7 +33,13 @@ export class AgentMessenger {
       content: text,
       validationPassed: true,
     });
-    const job: WhatsappOutboundJob = { userId, type: 'CONVERSATION_MESSAGE', text, dedupeId };
+    const job: WhatsappOutboundJob = {
+      userId,
+      type: 'CONVERSATION_MESSAGE',
+      text,
+      dedupeId,
+      recorded: true,
+    };
     // O `jobId` do BullMQ é global à fila: vários `dedupeId` são só "fato do dia" (ex.:
     // `meal-reminder_<dia>_<slot>`). Sem o titular na chave, o job do 2º aluno era descartado como
     // duplicado, mas o turno já gravado no painel dele ficava como se tivesse sido enviado.

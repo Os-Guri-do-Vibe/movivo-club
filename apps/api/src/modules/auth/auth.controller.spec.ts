@@ -40,7 +40,7 @@ beforeEach(() => {
     enableMfa: vi.fn(),
   };
   res = { cookie: vi.fn(), clearCookie: vi.fn() };
-  controller = new AuthController(auth as never, config as never);
+  controller = new AuthController(auth as never, config as never, {} as never);
 });
 
 describe('POST /auth/login', () => {

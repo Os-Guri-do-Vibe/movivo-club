@@ -44,6 +44,35 @@ export interface ExerciseDigest {
   repDropOff: number | null;
   previous: { date: string; topLoadKg: number | null; repsAtTop: number | null } | null;
   change: ExerciseChange;
+  /**
+   * Séries com carga fora da curva (2× maior ou menor que as outras do exercício): provável erro de
+   * digitação (achado: leg press 30 → 102 → 35 kg). Ficam fora da carga de topo e o feedback
+   * pergunta ao aluno se foi isso mesmo.
+   */
+  suspectSets?: { setNumber: number; loadKg: number; typicalKg: number }[];
+}
+
+const median = (values: number[]) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? (sorted[mid] ?? 0) : ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2;
+};
+
+/** Cargas fora da curva dentro do mesmo exercício (precisa de ao menos 3 séries com carga). */
+export function suspectLoads(
+  sets: readonly { setNumber: number; loadKg: number | null }[],
+): { setNumber: number; loadKg: number; typicalKg: number }[] {
+  const loaded = sets.filter(
+    (s): s is { setNumber: number; loadKg: number } => (s.loadKg ?? 0) > 0,
+  );
+  if (loaded.length < 3) return [];
+  // A mediana de todas as séries decide (um valor isolado não a puxa); a das confiáveis informa.
+  const center = median(loaded.map((s) => s.loadKg));
+  if (center <= 0) return [];
+  const odd = loaded.filter((s) => s.loadKg / center >= 2 || s.loadKg / center <= 0.5);
+  if (odd.length === 0 || odd.length * 2 >= loaded.length) return [];
+  const typical = round(median(loaded.filter((s) => !odd.includes(s)).map((s) => s.loadKg)));
+  return odd.map((s) => ({ setNumber: s.setNumber, loadKg: s.loadKg, typicalKg: typical }));
 }
 
 export interface StrengthDigest {
@@ -104,7 +133,9 @@ export function strengthDigest(input: {
       skipped.push(plan.name);
       continue;
     }
-    const top = topSet(done);
+    const suspects = suspectLoads(done);
+    const trusted = done.filter((s) => !suspects.some((x) => x.setNumber === s.setNumber));
+    const top = topSet(trusted.length > 0 ? trusted : done);
     const before = input.previous.get(plan.exerciseId);
     const beforeTop = before ? topSet(working(before.sets, plan.exerciseId)) : null;
     const rirs = done.map((s) => s.rir).filter((rir): rir is number => rir !== null);
@@ -139,6 +170,7 @@ export function strengthDigest(input: {
         ? { date: before?.date ?? '', topLoadKg: beforeTop.loadKg, repsAtTop: beforeTop.reps }
         : null,
       change: changeOf(top, beforeTop),
+      ...(suspects.length > 0 ? { suspectSets: suspects } : {}),
     });
   }
   const all = input.planned.flatMap((p) => working(input.sets, p.exerciseId));

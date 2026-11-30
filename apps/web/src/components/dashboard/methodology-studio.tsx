@@ -160,13 +160,6 @@ export function MethodologyStudio() {
           Metodologia
         </h1>
         <UpdatedAt at={updatedAt} />
-        <p className="mt-2 max-w-2xl text-label text-muted-foreground @lg:text-body">
-          Aqui você define as regras que os agentes de IA da MOVIVO seguem ao montar treinos e
-          planos alimentares.{' '}
-          <strong className="font-medium text-foreground">
-            Nada muda para os alunos até você publicar.
-          </strong>
-        </p>
       </header>
 
       <div className="mt-6 overflow-hidden rounded-lg border border-border bg-card">
@@ -198,6 +191,14 @@ export function MethodologyStudio() {
         </ol>
       </div>
 
+      <p className="mt-8 max-w-2xl text-label text-muted-foreground @lg:text-body">
+        Aqui você define as regras que os agentes de IA da MOVIVO seguem ao montar treinos e planos
+        alimentares.{' '}
+        <strong className="font-medium text-foreground">
+          Nada muda para os alunos até você publicar.
+        </strong>
+      </p>
+
       {error ? (
         <div
           role="alert"
@@ -214,11 +215,16 @@ export function MethodologyStudio() {
 
       {domains ? (
         <>
-          {DOMAIN_GROUPS.map((group) => {
+          {DOMAIN_GROUPS.map((group, index) => {
             const items = group.domains.flatMap((key) => byKey.get(key) ?? []);
             if (items.length === 0) return null;
             return (
-              <section key={group.key} aria-labelledby={`group-${group.key}`} className="mt-10">
+              <section
+                key={group.key}
+                aria-labelledby={`group-${group.key}`}
+                // O primeiro grupo vem logo depois da frase de abertura, que já separa do resumo.
+                className={index === 0 ? 'mt-6' : 'mt-10'}
+              >
                 <h2 id={`group-${group.key}`} className="text-h3 font-semibold tracking-tight">
                   {group.title}
                 </h2>

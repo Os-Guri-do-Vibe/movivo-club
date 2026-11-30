@@ -54,7 +54,6 @@
   box-shadow:
     0 0 0 8px var(--color-pulso-08),
     0 0 40px 8px var(--color-pulso-32);
-  animation: breathe 5.5s var(--ease-organic) infinite;
 }
 
 /* --- portrait (retrato editorial pendente) ------------------------------- */
@@ -105,17 +104,4 @@
   border-radius: 50%;
   background: var(--color-pulso);
   box-shadow: 0 0 0 6px var(--color-pulso-16);
-  animation: breathe 5.5s var(--ease-organic) infinite;
-}
-
-@keyframes breathe {
-  0%,
-  100% {
-    transform: scale(0.9);
-    opacity: 0.85;
-  }
-  50% {
-    transform: scale(1.15);
-    opacity: 1;
-  }
 }

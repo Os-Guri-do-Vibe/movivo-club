@@ -1,15 +1,22 @@
+import Image from 'next/image';
+
 import { cn } from '@/lib/utils';
 import { LANDING_EVENTS } from '@/lib/landing/analytics';
+import { movivoAssets } from '@/lib/landing/assets';
 import { SECTION_IDS } from '@/lib/landing/site';
-import { TRIAL_DAYS } from '@/lib/landing/pricing';
+import { TRIAL_DAYS, formatBRL, lowestMonthlyCents } from '@/lib/landing/pricing';
 
 import landing from '../landing.module.css';
-import { MovivoLogo } from '../ui/movivo-logo';
 import { TrialCta } from '../ui/pulse-button';
+import { RevealLines } from '../ui/reveal-lines';
 
 import styles from './final-cta.module.css';
-import { FinalThreads } from './final-threads';
 
+/**
+ * Fechamento: a frase da marca em corpo de cartaz e o CTA, ao lado da fotografia de
+ * corredores vistos de cima (no mobile, a foto vira o fundo). Sem WebGL: a imagem faz o
+ * trabalho que os fios de luz faziam, com uma fração do custo.
+ */
 export function FinalCta() {
   return (
     <section
@@ -17,28 +24,39 @@ export function FinalCta() {
       className={cn(landing.themeDeep, styles.final)}
       aria-labelledby="final-title"
     >
-      <div className={styles.media} aria-hidden="true">
-        <FinalThreads />
+      <div className={styles.media} data-reveal-media="" aria-hidden="true">
+        <Image
+          src={movivoAssets.photos.finale}
+          alt=""
+          fill
+          sizes="(min-width: 1024px) 42vw, 100vw"
+          className={styles.photo}
+        />
       </div>
-      <div className={styles.overlay} aria-hidden="true" />
+      <div className={landing.grain} aria-hidden="true" />
 
-      <div className={cn(landing.container, styles.content)}>
-        <p className={styles.small} lang="en">
-          You already have potential.
-        </p>
-        <h2 id="final-title" className={styles.display} lang="en">
-          Move it.
-        </h2>
-        <MovivoLogo className={styles.logo} />
-        <p className={styles.signature} lang="en">
-          welcome to a brighter you.
+      <div className={cn(landing.containerWide, styles.content)}>
+        <RevealLines
+          id="final-title"
+          className={cn(landing.poster, styles.display)}
+          lines={[
+            'Você já tem',
+            'o potencial.',
+            <span key="s" className={styles.accent}>
+              Agora tem a estrutura.
+            </span>,
+          ]}
+        />
+        <p className={styles.lead}>
+          Treino, nutrição e acompanhamento no seu WhatsApp. Responda a anamnese, receba o seu plano
+          e teste por {TRIAL_DAYS} dias, sem cartão.
         </p>
         <div className={styles.action}>
-          <TrialCta event={LANDING_EVENTS.finalStartTrial} srSuffix=": começar 7 dias grátis">
-            <span lang="en">Start moving</span>
+          <TrialCta event={LANDING_EVENTS.finalStartTrial}>
+            Começar {TRIAL_DAYS} dias grátis
           </TrialCta>
           <p className={styles.micro}>
-            Começar {TRIAL_DAYS} dias grátis · sem cobrança durante o teste
+            Depois, a partir de {formatBRL(lowestMonthlyCents())}/mês · cancele quando quiser
           </p>
         </div>
       </div>

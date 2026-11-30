@@ -114,7 +114,7 @@ export class MarketingService {
         .insert(adSpend)
         .values({
           channel: original.channel,
-          campaign: `Estorno de "${original.campaign}" — ${input.reason}`,
+          campaign: `Estorno de "${original.campaign}": ${input.reason}`,
           spentOn: original.spentOn,
           amountCents: -original.amountCents,
           reversesAdSpendId: original.id,

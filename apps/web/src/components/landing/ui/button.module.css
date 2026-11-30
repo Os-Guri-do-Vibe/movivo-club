@@ -1,9 +1,9 @@
-/* Botões da landing. Hover e magnetismo só existem com ponteiro fino — nunca em toque. */
+/*
+ * Botões da landing. Resposta ao toque em todo ponteiro (aperto de 0.97 em 160ms); hover
+ * só com ponteiro fino, e sem crescer: o botão muda de tom, a seta avança.
+ */
 
 .button {
-  --mx: 0px;
-  --my: 0px;
-  --scale: 1;
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -17,17 +17,16 @@
   font-size: 0.875rem;
   font-weight: 700;
   line-height: 1;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transform: translate3d(var(--mx), var(--my), 0) scale(var(--scale));
   transition:
-    transform 260ms var(--ease-ui),
-    box-shadow 260ms var(--ease-ui),
-    background-color 200ms var(--ease-ui),
-    border-color 200ms var(--ease-ui);
+    transform var(--dur-press) var(--ease-out),
+    background-color var(--dur-state) var(--ease-out),
+    border-color var(--dur-state) var(--ease-out),
+    color var(--dur-state) var(--ease-out);
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -39,7 +38,7 @@
 }
 
 .button:active {
-  --scale: 0.985;
+  transform: scale(0.97);
 }
 
 .primary {
@@ -48,7 +47,7 @@
 }
 
 .secondary {
-  border-color: var(--color-border-dark);
+  border-color: rgba(255, 255, 255, 0.22);
   background: transparent;
   color: inherit;
 }
@@ -81,32 +80,26 @@
   width: 18px;
   height: 18px;
   flex: none;
-  transition: transform 260ms var(--ease-ui);
+  transition: transform var(--dur-state) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .primary:hover {
-    --scale: 1.015;
-    box-shadow: var(--glow-pulso);
+    background: #4bea95;
   }
 
   .primary:hover .arrow,
   .secondary:hover .arrow {
-    transform: translateX(4px);
+    transform: translateX(3px);
   }
 
   .secondary:hover {
     background: rgba(255, 255, 255, 0.06);
-    border-color: rgba(255, 255, 255, 0.28);
+    border-color: rgba(255, 255, 255, 0.4);
   }
 
   .onLight.secondary:hover {
     background: rgba(6, 48, 42, 0.05);
     border-color: rgba(20, 32, 28, 0.4);
-  }
-
-  .primary:active,
-  .secondary:active {
-    --scale: 0.985;
   }
 }

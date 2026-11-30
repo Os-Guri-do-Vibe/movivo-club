@@ -7,6 +7,7 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { captureDashboardEvent } from '@/lib/dashboard-api';
+import { safeNextPath } from '@/lib/safe-next-path';
 
 const INPUT_CLASS =
   'min-h-12 rounded-lg border border-input bg-background px-3 text-body focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring';
@@ -43,7 +44,13 @@ function groupSecret(secret: string): string {
   return secret.replace(/(.{4})/g, '$1 ').trim();
 }
 
-export function LoginForm({ initialError = '' }: { initialError?: string }) {
+export function LoginForm({
+  initialError = '',
+  next = '/dashboard',
+}: {
+  initialError?: string;
+  next?: string;
+}) {
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>({ kind: 'credentials' });
   const [error, setError] = useState(initialError);
@@ -72,7 +79,7 @@ export function LoginForm({ initialError = '' }: { initialError?: string }) {
         return;
       }
       captureDashboardEvent('dashboard_login_succeeded');
-      router.replace('/dashboard');
+      router.replace(safeNextPath(next));
     } catch (caught) {
       captureDashboardEvent('dashboard_login_failed');
       setError(caught instanceof Error ? caught.message : 'Não foi possível entrar agora.');
@@ -107,7 +114,7 @@ export function LoginForm({ initialError = '' }: { initialError?: string }) {
         setPhase({ kind: 'recovery-codes', codes: codes.map(String) });
         return;
       }
-      router.replace('/dashboard');
+      router.replace(safeNextPath(next));
     } catch (caught) {
       captureDashboardEvent('dashboard_login_failed');
       setError(caught instanceof Error ? caught.message : 'Código inválido ou expirado.');
@@ -206,7 +213,7 @@ export function LoginForm({ initialError = '' }: { initialError?: string }) {
       <RecoveryCodes
         key="mfa-recovery"
         codes={phase.codes}
-        onDone={() => router.replace('/dashboard')}
+        onDone={() => router.replace(safeNextPath(next))}
       />
     );
   }

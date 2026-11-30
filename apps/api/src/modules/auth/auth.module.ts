@@ -46,6 +46,8 @@ import { RolesGuard } from './roles.guard';
 import { TokenDenylistService } from './token-denylist.service';
 import { TokenService } from './token.service';
 import { UserRoleCacheService } from './user-role-cache.service';
+import { StepUpGuard } from './step-up.guard';
+import { StepUpService } from './step-up.service';
 
 @Module({
   imports: [PassportModule.register({})],
@@ -63,6 +65,8 @@ import { UserRoleCacheService } from './user-role-cache.service';
     JwtAuthGuard,
     RolesGuard,
     CapabilitiesGuard,
+    StepUpService,
+    StepUpGuard,
   ],
   exports: [
     PassportModule,
@@ -75,6 +79,8 @@ import { UserRoleCacheService } from './user-role-cache.service';
     JwtAuthGuard,
     RolesGuard,
     CapabilitiesGuard,
+    StepUpService,
+    StepUpGuard,
   ],
 })
 export class AuthModule {}

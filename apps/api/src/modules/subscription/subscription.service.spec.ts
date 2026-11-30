@@ -61,7 +61,11 @@ function row(over: Partial<SubscriptionRow> = {}): SubscriptionRow {
   } as SubscriptionRow;
 }
 
-function make(current: SubscriptionRow | null, gatewayName: PaymentGateway['name'] = 'MOCK') {
+function make(
+  current: SubscriptionRow | null,
+  gatewayName: PaymentGateway['name'] = 'MOCK',
+  coupons?: unknown,
+) {
   const patch = vi.fn(
     (_userId: string, _id: string, _values: Partial<SubscriptionRow>, _transition?: unknown) =>
       Promise.resolve(),
@@ -121,6 +125,7 @@ function make(current: SubscriptionRow | null, gatewayName: PaymentGateway['name
           expiresAt: new Date(Date.now() + 365 * 86400000),
         })),
       } as never,
+      coupons as never,
     ),
     createShortLink,
     patch,
@@ -535,6 +540,47 @@ describe('SubscriptionService checkout transparente / getAccess (US-4.2)', () =>
       's1',
       expect.objectContaining({ status: 'PENDING_PAYMENT', paymentMethod: 'PIX' }),
     );
+  });
+
+  it('cupom desativado depois de aplicado: não cobra, avisa e mostra o valor novo', async () => {
+    const coupons = {
+      dropIfUnavailable: vi.fn(async () => 'MARIA15'),
+      consumePriceChanged: vi.fn(async () => true),
+      repriceAfterPlanSwitch: vi.fn(),
+    };
+    const { svc, startPayment, evalLock } = make(row(), 'MOCK', coupons);
+    await expect(
+      svc.startCheckoutPayment(
+        USER,
+        { method: 'PIX', payer: PAYER, acceptTerms: true },
+        '127.0.0.1',
+      ),
+    ).rejects.toMatchObject({
+      response: {
+        code: 'COUPON_UNAVAILABLE',
+        message:
+          'O cupom MARIA15 não está mais disponível. O valor foi atualizado; confira e continue.',
+      },
+    });
+    expect(startPayment).not.toHaveBeenCalled();
+    // A trava do pagamento é liberada mesmo com o erro.
+    expect(evalLock).toHaveBeenCalled();
+  });
+
+  it('cupom ainda válido segue para a cobrança normalmente', async () => {
+    const coupons = {
+      dropIfUnavailable: vi.fn(async () => null),
+      consumePriceChanged: vi.fn(async () => false),
+      repriceAfterPlanSwitch: vi.fn(),
+    };
+    const { svc, startPayment } = make(row(), 'MOCK', coupons);
+    await svc.startCheckoutPayment(
+      USER,
+      { method: 'PIX', payer: PAYER, acceptTerms: true },
+      '127.0.0.1',
+    );
+    expect(coupons.dropIfUnavailable).toHaveBeenCalledWith(USER);
+    expect(startPayment).toHaveBeenCalled();
   });
 
   it('oferece Pix e cartão hospedado (Asaas), nunca Pix Automático', async () => {

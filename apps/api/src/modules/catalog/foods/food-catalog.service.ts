@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 
 import {
   FOOD_AI_CATEGORY,
@@ -176,6 +176,8 @@ export class FoodCatalogService {
               per100g: food.per100g,
               active: true,
             },
+            // O que a equipe editou ou excluiu no painel fica como ela deixou.
+            setWhere: isNull(foodItems.teamEditedAt),
           });
       }
     });

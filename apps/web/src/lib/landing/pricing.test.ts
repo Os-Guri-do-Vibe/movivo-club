@@ -8,12 +8,13 @@ import { SUBSCRIPTION_PLANS } from '@movivo/shared';
 
 import {
   LANDING_PLANS,
-  PLAN_BENEFITS,
+  OFFER_INCLUDES,
   anamnesisHref,
   billingCadence,
   buildLandingPlans,
   formatAmount,
   formatBRL,
+  lowestMonthlyCents,
 } from './pricing';
 
 const NBSP = String.fromCharCode(160);
@@ -91,7 +92,16 @@ describe('formatação', () => {
     expect(anamnesisHref('ANNUAL')).toBe('/anamnese?plano=ANNUAL');
   });
 
-  it('lista os benefícios comuns a todos os planos', () => {
-    expect(PLAN_BENEFITS).toContain('Respaldo profissional');
+  it('a oferta inclui treino, nutrição, acompanhamento e o respaldo CREF', () => {
+    const titles = OFFER_INCLUDES.map((item) => item.title).join(' | ');
+    expect(titles).toMatch(/Plano de treino individual/);
+    expect(titles).toMatch(/Plano alimentar integrado/);
+    expect(titles).toMatch(/Check-ins/);
+    expect(titles).toMatch(/supervisão profissional/);
+  });
+
+  it('"a partir de" é a menor mensalidade real do catálogo', () => {
+    const lowest = Math.min(...SUBSCRIPTION_PLANS.map((plan) => plan.monthlyCents));
+    expect(lowestMonthlyCents()).toBe(lowest);
   });
 });

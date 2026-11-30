@@ -16,7 +16,7 @@ const RULES: readonly TextRule[] = [
   {
     kind: 'CHEST_PAIN',
     pattern:
-      /(dor|aperto|pressao|queimacao|pontada|desconforto)[^.!?]{0,25}(no |do |em )?(peito|torax|coracao)|(peito|torax|coracao)[^.!?]{0,20}(doendo|apertando|apertado|dor)/,
+      /(dor|doi|doeu|aperto|pressao|queimacao|pontada|desconforto)[^.!?]{0,25}(no |do |em )?(peito|torax|coracao)|(peito|torax|coracao)[^.!?]{0,20}(doendo|apertando|apertado|dor|doi|doeu)/,
   },
   {
     kind: 'FAINTING_OR_DIZZINESS',
@@ -63,16 +63,112 @@ const RULES: readonly TextRule[] = [
   },
 ];
 
+/**
+ * Reação alérgica: sintoma de boca, garganta, rosto, pele ou respiração. Só vira sinal com
+ * contexto de exposição (comeu/bebeu algo, picada, "alergia") ou com o alérgeno declarado na
+ * anamnese citado — garganta coçando sozinha é resfriado (achado 2026-11-25: alergia grave a
+ * camarão + "garganta coçando" recebeu a frase de dor).
+ */
+const ALLERGY_SYMPTOM =
+  /(garganta|boca|lingua|labio|labios|rosto|olho|olhos|palpebra)[^.!?]{0,30}(cocando|coca|fechando|fechou|inchad|inchand|incha|apertad|arranhando|formigando|ardendo)|(cocando|coceira|fechando|inchad|inchand|apertad|formigando)[^.!?]{0,30}(garganta|boca|lingua|labio|labios|rosto|olho|olhos)|urticaria|placas vermelhas|vergoes|empolad|manchas vermelhas (no corpo|na pele)|choque anafilatico|anafilax|reacao alergica/;
+const ALLERGY_EXPOSURE =
+  /\b(comi|comeu|bebi|tomei|ingeri|provei|experimentei|almocei|jantei|lanchei)\b|alergi|alergic|picad|frutos do mar|camarao|amendoim|castanha/;
+
+export interface TextSignalContext {
+  /** Alérgenos declarados pelo aluno (anamnese), em qualquer grafia. */
+  allergens?: readonly string[];
+}
+
+export interface BloodPressure {
+  systolic: number;
+  diastolic: number;
+}
+
+/**
+ * Pressão arterial escrita pelo aluno: "14 por 9", "14x9", "140/90", "15 por 10". Valores do
+ * jeito brasileiro (14 por 9) viram mmHg (140/90). `null` se não há uma leitura plausível.
+ */
+export function bloodPressureOf(message: string): BloodPressure | null {
+  const folded = fold(message);
+  if (!/\b(pressao|pa)\b/.test(folded)) return null;
+  const match =
+    /\b(pressao|pa)\b[^.!?\d]{0,40}(\d{2,3})(?:[,.](\d))?\s*(?:x|por|\/|a|com)\s*(\d{1,3})(?:[,.](\d))?/.exec(
+      folded,
+    );
+  if (!match) return null;
+  const toMmHg = (whole: string | undefined, decimal: string | undefined) => {
+    const n = Number(`${whole ?? ''}${decimal ? `.${decimal}` : ''}`);
+    return n < 30 ? Math.round(n * 10) : Math.round(n);
+  };
+  const systolic = toMmHg(match[2], match[3]);
+  const diastolic = toMmHg(match[4], match[5]);
+  if (systolic < 70 || systolic > 260 || diastolic < 40 || diastolic > 160) return null;
+  if (diastolic >= systolic) return null;
+  return { systolic, diastolic };
+}
+
+/** Pressão acima do que o adulto deve ter em repouso (≥ 140 × 90 mmHg). */
+export function isHighBloodPressure(bp: BloodPressure): boolean {
+  return bp.systolic >= 140 || bp.diastolic >= 90;
+}
+
+/**
+ * Sinais de emergência só valem com o SINTOMA escrito na mensagem. O detector por IA pode
+ * sugerir, mas "Peito" (o treino de peito) não é dor no peito (achado 2026-11-25: virou alerta
+ * do SAMU e travou o aluno).
+ */
+const EMERGENCY_SYMPTOM: Partial<Record<SafetySignalKind, RegExp>> = {
+  CHEST_PAIN:
+    /(dor|doi|doendo|doeu|aperto|apertad|pressao|queima|pontada|desconforto|incomodo|pesad)[^.!?]{0,40}(peito|torax|coracao)|(peito|torax|coracao)[^.!?]{0,40}(dor|doi|doendo|doeu|aperto|apertad|queima|pontada|disparad|acelerad|batendo (muito )?forte|palpit)/,
+  FAINTING_OR_DIZZINESS: /desmai|apague|tontur|tonto|tonta|escureceu|vertigem|quase cai/,
+  SHORTNESS_OF_BREATH: /falta de ar|sem ar|\bar nao entra|respir|ofegant|sufoc|chiado no peito/,
+  ALLERGIC_REACTION: ALLERGY_SYMPTOM,
+};
+
+export function emergencySymptomConfirmed(kind: SafetySignalKind, message: string): boolean {
+  const pattern = EMERGENCY_SYMPTOM[kind];
+  return pattern ? pattern.test(withoutChestWorkout(fold(message))) : true;
+}
+
 export interface TextSignal {
   kind: SafetySignalKind;
   /** Trecho que casou (curto), para o caso na fila; nunca a mensagem inteira. */
   evidence: string;
 }
 
+/**
+ * "Treino de peito", "dia de peito", "supino no peito": é o GRUPO MUSCULAR, não o sintoma. Sai do
+ * texto antes de procurar dor no peito ("o treino de peito doeu" é dor muscular de treino).
+ */
+export function withoutChestWorkout(folded: string): string {
+  return folded.replace(
+    /\b(treino|treinos|dia|aula|serie|series|exercicio|exercicios|supino|crucifixo|voador|ficha|grupo)\s+(de |do |no |pro |pra |para o )?peito(ral)?\b/g,
+    ' ',
+  );
+}
+
 /** Sinais achados pelas regras no texto (um por tipo). */
-export function textSignals(message: string): TextSignal[] {
-  const folded = fold(message);
+export function textSignals(message: string, context: TextSignalContext = {}): TextSignal[] {
+  const folded = withoutChestWorkout(fold(message));
   const found = new Map<SafetySignalKind, TextSignal>();
+  const allergy = ALLERGY_SYMPTOM.exec(folded);
+  const allergenCited = (context.allergens ?? []).some((a) => {
+    const name = fold(a).trim();
+    return name.length >= 3 && folded.includes(name);
+  });
+  if (allergy && (ALLERGY_EXPOSURE.test(folded) || allergenCited)) {
+    found.set('ALLERGIC_REACTION', {
+      kind: 'ALLERGIC_REACTION',
+      evidence: allergy[0].slice(0, 120),
+    });
+  }
+  const bp = bloodPressureOf(message);
+  if (bp && isHighBloodPressure(bp)) {
+    found.set('HIGH_BLOOD_PRESSURE', {
+      kind: 'HIGH_BLOOD_PRESSURE',
+      evidence: `pressão ${bp.systolic}×${bp.diastolic} mmHg`,
+    });
+  }
   for (const rule of RULES) {
     const match = rule.pattern.exec(folded);
     if (match && !found.has(rule.kind)) {

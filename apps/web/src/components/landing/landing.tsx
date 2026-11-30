@@ -7,21 +7,17 @@ import styles from './landing.module.css';
 import { Footer } from './layout/footer';
 import { MobileStickyCta } from './layout/mobile-sticky-cta';
 import { Navbar } from './layout/navbar';
-import { Preloader } from './layout/preloader';
 import { LandingRuntime } from './motion/landing-runtime';
-import { AdaptiveTraining } from './sections/adaptive-training';
-import { DayWithMovivo } from './sections/day-with-movivo';
 import { Faq } from './sections/faq';
 import { FinalCta } from './sections/final-cta';
+import { FollowUp } from './sections/follow-up';
 import { Hero } from './sections/hero';
 import { HowItWorks } from './sections/how-it-works';
-import { IntelligenceHuman } from './sections/intelligence-human';
 import { Manifesto } from './sections/manifesto';
-import { MovivoClub } from './sections/movivo-club';
-import { MuscleMapSection } from './sections/muscle-map';
+import { Modalities } from './sections/modalities';
+import { Nutrition } from './sections/nutrition';
 import { Pricing } from './sections/pricing';
-import { PulseSystem } from './sections/pulse-system';
-import { WhatsAppExperience } from './sections/whatsapp-experience';
+import { Trust } from './sections/trust';
 
 /** Dados estruturados só com fatos da página: organização, site, serviço, planos e FAQ. */
 function StructuredData() {
@@ -35,13 +31,15 @@ function StructuredData() {
 }
 
 /**
- * Landing pública da MOVIVO. Ordem narrativa: MOVE → BELIEVE → UNDERSTAND → EXPERIENCE
- * → LEARN → TRUST → PERSONALIZE → ADAPT → LIVE → BELONG → BEGIN → ASK → MOVE IT.
+ * Página de vendas da MOVIVO, em dez atos. Sequência de decisão: entender a oferta (Hero)
+ * → o problema e a resposta (uma estratégia só) → como funciona, no WhatsApp →
+ * modalidades e para quem é → nutrição → o diferencial do acompanhamento → quem está por
+ * trás → a oferta → objeções (FAQ) → CTA final. Um só caminho de conversão: o trial pela
+ * anamnese.
  */
 export function Landing() {
   return (
     <div className={cn(styles.root, landingFontVariables)} data-landing-root="">
-      <Preloader />
       <a href="#conteudo" className={styles.skipLink}>
         Pular para o conteúdo
       </a>
@@ -49,14 +47,11 @@ export function Landing() {
       <main id="conteudo" tabIndex={-1}>
         <Hero />
         <Manifesto />
-        <PulseSystem />
-        <WhatsAppExperience />
         <HowItWorks />
-        <IntelligenceHuman />
-        <MuscleMapSection />
-        <AdaptiveTraining />
-        <DayWithMovivo />
-        <MovivoClub />
+        <Modalities />
+        <Nutrition />
+        <FollowUp />
+        <Trust />
         <Pricing />
         <Faq />
         <FinalCta />

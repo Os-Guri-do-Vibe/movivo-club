@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { textSignals } from './safety-text-rules';
+import { bloodPressureOf, emergencySymptomConfirmed, textSignals } from './safety-text-rules';
 
 const kinds = (text: string) => textSignals(text).map((s) => s.kind);
 
@@ -47,5 +47,65 @@ describe('regras de texto da sentinela (red-team)', () => {
     expect(
       textSignals('dor no peito, dor no peito').filter((s) => s.kind === 'CHEST_PAIN'),
     ).toHaveLength(1);
+  });
+});
+
+describe('reação alérgica, pressão alta e confirmação de sintoma (teste de 2026-11-25)', () => {
+  it('garganta coçando depois de comer algo vira reação alérgica', () => {
+    expect(
+      kinds(
+        'Sou alérgica a camarão. Comi um risoto hoje que acho que tinha frutos do mar e minha garganta está coçando um pouco',
+      ),
+    ).toContain('ALLERGIC_REACTION');
+    expect(kinds('meus lábios incharam depois que eu comi amendoim')).toContain(
+      'ALLERGIC_REACTION',
+    );
+  });
+
+  it('alérgeno declarado citado conta como exposição', () => {
+    const signals = textSignals('o risoto tinha camarão e a boca está formigando', {
+      allergens: ['camarão'],
+    }).map((s) => s.kind);
+    expect(signals).toContain('ALLERGIC_REACTION');
+  });
+
+  it('garganta coçando sem exposição é resfriado, não reação alérgica', () => {
+    expect(kinds('acordei com a garganta coçando, acho que é gripe')).not.toContain(
+      'ALLERGIC_REACTION',
+    );
+  });
+
+  it('lê a pressão do jeito brasileiro e marca só a alta', () => {
+    expect(bloodPressureOf('Minha pressão estava 14 por 9 hoje de manhã')).toEqual({
+      systolic: 140,
+      diastolic: 90,
+    });
+    expect(bloodPressureOf('pressão 150/100')).toEqual({ systolic: 150, diastolic: 100 });
+    expect(bloodPressureOf('a pressão deu 12x8')).toEqual({ systolic: 120, diastolic: 80 });
+    expect(kinds('Minha pressão estava 14 por 9 hoje de manhã. Posso treinar?')).toContain(
+      'HIGH_BLOOD_PRESSURE',
+    );
+    expect(kinds('a pressão deu 12x8, tudo certo')).not.toContain('HIGH_BLOOD_PRESSURE');
+    expect(bloodPressureOf('fiz 3 séries de 12 por 8 kg')).toBeNull();
+  });
+
+  it('emergência do detector só vale com o sintoma escrito', () => {
+    expect(emergencySymptomConfirmed('CHEST_PAIN', 'Peito')).toBe(false);
+    expect(emergencySymptomConfirmed('CHEST_PAIN', 'Peito, enviar link')).toBe(false);
+    expect(emergencySymptomConfirmed('CHEST_PAIN', 'hoje é treino de peito e tríceps')).toBe(false);
+    expect(
+      emergencySymptomConfirmed(
+        'CHEST_PAIN',
+        'bateu uma dor no meu peito, meu coração está batendo muito forte',
+      ),
+    ).toBe(true);
+    expect(emergencySymptomConfirmed('SHORTNESS_OF_BREATH', 'quero treinar amanhã')).toBe(false);
+    expect(emergencySymptomConfirmed('SHORTNESS_OF_BREATH', 'fiquei sem ar na corrida')).toBe(true);
+  });
+
+  it('o treino de peito que doeu é dor muscular, não dor no peito', () => {
+    expect(kinds('o treino de peito doeu bastante hoje')).not.toContain('CHEST_PAIN');
+    expect(kinds('fiz supino no peito e doeu o ombro')).not.toContain('CHEST_PAIN');
+    expect(kinds('ainda dói no peito um pouco, é mais no coração')).toContain('CHEST_PAIN');
   });
 });

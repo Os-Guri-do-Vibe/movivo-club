@@ -70,6 +70,10 @@ const countsSchema = z.object({
 export const exceptionsSummarySchema = countsSchema.extend({
   queue: countsSchema,
   alerts: countsSchema,
+  /** Casos abertos (Fila + Alertas) que chegaram depois do último "Marcar todas como lidas". */
+  unread: z.number().int().nonnegative().default(0),
+  /** Quando a conta marcou todas como lidas pela última vez; `null` = nunca. */
+  readAt: z.iso.datetime().nullable().default(null),
 });
 export type ExceptionsSummary = z.infer<typeof exceptionsSummarySchema>;
 
@@ -141,6 +145,33 @@ export const exceptionDetailSchema = z.object({
   state: z.record(z.string(), z.unknown()),
   /** Exame enviado pelo aluno (casos `MEDICAL_EXAM`): leitura e comentário da IA. */
   exam: medicalExamViewSchema.nullish(),
+  /** Troca de exercício: sessão, motivo e alcance do pedido. */
+  swapContext: z
+    .object({
+      sessionTitle: z.string().nullable(),
+      reason: z.string().nullable(),
+      scope: z.enum(['NEXT_SESSION', 'PLAN']).nullable(),
+    })
+    .nullish(),
+  /**
+   * Troca de exercício: a conversa do WhatsApp em volta do pedido (como na Fila da main), para
+   * visualização e auditoria. `afterCase` = mensagem depois da abertura do caso.
+   */
+  conversation: z
+    .object({
+      caseAt: iso,
+      messages: z.array(
+        z.object({
+          id: z.uuid(),
+          direction: z.string(),
+          origin: z.string().nullable(),
+          content: z.string(),
+          createdAt: iso,
+          afterCase: z.boolean(),
+        }),
+      ),
+    })
+    .nullish(),
 });
 export type ExceptionDetail = z.infer<typeof exceptionDetailSchema>;
 

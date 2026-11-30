@@ -1,8 +1,12 @@
+/*
+ * CTA final. Desktop: a frase em corpo de cartaz à esquerda e a foto (sombras de
+ * corredores) ocupando a coluna direita até a borda. Mobile: a foto vira o fundo, escura.
+ */
+
 .final {
   position: relative;
   display: grid;
   align-items: center;
-  min-height: 100vh;
   min-height: 100svh;
   overflow: hidden;
   isolation: isolate;
@@ -11,104 +15,74 @@
 .media {
   position: absolute;
   inset: 0;
-  z-index: var(--z-media);
+  z-index: -1;
+  /* A foto entra com escala 1.08 → 1: sem o recorte, a borda vazaria para fora do degradê. */
+  overflow: hidden;
 }
 
-/* --- Web Threads (fundo) ------------------------------------------------------ */
-.threads {
+.media::after {
+  content: '';
   position: absolute;
   inset: 0;
-  pointer-events: none;
+  background: linear-gradient(
+    0deg,
+    var(--color-bg-deep) 6%,
+    rgba(3, 17, 14, 0.82) 48%,
+    rgba(3, 17, 14, 0.55) 100%
+  );
 }
 
-/* Fallback: os fios parados, com um halo largo e translúcido no lugar do glow. */
-.threadsStill {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+@media (min-width: 1024px) {
+  .media {
+    inset: 0 0 0 58%;
+  }
+
+  .media::after {
+    background: linear-gradient(90deg, var(--color-bg-deep) 0%, rgba(3, 17, 14, 0) 34%);
+  }
 }
 
-.thread,
-.threadHalo {
-  fill: none;
-  stroke: var(--color-pulso);
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-
-.thread {
-  stroke-width: 1.5;
-  opacity: 0.7;
-}
-
-.threadHalo {
-  stroke-width: 14;
-  opacity: 0.07;
-}
-
-.overlay {
-  position: absolute;
-  inset: 0;
-  z-index: var(--z-overlay);
-  pointer-events: none;
-  background:
-    radial-gradient(60% 55% at 50% 55%, rgba(3, 17, 14, 0.7) 0%, rgba(3, 17, 14, 0.2) 70%),
-    linear-gradient(
-      180deg,
-      #03110e 0%,
-      rgba(3, 17, 14, 0) 22%,
-      rgba(3, 17, 14, 0) 78%,
-      #03110e 100%
-    );
+.photo {
+  object-fit: cover;
+  object-position: 50% 40%;
 }
 
 .content {
   position: relative;
-  z-index: var(--z-section-ui);
   display: grid;
-  justify-items: center;
-  gap: var(--space-5);
+  justify-items: start;
+  gap: var(--space-6);
   padding-block: var(--section-pad);
-  text-align: center;
-}
-
-.small {
-  font-size: var(--text-eyebrow);
-  font-weight: 700;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--color-text-secondary-dark);
 }
 
 .display {
-  font-family: var(--font-display);
-  font-size: clamp(5rem, 1rem + 18vw, 15rem);
-  font-weight: 800;
-  line-height: 0.82;
-  letter-spacing: -0.02em;
-  text-transform: uppercase;
+  max-width: 11ch;
 }
 
-.logo {
-  width: clamp(132px, 16vw, 200px);
-  margin-top: var(--space-4);
-  color: var(--color-text-primary-dark);
+@media (min-width: 1024px) {
+  .display {
+    max-width: 58vw;
+  }
 }
 
-.signature {
-  font-family: var(--font-brand);
-  font-size: clamp(1.125rem, 0.9rem + 0.8vw, 1.5rem);
-  font-weight: 700;
-  letter-spacing: -0.01em;
+.accent {
+  /* Tracking um pouco mais aberto: em tom claro, a sobreposição das letras aparece. */
+  letter-spacing: -0.03em;
+  color: var(--color-text-secondary-dark);
+}
+
+.lead {
+  max-width: 42ch;
+  font-size: var(--text-lead);
+  line-height: 1.5;
   color: var(--color-text-secondary-dark);
 }
 
 .action {
   display: grid;
-  justify-items: center;
+  justify-items: start;
   gap: var(--space-3);
-  margin-top: var(--space-6);
+  margin-top: var(--space-4);
 }
 
 .micro {

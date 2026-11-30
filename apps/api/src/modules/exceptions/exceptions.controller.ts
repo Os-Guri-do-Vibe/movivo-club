@@ -19,6 +19,8 @@ import {
   closeExceptionRequestSchema,
   ControlCenterCapability as Capability,
   editProtocolRequestSchema,
+  manualProtocolRequestSchema,
+  modalityProtocolRequestSchema,
   exceptionScopeSchema,
   exceptionStatusSchema,
   protocolAdjustmentRequestSchema,
@@ -57,6 +59,15 @@ export class ExceptionsController {
   @ApiOperation({ summary: 'Casos da fila, só do domínio do conselho do profissional' })
   list(@CurrentUser() user: AuthenticatedUser, @Query() query: unknown) {
     return this.exceptions.list(user, parseBody(listQuerySchema, query));
+  }
+
+  @Post('notifications/read')
+  @RequireCapabilities(Capability.EXCEPTIONS_READ)
+  @ApiOperation({
+    summary: 'Marca todas as notificações do sino como lidas (o número volta a zero)',
+  })
+  markNotificationsRead(@CurrentUser() user: AuthenticatedUser) {
+    return this.exceptions.markNotificationsRead(user);
   }
 
   @Get('summary')
@@ -234,6 +245,42 @@ export class ProtocolAmendmentController {
   active(@CurrentUser() user: AuthenticatedUser, @Param() params: unknown) {
     const { studentId, kind } = parseBody(amendParamsSchema, params);
     return this.exceptions.activeProtocol(user, studentId, kind);
+  }
+
+  @Post(':studentId/manual')
+  @RequireCapabilities(Capability.EXCEPTIONS_RESOLVE)
+  @ApiOperation({
+    summary:
+      'Monta um protocolo à mão: treino do zero com as modalidades escolhidas ou o plano alimentar a partir da última proposta da IA (rascunho na Fila, revisão obrigatória)',
+  })
+  manual(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('studentId', ParseUUIDPipe) studentId: string,
+    @Body() raw: unknown,
+  ) {
+    return this.exceptions.startManualProtocol(
+      user,
+      studentId,
+      parseBody(manualProtocolRequestSchema, raw),
+    );
+  }
+
+  @Post(':studentId/modalities')
+  @RequireCapabilities(Capability.EXCEPTIONS_RESOLVE)
+  @ApiOperation({
+    summary:
+      'Define as modalidades do aluno e pede aos agentes o protocolo novo (chega à Fila como revisão opcional)',
+  })
+  modalities(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('studentId', ParseUUIDPipe) studentId: string,
+    @Body() raw: unknown,
+  ) {
+    return this.exceptions.requestModalityProtocol(
+      user,
+      studentId,
+      parseBody(modalityProtocolRequestSchema, raw),
+    );
   }
 
   @Put(':studentId/:kind')

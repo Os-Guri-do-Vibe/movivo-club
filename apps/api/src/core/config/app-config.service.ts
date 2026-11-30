@@ -68,6 +68,10 @@ export interface LlmConfig {
   readonly deepseekApiKey: string | undefined;
   readonly openaiApiKey: string | undefined;
   readonly anthropicApiKey: string | undefined;
+  /** Gemini: só dado sem aluno (o adaptador recusa dado de saúde). */
+  readonly geminiApiKey: string | undefined;
+  readonly geminiModel: string;
+  readonly geminiFallbackModel: string;
   readonly deepseekHealthDataApproved: boolean;
   readonly openaiHealthDataApproved: boolean;
   readonly anthropicHealthDataApproved: boolean;
@@ -143,9 +147,72 @@ export interface AvatarStorageConfig {
   readonly uploadMaxBytes: number;
 }
 
+/** Chaves e ajustes que o painel pode trocar. Segredo de infraestrutura fica fora de propósito. */
+export const PANEL_MANAGED_KEYS = [
+  'DEEPSEEK_API_KEY',
+  'ANTHROPIC_API_KEY',
+  'OPENAI_API_KEY',
+  'GROQ_API_KEY',
+  'GEMINI_API_KEY',
+  'GEMINI_MODEL',
+  'GEMINI_FALLBACK_MODEL',
+  'EVOLUTION_API_KEY',
+  'EVOLUTION_WEBHOOK_TOKEN',
+  'ASAAS_API_KEY',
+  'ASAAS_WEBHOOK_SECRET',
+  'RESEND_API_KEY',
+  'POSTHOG_PERSONAL_API_KEY',
+  'POSTHOG_PROJECT_ID',
+  'STRAVA_CLIENT_SECRET',
+  'STRAVA_WEBHOOK_VERIFY_TOKEN',
+  'GITHUB_TOKEN',
+  'GITHUB_REPOSITORY',
+  'GRAFANA_OTLP_ENDPOINT',
+  'GRAFANA_OTLP_INSTANCE_ID',
+  'GRAFANA_OTLP_TOKEN',
+] as const;
+export type PanelManagedKey = (typeof PANEL_MANAGED_KEYS)[number];
+
 @Injectable()
 export class AppConfigService {
-  constructor(private readonly config: AppConfig) {}
+  /**
+   * Valores definidos pelo painel (Sistema → Integrações & Chaves), já decifrados, só em
+   * memória. Têm prioridade sobre o arquivo de segredo/variável de ambiente e valem só para as
+   * chaves de `PANEL_MANAGED_KEYS` (banco, Redis, JWT e cifra nunca são trocados pela tela).
+   */
+  private readonly overrides = new Map<string, string>();
+  private readonly config: AppConfig;
+
+  constructor(private readonly raw: AppConfig) {
+    this.config = new Proxy(raw, {
+      get: (target, property, receiver) =>
+        typeof property === 'string' && this.overrides.has(property)
+          ? this.overrides.get(property)
+          : Reflect.get(target, property, receiver),
+    });
+  }
+
+  /** Aplica (ou remove, com `null`) um valor definido pelo painel. */
+  setPanelOverride(key: PanelManagedKey, value: string | null): void {
+    if (!(PANEL_MANAGED_KEYS as readonly string[]).includes(key)) {
+      throw new Error(`chave não gerenciável pelo painel: ${key}`);
+    }
+    if (value === null) this.overrides.delete(key);
+    else this.overrides.set(key, value);
+  }
+
+  /** De onde vem o valor em uso: painel, servidor (arquivo/ambiente) ou ausente. */
+  sourceOf(key: PanelManagedKey): 'PANEL' | 'SERVER' | 'MISSING' {
+    if (this.overrides.has(key)) return 'PANEL';
+    const value = (this.raw as Record<string, unknown>)[key];
+    return value === undefined || value === null || value === '' ? 'MISSING' : 'SERVER';
+  }
+
+  /** Valor efetivo de uma chave gerenciável (para teste de conexão). Nunca vai para log. */
+  managedValue(key: PanelManagedKey): string | undefined {
+    const value = (this.config as Record<string, unknown>)[key];
+    return typeof value === 'string' && value !== '' ? value : undefined;
+  }
 
   get nodeEnv(): AppConfig['NODE_ENV'] {
     return this.config.NODE_ENV;
@@ -263,6 +330,9 @@ export class AppConfigService {
       deepseekApiKey: this.config.DEEPSEEK_API_KEY,
       openaiApiKey: this.config.OPENAI_API_KEY,
       anthropicApiKey: this.config.ANTHROPIC_API_KEY,
+      geminiApiKey: this.config.GEMINI_API_KEY,
+      geminiModel: this.config.GEMINI_MODEL,
+      geminiFallbackModel: this.config.GEMINI_FALLBACK_MODEL,
       deepseekHealthDataApproved: this.config.LLM_DEEPSEEK_HEALTH_DATA_APPROVED,
       openaiHealthDataApproved: this.config.LLM_OPENAI_HEALTH_DATA_APPROVED,
       anthropicHealthDataApproved: this.config.LLM_ANTHROPIC_HEALTH_DATA_APPROVED,
@@ -321,8 +391,92 @@ export class AppConfigService {
       : null;
   }
 
+  /**
+   * Leitura do PostHog pelo painel de Marketing: `null` quando falta a chave pessoal ou o
+   * projeto (painel mostra "não configurado"). A chave é segredo e nunca sai daqui para log.
+   */
+  get posthog(): {
+    readonly personalApiKey: string;
+    readonly projectId: string;
+    readonly apiHost: string;
+  } | null {
+    const { POSTHOG_PERSONAL_API_KEY, POSTHOG_PROJECT_ID, POSTHOG_API_HOST } = this.config;
+    return POSTHOG_PERSONAL_API_KEY && POSTHOG_PROJECT_ID
+      ? {
+          personalApiKey: POSTHOG_PERSONAL_API_KEY,
+          projectId: POSTHOG_PROJECT_ID,
+          apiHost: POSTHOG_API_HOST.replace(/\/+$/, ''),
+        }
+      : null;
+  }
+
+  /** Envio de e-mail (Resend). `apiKey` nula = envio desligado. Segredo nunca vai para log. */
+  get email(): {
+    readonly apiKey: string | null;
+    readonly from: string;
+    readonly replyTo: string | null;
+  } {
+    return {
+      apiKey: this.config.RESEND_API_KEY ?? null,
+      from: this.config.EMAIL_FROM,
+      replyTo: this.config.EMAIL_REPLY_TO ?? null,
+    };
+  }
+
+  /** GitHub Actions (Sistema → CI/CD). `null` = não configurado. Token nunca vai para log. */
+  get github(): { readonly token: string; readonly repository: string } | null {
+    const { GITHUB_TOKEN, GITHUB_REPOSITORY } = this.config;
+    return GITHUB_TOKEN && GITHUB_REPOSITORY
+      ? { token: GITHUB_TOKEN, repository: GITHUB_REPOSITORY }
+      : null;
+  }
+
+  /** Grafana Cloud via OTLP. `null` = não configurado. Token nunca vai para log. */
+  get grafana(): {
+    readonly endpoint: string;
+    readonly instanceId: string;
+    readonly token: string;
+  } | null {
+    const { GRAFANA_OTLP_ENDPOINT, GRAFANA_OTLP_INSTANCE_ID, GRAFANA_OTLP_TOKEN } = this.config;
+    return GRAFANA_OTLP_ENDPOINT && GRAFANA_OTLP_INSTANCE_ID && GRAFANA_OTLP_TOKEN
+      ? {
+          endpoint: GRAFANA_OTLP_ENDPOINT.replace(/\/+$/, ''),
+          instanceId: GRAFANA_OTLP_INSTANCE_ID,
+          token: GRAFANA_OTLP_TOKEN,
+        }
+      : null;
+  }
+
+  /** Endereço público do site (links de afiliado, checkout). */
+  /** Painel interno (tela de autorização do conector MCP). */
+  get adminPanelUrl(): string {
+    return (this.config.ADMIN_PANEL_URL ?? this.config.PUBLIC_SITE_URL).replace(/\/+$/, '');
+  }
+
+  /** Conector (MCP): hosts aceitos como destino do login. */
+  get mcpRedirectHosts(): readonly string[] {
+    const hosts = this.config.MCP_OAUTH_REDIRECT_HOSTS.split(',')
+      .map((host) => host.trim().toLowerCase())
+      .filter(Boolean);
+    return this.isProduction ? hosts : [...hosts, 'localhost', '127.0.0.1'];
+  }
+
+  get siteUrl(): string {
+    return this.config.PUBLIC_SITE_URL.replace(/\/+$/, '');
+  }
+
   /** Config do RAG: liga/desliga e piso de similaridade, top-K e candidatos da busca. */
   /** Pré-visualização de cartões sem treino gravado (só a demonstração local). */
+  /**
+   * Prefixo dos números do sandbox do WhatsApp (só dígitos), ou `null` desligado. Nunca liga em
+   * produção, mesmo que a variável apareça lá por engano.
+   */
+  get whatsappSandboxPrefix(): string | null {
+    const prefix = this.config.WHATSAPP_SANDBOX_PHONE_PREFIX;
+    if (!prefix || this.config.APP_ENV === 'production') return null;
+    return prefix.replace(/\D/g, '');
+  }
+
   get shareCardPreviewEnabled(): boolean {
     return this.config.SHARE_CARD_PREVIEW_ENABLED;
   }

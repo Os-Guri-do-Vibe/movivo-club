@@ -31,12 +31,24 @@ export interface LandingPlan {
   isDefault: boolean;
 }
 
-export const PLAN_BENEFITS = [
-  'Plano individual de treino e alimentação',
-  'Acompanhamento pelo WhatsApp',
-  'Ajustes contínuos',
-  'Respaldo profissional',
-  'Acesso ao MOVIVO CLUB',
+/**
+ * O que a assinatura inclui. Um plano só: todo item vale para todos os períodos. Cada linha
+ * corresponde a uma função que existe no produto — nada aqui é roadmap.
+ */
+export const OFFER_INCLUDES = [
+  { title: 'Plano de treino individual', detail: 'Musculação, corrida, HYROX ou híbrido.' },
+  { title: 'Plano alimentar integrado', detail: 'Calculado para o seu objetivo e o seu treino.' },
+  { title: 'Treino do dia no WhatsApp', detail: 'Com registro de séries, cargas e ritmo.' },
+  { title: 'Registro de refeições', detail: 'Por foto, áudio ou texto, com calorias e macros.' },
+  { title: 'Check-ins diários e semanais', detail: 'Disposição, sono, peso e rotina.' },
+  { title: 'Ajustes ao longo das semanas', detail: 'No treino e na alimentação.' },
+  { title: 'Dúvidas a qualquer hora', detail: 'Pelo WhatsApp, inclusive no fim de semana.' },
+  { title: 'Relatório mensal e reavaliação', detail: 'Evolução em PDF e novo ciclo.' },
+  {
+    title: 'Metodologia baseada em ciência e supervisão profissional',
+    detail: 'Regras definidas por profissionais registrados.',
+  },
+  { title: 'Acesso ao MOVIVO CLUB', detail: 'A comunidade de alunos no WhatsApp.' },
 ] as const;
 
 export const TRIAL_DAYS = 7;
@@ -84,6 +96,11 @@ export function buildLandingPlans(
 }
 
 export const LANDING_PLANS: readonly LandingPlan[] = buildLandingPlans();
+
+/** Menor mensalidade do catálogo ("a partir de"), sempre derivada dos planos reais. */
+export function lowestMonthlyCents(plans: readonly LandingPlan[] = LANDING_PLANS): number {
+  return Math.min(...plans.map((plan) => plan.monthlyEquivalentCents));
+}
 
 /** "a cada 3 meses" / "por ano" / "por mês" — a periodicidade da cobrança, em PT-BR. */
 export function billingCadence(months: number): string {

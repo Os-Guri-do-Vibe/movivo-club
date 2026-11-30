@@ -28,55 +28,80 @@ function plansSentence(plans: readonly LandingPlan[]): string {
 export function buildFaq(plans: readonly LandingPlan[] = LANDING_PLANS): FaqItem[] {
   return [
     {
-      id: 'o-que-e',
-      question: 'O que é a MOVIVO?',
+      id: 'aplicativo',
+      question: 'A MOVIVO é um aplicativo?',
       answer:
-        'A MOVIVO é uma assessoria de movimento, performance e bem-estar pelo WhatsApp. Ela combina a orientação de profissionais registrados nos seus conselhos, ciência e tecnologia (com inteligência artificial como ferramenta de apoio) para ajudar cada pessoa a evoluir com consistência, a partir do próprio ponto de partida.',
+        'Não. A MOVIVO é uma consultoria de treino e nutrição potencializada por IA que acontece no WhatsApp. O plano, o treino do dia e os check-ins abrem em links diretamente no seu WhatsApp, sem login e sem baixar nada.',
     },
     {
       id: 'como-funciona',
-      question: 'Como funciona a MOVIVO?',
+      question: 'Como funciona o acompanhamento pelo WhatsApp?',
       answer:
-        'Você responde a uma anamnese com seus objetivos, rotina, experiência, disponibilidade e limitações. Com essas informações, a MOVIVO monta um plano individual de treino (musculação, corrida, HYROX ou uma combinação) e de alimentação. A partir daí, o acompanhamento acontece pelo WhatsApp: o link da sessão do dia, registro do que você fez, check-ins e ajustes ao longo das semanas.',
+        'Você responde a uma anamnese online e recebe no WhatsApp o seu plano de treino e o seu plano alimentar. No dia a dia, o treino do dia chega por lá, você registra o que fez e as refeições (por foto, áudio ou texto), responde check-ins rápidos e tira dúvidas quando quiser. Toda semana, a sua evolução é revista e o plano é ajustado quando necessário.',
     },
     {
-      id: 'quem-supervisiona',
-      question: 'Quem supervisiona o meu treino?',
+      id: 'quem-responde',
+      question: 'Quem conversa comigo no WhatsApp?',
       answer:
-        'Profissionais registrados no CREF, e parceiros das áreas de nutrição e saúde nos respectivos conselhos, escrevem as regras dentro das quais a inteligência artificial trabalha. A IA é uma ferramenta de apoio, não quem decide sozinha. Casos sensíveis, sinais de segurança e situações fora dessas regras seguem para avaliação humana.',
+        'A assistente da MOVIVO, uma inteligência artificial que trabalha dentro da metodologia e das regras definidas por profissionais registrados nos seus conselhos. Ela responde a qualquer hora. Sinais de saúde, dores e situações fora dessas regras seguem para avaliação humana.',
+    },
+    {
+      id: 'experiencia',
+      question: 'Preciso ter experiência treinando?',
+      answer:
+        'Não. O plano parte do seu nível atual, da sua rotina e do tempo que você tem. Serve para quem está começando e para quem já treina há anos.',
+    },
+    {
+      id: 'modalidades',
+      question: 'Posso escolher a modalidade? E combinar mais de uma?',
+      answer:
+        'Sim. Você escolhe entre musculação, corrida e HYROX, ou combina musculação com corrida no treino híbrido. Se pratica outro esporte, como futebol ou ciclismo, informe na anamnese: o plano considera essa carga.',
+    },
+    {
+      id: 'academia',
+      question: 'Preciso de academia?',
+      answer:
+        'Não necessariamente. Na anamnese você informa onde treina (academia completa, academia de condomínio, em casa, ao ar livre ou na pista) e o plano usa o que você tem.',
+    },
+    {
+      id: 'nutricao',
+      question: 'A nutrição está inclusa?',
+      answer:
+        'Sim. O plano alimentar e o acompanhamento da alimentação fazem parte da assinatura, sem custo extra. Treino e alimentação são planejados juntos.',
+    },
+    {
+      id: 'adaptacao',
+      question: 'O plano muda conforme a minha evolução?',
+      answer:
+        'Sim. A MOVIVO lê seus registros, check-ins e o que você conta na conversa. Quando a rotina, a disposição ou os resultados pedem, treino e alimentação são ajustados. A cada ciclo, há uma reavaliação e um novo plano.',
+    },
+    {
+      id: 'profissional',
+      question: 'Existe acompanhamento profissional?',
+      answer:
+        'Sim. A metodologia e as regras de treino são definidas por profissionais registrados, com um responsável técnico registrado no CREF. Casos sensíveis e sinais de saúde passam por avaliação humana.',
+    },
+    {
+      id: 'preco',
+      question: 'Quanto custa?',
+      answer: plansSentence(plans),
+    },
+    {
+      id: 'teste-gratis',
+      question: 'Como funciona o teste grátis?',
+      answer: `Você usa a MOVIVO por ${TRIAL_DAYS} dias antes de decidir. Não é preciso cadastrar cartão e não há cobrança automática ao fim do teste: você só paga se escolher continuar.`,
+    },
+    {
+      id: 'cancelamento',
+      question: 'Posso cancelar?',
+      answer:
+        'Sim, a qualquer momento, pelo link de gerenciamento da assinatura, sem precisar justificar. Depois de contratar, você também tem 7 dias para desistir com devolução do valor pago, como prevê o Código de Defesa do Consumidor.',
     },
     {
       id: 'saude',
       question: 'A MOVIVO substitui o acompanhamento de um profissional de saúde?',
       answer:
-        'Não. A MOVIVO oferece orientação de treino e de hábitos alimentares e não substitui consulta, avaliação ou acompanhamento de profissionais de saúde. Se você tem alguma condição de saúde ou dúvida sobre estar apto a se exercitar, converse com um profissional de saúde antes de começar.',
-    },
-    {
-      id: 'teste-gratis',
-      question: 'Como funciona o teste grátis?',
-      answer: `Você tem ${TRIAL_DAYS} dias para experimentar a MOVIVO antes de decidir continuar. Não é preciso cadastrar cartão para começar e não há cobrança automática ao fim do teste.`,
-    },
-    {
-      id: 'preco',
-      question: 'Quanto custa a MOVIVO?',
-      answer: plansSentence(plans),
-    },
-    {
-      id: 'adaptacao',
-      question: 'O treino se adapta quando a minha rotina muda?',
-      answer:
-        'Sim. A MOVIVO acompanha seus registros, check-ins e a rotina que você informa para manter o plano alinhado ao que você consegue executar, com ajustes ao longo das semanas.',
-    },
-    {
-      id: 'aplicativo',
-      question: 'Preciso baixar algum aplicativo?',
-      answer: 'Não. O acompanhamento acontece pelo WhatsApp, que você já usa no dia a dia.',
-    },
-    {
-      id: 'para-quem',
-      question: 'Para quem é a MOVIVO?',
-      answer:
-        'Para pessoas maiores de 18 anos que querem orientação individualizada de treino e alimentação, com acompanhamento pelo WhatsApp, seja para começar a se movimentar, correr, treinar força ou se preparar para uma prova. Na anamnese você informa seu contexto, sua disponibilidade e suas limitações, e o plano parte dessas informações.',
+        'Não. A MOVIVO orienta treino e alimentação e não substitui consulta, avaliação ou acompanhamento de profissionais de saúde. É para maiores de 18 anos. Se você tem alguma condição de saúde, converse com um profissional de saúde antes de começar.',
     },
   ];
 }

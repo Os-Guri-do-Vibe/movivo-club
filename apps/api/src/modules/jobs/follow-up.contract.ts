@@ -28,7 +28,7 @@ export type FollowUpJob =
   /** Revisão de qualidade de uma mensagem que os agentes enviaram. */
   | { kind: 'QUALITY_REVIEW'; userId: string; dedupeId: string; flow: string; text: string }
   /** Varredura semanal dos especialistas (também a execução manual do painel). */
-  | { kind: 'SCAN'; force?: boolean; scriptId?: string };
+  | { kind: 'SCAN'; force?: boolean; scriptId?: string; userIds?: string[] };
 
 /** Mensagens do aluno chegam em rajada: um trabalho de memória cobre uma janela de dez minutos. */
 export const MEMORY_CURATE_WINDOW_MS = 10 * 60_000;

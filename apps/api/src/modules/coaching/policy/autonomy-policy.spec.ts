@@ -143,6 +143,27 @@ describe('motor de políticas de autonomia', () => {
       { ...calm, reviewRequested: true },
       'EXECUTE',
     ],
+    [
+      'pedido de revisão humana não segura a agenda da semana',
+      reschedule([]),
+      { ...calm, reviewRequested: true },
+      'EXECUTE',
+    ],
+    [
+      'sinal só de atenção (ex.: OTHER) não suspende a agenda',
+      reschedule([]),
+      { ...calm, activeSignals: [{ kind: 'OTHER', severity: 'ATTENTION', scope: 'ALL' }] },
+      'EXECUTE',
+    ],
+    [
+      'pressão alta (urgente, treino) suspende mudanças automáticas de treino',
+      volume(-5),
+      {
+        ...calm,
+        activeSignals: [{ kind: 'HIGH_BLOOD_PRESSURE', severity: 'URGENT', scope: 'TRAINING' }],
+      },
+      'ESCALATE',
+    ],
   ])('%s', (_name, action, context, expected) => {
     const result = evaluateAction(action, context, policy);
     expect(result.verdict).toBe(expected);
@@ -347,5 +368,41 @@ describe('troca de exercício no protocolo', () => {
     expect(evaluateAction(substitute('PREFERENCE', 'PLAN'), emergency, policy).verdict).toBe(
       'BLOCK',
     );
+  });
+});
+
+describe('treino a mais na semana (ADD_SESSION)', () => {
+  const add: CoachingAction = {
+    type: 'ADD_SESSION',
+    weekStart: '2026-11-23',
+    planSessionKey: 'B',
+    date: '2026-11-28',
+    slot: 'ANY',
+  };
+
+  it('política publicada antes da ação nova: vale o padrão de 1 treino a mais por semana', () => {
+    expect(evaluateAction(add, { ...calm, extraSessionsThisWeek: 0 }, policy).verdict).toBe(
+      'EXECUTE',
+    );
+    const second = evaluateAction(add, { ...calm, extraSessionsThisWeek: 1 }, policy);
+    expect(second.verdict).toBe('ESCALATE');
+    expect(second.reasons.join(' ')).toContain('2 treino(s) a mais na semana (limite 1)');
+  });
+
+  it('sem a contagem da semana, não executa sozinho', () => {
+    expect(evaluateAction(add, calm, policy).verdict).toBe('ESCALATE');
+  });
+
+  it('sinal que suspende o treino (pressão alta) segura o treino a mais', () => {
+    const verdict = evaluateAction(
+      add,
+      {
+        ...calm,
+        extraSessionsThisWeek: 0,
+        activeSignals: [{ kind: 'HIGH_BLOOD_PRESSURE', severity: 'URGENT', scope: 'TRAINING' }],
+      },
+      policy,
+    );
+    expect(verdict.verdict).toBe('ESCALATE');
   });
 });

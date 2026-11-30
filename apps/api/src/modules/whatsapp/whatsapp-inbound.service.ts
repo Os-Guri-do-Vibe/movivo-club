@@ -447,7 +447,7 @@ export class WhatsappInboundService {
       await this.notifyFallback(
         userId,
         message.messageId,
-        'Esse áudio é mais longo do que eu consigo ouvir por aqui — pode escrever ou mandar um áudio mais curto?',
+        'Esse áudio é mais longo do que eu consigo ouvir por aqui. Pode escrever ou mandar um áudio mais curto?',
       );
       this.logger.info(
         {
@@ -466,7 +466,7 @@ export class WhatsappInboundService {
       await this.notifyFallback(
         userId,
         message.messageId,
-        'Ainda não consigo ouvir áudio por aqui — pode escrever, por favor?',
+        'Ainda não consigo ouvir áudio por aqui. Pode escrever, por favor?',
       );
       this.logger.info(
         { event: 'audio_transcription_not_configured', provider, userId, correlationId },
@@ -480,7 +480,7 @@ export class WhatsappInboundService {
       await this.notifyFallback(
         userId,
         message.messageId,
-        'Não consegui ouvir esse áudio agora — pode escrever, por favor?',
+        'Não consegui ouvir esse áudio agora. Pode escrever, por favor?',
       );
       this.logger.warn(
         { event: 'audio_download_failed', reason: 'no_instance', provider, userId, correlationId },
@@ -530,7 +530,7 @@ export class WhatsappInboundService {
       await this.notifyFallback(
         userId,
         message.messageId,
-        'Não consegui entender esse áudio — pode tentar de novo ou escrever?',
+        'Não consegui entender esse áudio. Pode tentar de novo ou escrever?',
       );
       this.logger.warn(
         {

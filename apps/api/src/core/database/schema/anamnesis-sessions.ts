@@ -115,6 +115,13 @@ export const anamnesisSessions = pgTable(
      */
     referrerHost: varchar('referrer_host', { length: 253 }),
     /**
+     * Código do link de afiliado de influenciador (`?ref=`), gravado no primeiro toque junto
+     * com a origem. É o que atribui o cadastro (e as vendas dele) ao influenciador.
+     */
+    referralCode: varchar('referral_code', { length: 40 }),
+    /** Cupom que veio no link (`?cupom=`); aplicado no início do trial se ainda for válido. */
+    couponCode: varchar('coupon_code', { length: 24 }),
+    /**
      * Carimbo do primeiro toque. É o **guarda da escrita única**: o UPDATE de
      * atribuição só roda com `first_touch_at IS NULL`, então reabrir o funil por um
      * link orgânico não sobrescreve a origem original.

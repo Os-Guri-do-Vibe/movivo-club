@@ -12,6 +12,7 @@ import { TrainingModule } from '../training/training.module';
 import { AuditService } from '../admin/audit.service';
 import { ExceptionAlertHandler } from './exception-alert.handler';
 import { ExceptionsController, ProtocolAmendmentController } from './exceptions.controller';
+import { ExceptionsSandboxController } from './exceptions-sandbox.controller';
 import { ExceptionsService } from './exceptions.service';
 import { ProposalRunner } from './proposal-runner.service';
 import { ProtocolAutoReleaseWorker } from './protocol-auto-release.worker';
@@ -32,7 +33,7 @@ import { ReviewHoldService } from './review-hold.service';
     // Link do protocolo atualizado que vai ao aluno.
     TrainingModule,
   ],
-  controllers: [ExceptionsController, ProtocolAmendmentController],
+  controllers: [ExceptionsController, ProtocolAmendmentController, ExceptionsSandboxController],
   providers: [
     ExceptionsService,
     ProposalRunner,

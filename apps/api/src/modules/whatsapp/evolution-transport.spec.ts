@@ -93,8 +93,12 @@ describe('EvolutionHttpTransport (painel "Sistema → Integração")', () => {
   it('sem credencial: createInstance/connectionState lançam erro claro, sem fetch', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     const t = new EvolutionHttpTransport('http://localhost:8081', undefined, logger);
-    await expect(t.createInstance('minha-empresa')).rejects.toThrow(/EVOLUTION_API_KEY ausente/);
-    await expect(t.connectionState('minha-empresa')).rejects.toThrow(/EVOLUTION_API_KEY ausente/);
+    await expect(t.createInstance('minha-empresa')).rejects.toThrow(
+      /Chave da EvolutionAPI ausente/,
+    );
+    await expect(t.connectionState('minha-empresa')).rejects.toThrow(
+      /Chave da EvolutionAPI ausente/,
+    );
     expect(fetchSpy).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
   });

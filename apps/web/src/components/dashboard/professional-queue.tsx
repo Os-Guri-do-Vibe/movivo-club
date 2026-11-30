@@ -102,19 +102,13 @@ export function ProfessionalQueue() {
 
   return (
     <section aria-label="Fila do Profissional" className={cn(PAGE_CONTAINER, 'space-y-8')}>
-      <div className="space-y-3">
-        <SectorHeader
-          title="Fila do Profissional"
-          icon={ClipboardCheck}
-          updatedAt={updatedAt}
-          refreshing={loading}
-          onRefresh={() => void refresh()}
-        />
-        <p className="max-w-prose text-label text-muted-foreground">
-          O que os agentes criaram ou mudaram nos protocolos, um item por aluno. A revisão opcional
-          é liberada sozinha ao fim do prazo; a obrigatória espera você.
-        </p>
-      </div>
+      <SectorHeader
+        title="Fila do Profissional"
+        icon={ClipboardCheck}
+        updatedAt={updatedAt}
+        refreshing={loading}
+        onRefresh={() => void refresh()}
+      />
 
       {!data ? (
         loading && !error ? (

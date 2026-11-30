@@ -117,6 +117,14 @@ export class MockGateway implements PaymentGateway {
     return Promise.resolve();
   }
 
+  updateRecurringValue(externalSubscriptionId: string, valueCents: number): Promise<void> {
+    this.logger.info(
+      { event: 'mock_recurring_value_updated', externalSubscriptionId, valueCents },
+      'mock_recurring_value_updated',
+    );
+    return Promise.resolve();
+  }
+
   getSubscription(externalSubscriptionId: string): Promise<GatewaySubscription | null> {
     return Promise.resolve({ externalSubscriptionId, status: 'active' });
   }

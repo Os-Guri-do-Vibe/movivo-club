@@ -48,6 +48,7 @@ import {
   latestTrainingSessions,
   scheduleWeek,
 } from './plan-publisher.service';
+import { nextDeliveredVersion } from './plan-versions';
 import { parseStateView, type StateView } from './state-view';
 import { outputLanguageViolations } from './tasks/common';
 import { FoodCandidatesService } from '../nutrition/food-candidates.service';
@@ -139,7 +140,13 @@ export class ProtocolReviewService {
     const { view, today } = await this.readState(userId, now);
     const base = {
       planId: plan.id,
-      version: plan.version,
+      // V que o aluno vê: o entregue, ou o que este rascunho vai ganhar quando for liberado
+      // (regerar ou editar antes do envio não muda o número).
+      version:
+        plan.deliveredVersion ??
+        (await this.db.runAsSystem((tx) =>
+          nextDeliveredVersion(tx, userId, kind === 'TRAINING' ? 'training' : 'nutrition'),
+        )),
       status: plan.status as PlanStatus,
       editable: canEdit && plan.status === (amend ? 'ACTIVE' : 'DRAFT'),
       strategy: strategy
@@ -407,6 +414,7 @@ export class ProtocolReviewService {
         .select({
           id: table.id,
           version: table.version,
+          deliveredVersion: table.deliveredVersion,
           status: table.status,
           goalId: table.goalId,
           startsOn: table.startsOn,

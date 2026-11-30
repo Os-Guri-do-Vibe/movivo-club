@@ -17,7 +17,8 @@ export function loadGsap(): Promise<GsapApi> {
   loading ??= Promise.all([import('gsap'), import('gsap/ScrollTrigger')]).then(
     ([core, trigger]) => {
       core.gsap.registerPlugin(trigger.ScrollTrigger);
-      core.gsap.defaults({ ease: 'power3.out' });
+      // power4.out ≈ cubic-bezier(0.22, 1, 0.36, 1): a mesma curva forte do CSS (`--ease-out`).
+      core.gsap.defaults({ ease: 'power4.out' });
       return { gsap: core.gsap, ScrollTrigger: trigger.ScrollTrigger };
     },
   );

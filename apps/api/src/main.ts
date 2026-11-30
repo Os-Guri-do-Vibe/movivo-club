@@ -11,11 +11,13 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { APP_VERSION } from '@movivo/shared';
 import cookieParser from 'cookie-parser';
+import type { Express, Request, Response as ExpressResponse } from 'express';
 import { Logger as PinoLogger } from 'nestjs-pino';
 
 import { AppModule } from './app.module';
 import { AppConfigService, getAppConfig, InvalidConfigurationError } from './core/config';
 import { installPostgresDriverCrashGuard } from './core/process/driver-crash-guard';
+import { McpOauthService } from './modules/mcp/mcp-oauth.service';
 import { setupSwagger } from './core/swagger/setup-swagger';
 
 /**
@@ -73,6 +75,8 @@ async function bootstrap(): Promise<void> {
   app.useBodyParser('json', { limit: DEFAULT_JSON_BODY_LIMIT });
   // Fotos do corpo na anamnese chegam como bytes da imagem (teto de 5 MB por foto no serviço).
   app.useBodyParser('raw', { type: 'image/*', limit: PHOTO_BODY_LIMIT });
+  // OAuth (`/oauth/token` e `/oauth/revoke` do conector MCP) manda formulário, como o padrão pede.
+  app.useBodyParser('urlencoded', { extended: false, limit: '16kb' });
   const config = app.get(AppConfigService);
 
   // Versionamento de API na URL — regra §12.10. Todo endpoint vive sob /api/v1.
@@ -116,6 +120,26 @@ async function bootstrap(): Promise<void> {
   // para rate limiting por IP e para URLs absolutas corretas atrás de TLS terminado.
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
+
+  // Descoberta do conector (MCP) na RAIZ do domínio, fora de /api/v1, como os padrões pedem
+  // (RFC 9728 e RFC 8414). Só metadados públicos: nenhum segredo sai daqui.
+  const oauth = app.get(McpOauthService);
+  const http = app.getHttpAdapter().getInstance() as Express;
+  const discovery = (body: () => unknown) => (_req: Request, res: ExpressResponse) => {
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.json(body());
+  };
+  http.get(
+    [
+      '/.well-known/oauth-protected-resource',
+      `/.well-known/oauth-protected-resource/${config.globalPrefix}/mcp`,
+    ],
+    discovery(() => oauth.protectedResourceMetadata()),
+  );
+  http.get(
+    '/.well-known/oauth-authorization-server',
+    discovery(() => oauth.authorizationServerMetadata()),
+  );
 
   /*
    * Graceful shutdown. Sem isto, um SIGTERM do Docker mata o processo no meio de uma

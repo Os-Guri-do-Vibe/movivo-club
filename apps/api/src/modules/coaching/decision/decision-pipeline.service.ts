@@ -8,10 +8,12 @@
  * abre um caso na fila da equipe com o resumo do que foi proposto e por quê.
  */
 import { Injectable } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, gt } from 'drizzle-orm';
 
 import {
   ACTION_DOMAIN,
+  actionTypeName,
+  humanizeSystemText,
   type CoachingProposal,
   type DecisionVerdict,
   type SafetyScope,
@@ -33,6 +35,7 @@ import {
   hasAutoRelease,
   isPlanPublication,
   isProtocolChange,
+  REVIEW_REQUEST_HOLD_MS,
 } from '../policy/autonomy-policy';
 import { reviewWindowMs } from '../policy/protocol-review-window';
 import { PublishedPolicies } from '../policy/published-policies';
@@ -52,6 +55,13 @@ export interface DecideInput {
   modelRunId: string | null;
   /** Só para `SHORTEN_SESSION`: duração prevista da sessão. */
   sessionPlannedMinutes?: number;
+  /** Só para `ADD_SESSION`: treinos a mais já incluídos naquela semana. */
+  extraSessionsThisWeek?: number;
+  /**
+   * Rascunho montado pelo próprio profissional (do zero ou a partir de uma geração que falhou):
+   * nunca sai sozinho; vai para a Fila como revisão obrigatória até ele aprovar.
+   */
+  professionalDraft?: boolean;
 }
 
 export interface DecisionOutcome {
@@ -88,6 +98,7 @@ export class DecisionPipeline {
           eq(exceptionCases.userId, userId),
           eq(exceptionCases.kind, 'STUDENT_REVIEW_REQUEST'),
           eq(exceptionCases.status, 'OPEN'),
+          gt(exceptionCases.createdAt, new Date(Date.now() - REVIEW_REQUEST_HOLD_MS)),
         ),
       )
       .limit(1);
@@ -98,21 +109,28 @@ export class DecisionPipeline {
       .where(eq(users.id, userId));
 
     const policy = await this.policies.autonomy();
-    const verdict = evaluateAction(
-      proposal.action,
-      {
-        activeSignals: signals.map((s) => ({
-          kind: s.kind,
-          severity: s.severity as SafetySeverity,
-          scope: s.scope as SafetyScope,
-        })),
-        uncertainty: proposal.uncertainty,
-        reviewRequested: reviewCase !== undefined,
-        sessionPlannedMinutes: input.sessionPlannedMinutes,
-        requiresProfessionalReview: student?.requiresProfessionalReview ?? false,
-      },
-      policy,
-    );
+    const verdict = input.professionalDraft
+      ? {
+          verdict: 'ESCALATE' as const,
+          reasons: ['protocolo montado pelo profissional: sai para o aluno quando ele aprovar'],
+          policyVersion: policy?.version ?? null,
+        }
+      : evaluateAction(
+          proposal.action,
+          {
+            activeSignals: signals.map((s) => ({
+              kind: s.kind,
+              severity: s.severity as SafetySeverity,
+              scope: s.scope as SafetyScope,
+            })),
+            uncertainty: proposal.uncertainty,
+            reviewRequested: reviewCase !== undefined,
+            sessionPlannedMinutes: input.sessionPlannedMinutes,
+            extraSessionsThisWeek: input.extraSessionsThisWeek,
+            requiresProfessionalReview: student?.requiresProfessionalReview ?? false,
+          },
+          policy,
+        );
 
     const [row] = await tx
       .insert(coachingProposals)
@@ -232,11 +250,15 @@ export class DecisionPipeline {
         subject: { proposalId, decisionId },
         reviewUrgency: protocol ? (optional ? 'OPTIONAL' : 'MANDATORY') : null,
         autoReleaseAt: optional ? new Date(Date.now() + reviewWindowMs(action)) : null,
-        summary: (isPlanPublication(action)
-          ? `Protocolo gerado pela IA aguardando revisão. ${reasons.join(' ')} ${input.proposal.rationale.join(' ')}`
-          : protocol
-            ? `Mudança da IA no protocolo aguardando revisão (${action.type}). ${reasons.join(' ')} ${input.proposal.rationale.join(' ')}`
-            : `A política exige decisão humana para ${action.type}. ${reasons.join(' ')} Proposta: ${input.proposal.rationale.join(' ')}`
+        // Em português: nem o tipo da ação nem o código da política aparecem crus no painel.
+        summary: humanizeSystemText(
+          input.professionalDraft
+            ? `Protocolo montado pelo profissional, em edição. ${input.proposal.rationale.join(' ')}`
+            : isPlanPublication(action)
+              ? `Protocolo gerado pela IA aguardando revisão. ${reasons.join(' ')} ${input.proposal.rationale.join(' ')}`
+              : protocol
+                ? `Mudança da IA no protocolo aguardando revisão (${actionTypeName(action.type)}). ${reasons.join(' ')} ${input.proposal.rationale.join(' ')}`
+                : `A política exige decisão humana para ${actionTypeName(action.type)}. ${reasons.join('. ')}. Proposta: ${input.proposal.rationale.join(' ')}`,
         ).slice(0, 1_500),
       })
       .returning({

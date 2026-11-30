@@ -38,6 +38,7 @@ import { fold } from '../planning/tasks/common';
 import { StudentStateReader } from '../student-state/student-state.reader';
 import { saveDailyCheckIn } from '../training/daily-check-in';
 import { DomainCommands } from './domain-commands.service';
+import { KEEP_ORDER_AFTER_MISS } from '../student-state/onboarding-projection';
 import {
   recordUpdateTask,
   type RecordOperation,
@@ -57,8 +58,12 @@ export interface RecordUpdateResult {
 export const RECORD_UPDATE_UNCLEAR_MESSAGE =
   'Quero corrigir isso para você, mas não consegui identificar exatamente o quê. Me diga qual registro (o treino e o exercício, o check-in ou o dado do cadastro) e o valor certo, em números.';
 
-export function unsupportedMessage(what: string): string {
-  return `Sobre ${what}: isso eu não consigo alterar direto por aqui. Já passei o seu pedido para a equipe da MOVIVO, que ajusta e te avisa.`;
+/**
+ * O que o chat não altera. O texto do classificador ("Registrar boxe com personal…") não vai
+ * para o aluno: ele vira o caso da equipe (achado: "Sobre Registrar boxe…: isso eu não consigo").
+ */
+export function unsupportedMessage(_what: string): string {
+  return 'Essa mudança eu não consigo fazer direto por aqui, então passei o seu pedido para a equipe da MOVIVO, que ajusta e te avisa.';
 }
 
 const num = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
@@ -465,7 +470,15 @@ export class RecordUpdateService {
             measuredOn: input.today,
           }),
         );
-        return `Peso de hoje: ${num(operation.kg)} kg`;
+        // A pesagem anterior dá o contexto (achado: "perdi quase 1 kg!" recebia só o número).
+        const previous = [...input.weights]
+          .filter((w) => w.date < input.today)
+          .sort((a, b) => b.date.localeCompare(a.date))[0];
+        if (!previous) return `Peso de hoje: ${num(operation.kg)} kg`;
+        const delta = Math.round((operation.kg - previous.kg) * 10) / 10;
+        const change =
+          delta === 0 ? 'o mesmo' : `${num(Math.abs(delta))} kg a ${delta < 0 ? 'menos' : 'mais'}`;
+        return `Peso de hoje: ${num(operation.kg)} kg (${change} que em ${ddmm(previous.date)})`;
       }
       case 'FOOD_PREFERENCE': {
         const recorded = await this.recordPreference(userId, {
@@ -514,6 +527,20 @@ export class RecordUpdateService {
         if (outcome.verdict !== 'EXECUTE') return null;
         const label = RESTRICTION_LABELS[operation.restriction] ?? 'restrição alimentar';
         return `Registrei a sua restrição: ${operation.description ?? label}`;
+      }
+      case 'SCHEDULE_PREFERENCE': {
+        const recorded = await this.recordPreference(userId, {
+          domain: 'SCHEDULE',
+          key: KEEP_ORDER_AFTER_MISS,
+          value: operation.keepOrderAfterMiss ? 'YES' : 'NO',
+          strength: 'STRONG',
+          origin: 'DECLARED',
+          confidence: 95,
+        });
+        if (!recorded) return null;
+        return operation.keepOrderAfterMiss
+          ? 'Combinado: se você faltar um treino, os dias seguintes continuam como estão, sem reorganizar nem repor.'
+          : 'Combinado: se você faltar um treino, eu te ajudo a reorganizar o resto da semana.';
       }
       case 'PROFILE': {
         const changed = await this.db.runAsUser(userId, 'USER', async (tx) => {

@@ -13,8 +13,41 @@ export const KIND_LABEL: Record<ExceptionListItem['kind'], string> = {
   STUDENT_REVIEW_REQUEST: 'Aluno pediu revisão',
   DECISION_FAILURE: 'Falha ao gerar o protocolo',
   CONVERSATION_TAKEOVER: 'Conversa assumida',
-  MEDICAL_EXAM: 'Exame enviado',
+  MEDICAL_EXAM: 'Exame com ponto de atenção',
 };
+
+/** De onde veio o alerta que "precisa de decisão humana": o rótulo genérico esconde o motivo. */
+const ALERT_SOURCE_LABEL: Readonly<Record<string, string>> = {
+  MESSAGE_QUALITY: 'Auditoria de qualidade',
+  MISSED_SESSIONS: 'Treinos perdidos',
+  LOGGING_GAP: 'Sem registro de refeições',
+  SILENCE_LADDER: 'Aluno em silêncio',
+  PAIN_GUIDANCE: 'Encaminhamento por dor',
+  DAILY_WELLBEING: 'Bem-estar',
+  CYCLE_REASSESSMENT: 'Reavaliação do ciclo',
+};
+
+/** Textos dos casos abertos pelo chat, que chegam todos com a mesma origem. */
+const CHAT_ALERT_PREFIXES: readonly (readonly [string, string])[] = [
+  ['Pergunta que exige profissional', 'Pergunta para o profissional'],
+  ['Resposta retida', 'Resposta retida por segurança'],
+  ['Orientação de refeição retida', 'Orientação de refeição retida'],
+  ['O aluno pediu pelo WhatsApp uma atualização', 'Pedido que o chat não faz'],
+  ['A política exige decisão humana', 'Mudança aguardando decisão'],
+];
+
+/** Tipo do alerta para a lista e para o título: o motivo real, não a categoria interna. */
+export function alertTypeLabel(item: {
+  kind: ExceptionListItem['kind'];
+  source?: string | null;
+  summary: string;
+}): string {
+  if (item.kind !== 'NO_APPLICABLE_POLICY') return KIND_LABEL[item.kind];
+  const bySource = item.source ? ALERT_SOURCE_LABEL[item.source] : undefined;
+  if (bySource) return bySource;
+  const byText = CHAT_ALERT_PREFIXES.find(([prefix]) => item.summary.startsWith(prefix));
+  return byText?.[1] ?? KIND_LABEL[item.kind];
+}
 
 export const DOMAIN_LABEL: Record<ExceptionDomain, string> = {
   TRAINING: 'Treino',
@@ -39,6 +72,8 @@ export const OUTCOME_LABEL: Record<string, string> = {
   REJECTED: 'Recusado',
   RESOLVED: 'Encerrado',
   ADJUSTMENT_REQUESTED: 'Ajuste pedido aos agentes (um novo protocolo volta para a fila)',
+  REGENERATION_REQUESTED: 'Protocolo regerado do zero (o novo volta para a fila)',
+  MANUAL_DRAFT: 'Substituído por um protocolo montado pelo profissional',
 };
 
 /** Ações cuja proposta é um protocolo inteiro, revisado na própria tela do caso. */
@@ -74,6 +109,8 @@ export function describeAction(
       const dropped = Array.isArray(action.dropped) ? action.dropped.length : 0;
       return `Reorganizar a semana: ${assignments} sessão(ões) agendada(s)${dropped ? `, ${dropped} fora da semana` : ''}.`;
     }
+    case 'ADD_SESSION':
+      return `Incluir um treino a mais (sessão ${String(action.planSessionKey)}) em ${String(action.date)}.`;
     case 'ADJUST_MEAL_GUIDANCE':
       return `Atualizar a orientação da refeição ${String(action.slot)}.`;
     case 'RECORD_PREFERENCE': {

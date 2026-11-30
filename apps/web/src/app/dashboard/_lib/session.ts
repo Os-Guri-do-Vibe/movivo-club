@@ -42,9 +42,12 @@ export async function requireDashboardRole(
   const access = store.get(BFF_ACCESS_COOKIE)?.value;
   const refresh = store.get(BFF_REFRESH_COOKIE)?.value;
 
+  // Sem sessão: entrar e voltar para a página pedida (ex.: autorizar o conector).
+  const login =
+    nextPath === '/dashboard' ? '/entrar' : `/entrar?next=${encodeURIComponent(nextPath)}`;
   if (!access) {
     if (refresh) redirect(`/api/dashboard/session?next=${encodeURIComponent(nextPath)}`);
-    redirect('/entrar');
+    redirect(login);
   }
 
   const response = await fetch(`${API_BASE}/auth/me`, {

@@ -68,7 +68,13 @@ export const trainingPlans = pgTable(
   {
     id: primaryKeyColumn(),
     userId: ownerColumn(),
+    /** Sequência interna (todo rascunho ganha uma). O número que o aluno e a equipe veem é o de baixo. */
     version: integer('version').notNull(),
+    /**
+     * V1, V2…: só o que chegou ao aluno conta. Atribuída quando o plano vira `ACTIVE`; rascunho
+     * que falhou, foi regerado ou editado antes do envio fica `null`.
+     */
+    deliveredVersion: integer('delivered_version'),
     status: varchar('status', { length: 16 }).notNull().default('DRAFT'),
     goalId: uuid('goal_id').references(() => studentGoals.id, { onDelete: 'set null' }),
     structure: jsonb('structure').$type<TrainingPlanStructure>().notNull(),
@@ -88,6 +94,9 @@ export const trainingPlans = pgTable(
   },
   (t) => [
     unique('uq_training_plans_user_version').on(t.userId, t.version),
+    uniqueIndex('uq_training_plans_user_delivered_version')
+      .on(t.userId, t.deliveredVersion)
+      .where(sql`${t.deliveredVersion} IS NOT NULL`),
     uniqueIndex('uq_training_plans_one_active')
       .on(t.userId)
       .where(sql`${t.status} = 'ACTIVE'`),

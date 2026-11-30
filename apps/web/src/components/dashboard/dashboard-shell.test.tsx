@@ -21,6 +21,7 @@ const ADMIN_CAPABILITIES = [
   'control_center.compliance.read',
   'control_center.audit.read',
   'control_center.admin.destructive.request',
+  'control_center.staff.manage',
   'control_center.exceptions.read',
   'control_center.agents.read',
 ] as const;
@@ -29,9 +30,13 @@ describe('DashboardShell', () => {
   it('mostra somente os setores autorizados para marketing', () => {
     const items = navigationFor(['control_center.marketing.read']);
     expect(items.map((item) => item.label)).toEqual([
+      'Tráfego do site',
       'Aquisição & Canais',
       'Perfil de Clientes',
       'Campanhas & Experimentos',
+      'Calendário editorial',
+      'Cupons de desconto',
+      'Influenciadores',
     ]);
   });
 
@@ -125,9 +130,13 @@ describe('DashboardShell', () => {
     expect(marketing).toHaveLength(1);
     expect(marketing[0]?.label).toBe('Marketing');
     expect(marketing[0]?.items.map((item) => item.label)).toEqual([
+      'Tráfego do site',
       'Aquisição & Canais',
       'Perfil de Clientes',
       'Campanhas & Experimentos',
+      'Calendário editorial',
+      'Cupons de desconto',
+      'Influenciadores',
     ]);
   });
 

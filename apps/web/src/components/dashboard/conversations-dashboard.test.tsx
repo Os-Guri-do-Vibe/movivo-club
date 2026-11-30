@@ -12,6 +12,7 @@ import type * as ControlCenterApi from '@/lib/control-center-api';
 const {
   getConversations,
   getConversationMessages,
+  getConversationMessage,
   getNewerConversationMessages,
   markConversationRead,
   setConversationAiPaused,
@@ -19,6 +20,7 @@ const {
 } = vi.hoisted(() => ({
   getConversations: vi.fn(),
   getConversationMessages: vi.fn(),
+  getConversationMessage: vi.fn(),
   getNewerConversationMessages: vi.fn(),
   markConversationRead: vi.fn(),
   setConversationAiPaused: vi.fn(),
@@ -28,6 +30,7 @@ vi.mock('@/lib/control-center-api', async (importOriginal) => ({
   ...(await importOriginal<typeof ControlCenterApi>()),
   getConversations,
   getConversationMessages,
+  getConversationMessage,
   getNewerConversationMessages,
   markConversationRead,
   setConversationAiPaused,
@@ -107,6 +110,7 @@ beforeEach(() => {
   getConversations.mockReset();
   getConversationMessages.mockReset();
   getNewerConversationMessages.mockReset();
+  getConversationMessage.mockReset();
   markConversationRead.mockReset();
   markConversationRead.mockImplementation(async (studentId: string) => ({
     data: { studentId, unreadCount: 0 },
@@ -288,7 +292,12 @@ describe('ConversationsDashboard', () => {
       );
       // Não baixa o arquivo (acesso auditado) antes do play.
       expect(player).toHaveAttribute('preload', 'none');
-      expect(within(log).getByText('Duração 1:05')).toBeInTheDocument();
+      // Nota de voz: play, posição arrastável, duração e velocidade.
+      const voice = within(log).getByRole('group', { name: 'Áudio de Ana Souza, 1:05' });
+      expect(within(voice).getByRole('button', { name: 'Reproduzir áudio' })).toBeInTheDocument();
+      expect(within(voice).getByRole('slider', { name: 'Posição no áudio' })).toBeInTheDocument();
+      expect(within(voice).getByText('1:05')).toBeInTheDocument();
+      expect(within(voice).getByRole('button', { name: 'Velocidade 1×' })).toBeInTheDocument();
       expect(within(log).getByText('dor no joelho ao agachar')).toBeInTheDocument();
     });
 
@@ -679,7 +688,7 @@ describe('ConversationsDashboard — tempo real', () => {
     const log = await screen.findByRole('log', { name: 'Mensagens' });
     await within(log).findByText('Carregando áudio…');
 
-    getNewerConversationMessages.mockResolvedValue(
+    getConversationMessage.mockResolvedValue(
       history([
         msg(AUDIO_ID, 'INBOUND', 'transcrito', at, 'AUDIO', {
           media: { kind: 'AUDIO', status: 'READY', mimeType: 'audio/ogg', seconds: 8 },
@@ -691,9 +700,37 @@ describe('ConversationsDashboard — tempo real', () => {
     await waitFor(() => expect(container.querySelector('audio')).not.toBeNull());
     expect(within(log).queryByText('Carregando áudio…')).toBeNull();
     expect(within(log).getByText('transcrito')).toBeVisible();
-    // Releu só aquela mensagem, a partir dela mesma — não recarregou a conversa.
-    expect(getNewerConversationMessages).toHaveBeenCalledWith(ANA, at);
+    // Releu só aquela mensagem, pelo id — não recarregou a conversa.
+    expect(getConversationMessage).toHaveBeenCalledWith(ANA, AUDIO_ID);
     expect(getConversationMessages).toHaveBeenCalledTimes(1);
+  });
+
+  it('mensagem digitada no celular entra depois, mas no lugar do horário em que foi enviada', async () => {
+    const PHONE_ID = '44444444-4444-4444-8444-444444444444';
+    const log = await openAna([
+      msg('m1', 'INBOUND', 'Oi!', '2026-10-09T15:00:00.000Z'),
+      msg('m3', 'INBOUND', 'Obrigado!', '2026-10-09T15:02:00.000Z'),
+    ]);
+    // O "depois da última" não traz a do celular (horário anterior à última exibida)…
+    getNewerConversationMessages.mockResolvedValue(
+      history([msg('m3', 'INBOUND', 'Obrigado!', '2026-10-09T15:02:00.000Z')]),
+    );
+    // …então o painel a busca pelo id do aviso.
+    getConversationMessage.mockResolvedValue(
+      history([
+        msg(PHONE_ID, 'OUTBOUND', 'Treino ajustado!', '2026-10-09T15:01:00.000Z', 'TEXT', {
+          origin: 'PROFESSIONAL',
+        }),
+      ]),
+    );
+    (await stream()).emit('conversation.message', messageEvent(ANA, { messageId: PHONE_ID }));
+
+    expect(await within(log).findByText('Treino ajustado!')).toBeVisible();
+    expect(getConversationMessage).toHaveBeenCalledWith(ANA, PHONE_ID);
+    const order = within(log)
+      .getAllByText(/^(Oi!|Treino ajustado!|Obrigado!)$/)
+      .map((node) => node.textContent);
+    expect(order).toEqual(['Oi!', 'Treino ajustado!', 'Obrigado!']);
   });
 
   it('o aviso do envio manual desta tela (messageId já carregado) não dispara nova busca', async () => {

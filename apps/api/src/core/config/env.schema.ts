@@ -340,6 +340,51 @@ export const envSchema = z
      * segredo conhecido publicamente. Via contrato `*_FILE` (docs/SECURITY.md §2).
      */
     EVOLUTION_WEBHOOK_TOKEN: z.string().min(43).optional(),
+    // ------------------------------------------ PostHog (leitura de analytics no painel
+    // de Marketing). A *project key* `phc_` é do navegador (apps/web); aqui entra a
+    // **Personal API Key** `phx_` — segredo, com escopo `query:read` (e, opcional,
+    // `experiment:read`). Tudo opcional: sem chave ou projeto, o painel mostra
+    // "PostHog não configurado" e o resto do Marketing segue lendo só o banco.
+    /** Personal API Key do PostHog (contrato `*_FILE`). */
+    POSTHOG_PERSONAL_API_KEY: z
+      .string()
+      .regex(/^phx_[A-Za-z0-9_-]{20,}$/, 'POSTHOG_PERSONAL_API_KEY deve ser uma chave pessoal phx_')
+      .optional(),
+    /** Id numérico do projeto no PostHog (Settings → Project → Project ID). */
+    POSTHOG_PROJECT_ID: z
+      .string()
+      .regex(/^\d{1,12}$/, 'POSTHOG_PROJECT_ID deve ser o id numérico do projeto')
+      .optional(),
+    /** Host da API privada (não o de ingestão `*.i.posthog.com`). */
+    POSTHOG_API_HOST: z.string().url().default('https://us.posthog.com'),
+    // ------------------------------------------ E-mail (Resend) — envio pela plataforma
+    // interna (Marketing → Influenciadores). Opcional: sem chave, o botão de enviar avisa que o
+    // e-mail não está configurado.
+    /** Chave da API do Resend (`re_…`, contrato `*_FILE`). */
+    RESEND_API_KEY: z
+      .string()
+      .regex(/^re_[A-Za-z0-9_]{10,}$/, 'RESEND_API_KEY deve ser uma chave re_ do Resend')
+      .optional(),
+    /** Remetente, num domínio verificado no Resend. Ex.: `MOVIVO <parcerias@movivo.com.br>`. */
+    EMAIL_FROM: z.string().min(3).max(200).default('MOVIVO <parcerias@movivo.com.br>'),
+    /** Para onde vão as respostas dos influenciadores. Opcional. */
+    EMAIL_REPLY_TO: z.email().optional(),
+    // ------------------------------------------ CI/CD (GitHub Actions) — Sistema → CI/CD.
+    // Opcional: sem token, a tela explica como ligar. Pode ser trocado pelo painel.
+    /** Token do GitHub (fine-grained, Actions: leitura e escrita). Contrato `*_FILE`. */
+    GITHUB_TOKEN: z.string().min(20).max(255).optional(),
+    /** Repositório `dono/nome`. */
+    GITHUB_REPOSITORY: z
+      .string()
+      .regex(/^[\w.-]+\/[\w.-]+$/, 'GITHUB_REPOSITORY deve ser dono/nome')
+      .optional(),
+    // ------------------------------------------ Observabilidade (Grafana Cloud, OTLP). Opcional.
+    /** Endpoint OTLP do Grafana Cloud (ex.: https://otlp-gateway-prod-sa-east-1.grafana.net/otlp). */
+    GRAFANA_OTLP_ENDPOINT: z.url().optional(),
+    /** Instance ID do stack (usuário do Basic Auth). */
+    GRAFANA_OTLP_INSTANCE_ID: z.string().regex(/^\d{3,12}$/).optional(),
+    /** Token de acesso do Grafana Cloud com escopo de escrita de logs/métricas/traces. `*_FILE`. */
+    GRAFANA_OTLP_TOKEN: z.string().min(20).max(512).optional(),
     // ------------------------------------------ Strava (OAuth do atleta + webhook de
     // atividades). Tudo opcional: sem as três, "conectar Strava" segue para a conversa normal.
     STRAVA_CLIENT_ID: z
@@ -379,6 +424,31 @@ export const envSchema = z
      */
     GROQ_API_KEY: z.string().min(1).optional(),
     /**
+     * Google Gemini (AI Studio). Só para tarefas SEM dado de aluno (ex.: ideias do calendário
+     * editorial): o plano gratuito pode usar o conteúdo para melhorar os modelos, então o
+     * adaptador nunca aceita dado de saúde. Opcional no boot.
+     */
+    GEMINI_API_KEY: z.string().min(1).optional(),
+    /** Modelo do Gemini usado no assistente de ideias (trocável pelo painel). */
+    GEMINI_MODEL: z
+      .string()
+      .regex(/^gemini-[a-z0-9.-]{2,60}$/)
+      .default('gemini-3.8-flash'),
+    /** Reserva gratuita quando o principal está sobrecarregado (503 de alta demanda). */
+    GEMINI_FALLBACK_MODEL: z
+      .string()
+      .regex(/^gemini-[a-z0-9.-]{2,60}$/)
+      .default('gemini-3.5-flash-lite'),
+    /**
+     * Conector (MCP) do Claude/ChatGPT: hosts aceitos como destino do login (redirect_uri).
+     * Lista separada por vírgula. Fora de produção, `localhost` também vale (testes locais).
+     */
+    MCP_OAUTH_REDIRECT_HOSTS: z
+      .string()
+      .default('claude.ai,claude.com,chatgpt.com,chat.openai.com'),
+    /** Endereço do painel interno (tela de autorização do conector). Padrão: PUBLIC_SITE_URL. */
+    ADMIN_PANEL_URL: z.url().optional(),
+    /**
      * Atestado de HEALTH da Groq — gate PRÓPRIO, simétrico ao `STT_OPENAI_HEALTH_DATA_
      * APPROVED` acima (ADR-009 §"gate neutro por fornecedor", mesmo espírito do
      * ADR-005-R2): a cascata nunca contorna o gate de nenhuma perna.
@@ -406,6 +476,16 @@ export const envSchema = z
      * demonstração do diário no ambiente local: DESLIGADA por padrão e nunca ligada na VPS.
      */
     SHARE_CARD_PREVIEW_ENABLED: envBoolean.default(false),
+    /**
+     * Sandbox do WhatsApp (só ambiente local): números que começam com este prefixo (E.164)
+     * nunca recebem nada pela EvolutionAPI. As mensagens ficam só no histórico ("Conversas")
+     * e mensagens de teste podem ser injetadas por `POST /whatsapp/sandbox/messages`.
+     * Ignorado com APP_ENV=production.
+     */
+    WHATSAPP_SANDBOX_PHONE_PREFIX: z
+      .string()
+      .regex(/^\+\d{6,14}$/, 'Prefixo do sandbox em E.164, ex.: +5511900000')
+      .optional(),
     /**
      * Threshold de cosseno do retrieval denso (Victor §4.2). Achado 2026-09-02: o default
      * documentado (0.75) nunca foi medido contra o `text-embedding-3-small` real — só contra

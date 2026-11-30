@@ -82,11 +82,20 @@ describe('quem age na fila de exceções', () => {
 describe('quem encerra um sinal de segurança', () => {
   const admin = { role: 'ADMIN', registeredCouncil: null } as const;
 
-  it('sinal clínico: o ADMIN sem CRM ativo NÃO encerra', () => {
-    expect(canCloseSafety(admin, 'CHEST_PAIN', 'ALL')).toBe(false);
-    expect(canCloseSafety(admin, 'PARQ_POSITIVE', 'ALL')).toBe(false);
-    expect(canCloseSafety(admin, 'MENTAL_DISTRESS', 'ALL')).toBe(false);
-    expect(canCloseSafety({ ...admin, registeredCouncil: 'CREF' }, 'PREGNANCY', 'ALL')).toBe(false);
+  it('ADMIN (fundador) encerra qualquer sinal, inclusive clínico, sem registro em conselho', () => {
+    expect(canCloseSafety(admin, 'CHEST_PAIN', 'ALL')).toBe(true);
+    expect(canCloseSafety(admin, 'PARQ_POSITIVE', 'ALL')).toBe(true);
+    expect(canCloseSafety(admin, 'MENTAL_DISTRESS', 'ALL')).toBe(true);
+    expect(canCloseSafety({ ...admin, registeredCouncil: 'CREF' }, 'PREGNANCY', 'ALL')).toBe(true);
+  });
+
+  it('sinal clínico: o profissional sem CRM não encerra', () => {
+    expect(
+      canCloseSafety({ role: 'PROFESSIONAL', registeredCouncil: 'CREF' }, 'CHEST_PAIN', 'ALL'),
+    ).toBe(false);
+    expect(
+      canCloseSafety({ role: 'PROFESSIONAL', registeredCouncil: null }, 'PREGNANCY', 'ALL'),
+    ).toBe(false);
   });
 
   it('sinal clínico: o ADMIN com CRM ativo encerra, como o profissional médico', () => {

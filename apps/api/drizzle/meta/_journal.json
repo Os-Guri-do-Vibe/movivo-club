@@ -806,6 +806,104 @@
       "when": 1793651500000,
       "tag": "0114_horas_de_sono",
       "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1793738000000,
+      "tag": "0115_sinais_alergia_e_pressao",
+      "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1793824400000,
+      "tag": "0116_treino_extra_e_rotina",
+      "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "7",
+      "when": 1793910800000,
+      "tag": "0117_versao_entregue",
+      "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1793997200000,
+      "tag": "0118_alimento_editado_pela_equipe",
+      "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1794083600000,
+      "tag": "0119_notificacoes_lidas",
+      "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1794170000000,
+      "tag": "0120_influenciadores",
+      "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "7",
+      "when": 1794256400000,
+      "tag": "0121_cupons_da_marca",
+      "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1794342800000,
+      "tag": "0122_cupom_excluido",
+      "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1794429200000,
+      "tag": "0123_socios",
+      "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1794515600000,
+      "tag": "0124_calendario_editorial",
+      "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "7",
+      "when": 1794602000000,
+      "tag": "0125_redes_cadastraveis",
+      "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1794688400000,
+      "tag": "0126_chaves_do_sistema",
+      "breakpoints": true
+    },
+    {
+      "idx": 127,
+      "version": "7",
+      "when": 1794774800000,
+      "tag": "0127_convite_da_equipe",
+      "breakpoints": true
+    },
+    {
+      "idx": 128,
+      "version": "7",
+      "when": 1794861200000,
+      "tag": "0128_assistente_de_ideias",
+      "breakpoints": true
     }
   ]
 }

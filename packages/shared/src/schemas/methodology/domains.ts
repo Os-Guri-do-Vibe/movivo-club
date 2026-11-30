@@ -32,6 +32,7 @@ const AUTONOMY_LEVEL_OPTIONS = [
 /** Rótulos das ações no documento de autonomia (com a unidade do limite, quando há). */
 export const AUTONOMY_ACTION_LABELS: Readonly<Record<CoachingActionType, string>> = {
   RESCHEDULE_WEEK: 'Reorganizar a semana (limite: sessões deixadas de fora)',
+  ADD_SESSION: 'Incluir treino a mais na semana (limite: treinos extras por semana)',
   SUBSTITUTE_EXERCISE: 'Trocar exercício por equivalente do catálogo',
   SHORTEN_SESSION: 'Encurtar a sessão do dia (limite: % máximo de redução)',
   ADJUST_WEEKLY_VOLUME: 'Ajustar volume semanal (limite: % de variação)',
@@ -61,6 +62,8 @@ export const SAFETY_SIGNAL_LABELS: Readonly<Record<SafetySignalKind, string>> = 
   EATING_DISORDER_SIGNS: 'Sinais de transtorno alimentar',
   RAPID_WEIGHT_CHANGE: 'Mudança rápida de peso',
   MENTAL_DISTRESS: 'Sofrimento emocional',
+  ALLERGIC_REACTION: 'Reação alérgica',
+  HIGH_BLOOD_PRESSURE: 'Pressão arterial elevada',
   OTHER: 'Outro',
 };
 
@@ -1164,7 +1167,7 @@ const ADHERENCE: DomainSpec = {
     {
       key: 'barriers',
       title: 'Barreiras',
-      hint: 'Como diferenciar tempo, cansaço, logística, motivação e dor — e o que fazer em cada uma.',
+      hint: 'Como diferenciar tempo, cansaço, logística, motivação e dor, e o que fazer em cada uma.',
     },
   ],
 };

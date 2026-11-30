@@ -65,12 +65,12 @@ export function referenceNote(
 
 export function segmentLine(segment: RunningSegment): string {
   const repeat = segment.repeat && segment.repeat > 1 ? `${segment.repeat} × ` : '';
-  return `${SEGMENT_LABELS[segment.type]}: ${repeat}${volumeLabel(segment.distanceMeters, segment.durationSeconds)} — ${targetLabel(segment.target)}${referenceNote(segment.paceReference, segment.target)}`;
+  return `${SEGMENT_LABELS[segment.type]}: ${repeat}${volumeLabel(segment.distanceMeters, segment.durationSeconds)}, ${targetLabel(segment.target)}${referenceNote(segment.paceReference, segment.target)}`;
 }
 
 export function hyroxBlockLine(block: HyroxBlock): string {
   if (block.type === 'RUN') {
-    return `Corrida ${volumeLabel(block.distanceMeters)} — ${targetLabel(block.target)}${referenceNote(block.paceReference, block.target)}`;
+    return `Corrida ${volumeLabel(block.distanceMeters)}, ${targetLabel(block.target)}${referenceNote(block.paceReference, block.target)}`;
   }
   if (block.type === 'REST') return `Descanso ${block.durationSeconds} s`;
   const volume = block.distanceMeters

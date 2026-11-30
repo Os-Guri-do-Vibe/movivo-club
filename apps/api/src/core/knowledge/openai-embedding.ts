@@ -1,5 +1,6 @@
 import { EMBEDDING_DIMENSIONS } from '../database/schema/vector';
 import type { EmbeddingPort } from './embedding.port';
+import { resolveSecret, type SecretSource } from '../config/secret-source';
 
 const OPENAI_EMBEDDING_URL = 'https://api.openai.com/v1/embeddings';
 const OPENAI_EMBEDDING_MODEL = 'text-embedding-3-small';
@@ -11,9 +12,14 @@ interface OpenAiEmbeddingResponse {
 /** Embedding real da base/RAG. O fake permanece restrito a teste ou desenvolvimento sem chave. */
 export class OpenAiEmbedding implements EmbeddingPort {
   constructor(
-    private readonly apiKey: string,
+    private readonly apiKeySource: SecretSource,
     private readonly timeoutMs: number,
   ) {}
+
+  /** Lida a cada chamada: trocar pelo painel vale sem reiniciar a API. */
+  private get apiKey(): string {
+    return resolveSecret(this.apiKeySource) ?? '';
+  }
 
   embed(text: string): Promise<number[]> {
     return this.embedBatch([text]).then((vectors) => {

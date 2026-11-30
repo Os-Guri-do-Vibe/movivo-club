@@ -109,7 +109,7 @@ export const staffRoleEnum = pgEnum('staff_role', [
 ]);
 
 /** Ciclo de vida da conta interna — bem mais simples que o do titular (sem trial/churn). */
-export const staffStatusEnum = pgEnum('staff_status', ['ACTIVE', 'INACTIVE', 'SUSPENDED']);
+export const staffStatusEnum = pgEnum('staff_status', ['ACTIVE', 'INACTIVE', 'SUSPENDED', 'INVITED']);
 
 // ---------------------------------------------------------------------------
 // ANAMNESE

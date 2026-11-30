@@ -117,7 +117,8 @@ export const strengthReviewTask = defineAgentTask<WorkoutReviewInput, WorkoutRev
 
 ${REVIEW_RULES}
 10. Em "strength.exercises", "change" mostra o que mudou desde a última vez (LOAD_UP, REPS_UP, SAME, LOAD_DOWN, REPS_DOWN, NEW); "versusRange" diz se as repetições da série de topo ficaram acima, dentro ou abaixo da faixa prescrita; "repDropOff" é a queda de repetições da primeira à última série. Destaque os 2 ou 3 exercícios mais informativos, não todos.
-11. Exercícios pulados ("skippedExercises") entram só se mudarem a leitura do estímulo.`,
+11. Exercícios pulados ("skippedExercises") entram só se mudarem a leitura do estímulo.
+12. "suspectSets" num exercício é uma carga muito fora das outras séries (ex.: 30, 102 e 35 kg): provável erro de digitação. Não use esse número na leitura e, numa frase, pergunte se foi isso mesmo e diga que o aluno pode corrigir por aqui ("me diga o valor certo que eu corrijo").`,
   tier: 'STANDARD',
   methodology: ['STRENGTH', 'RECOVERY'],
   state: ['goals', 'training', 'restrictions', 'memory'],

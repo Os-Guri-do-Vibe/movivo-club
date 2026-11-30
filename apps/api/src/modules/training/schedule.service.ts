@@ -20,13 +20,14 @@ import { DomainEventRecorder } from '../domain-events/domain-event-recorder';
 import { PublishedMethodologyReader } from '../methodology/published-methodology.reader';
 import { hybridRules, runningRules } from '../planning/calc/params';
 import { windowsByWeekday } from '../planning/calc/plan-check';
-import { isHeavyLower, isIntense } from '../planning/calc/load';
+import { isHeavyLower, isIntense, loadedLowerGroups } from '../planning/calc/load';
 import { addDays, mondayOf, planWeek, type WeekOccurrence } from '../planning/calc/week-planner';
 import { todayIn } from '../planning/plan-generation.service';
 import { parseStateView } from '../planning/state-view';
 import { StudentStateReader } from '../student-state/student-state.reader';
 
 type RescheduleAction = Extract<CoachingAction, { type: 'RESCHEDULE_WEEK' }>;
+type AddSessionAction = Extract<CoachingAction, { type: 'ADD_SESSION' }>;
 
 const WEEKDAYS: readonly Weekday[] = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 
@@ -150,6 +151,7 @@ export class ScheduleService {
         minutes: row.plan.estimatedMinutes,
         intense: planSession ? isIntense(planSession) : false,
         heavyLower: planSession ? isHeavyLower(planSession) : false,
+        lowerGroups: planSession ? loadedLowerGroups(planSession) : null,
         intenseRun: planSession
           ? planSession.content.modality === 'RUNNING' && isIntense(planSession)
           : false,
@@ -196,6 +198,78 @@ export class ScheduleService {
         .map((a) => ({ planSessionKey: a.planSessionKey, date: a.date, slot: a.slot })),
       dropped: [...new Set(result.dropped.map((d) => d.planSessionKey))],
     };
+  }
+
+  /**
+   * Treinos a mais já incluídos na semana: ocorrências além da frequência semanal da sessão no
+   * plano (as que o aluno pediu pelo chat). Conta também as feitas, para o limite valer na semana.
+   */
+  async extraSessionsInWeek(
+    tx: TenantTransaction,
+    userId: string,
+    weekStart: string,
+  ): Promise<number> {
+    const rows = await tx
+      .select({ occurrence: scheduledSessions.occurrence, frequency: planSessions.weeklyFrequency })
+      .from(scheduledSessions)
+      .innerJoin(planSessions, eq(planSessions.id, scheduledSessions.planSessionId))
+      .where(and(eq(scheduledSessions.userId, userId), eq(scheduledSessions.weekStart, weekStart)));
+    return rows.filter((r) => r.occurrence > r.frequency).length;
+  }
+
+  /**
+   * Comando de domínio da ação `ADD_SESSION`: uma ocorrência a mais da sessão do plano ativo, no
+   * dia pedido. O plano não muda; a semana ganha o treino (e a página do dia passa a mostrá-lo).
+   */
+  async applyAddSession(
+    tx: TenantTransaction,
+    userId: string,
+    action: AddSessionAction,
+    decisionId: string | null,
+  ): Promise<{ scheduledSessionId: string | null }> {
+    const [plan] = await tx
+      .select({ id: trainingPlans.id })
+      .from(trainingPlans)
+      .where(and(eq(trainingPlans.userId, userId), eq(trainingPlans.status, 'ACTIVE')))
+      .limit(1);
+    if (!plan) return { scheduledSessionId: null };
+    const [session] = await tx
+      .select({ id: planSessions.id })
+      .from(planSessions)
+      .where(and(eq(planSessions.planId, plan.id), eq(planSessions.key, action.planSessionKey)))
+      .limit(1);
+    if (!session) return { scheduledSessionId: null };
+    const existing = await tx
+      .select({ occurrence: scheduledSessions.occurrence })
+      .from(scheduledSessions)
+      .where(
+        and(
+          eq(scheduledSessions.planSessionId, session.id),
+          eq(scheduledSessions.weekStart, action.weekStart),
+        ),
+      );
+    const occurrence = Math.max(0, ...existing.map((r) => r.occurrence)) + 1;
+    const [row] = await tx
+      .insert(scheduledSessions)
+      .values({
+        userId,
+        planId: plan.id,
+        planSessionId: session.id,
+        weekStart: action.weekStart,
+        occurrence,
+        scheduledOn: action.date,
+        slot: action.slot,
+        status: 'PLANNED',
+        changeSource: 'COACHING',
+        decisionId,
+      })
+      .returning({ id: scheduledSessions.id });
+    await this.events.record(tx, {
+      userId,
+      type: 'SessionScheduled',
+      payload: { weekStart: action.weekStart, added: 1, scheduledSessionId: row?.id ?? null },
+    });
+    return { scheduledSessionId: row?.id ?? null };
   }
 
   /**

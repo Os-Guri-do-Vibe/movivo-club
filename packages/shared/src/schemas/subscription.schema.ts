@@ -143,6 +143,18 @@ export const createCheckoutSchema = z.discriminatedUnion('method', [
 ]);
 export type CreateCheckoutBody = z.infer<typeof createCheckoutSchema>;
 
+/** Cupom aplicado ao contrato, como o checkout mostra ao aluno. */
+export const appliedCouponSchema = z.object({
+  code: z.string(),
+  appliesTo: z.enum(['FULL_CONTRACT', 'FIRST_CHARGE']),
+  /** Texto pronto: "15% de desconto em todas as cobranças". */
+  description: z.string(),
+  /** Valor da cobrança sem o cupom (mensal no Mensal; total nos demais), em centavos. */
+  listChargeCents: z.number().int(),
+  discountCents: z.number().int().nonnegative(),
+});
+export type AppliedCoupon = z.infer<typeof appliedCouponSchema>;
+
 export const checkoutSummarySchema = z.object({
   plan: subscriptionPlanIdSchema,
   label: z.string(),
@@ -157,6 +169,8 @@ export const checkoutSummarySchema = z.object({
   checkoutUrl: z.url().optional(),
   /** Cancelado com período pago em curso: só dá para reassinar a partir desta data. */
   repurchaseAt: z.iso.datetime().nullable().optional(),
+  /** Cupom de influenciador aplicado ao contrato (preços acima já com o desconto). */
+  coupon: appliedCouponSchema.nullable().optional(),
 });
 export type CheckoutSummary = z.infer<typeof checkoutSummarySchema>;
 

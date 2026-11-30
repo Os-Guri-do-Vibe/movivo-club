@@ -137,6 +137,7 @@ function setup(world: World) {
     {} as never, // anamnesis
     {} as never, // commands
     {} as never, // links
+    {} as never, // generation
   );
   return { service, events, audit, outbox, hold };
 }

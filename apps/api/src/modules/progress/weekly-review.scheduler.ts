@@ -13,14 +13,15 @@ import { QueueManager } from '../jobs/queue-manager.service';
 import { WorkerFactory } from '../jobs/worker.factory';
 import { mondayOf } from '../planning/calc/week-planner';
 import { todayIn } from '../planning/plan-generation.service';
-import { loadEligibleStudents, localParts } from '../training/eligibility';
+import { loadEligibleStudents, localParts, type ScanOptions } from '../training/eligibility';
 import { GoalProgressService } from './goal-progress.service';
 import { previousMonth } from './monthly-report';
 import { MonthlyReportService } from './monthly-report.service';
 import { PreferenceExtractionService } from './preference-extraction.service';
 import { WeeklyReviewService } from './weekly-review.service';
 
-type ReviewJob = { kind: 'SCAN'; force?: boolean } | { kind: 'STUDENT'; userId: string };
+type ReviewJob =
+  { kind: 'SCAN'; force?: boolean; userIds?: string[] } | { kind: 'STUDENT'; userId: string };
 /** Domingo à noite: a semana de segunda a domingo está fechando. */
 const RUN_TIME = '19:00';
 const RUN_WEEKDAY = 0;
@@ -46,7 +47,7 @@ export class WeeklyReviewScheduler implements OnModuleInit {
   async onModuleInit(): Promise<void> {
     this.workers.create<ReviewJob>(QUEUE.weeklyReview, async (job) => {
       if (job.data.kind === 'STUDENT') return this.reviewStudent(job.data.userId);
-      return this.scan(new Date(), { force: job.data.force === true });
+      return this.scan(new Date(), { force: job.data.force === true, userIds: job.data.userIds });
     });
     await this.queues
       .get(QUEUE.weeklyReview)
@@ -57,8 +58,8 @@ export class WeeklyReviewScheduler implements OnModuleInit {
       );
   }
 
-  async scan(now = new Date(), options: { force?: boolean } = {}) {
-    const eligible = await loadEligibleStudents(this.db);
+  async scan(now = new Date(), options: ScanOptions = {}) {
+    const eligible = await loadEligibleStudents(this.db, options.userIds);
     let queued = 0;
     for (const student of eligible) {
       const local = localParts(now, student.timezone);

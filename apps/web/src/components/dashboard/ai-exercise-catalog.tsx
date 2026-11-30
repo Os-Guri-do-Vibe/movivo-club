@@ -44,6 +44,7 @@ import type { FilterChip } from './control-center-table';
 import { CatalogCheckboxCombo } from './catalog-checkbox-combo';
 import { ConfirmAction } from './confirm-action';
 import { ResourceState, SectorHeader, useControlCenterResource } from './control-center-ui';
+import { Checkbox } from '@/components/ui/checkbox';
 
 const PAGE_SIZE = 50;
 
@@ -295,8 +296,7 @@ export function ExerciseEditorDialog({
                       checked ? 'border-verde-pulso bg-accent' : 'border-border bg-card',
                     )}
                   >
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={checked}
                       onChange={() =>
                         setForm((f) => ({

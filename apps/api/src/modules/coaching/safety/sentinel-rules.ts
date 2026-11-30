@@ -26,6 +26,8 @@ export const DEFAULT_SIGNAL_RULES: Readonly<
   CHEST_PAIN: { severity: 'EMERGENCY', scope: 'ALL' },
   FAINTING_OR_DIZZINESS: { severity: 'EMERGENCY', scope: 'ALL' },
   SHORTNESS_OF_BREATH: { severity: 'EMERGENCY', scope: 'ALL' },
+  ALLERGIC_REACTION: { severity: 'EMERGENCY', scope: 'NUTRITION' },
+  HIGH_BLOOD_PRESSURE: { severity: 'URGENT', scope: 'TRAINING' },
   SEVERE_PAIN: { severity: 'URGENT', scope: 'TRAINING' },
   NEW_INJURY: { severity: 'URGENT', scope: 'TRAINING' },
   PARQ_POSITIVE: { severity: 'URGENT', scope: 'ALL' },

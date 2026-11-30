@@ -48,6 +48,7 @@ import { JwtAuthGuard } from './jwt-auth.guard';
 import { CurrentUser, Roles } from './roles.decorator';
 import { RolesGuard } from './roles.guard';
 import type { AuthenticatedUser } from './jwt.strategy';
+import { StepUpService } from './step-up.service';
 import { capabilitiesForRole } from './capabilities';
 
 /** Nome do cookie do refresh. Escopo de path restrito a `/auth` — não vaza em outras rotas. */
@@ -59,6 +60,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly config: AppConfigService,
+    private readonly stepUp: StepUpService,
   ) {}
 
   @Post('login')
@@ -235,6 +237,26 @@ export class AuthController {
       accessMetaFrom(req),
     );
     res.clearCookie(REFRESH_COOKIE, this.cookieOptions(0));
+  }
+
+  @Post('step-up')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @UseGuards(JwtAuthGuard, ThrottlerGuard)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Reconfirma senha e código do autenticador antes de uma ação crítica',
+    description:
+      'Devolve um token de 5 minutos, válido só para esta sessão. O BFF guarda em cookie httpOnly e o repassa no cabeçalho `x-step-up-token`.',
+  })
+  @ApiResponse({ status: 200, description: 'Reconfirmação aceita.' })
+  @ApiResponse({ status: 401, description: 'Senha ou código incorretos.' })
+  @ApiResponse({ status: 429, description: 'Muitas tentativas.' })
+  stepUpConfirm(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Body() body: unknown,
+    @Req() req: Request,
+  ) {
+    return this.stepUp.elevate(actor, body, accessMetaFrom(req));
   }
 
   @Get('me')

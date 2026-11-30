@@ -282,7 +282,7 @@ export function ProtocolReview({
           <h2 className="flex flex-wrap items-center gap-2 text-h3 font-semibold">
             {queuePresentation ? 'Protocolo' : title}
             <span className="rounded-full border border-border px-2 py-0.5 font-mono text-xs font-normal text-muted-foreground">
-              {queuePresentation ? `versão ${data.version}` : `v${data.version}`}
+              {queuePresentation ? `versão ${data.version}` : `V${data.version}`}
             </span>
           </h2>
           <p className="mt-1 text-xs text-muted-foreground tabular-nums">
@@ -323,7 +323,7 @@ export function ProtocolReview({
             )}
             <ModeButton
               icon={Pencil}
-              label={amend ? 'Emendar' : 'Editar'}
+              label="Editar"
               active={editing}
               onClick={() => {
                 if (!editing) startEdit();
@@ -407,7 +407,7 @@ export function ProtocolReview({
               </span>
               {amend && dirty ? (
                 <span className="hidden text-muted-foreground sm:inline">
-                  · ao salvar, vira a versão {data.version + 1} e o aluno recebe
+                  · ao salvar, vira a V{data.version + 1} e o aluno recebe
                 </span>
               ) : null}
             </p>

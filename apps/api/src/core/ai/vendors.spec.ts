@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { AnthropicVendor, classifyStatus, DeepSeekVendor, OpenAiVendor } from './vendors';
+import {
+  AnthropicVendor,
+  classifyStatus,
+  DeepSeekVendor,
+  GeminiVendor,
+  OpenAiVendor,
+} from './vendors';
 
 describe('classifyStatus', () => {
   it('conta sem saldo na Anthropic (400) faz failover em vez de abortar', () => {
@@ -122,5 +128,87 @@ describe('DeepSeek: raciocínio (thinking)', () => {
     expect(body.temperature).toBeUndefined();
     expect(body.max_tokens).toBe(48_000);
     expect(body.response_format).toEqual({ type: 'json_object' });
+  });
+});
+
+describe('GeminiVendor', () => {
+  const request = {
+    model: 'gemini-3.8-flash',
+    system: 'regras',
+    messages: [
+      { role: 'user' as const, content: 'oi' },
+      { role: 'assistant' as const, content: 'olá' },
+    ],
+    maxOutputTokens: 100,
+    temperature: 0.7,
+    json: true,
+  };
+
+  it('nunca aceita dado de saúde, com ou sem chave', () => {
+    const vendor = new GeminiVendor(() => 'AIza-test');
+    expect(vendor.canProcess('HEALTH')).toBe(false);
+    expect(vendor.canProcess('NON_HEALTH')).toBe(true);
+  });
+
+  it('manda sistema e conversa no formato do Gemini, sem temperature, e ignora o raciocínio', async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            candidates: [
+              { content: { parts: [{ text: 'pensando', thought: true }, { text: '{"ok":1}' }] } },
+            ],
+            usageMetadata: {
+              promptTokenCount: 50,
+              candidatesTokenCount: 10,
+              thoughtsTokenCount: 30,
+            },
+          }),
+          { status: 200 },
+        ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const result = await new GeminiVendor(() => 'AIza-test').complete(
+      request,
+      new AbortController().signal,
+    );
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+    expect(url).toContain('/models/gemini-3.8-flash:generateContent');
+    expect((init.headers as Record<string, string>)['x-goog-api-key']).toBe('AIza-test');
+    expect(body.systemInstruction).toEqual({ parts: [{ text: 'regras' }] });
+    expect(body.contents).toEqual([
+      { role: 'user', parts: [{ text: 'oi' }] },
+      { role: 'model', parts: [{ text: 'olá' }] },
+    ]);
+    expect(body.generationConfig).toEqual({
+      maxOutputTokens: 100,
+      responseMimeType: 'application/json',
+    });
+    expect(result.text).toBe('{"ok":1}');
+    expect(result.usage.tokensOutput).toBe(40);
+    vi.unstubAllGlobals();
+  });
+
+  it('sem chave: NO_CREDENTIALS; modelo com nome estranho: recusado sem chamar a rede', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(
+      new GeminiVendor(() => undefined).complete(request, new AbortController().signal),
+    ).rejects.toMatchObject({ kind: 'NO_CREDENTIALS' });
+    await expect(
+      new GeminiVendor(() => 'AIza-test').complete(
+        { ...request, model: '../../outro' },
+        new AbortController().signal,
+      ),
+    ).rejects.toMatchObject({ kind: 'CLIENT' });
+    expect(fetchMock).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('cota gratuita esgotada vira falha de conta (sem insistir)', () => {
+    expect(
+      classifyStatus('GEMINI', 429, '{"error":{"message":"You exceeded your current quota"}}').kind,
+    ).toBe('AUTH');
   });
 });

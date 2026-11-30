@@ -14,7 +14,7 @@ import { REDIS_CLIENT, REDIS_KEY_BUILDER, type RedisKeyBuilder } from '../../cor
 import type { FollowUpJob } from '../jobs/follow-up.contract';
 import { QUEUE } from '../jobs/jobs.config';
 import { QueueManager } from '../jobs/queue-manager.service';
-import { loadEligibleStudents, localParts } from '../training/eligibility';
+import { loadEligibleStudents, localParts, type ScanOptions } from '../training/eligibility';
 
 /** Domingo (0), um horário local por especialista. */
 const WEEKDAY = 0;
@@ -33,8 +33,8 @@ export class SpecialistFollowUpScheduler {
     this.logger.setContext(SpecialistFollowUpScheduler.name);
   }
 
-  async scan(now = new Date(), options: { force?: boolean } = {}) {
-    const eligible = await loadEligibleStudents(this.db);
+  async scan(now = new Date(), options: ScanOptions = {}) {
+    const eligible = await loadEligibleStudents(this.db, options.userIds);
     let scheduled = 0;
     for (const student of eligible) {
       const local = localParts(now, student.timezone);

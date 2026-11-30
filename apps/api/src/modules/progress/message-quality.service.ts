@@ -7,7 +7,7 @@ import { Injectable } from '@nestjs/common';
 import { gte, sql } from 'drizzle-orm';
 import { PinoLogger } from 'nestjs-pino';
 
-import { WHATSAPP_BUBBLE_SEPARATOR } from '@movivo/shared';
+import { messageFlowName, WHATSAPP_BUBBLE_SEPARATOR } from '@movivo/shared';
 
 import { AgentRunner, AgentTaskError } from '../../core/agents/agent-runner';
 import { messageQualityReviews } from '../../core/database/schema';
@@ -129,7 +129,7 @@ export class MessageQualityService {
           userId,
           kind: 'NO_APPLICABLE_POLICY',
           domain: 'GENERAL',
-          summary: `Auditoria de qualidade: mensagem do fluxo ${flow} merece revisão (${reasons.join('; ') || 'notas baixas'}).`,
+          summary: `Auditoria de qualidade: mensagem de ${messageFlowName(flow)} merece revisão (${reasons.join('; ') || 'notas baixas'}).`,
           subject: { source: 'MESSAGE_QUALITY', dedupeId, flow },
           priority: 'NORMAL',
         }),

@@ -13,7 +13,7 @@ import { REDIS_CLIENT, REDIS_KEY_BUILDER, type RedisKeyBuilder } from '../../cor
 import type { FollowUpJob } from '../jobs/follow-up.contract';
 import { QUEUE } from '../jobs/jobs.config';
 import { QueueManager } from '../jobs/queue-manager.service';
-import { loadEligibleStudents, localParts } from '../training/eligibility';
+import { loadEligibleStudents, localParts, type ScanOptions } from '../training/eligibility';
 
 export const CARE_TIMES = { DAILY: '11:00', NIGHTLY: '21:00', DIGEST_CLOSE: '23:50' } as const;
 const MARKER_TTL_SECONDS = 48 * 3_600;
@@ -30,8 +30,8 @@ export class CareScheduler {
     this.logger.setContext(CareScheduler.name);
   }
 
-  async scan(now = new Date(), options: { force?: boolean } = {}) {
-    const eligible = await loadEligibleStudents(this.db);
+  async scan(now = new Date(), options: ScanOptions = {}) {
+    const eligible = await loadEligibleStudents(this.db, options.userIds);
     let scheduled = 0;
     for (const student of eligible) {
       const local = localParts(now, student.timezone);

@@ -31,6 +31,7 @@ const levels = <T>(beginner: T, intermediate: T, advanced: T) => ({
 
 const AUTONOMY_DEFAULTS: Record<CoachingActionType, { level: string; limit: number }> = {
   RESCHEDULE_WEEK: { level: 'AUTO_WITH_LIMITS', limit: 1 },
+  ADD_SESSION: { level: 'AUTO_WITH_LIMITS', limit: 1 },
   SUBSTITUTE_EXERCISE: { level: 'AUTO', limit: 0 },
   SHORTEN_SESSION: { level: 'AUTO_WITH_LIMITS', limit: 40 },
   ADJUST_WEEKLY_VOLUME: { level: 'AUTO_WITH_LIMITS', limit: 15 },

@@ -11,6 +11,8 @@ import type {
   ControlCenterFinanceResponse,
   ControlCenterIntegrationResponse,
   ControlCenterMarketingResponse,
+  ControlCenterMarketingInsightsResponse,
+  ControlCenterWebAnalyticsResponse,
   ControlCenterMetric,
   ControlCenterOverviewResponse,
   ControlCenterStudentDetailResponse,
@@ -514,15 +516,112 @@ export const marketingResponse: ControlCenterMarketingResponse = {
     mediaInvestmentBrl: 1200,
     attributionNotCaptured: 6,
     segments: [
-      { dimension: 'PRIMARY_GOAL', value: 'Hipertrofia', count: 34 },
-      { dimension: 'TRAINING_LOCATION', value: 'Casa', count: 21 },
-      { dimension: 'AGE_BAND', value: '25-34', count: 41 },
+      { dimension: 'PRIMARY_GOAL', value: 'HYPERTROPHY', label: 'Hipertrofia', count: 34 },
+      { dimension: 'TRAINING_LOCATION', value: 'HOME', label: 'Em casa', count: 21 },
+      { dimension: 'AGE_BAND', value: '25-34', label: '25 a 34 anos', count: 41 },
     ],
     signupSeasonality: heatmapCells,
     suppressedSegments: 3,
     minimumSegmentSize: 10,
   },
   meta: { ...controlCenterMeta, dataQuality: [] },
+};
+
+/** Tráfego do site (PostHog) já agregado pela API, período de 30 dias. */
+export const webAnalyticsResponse: ControlCenterWebAnalyticsResponse = {
+  data: {
+    status: 'OK',
+    reason: null,
+    periodDays: 30,
+    fetchedAt: '2026-11-28T12:00:00.000Z',
+    kpis: {
+      visitors: { current: 1200, previous: 1000 },
+      pageviews: { current: 4000, previous: 4400 },
+      sessions: { current: 1500, previous: 1300 },
+      bounceRate: { current: 0.4, previous: 0.45 },
+      avgSessionSeconds: { current: 74, previous: 60 },
+      pagesPerSession: { current: 2.7, previous: 2.5 },
+    },
+    daily: [
+      { date: '2026-11-27', visitors: 40, pageviews: 120 },
+      { date: '2026-11-28', visitors: 55, pageviews: 150 },
+    ],
+    breakdowns: {
+      pages: [{ value: '/', visitors: 1000, views: 2500 }],
+      entryPages: [{ value: '/', visitors: 900, views: 900 }],
+      referrers: [
+        { value: '$direct', visitors: 600, views: 900 },
+        { value: 'www.instagram.com', visitors: 300, views: 500 },
+      ],
+      utmSources: [{ value: 'instagram', visitors: 250, views: 400 }],
+      utmMediums: [],
+      utmCampaigns: [
+        { value: 'lancamento_agosto', visitors: 180, views: 260 },
+        { value: 'so_no_posthog', visitors: 40, views: 50 },
+      ],
+      countries: [{ value: 'Brazil', visitors: 1150, views: 3900 }],
+      regions: [{ value: 'São Paulo', visitors: 700, views: 2000 }],
+      devices: [{ value: 'Mobile', visitors: 900, views: 2800 }],
+      browsers: [{ value: 'Chrome', visitors: 800, views: 2500 }],
+      operatingSystems: [{ value: 'Android', visitors: 600, views: 1800 }],
+    },
+    landing: {
+      landingVisitors: 1000,
+      sections: [
+        { key: 'hero', label: 'Abertura', visitors: 1000, total: 1100 },
+        { key: 'pricing', label: 'Preços', visitors: 420, total: 500 },
+      ],
+      ctaClicks: [{ key: 'hero_start_trial', label: 'Abertura (topo)', visitors: 150, total: 190 }],
+      planSelections: [{ key: 'ANNUAL', label: 'Anual', visitors: 40, total: 50 }],
+      faqOpens: [{ key: 'aplicativo', label: 'Aplicativo', visitors: 30, total: 35 }],
+      formStarted: { current: 180, previous: 150 },
+      ctaVisitors: { current: 300, previous: 200 },
+      instagramClicks: 14,
+    },
+    experiments: [
+      {
+        id: 1,
+        name: 'Preço anual em destaque',
+        featureFlagKey: 'annual-first',
+        status: 'RUNNING',
+        startDate: '2026-11-01T00:00:00Z',
+        endDate: null,
+      },
+    ],
+  },
+  meta: { ...controlCenterMeta, dataQuality: ['Fonte: PostHog.'] },
+};
+
+const countMetric = (value: number | null) =>
+  value === null ? unavailableMetric : metric({ value });
+
+/** Insights de aquisição do banco, período de 30 dias. */
+export const marketingInsightsResponse: ControlCenterMarketingInsightsResponse = {
+  data: {
+    periodDays: 30,
+    funnel: {
+      started: { current: countMetric(250), previous: countMetric(200) },
+      submitted: { current: countMetric(140), previous: countMetric(120) },
+      trialStarted: { current: countMetric(120), previous: countMetric(100) },
+      paid: { current: countMetric(null), previous: countMetric(30) },
+    },
+    pace: [
+      { date: '2026-11-27', started: 12, submitted: null },
+      { date: '2026-11-28', started: 15, submitted: 10 },
+    ],
+    medianMinutesToSubmit: metric({ value: 18.5, unit: 'MINUTES' }),
+    medianDaysToPaid: unavailableMetric,
+    referrers: [{ host: 'instagram.com', count: 40 }],
+    suppressedReferrers: 2,
+    planMix: [
+      { plan: 'MONTHLY', label: 'Mensal', selected: 200, contracted: 90 },
+      { plan: 'QUARTERLY', label: 'Trimestral', selected: 0, contracted: 0 },
+      { plan: 'SEMIANNUAL', label: 'Semestral', selected: 0, contracted: 0 },
+      { plan: 'ANNUAL', label: 'Anual', selected: 50, contracted: null },
+    ],
+    minimumSegmentSize: 10,
+  },
+  meta: { ...controlCenterMeta, dataQuality: ['Coorte do período.'] },
 };
 
 export const studentsResponse: ControlCenterStudentsResponse = {
@@ -612,6 +711,7 @@ export const studentDetailResponse: ControlCenterStudentDetailResponse = {
         nutrition: { version: 1, publishedAt: '2026-08-01T12:00:00.000Z' },
         strategy: 'Hipertrofia com consistência',
         goal: 'HYPERTROPHY',
+        modalities: ['STRENGTH'],
       },
       // Timeline com as origens fora de ordem de origem, mas já ordenada por tempo:
       // é exatamente o que o backend entrega.
@@ -749,28 +849,143 @@ export const complianceResponse: ControlCenterComplianceResponse = {
  * Cap table fechado (10.000 bps) com lucro apurado. As ressalvas vêm da constante do
  * contrato, não de texto solto: é assim que a rota real responde.
  */
+const RODRIGO_ID = '33333333-3333-4333-8333-333333333333';
+const PEDRO_ID = '44444444-4444-4444-8444-444444444444';
+
 export const partnerDistributionResponse: PartnerDistributionResponse = {
   data: {
-    period: '2026-08',
+    period: '2026-11',
+    today: '2026-11-29',
     partners: [
       {
-        id: '33333333-3333-4333-8333-333333333333',
+        id: '55555555-5555-4555-8555-555555555555',
+        personId: RODRIGO_ID,
         name: 'Rodrigo',
         shareBasisPoints: 6000,
-        validFrom: '2026-01-01',
+        validFrom: '2026-09-01',
         validTo: null,
         notes: null,
       },
       {
-        id: '44444444-4444-4444-8444-444444444444',
+        id: '66666666-6666-4666-8666-666666666666',
+        personId: PEDRO_ID,
         name: 'Pedro',
         shareBasisPoints: 4000,
-        validFrom: '2026-01-01',
+        validFrom: '2026-09-01',
         validTo: null,
         notes: null,
       },
     ],
     totalBasisPoints: 10_000,
+    currentValidFrom: '2026-09-01',
+    people: [
+      {
+        id: RODRIGO_ID,
+        name: 'Rodrigo',
+        role: 'Produto e tecnologia',
+        email: 'rodrigo@movivo.test',
+        phone: null,
+        documentLast4: '8901',
+        joinedOn: '2026-07-22',
+        vestingStart: '2025-11-29',
+        vestingCliffMonths: 12,
+        vestingTotalMonths: 48,
+        notes: null,
+        shareBasisPoints: 6000,
+        vesting: {
+          start: '2025-11-29',
+          cliffMonths: 12,
+          totalMonths: 48,
+          cliffDate: '2026-11-29',
+          fullDate: '2029-11-29',
+          vestedPercent: 25,
+          vestedBasisPoints: 1500,
+          status: 'VESTING',
+        },
+      },
+      {
+        id: PEDRO_ID,
+        name: 'Pedro',
+        role: null,
+        email: null,
+        phone: null,
+        documentLast4: null,
+        joinedOn: '2026-07-22',
+        vestingStart: null,
+        vestingCliffMonths: null,
+        vestingTotalMonths: null,
+        notes: null,
+        shareBasisPoints: 4000,
+        vesting: null,
+      },
+      {
+        id: '77777777-7777-4777-8777-777777777777',
+        name: 'Joaquim',
+        role: null,
+        email: null,
+        phone: null,
+        documentLast4: null,
+        joinedOn: '2026-07-22',
+        vestingStart: null,
+        vestingCliffMonths: null,
+        vestingTotalMonths: null,
+        notes: null,
+        shareBasisPoints: 0,
+        vesting: null,
+      },
+    ],
+    history: [
+      {
+        validFrom: '2026-09-01',
+        validTo: null,
+        reason: 'Saída do Joaquim',
+        createdByName: 'Rodrigo',
+        createdAt: '2026-09-01T12:00:00.000Z',
+        partners: [
+          { personId: RODRIGO_ID, name: 'Rodrigo', shareBasisPoints: 6000 },
+          { personId: PEDRO_ID, name: 'Pedro', shareBasisPoints: 4000 },
+        ],
+      },
+      {
+        validFrom: '2026-07-22',
+        validTo: '2026-09-01',
+        reason: 'Composição dos sócios fundadores',
+        createdByName: null,
+        createdAt: '2026-07-22T12:00:00.000Z',
+        partners: [
+          { personId: RODRIGO_ID, name: 'Rodrigo', shareBasisPoints: 4000 },
+          { personId: PEDRO_ID, name: 'Pedro', shareBasisPoints: 3000 },
+          {
+            personId: '77777777-7777-4777-8777-777777777777',
+            name: 'Joaquim',
+            shareBasisPoints: 3000,
+          },
+        ],
+      },
+    ],
+    documents: [
+      {
+        id: '88888888-8888-4888-8888-888888888888',
+        title: 'Certidão negativa federal',
+        category: 'CERTIDOES',
+        description: null,
+        fileName: 'certidao.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: 204_800,
+        documentDate: '2026-11-01',
+        expiresOn: '2026-12-10',
+        personId: null,
+        personName: null,
+        uploadedByName: 'Rodrigo',
+        createdAt: '2026-11-01T12:00:00.000Z',
+      },
+    ],
+    results: {
+      lastMonth: { label: 'outubro de 2026', resultCents: 1_000_000 },
+      currentMonth: { label: 'novembro de 2026 (até hoje)', resultCents: 200_000 },
+      yearToDate: { label: '2026 até agora', resultCents: -50_000 },
+      last12Months: { label: 'últimos 12 meses', resultCents: -50_000 },
+    },
     caveats: [...PARTNER_DISTRIBUTION_CAVEATS],
   },
   meta: { ...controlCenterMeta, dataQuality: [...controlCenterMeta.dataQuality] },

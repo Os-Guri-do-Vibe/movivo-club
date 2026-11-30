@@ -105,7 +105,13 @@ export function decisionLine(row: Pick<ExceptionDecision, 'action' | 'verdict' |
 } {
   const verdict = row.verdict ? (VERDICT_LABEL[row.verdict] ?? row.verdict.toLowerCase()) : null;
   const by =
-    row.decidedBy === 'STAFF' ? ' pelo profissional' : row.verdict ? ' pelas políticas' : '';
+    row.decidedBy === 'STAFF'
+      ? ' pelo profissional'
+      : row.decidedBy === 'AUTO_RELEASE'
+        ? ' automaticamente, ao fim da janela de revisão'
+        : row.verdict
+          ? ' pelas políticas'
+          : '';
   return {
     action: capitalize(actionName(row.action)),
     outcome: verdict ? `${verdict}${by}` : 'sem decisão',

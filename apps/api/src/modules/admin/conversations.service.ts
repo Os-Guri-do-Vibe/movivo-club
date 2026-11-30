@@ -150,7 +150,9 @@ export class ConversationsService {
    * Uma página do histórico, em ordem cronológica. `before` (ISO) pagina para trás a partir
    * da mensagem mais antiga já carregada. `after` (ISO) devolve só o que chegou desde então
    * (inclusive o próprio instante, o cliente deduplica por id) — é o que o tempo real usa
-   * para trazer mensagem nova sem recarregar a conversa inteira.
+   * para trazer mensagem nova sem recarregar a conversa inteira. `id` devolve só aquela
+   * mensagem: a digitada no celular entra no painel ~15 s depois, com o horário real (anterior à
+   * última já exibida), e o tempo real a busca pelo id do aviso para encaixá-la no lugar certo.
    */
   async messages(
     actor: AuthenticatedUser,
@@ -158,6 +160,7 @@ export class ConversationsService {
     before?: Date,
     limit?: number,
     after?: Date,
+    id?: string,
   ) {
     const pageSize = Math.min(Math.max(limit ?? MESSAGES_PAGE_DEFAULT, 1), MESSAGES_PAGE_MAX);
     const loaded = await this.db.runAsUser(actor.userId, actor.role, async (tx) => {
@@ -189,6 +192,7 @@ export class ConversationsService {
           and(
             eq(conversations.userId, studentId),
             eq(conversations.hiddenInPanel, false),
+            id ? eq(conversations.id, id) : undefined,
             before ? lt(conversations.createdAt, before) : undefined,
             after ? gte(conversations.createdAt, after) : undefined,
           ),
@@ -208,7 +212,7 @@ export class ConversationsService {
         changes: {
           purpose: 'conversation_review',
           role: actor.role,
-          page: after ? 'newer' : before ? 'older' : 'latest',
+          page: id ? 'single' : after ? 'newer' : before ? 'older' : 'latest',
         },
       });
       return { student, rows };
@@ -279,7 +283,7 @@ export class ConversationsService {
     }
     if (!(await this.healthConsent.hasActiveForUser(studentId))) {
       throw new ConflictException(
-        'O aluno não tem consentimento de dados de saúde vigente — não é possível enviar mensagem.',
+        'O aluno não tem consentimento de dados de saúde vigente. Não é possível enviar mensagem.',
       );
     }
 

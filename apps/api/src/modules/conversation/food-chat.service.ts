@@ -32,6 +32,8 @@ import {
   foodLogMessage,
   foodLogRemovedMessage,
   foodQueryMessage,
+  photoLooksImplausible,
+  photoPortionCheckMessage,
   waterMessage,
 } from '../nutrition/food-chat';
 import { FoodLogService, type FoodReading, type PhotoInput } from '../nutrition/food-log.service';
@@ -40,10 +42,13 @@ import { addDays } from '../planning/calc/week-planner';
 import { StudentStateReader } from '../student-state/student-state.reader';
 import { addWaterToDay } from '../training/daily-check-in';
 import * as msg from './messages';
+import { mealSlotFromText, mentionsYesterday } from './meal-words';
+import { fold, healthRecords } from '../planning/tasks/common';
 
 /** O aluno costuma responder ao lembrete em até 3 horas; depois disso a dica deixa de valer. */
 export const PENDING_MEAL_TTL_SECONDS = 3 * 3_600;
 const LAST_LOG_TTL_SECONDS = 2 * 3_600;
+const PHOTO_CHECK_TTL_SECONDS = 6 * 3_600;
 /** "Comi" depois de uma consulta só vale enquanto a consulta ainda é o assunto. */
 const QUERY_TTL_SECONDS = 30 * 60;
 
@@ -124,11 +129,20 @@ export class FoodChatService {
       this.foods.activePlan(userId),
       this.queried(userId),
     ]);
-    const draft = await this.foods.draftFromText(userId, { text }, now, {
-      ...(pendingMeal ? { pendingMeal } : {}),
-      ...(queried ? { queried } : {}),
-      plan: planForPrompt(plan),
-    });
+    // O que o aluno escreveu ("almocei", "lanche da tarde", "ontem") vale mais que o lembrete.
+    const stated = mealSlotFromText(text);
+    const yesterday = mentionsYesterday(text);
+    const draft = await this.foods.draftFromText(
+      userId,
+      { text, ...(stated ? { meal: stated } : {}) },
+      now,
+      {
+        ...(pendingMeal && !stated ? { pendingMeal } : {}),
+        ...(queried ? { queried } : {}),
+        ...(yesterday ? { yesterday: true } : {}),
+        plan: planForPrompt(plan),
+      },
+    );
     if (draft.items.length === 0) {
       // O rascunho vazio não serve para nada: não fica pendurado no dia do aluno.
       await this.foods.remove(userId, draft.logId);
@@ -137,7 +151,11 @@ export class FoodChatService {
         messages: [draft.needsClarification ?? msg.FOOD_CLARIFICATION_FALLBACK],
       };
     }
-    return this.finish(userId, draft.logId, draft.meal, asLogItems(draft.items), 'TEXT', now);
+    return this.finish(userId, draft.logId, draft.meal, asLogItems(draft.items), 'TEXT', now, {
+      ...(yesterday
+        ? { date: addDays((await this.foods.day(userId, undefined, now)).today, -1) }
+        : {}),
+    });
   }
 
   async logPhoto(
@@ -146,18 +164,80 @@ export class FoodChatService {
     caption: string | null,
     now: Date = new Date(),
   ): Promise<FoodChatReply> {
-    const pendingMeal = await this.pendingMeal(userId);
+    // A legenda ("Lanche da tarde", "Almocei isso") vale mais que o lembrete pendente.
+    const meal = mealSlotFromText(caption) ?? (await this.pendingMeal(userId));
     const draft = await this.foods.draftFromPhoto(
       userId,
       photo,
-      { ...(pendingMeal ? { meal: pendingMeal } : {}), ...(caption ? { caption } : {}) },
+      { ...(meal ? { meal } : {}), ...(caption ? { caption } : {}) },
       now,
     );
     if (draft.items.length === 0) {
       await this.foods.remove(userId, draft.logId);
       return { status: 'ASKED', messages: [msg.FOOD_CLARIFICATION_FALLBACK] };
     }
+    // Estimativa fora do plausível não entra no dia sem o aluno conferir.
+    if (
+      photoLooksImplausible({
+        meal: draft.meal,
+        energyKcal: draft.totals.energyKcal,
+        plannedKcal: await this.plannedKcal(userId, draft.meal, now),
+      })
+    ) {
+      await this.redis.set(this.photoCheckKey(userId), draft.logId, 'EX', PHOTO_CHECK_TTL_SECONDS);
+      return {
+        status: 'ASKED',
+        messages: [
+          photoPortionCheckMessage({
+            meal: draft.meal,
+            items: draft.items,
+            energyKcal: draft.totals.energyKcal,
+          }),
+        ],
+      };
+    }
     return this.finish(userId, draft.logId, draft.meal, asLogItems(draft.items), 'PHOTO', now);
+  }
+
+  /**
+   * Resposta à conferência de uma foto com estimativa alta: "sim" registra como estava, "não
+   * comi"/"apaga" descarta, e o que ele disser das quantidades corrige antes de registrar.
+   * `null` = não há conferência pendente, ou a mensagem é sobre outra coisa (segue o fluxo normal).
+   */
+  async answerPhotoCheck(
+    userId: string,
+    text: string,
+    now: Date = new Date(),
+  ): Promise<FoodChatReply | null> {
+    const logId = await this.redis.get(this.photoCheckKey(userId));
+    if (!logId) return null;
+    const draft = await this.foods.find(userId, logId);
+    if (!draft) {
+      await this.redis.del(this.photoCheckKey(userId));
+      return null;
+    }
+    const t = fold(text).trim();
+    if (
+      /^(sim|s|isso|isso mesmo|ta certo|esta certo|certo|exato|correto|pode registrar)\b/.test(t)
+    ) {
+      await this.redis.del(this.photoCheckKey(userId));
+      return this.finish(userId, draft.id, draft.meal, draft.items, 'PHOTO', now);
+    }
+    if (/\b(nao comi|apaga|desconsidera|cancela|esquece)\b/.test(t)) {
+      await this.redis.del(this.photoCheckKey(userId));
+      await this.foods.remove(userId, draft.id);
+      return { status: 'LOGGED', messages: [msg.PHOTO_CHECK_DISCARDED_MESSAGE] };
+    }
+    const reading = await this.foods.readText(userId, { text }, now, {
+      previous: {
+        meal: draft.meal,
+        items: draft.items.map((i) => ({ label: i.label, grams: i.grams })),
+      },
+    });
+    if (reading.items.length === 0) return null;
+    await this.redis.del(this.photoCheckKey(userId));
+    const items = asLogItems(reading.items);
+    return this.finish(userId, draft.id, draft.meal, items, 'TEXT', now);
   }
 
   /**
@@ -206,11 +286,16 @@ export class FoodChatService {
     const today = (await this.foods.day(userId, undefined, now)).today;
     const date = target.yesterday ? addDays(today, -1) : today;
     const lastId = await this.redis.get(this.lastKey(userId));
+    const lastChat = async () =>
+      (lastId ? await this.foods.find(userId, lastId) : null) ??
+      (await this.foods.latestLog(userId, today));
+    // A refeição citada pode ter sido gravada no horário errado ("o almoço" que virou jantar):
+    // sem registro dela, a correção vai no último registro do chat, nunca vira um registro novo.
     const previous =
       target.meal || target.yesterday
-        ? await this.foods.latestLog(userId, date, target.meal ?? undefined)
-        : ((lastId ? await this.foods.find(userId, lastId) : null) ??
-          (await this.foods.latestLog(userId, today)));
+        ? ((await this.foods.latestLog(userId, date, target.meal ?? undefined)) ??
+          (target.yesterday ? null : await lastChat()))
+        : await lastChat();
     if (!previous) return null;
 
     const reading = await this.foods.readText(userId, { text }, now, {
@@ -245,10 +330,12 @@ export class FoodChatService {
       };
     }
     const items = asLogItems(reading.items);
-    await this.foods.replaceItems(userId, previous.id, reading.meal, items);
+    // A refeição que o aluno citou corrige também o horário do registro.
+    const fixedMeal = target.meal ?? reading.meal;
+    await this.foods.replaceItems(userId, previous.id, fixedMeal, items);
     await this.redis.set(this.lastKey(userId), previous.id, 'EX', LAST_LOG_TTL_SECONDS);
     // O dia mostrado é o do registro corrigido (o último do chat pode ser de antes da meia-noite).
-    return this.reply(userId, previous.id, reading.meal, items, 'TEXT', now, {
+    return this.reply(userId, previous.id, fixedMeal, items, 'TEXT', now, {
       corrected: true,
       date: previous.loggedOn,
     });
@@ -296,11 +383,12 @@ export class FoodChatService {
     items: FoodLogItem[],
     source: 'TEXT' | 'PHOTO',
     now: Date,
+    options: { date?: string } = {},
   ): Promise<FoodChatReply> {
     await this.foods.confirm(userId, logId, { meal, items });
     await this.redis.set(this.lastKey(userId), logId, 'EX', LAST_LOG_TTL_SECONDS);
     await this.redis.del(this.pendingKey(userId), this.queryKey(userId));
-    return this.reply(userId, logId, meal, items, source, now, { corrected: false });
+    return this.reply(userId, logId, meal, items, source, now, { corrected: false, ...options });
   }
 
   private async reply(
@@ -326,6 +414,13 @@ export class FoodChatService {
     const remaining =
       plan && !otherDay ? trackedSlots(plan).filter((slot) => !loggedSlots.has(slot)) : [];
     const outside = outsideTable(items);
+    // O aviso da tabela sai uma vez por dia (achado: 15 de 22 registros terminavam com ele).
+    if (outside.estimatedLabels.length > 0) {
+      const noteKey = this.keys.forUser(userId, 'food', 'table-note', day.date);
+      const first = (await this.redis.set(noteKey, '1', 'EX', 36 * 3600, 'NX')) !== null;
+      if (!first) outside.estimatedLabels = [];
+    }
+    const allergenHit = await this.allergenIn(userId, items, now);
 
     const comment = await this.comment(userId, now, {
       firstName: day.firstName,
@@ -375,9 +470,10 @@ export class FoodChatService {
       ...outside,
       otherDay,
     });
+    const logged = options.corrected ? `Corrigido! ${text}` : text;
     return {
       status: 'LOGGED',
-      messages: [options.corrected ? `Corrigido! ${text}` : text],
+      messages: allergenHit ? [msg.allergenLoggedMessage(allergenHit), logged] : [logged],
     };
   }
 
@@ -398,6 +494,23 @@ export class FoodChatService {
       );
       return null;
     }
+  }
+
+  /** Alérgeno declarado na anamnese que aparece no que foi registrado (ex.: amendoim). */
+  private async allergenIn(
+    userId: string,
+    items: readonly FoodLogItem[],
+    now: Date,
+  ): Promise<string | null> {
+    const read = await this.state.read(userId, ['safety'], now);
+    const allergens = healthRecords(read.slices as Record<string, unknown>)
+      .filter((record) => record.kind === 'FOOD_ALLERGY')
+      .map((record) => record.summary.replace(/\s*\(.*\)\s*$/, '').trim())
+      .filter((name) => name.length >= 3);
+    const labels = items.map((item) => fold(item.label));
+    return (
+      allergens.find((allergen) => labels.some((label) => label.includes(fold(allergen)))) ?? null
+    );
   }
 
   private async personaFor(userId: string, now: Date) {
@@ -433,6 +546,20 @@ export class FoodChatService {
 
   private pendingKey(userId: string) {
     return this.keys.forUser(userId, 'meal-log', 'pending');
+  }
+
+  /** Energia prevista no plano para a refeição (para a trava de plausibilidade da foto). */
+  private async plannedKcal(userId: string, meal: MealSlot, now: Date): Promise<number | null> {
+    const [day, plan] = await Promise.all([
+      this.foods.day(userId, undefined, now),
+      this.foods.activePlan(userId),
+    ]);
+    const share = plan?.meals.find((m) => m.slot === meal)?.energyShare;
+    return share && day.targets ? Math.round(share * targetKcal(day.targets)) : null;
+  }
+
+  private photoCheckKey(userId: string) {
+    return this.keys.forUser(userId, 'meal-log', 'photo-check');
   }
 
   private lastKey(userId: string) {

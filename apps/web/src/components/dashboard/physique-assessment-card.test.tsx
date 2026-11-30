@@ -13,6 +13,11 @@ vi.mock('@/lib/control-center-api', async (importOriginal) => ({
   getStudent,
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 import { PHOTO_ASSESSMENT_EMPTY, PhysiqueAssessmentCard } from './physique-assessment-card';
 import { StudentDetail } from './student-detail';
 

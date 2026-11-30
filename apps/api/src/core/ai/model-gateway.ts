@@ -139,9 +139,11 @@ export class ModelGateway {
     const needsVision = hasMedia(request.messages);
     const messages = scrubMessages(request);
     const snapshot = snapshotOf(request.system, messages);
-    const routes = request.routeOverride
-      ? [request.routeOverride]
-      : await this.tiers.routesFor(request.tier);
+    const routes = request.routeOverrides?.length
+      ? request.routeOverrides
+      : request.routeOverride
+        ? [request.routeOverride]
+        : await this.tiers.routesFor(request.tier);
     let lastError: unknown = new Error('nenhuma rota elegível');
 
     for (const [index, route] of routes.entries()) {

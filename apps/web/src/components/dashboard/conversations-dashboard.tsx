@@ -25,6 +25,7 @@ import { Button } from '@/components/ui/button';
 import {
   getConversationMessages,
   getConversations,
+  getConversationMessage,
   getNewerConversationMessages,
   markConversationRead,
   sendConversationMessage,
@@ -32,6 +33,7 @@ import {
 } from '@/lib/control-center-api';
 import { cn } from '@/lib/utils';
 
+import { ConversationAudioPlayer } from './conversation-audio-player';
 import { EmptyState, ResourceState, useControlCenterResource } from './control-center-ui';
 import { formatPhone } from '@/lib/phone-mask';
 import { WhatsappText } from './whatsapp-text';
@@ -151,13 +153,23 @@ function senderLabel(message: ControlCenterConversationMessage, studentLabel: st
   }
 }
 
+/** Insere mantendo a ordem do servidor (horário, depois id) — a mensagem pode ser de antes da última. */
+function placeChronologically(
+  list: readonly ControlCenterConversationMessage[],
+  message: ControlCenterConversationMessage,
+): ControlCenterConversationMessage[] {
+  const at = Date.parse(message.createdAt);
+  const index = list.findIndex((item) => {
+    const itemAt = Date.parse(item.createdAt);
+    return itemAt > at || (itemAt === at && item.id > message.id);
+  });
+  return index === -1
+    ? [...list, message]
+    : [...list.slice(0, index), message, ...list.slice(index)];
+}
+
 const mediaUrl = (studentId: string, messageId: string) =>
   `/api/dashboard/conversations/${studentId}/messages/${messageId}/media`;
-
-/** "0:07" / "1:05" — a duração que o WhatsApp informa do áudio. */
-function clock(seconds: number): string {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-}
 
 /** Foto do WhatsApp (via BFF same-origin); se não houver ou falhar, iniciais. */
 function Avatar({ studentId, label }: { studentId: string; label: string }) {
@@ -321,7 +333,7 @@ function MessageMedia({
   if (media.status === 'FAILED' || failed) {
     return (
       <p className="text-label text-muted-foreground">
-        {isAudio ? 'Áudio indisponível' : 'Imagem indisponível'} — não foi possível baixá-lo do
+        {isAudio ? 'Áudio indisponível' : 'Imagem indisponível'}. Não foi possível baixá-lo do
         WhatsApp.
       </p>
     );
@@ -329,25 +341,14 @@ function MessageMedia({
   const src = mediaUrl(studentId, message.id);
   if (isAudio) {
     return (
-      <div className="space-y-1">
-        {/* `preload="none"`: cada abertura do arquivo é um acesso auditado a dado de saúde —
-            só acontece quando o profissional dá play. */}
-        <audio
-          controls
-          preload="none"
-          src={src}
-          onError={() => setFailed(true)}
-          aria-label={`Áudio de ${senderLabel(message, studentLabel)}${
-            media.seconds ? `, ${clock(media.seconds)}` : ''
-          }`}
-          className="h-10 w-64 max-w-full"
-        />
-        {media.seconds ? (
-          <span className="block text-[0.6875rem] text-muted-foreground">
-            Duração {clock(media.seconds)}
-          </span>
-        ) : null}
-      </div>
+      <ConversationAudioPlayer
+        id={message.id}
+        src={src}
+        seconds={media.seconds}
+        label={senderLabel(message, studentLabel)}
+        outbound={message.direction === 'OUTBOUND'}
+        onError={() => setFailed(true)}
+      />
     );
   }
   return (
@@ -569,7 +570,7 @@ function ChatPanel({
       const target = messagesRef.current.find((message) => message.id === id);
       if (!target) return;
       try {
-        const res = await getNewerConversationMessages(student.studentId, target.createdAt);
+        const res = await getConversationMessage(student.studentId, id);
         const updated = res.data.messages.find((message) => message.id === id);
         if (!updated) return;
         messagesRef.current = messagesRef.current.map((message) =>
@@ -634,6 +635,32 @@ function ChatPanel({
     }
   }, [student.studentId, canMarkRead, markReadNow, onUnreadGrow, refreshMessage]);
 
+  /**
+   * Busca UMA mensagem que o aviso trouxe e a encaixa na posição do horário dela. É o caso da
+   * digitada no celular (entra no painel ~15 s depois, com o horário real) e da entrega
+   * atrasada do WhatsApp: as duas são anteriores à última exibida e o "depois da última" não
+   * as traria.
+   */
+  const fetchOne = useCallback(
+    async (id: string) => {
+      try {
+        const res = await getConversationMessage(student.studentId, id);
+        const found = res.data.messages.find((message) => message.id === id);
+        if (!found || messagesRef.current.some((message) => message.id === id)) return;
+        if (stickToBottom.current) scrollIntent.current = { kind: 'bottom' };
+        messagesRef.current = placeChronologically(messagesRef.current, found);
+        setMessages(messagesRef.current);
+        if (found.direction === 'INBOUND' && found.messageType !== 'SYSTEM') {
+          if (canMarkRead()) markReadNow();
+          else onUnreadGrow(1);
+        }
+      } catch {
+        /* silencioso: "Atualizar conversa" recarrega tudo na ordem certa */
+      }
+    },
+    [student.studentId, canMarkRead, markReadNow, onUnreadGrow],
+  );
+
   const lastLiveSeq = useRef(0);
   useEffect(() => {
     if (!liveEvent || liveEvent.studentId !== student.studentId) return;
@@ -648,8 +675,14 @@ function ChatPanel({
       if (known.media?.status === 'PENDING') void refreshMessage(known.id);
       return;
     }
-    void fetchNewer();
-  }, [liveEvent, student.studentId, fetchNewer, refreshMessage]);
+    const messageId = liveEvent.messageId;
+    void fetchNewer().then(() => {
+      // Mais antiga que a última exibida: o "depois da última" não a trouxe.
+      if (messageId && !messagesRef.current.some((message) => message.id === messageId)) {
+        void fetchOne(messageId);
+      }
+    });
+  }, [liveEvent, student.studentId, fetchNewer, fetchOne, refreshMessage]);
 
   const initialCatchUpTick = useRef(catchUpTick);
   useEffect(() => {

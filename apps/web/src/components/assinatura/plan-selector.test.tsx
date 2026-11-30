@@ -126,6 +126,38 @@ describe('checkout MOVIVO — tela única', () => {
     expect(screen.getByRole('button', { name: 'Continuar para o pagamento seguro' })).toBeEnabled();
   });
 
+  it('cupom desativado depois de aplicado: avisa, recarrega o valor e volta ao formulário', async () => {
+    const user = userEvent.setup();
+    getCheckoutSummary
+      .mockResolvedValueOnce({
+        ...SUMMARY,
+        totalCents: 69258,
+        coupon: {
+          code: 'BLACK15',
+          appliesTo: 'FULL_CONTRACT',
+          description: '15% de desconto em todas as cobranças do plano',
+          listChargeCents: 81480,
+          discountCents: 12222,
+        },
+      })
+      .mockResolvedValue({ ...SUMMARY, coupon: null });
+    startCheckoutPayment.mockRejectedValueOnce(new Error('request_failed_422'));
+    render(<PlanSelector token="opaque" />);
+    await screen.findByRole('heading', TITLE);
+    expect(screen.getByText('Cupom BLACK15 aplicado')).toBeVisible();
+    await fillPayer(user);
+    await user.click(screen.getByRole('button', { name: 'Continuar para o pagamento seguro' }));
+
+    expect(
+      await screen.findByText(
+        'O cupom aplicado não está mais disponível. O valor foi atualizado; confira e continue.',
+      ),
+    ).toBeVisible();
+    await waitFor(() => expect(screen.queryByText('Cupom BLACK15 aplicado')).toBeNull());
+    expect(getCheckoutSummary).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('button', { name: 'Continuar para o pagamento seguro' })).toBeEnabled();
+  });
+
   it('cartão: envia só os dados cadastrais e leva o aluno ao Checkout do Asaas na mesma aba', async () => {
     const user = userEvent.setup();
     startCheckoutPayment.mockResolvedValueOnce({

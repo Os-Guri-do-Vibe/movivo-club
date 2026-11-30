@@ -55,6 +55,12 @@ const EXPECTED_TABLES = [
   'expenses',
   'model_pricing',
   'ad_spend',
+  'influencers',
+  'influencer_coupons',
+  'coupon_redemptions',
+  'influencer_contracts',
+  'influencer_payouts',
+  'influencer_emails',
   'partners',
   // Configuração segura da IA e Base de Conhecimento.
   'faq_entries',

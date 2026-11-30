@@ -1,163 +1,112 @@
 import { cn } from '@/lib/utils';
 
-import styles from './how-it-works.module.css';
+import { MovivoLogo } from '../ui/movivo-logo';
+import { SafariScreen } from '../ui/safari';
+import { WhatsAppScreen } from '../ui/whatsapp';
+
+import { ADJUST_CHAT, DAILY_CHAT, PLAN_DELIVERED_CHAT } from './chat-scripts';
+import styles from './how-it-works-visuals.module.css';
 
 /*
- * Um visual por ato, todos com a mesma gramática: traço fino petróleo sobre Névoa e o
- * Pulse como único acento. A animação só acontece no ato ativo (`[data-active]`).
- * Sem `id` interno: o mesmo visual aparece duas vezes (palco desktop e fluxo mobile).
+ * As quatro telas do "Como funciona", em ordem: anamnese → plano entregue → dia a dia →
+ * ajuste. A anamnese reproduz a página real (`/anamnese`, etapa 2 de 9, com os mesmos
+ * textos, cores e fonte); as conversas usam os textos reais do produto (`chat-scripts.ts`).
  */
 
-function LearnVisual() {
-  const inputs = [
-    { label: 'Objetivo', angle: -90 },
-    { label: 'Rotina', angle: -18 },
-    { label: 'Experiência', angle: 54 },
-    { label: 'Disponibilidade', angle: 126 },
-    { label: 'Limitações', angle: 198 },
-  ];
+const RESULT_OPTIONS = [
+  {
+    label: 'Estética e composição corporal',
+    description: 'Como o corpo fica: mais músculo, menos gordura.',
+    active: true,
+  },
+  { label: 'Desempenho', description: 'O que o corpo faz: mais força, velocidade ou resistência.' },
+  {
+    label: 'Saúde e qualidade de vida',
+    description: 'Como você se sente: energia, disposição e bem-estar.',
+  },
+  { label: 'Um pouco de tudo', description: 'Sem prioridade entre os três.' },
+] as const;
+
+function AnamnesisScreen() {
   return (
-    <svg viewBox="0 0 400 400" className={styles.svg}>
-      <circle cx="200" cy="200" r="120" className={styles.ring} />
-      <circle cx="200" cy="200" r="84" className={styles.ringSoft} />
-      {inputs.map(({ label, angle }, index) => {
-        const rad = (angle * Math.PI) / 180;
-        const x = 200 + Math.cos(rad) * 120;
-        const y = 200 + Math.sin(rad) * 120;
-        const labelX = 200 + Math.cos(rad) * 150;
-        const labelY = 200 + Math.sin(rad) * 150;
-        return (
-          <g
-            key={label}
-            className={styles.learnInput}
-            style={{ animationDelay: `${index * 90}ms` }}
-          >
-            <line x1={x} y1={y} x2="200" y2="200" className={styles.flow} />
-            <circle cx={x} cy={y} r="7" className={styles.node} />
-            <text
-              x={labelX}
-              y={labelY}
-              className={styles.label}
-              textAnchor={
-                Math.abs(Math.cos(rad)) < 0.2 ? 'middle' : Math.cos(rad) > 0 ? 'start' : 'end'
-              }
-              dominantBaseline="middle"
-            >
-              {label}
-            </text>
-          </g>
-        );
-      })}
-      <circle cx="200" cy="200" r="30" className={styles.core} />
-      <circle cx="200" cy="200" r="7" className={styles.pulseDot} />
-    </svg>
+    <SafariScreen domain="movivo.com.br">
+      <div className={styles.form} aria-label="Anamnese da MOVIVO (ilustração)">
+        <header className={styles.formHeader}>
+          <MovivoLogo className={styles.formLogo} title={null} />
+        </header>
+        <div className={styles.formStep}>
+          <p>Etapa 2 de 9 · Objetivo</p>
+          <span className={styles.segments} aria-hidden="true">
+            {Array.from({ length: 9 }, (_, index) => (
+              <span
+                key={index}
+                className={cn(index === 0 && styles.segmentDone, index === 1 && styles.segmentNow)}
+              />
+            ))}
+          </span>
+        </div>
+        <div className={styles.formBody}>
+          <p className={styles.formTitle}>Seus objetivos</p>
+          <p className={styles.formLead}>
+            O que você quer conquistar define a estratégia do seu treino e da sua alimentação. Nada
+            de plano pronto.
+          </p>
+          <p className={styles.question}>Qual é o seu objetivo principal?</p>
+          <span className={styles.select}>
+            Hipertrofia
+            <svg viewBox="0 0 12 8" aria-hidden="true">
+              <path d="m1 1.5 5 5 5-5" />
+            </svg>
+          </span>
+          <p className={styles.question}>Que tipo de resultado mais importa para você?</p>
+          <p className={styles.help}>
+            Ajuda a decidir quando os seus objetivos puxam para lados diferentes.
+          </p>
+          <ul className={styles.options}>
+            {RESULT_OPTIONS.map((option) => (
+              <li
+                key={option.label}
+                className={cn(styles.option, 'active' in option && styles.optionActive)}
+              >
+                <span className={styles.radio} aria-hidden="true" />
+                <span>
+                  <strong>{option.label}</strong>
+                  <small>{option.description}</small>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </SafariScreen>
   );
 }
 
-function BuildVisual() {
-  const days = [
-    { d: 'S', blocks: [52, 34] },
-    { d: 'T', blocks: [40, 44] },
-    { d: 'Q', blocks: [] },
-    { d: 'Q', blocks: [56, 30] },
-    { d: 'S', blocks: [36, 46], today: true },
-    { d: 'S', blocks: [30] },
-    { d: 'D', blocks: [] },
-  ];
+function PlanScreen() {
   return (
-    <svg viewBox="0 0 400 400" className={styles.svg}>
-      <line x1="40" y1="316" x2="360" y2="316" className={styles.ringSoft} />
-      {days.map((day, index) => {
-        const x = 52 + index * 46;
-        let top = 316;
-        return (
-          <g key={index}>
-            {day.blocks.length === 0 ? (
-              <rect x={x - 15} y="284" width="30" height="24" rx="8" className={styles.rest} />
-            ) : (
-              day.blocks.map((height, blockIndex) => {
-                top -= height + 6;
-                return (
-                  <rect
-                    key={blockIndex}
-                    x={x - 15}
-                    y={top}
-                    width="30"
-                    height={height}
-                    rx="8"
-                    className={cn(
-                      styles.block,
-                      day.today && blockIndex === day.blocks.length - 1 && styles.blockToday,
-                    )}
-                    style={{ animationDelay: `${index * 70 + blockIndex * 40}ms` }}
-                  />
-                );
-              })
-            )}
-            <text x={x} y="342" className={styles.label} textAnchor="middle">
-              {day.d}
-            </text>
-          </g>
-        );
-      })}
-      <path d="M40 96 H360" className={styles.ringSoft} />
-      <text x="40" y="80" className={styles.labelStrong}>
-        Semana 01
-      </text>
-      <text x="360" y="80" className={styles.label} textAnchor="end">
-        5 sessões
-      </text>
-    </svg>
+    <WhatsAppScreen
+      items={PLAN_DELIVERED_CHAT}
+      label="Conversa ilustrativa: os protocolos chegam no WhatsApp"
+    />
   );
 }
 
-function VerifyVisual() {
+function DailyScreen() {
   return (
-    <svg viewBox="0 0 400 400" className={styles.svg}>
-      <rect x="92" y="60" width="216" height="280" rx="20" className={styles.card} />
-      {[108, 136, 164, 192].map((y, index) => (
-        <line
-          key={y}
-          x1="124"
-          y1={y}
-          x2={index % 2 ? 236 : 276}
-          y2={y}
-          className={styles.textLine}
-        />
-      ))}
-      <path
-        d="M124 262 C 146 236, 158 280, 176 254 S 204 244, 214 262 S 238 250, 252 256"
-        className={styles.signature}
-        pathLength={1}
-      />
-      <line x1="124" y1="280" x2="252" y2="280" className={styles.ringSoft} />
-      <g className={styles.seal}>
-        <circle cx="286" cy="300" r="46" className={styles.sealRing} />
-        <circle cx="286" cy="300" r="36" className={styles.ringSoft} />
-        <text x="286" y="296" className={styles.sealText} textAnchor="middle">
-          CREF
-        </text>
-        <path d="M272 310 l9 8 l18 -18" className={styles.check} pathLength={1} />
-      </g>
-    </svg>
+    <WhatsAppScreen
+      items={DAILY_CHAT}
+      label="Conversa ilustrativa: treino do dia e almoço registrado por foto"
+    />
   );
 }
 
-function MoveVisual() {
+function AdjustScreen() {
   return (
-    <svg viewBox="0 0 400 400" className={styles.svg}>
-      <rect x="128" y="44" width="144" height="300" rx="30" className={styles.card} />
-      <rect x="148" y="92" width="92" height="30" rx="12" className={styles.bubble} />
-      <rect x="164" y="134" width="88" height="30" rx="12" className={styles.bubbleOut} />
-      <rect x="148" y="176" width="100" height="42" rx="12" className={styles.bubble} />
-      <path
-        d="M20 286 H130 L146 256 L164 312 L184 232 L200 286 H380"
-        className={styles.wave}
-        pathLength={1}
-      />
-      <circle cx="380" cy="286" r="6" className={styles.pulseDot} />
-    </svg>
+    <WhatsAppScreen
+      items={ADJUST_CHAT}
+      label="Conversa ilustrativa: o treino do dia ajustado ao tempo disponível"
+    />
   );
 }
 
-export const ACT_VISUALS = [LearnVisual, BuildVisual, VerifyVisual, MoveVisual] as const;
+export const ACT_SCREENS = [AnamnesisScreen, PlanScreen, DailyScreen, AdjustScreen] as const;

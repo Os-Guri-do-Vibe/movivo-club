@@ -16,18 +16,28 @@ import {
   type PaymentStartResult,
   type StartPaymentInput,
 } from './payment-gateway.types';
+import { resolveSecret, type SecretSource } from '../../../core/config/secret-source';
 
 type Json = Record<string, unknown>;
 
 export class AsaasGateway implements PaymentGateway {
   readonly name = 'ASAAS' as const;
 
+  /** Chave e segredo do webhook são lidos a cada uso: trocar pelo painel vale sem reiniciar. */
   constructor(
-    private readonly apiKey: string | undefined,
-    private readonly webhookToken: string | undefined,
+    private readonly apiKeySource: SecretSource,
+    private readonly webhookTokenSource: SecretSource,
     private readonly apiUrl: string,
     private readonly timeoutMs = 10_000,
   ) {}
+
+  private get apiKey(): string | undefined {
+    return resolveSecret(this.apiKeySource);
+  }
+
+  private get webhookToken(): string | undefined {
+    return resolveSecret(this.webhookTokenSource);
+  }
 
   hasCredentials(): boolean {
     return Boolean(this.apiKey && this.webhookToken);
@@ -141,6 +151,14 @@ export class AsaasGateway implements PaymentGateway {
     await this.request(path, { method: 'POST', body: { description: reason.slice(0, 200) } });
   }
 
+  async updateRecurringValue(externalSubscriptionId: string, valueCents: number): Promise<void> {
+    // `updatePendingPayments`: a próxima cobrança já gerada (e ainda não paga) também muda.
+    await this.request(`/subscriptions/${encodeURIComponent(externalSubscriptionId)}`, {
+      method: 'PUT',
+      body: { value: brl(valueCents), updatePendingPayments: true },
+    });
+  }
+
   async getSubscription(externalSubscriptionId: string): Promise<GatewaySubscription | null> {
     try {
       const response = await this.request(
@@ -211,7 +229,7 @@ export class AsaasGateway implements PaymentGateway {
         },
         items: [
           {
-            name: `MOVIVO — Plano ${planLabel(input.plan)}`,
+            name: `Plano ${planLabel(input.plan)} MOVIVO`,
             quantity: 1,
             value: brl(input.plan === 'MONTHLY' ? input.monthlyCents : input.totalCents),
           },
@@ -259,7 +277,7 @@ export class AsaasGateway implements PaymentGateway {
           billingType: 'PIX',
           value: brl(input.totalCents),
           dueDate,
-          description: `MOVIVO — Plano ${planLabel(input.plan)}`,
+          description: `Plano ${planLabel(input.plan)} MOVIVO`,
           externalReference: reference,
         },
       }));

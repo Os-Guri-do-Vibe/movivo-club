@@ -87,6 +87,18 @@ const PREFERENCE_CONFIDENCE = 80;
 /** Teto do `summary` de um registro de saúde (`healthRecordPayloadSchema`). */
 const NOTE_MAX_CHARS = 500;
 
+/** Preferência: depois de uma falta, os próximos dias seguem como estavam (nada se reorganiza). */
+export const KEEP_ORDER_AFTER_MISS = 'keep_order_after_miss';
+
+/** O texto pede para manter a ordem dos dias quando o aluno faltar. */
+export function asksToKeepOrderAfterMiss(text: string | null | undefined): boolean {
+  if (!text) return false;
+  const t = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  return /(nao|sem) (quero|gosto|precisa)?\s*(que )?(mude|mudem|mudar|trocar|troque|altere|alterar|reorganiz)[^.;]{0,25}(ordem|dias|sequencia)|manter a (mesma )?ordem|mesma ordem dos dias|nao (repor|compensar)/.test(
+    t,
+  );
+}
+
 /**
  * Textos livres da anamnese, UM registro por assunto. Cada resposta tem até 300 caracteres e
  * cabe inteira no seu registro: juntar tudo numa nota só estourava o teto de 500 e cortava o
@@ -229,6 +241,11 @@ export class OnboardingProjection {
         key: 'muscle_emphasis',
         value: preferences.muscleEmphasis.join(','),
       });
+    }
+    // "Se eu faltar, não quero que mude a ordem dos dias" (anamnese da Gisele, 2026-11-25): vira
+    // preferência que a busca ativa e o chat respeitam, em vez de ficar só no texto livre.
+    if (asksToKeepOrderAfterMiss(answers.preferences.trainingPreferences)) {
+      declared.push({ domain: 'SCHEDULE', key: KEEP_ORDER_AFTER_MISS, value: 'YES' });
     }
     if (answers.nutrition.supplements.length > 0) {
       declared.push({

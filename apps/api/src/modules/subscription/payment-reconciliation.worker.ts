@@ -36,7 +36,7 @@
  * Vai para a coluna jsonb sob RLS e **nunca** para o log. Nenhum campo deste worker loga o
  * payload; o que sobe ao log é id de evento, tipo e status.
  */
-import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { Injectable, Optional, type OnModuleInit } from '@nestjs/common';
 import { desc, eq, or, type SQL, sql } from 'drizzle-orm';
 import { type Job } from 'bullmq';
 import { PinoLogger } from 'nestjs-pino';
@@ -45,6 +45,7 @@ import { payments, subscriptions } from '../../core/database/schema';
 import { TenantDatabase } from '../../core/database/tenant-database.service';
 import { QUEUE } from '../jobs/jobs.config';
 import { WorkerFactory } from '../jobs/worker.factory';
+import { CouponService } from './coupon.service';
 import type { GatewayEvent, GatewayName } from './payment/payment-gateway.types';
 
 /** Estado da liquidação gravado em `payments.status`. */
@@ -112,6 +113,7 @@ export class PaymentReconciliationWorker implements OnModuleInit {
     private readonly workers: WorkerFactory,
     private readonly db: TenantDatabase,
     private readonly logger: PinoLogger,
+    @Optional() private readonly coupons?: CouponService,
   ) {
     this.logger.setContext(PaymentReconciliationWorker.name);
   }
@@ -143,7 +145,7 @@ export class PaymentReconciliationWorker implements OnModuleInit {
 
     const occurredAt = parseOccurredAt(event.occurredAt);
 
-    await this.db.runAsSystem(async (tx) => {
+    const linkedSubscriptionId = await this.db.runAsSystem(async (tx) => {
       // Vínculo resolvido ANTES do insert — a linha nasce conciliada (ver cabeçalho).
       // Sem assinatura correspondente os dois ficam nulos: é a fila de exceção.
       //
@@ -207,7 +209,13 @@ export class PaymentReconciliationWorker implements OnModuleInit {
           'liquidação sem assinatura correspondente — gravada na fila de exceção',
         );
       }
+      return linked?.id ?? null;
     });
+
+    // Cupom de "só a primeira cobrança": o 1º pagamento que entrou devolve o preço cheio.
+    if (linkedSubscriptionId && settlement.status === 'SETTLED' && settlement.amountCents > 0) {
+      await this.coupons?.onPaymentSettled(linkedSubscriptionId);
+    }
   }
 }
 

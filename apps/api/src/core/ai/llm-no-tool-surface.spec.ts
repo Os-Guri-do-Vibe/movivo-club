@@ -30,6 +30,15 @@ const TOOL_MARKERS = [
   /\bmcpServers?\b/,
 ];
 
+/**
+ * Superfícies de ferramenta REVISADAS. O servidor MCP do marketing é o caminho inverso: um
+ * modelo externo (Claude/ChatGPT da equipe) chama ferramentas da MOVIVO. A autorização é por
+ * chamada, com a pessoa vinda do token OAuth do conector (conta ativa + permissão de marketing
+ * conferidas a cada requisição), nunca dos argumentos do modelo; e as ferramentas só tocam dado
+ * de marketing. Ver `modules/mcp/mcp-oauth.service.ts` (`principal`).
+ */
+const REVIEWED_TOOL_SURFACES = [join('modules', 'mcp', 'mcp-server.service.ts')];
+
 function walk(dir: string): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -65,6 +74,7 @@ describe('superfície de ferramentas do LLM', () => {
   it('nenhum módulo do backend monta chamada de tool/MCP para um modelo', () => {
     const offenders: string[] = [];
     for (const file of walk(SRC)) {
+      if (REVIEWED_TOOL_SURFACES.some((allowed) => file.endsWith(allowed))) continue;
       const code = stripComments(readFileSync(file, 'utf8'));
       if (TOOL_MARKERS.some((re) => re.test(code))) offenders.push(file);
     }

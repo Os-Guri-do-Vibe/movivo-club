@@ -27,6 +27,8 @@ export class ProposalRunner {
     switch (action.type) {
       case 'RESCHEDULE_WEEK':
         return this.commands.rescheduleWeek(tx, userId, action, decisionId);
+      case 'ADD_SESSION':
+        return this.commands.addSession(tx, userId, action, decisionId);
       case 'SUBSTITUTE_EXERCISE':
         return this.commands.substituteExercise(tx, userId, action, decisionId, today);
       case 'SHORTEN_SESSION': {

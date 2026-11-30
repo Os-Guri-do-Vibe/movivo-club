@@ -1,38 +1,8 @@
-import { LockKeyhole, Settings } from 'lucide-react';
+import { AdministrationDashboard } from '@/components/dashboard/system/administration-dashboard';
 
 import { requireDashboardCapability } from '../_lib/session';
 
 export default async function AdministrationPage() {
-  await requireDashboardCapability(
-    'control_center.admin.destructive.request',
-    '/dashboard/administracao',
-  );
-
-  return (
-    <div>
-      <header>
-        <h1 className="flex items-center gap-3 text-h1 font-bold">
-          <Settings aria-hidden="true" className="size-7 text-verde-pulso" />
-          Administração
-        </h1>
-      </header>
-      <section
-        className="mt-6 rounded-xl border border-dashed border-border bg-card p-6"
-        aria-labelledby="critical-actions"
-      >
-        <LockKeyhole aria-hidden="true" className="size-7" />
-        <h2 id="critical-actions" className="mt-3 text-h2 font-bold">
-          Ações críticas ainda não liberadas
-        </h2>
-        <p className="mt-2 max-w-3xl text-label text-muted-foreground">
-          Envio, edição de permissões e anonimização exigem confirmação reforçada, justificativa e
-          auditoria no backend. Como o fluxo de autenticação reforçada ainda está indisponível,
-          nenhuma ação destrutiva é apresentada nesta versão.
-        </p>
-        <p className="mt-4 rounded-lg bg-secondary p-3 text-label font-semibold">
-          Estado: indisponível até a implementação segura do step-up.
-        </p>
-      </section>
-    </div>
-  );
+  await requireDashboardCapability('control_center.staff.manage', '/dashboard/administracao');
+  return <AdministrationDashboard />;
 }

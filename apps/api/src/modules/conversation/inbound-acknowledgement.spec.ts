@@ -29,6 +29,14 @@ describe('isAcknowledgementOnly', () => {
     'fechado então',
     'show 💪',
     'combinado',
+    // Conversas do beta (2026-11-25): viravam reapresentação ou "fora de escopo".
+    'Obrigada ☺️',
+    'Obrigada 🙏🏼',
+    'Obrigadaa',
+    'Kkkkk ok',
+    'Perfeito! Muitíssimo obrigadaa 🫶🏻',
+    'Amei 🥰',
+    'Excelente, obrigado',
   ])('"%s" é só confirmação', (text) => {
     expect(isAcknowledgementOnly(text)).toBe(true);
   });

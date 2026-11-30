@@ -93,7 +93,8 @@ describe('linha da fila', () => {
       toQueueLine(item({ kind: 'DECISION_FAILURE', actionType: null, reviewUrgency: 'MANDATORY' })),
     ).toMatchObject({
       canRegenerate: true,
-      editLabel: null,
+      // Editar fica à vista mesmo quando a geração falhou (abre o caso com os caminhos de edição).
+      editLabel: 'Editar o protocolo',
       mandatory: true,
     });
     expect(toQueueLine(item({ canResolve: false }))).toMatchObject({ canRegenerate: false });
@@ -246,12 +247,13 @@ describe('detalhes e auditoria', () => {
   it('a falha de geração vira frase principal e um problema por linha', () => {
     expect(
       splitFailure(
-        'Não foi possível gerar o plano automaticamente: o agente training-plan não produziu uma saída válida: sessions.0: vazio; volume: acima do limite',
+        'Não foi possível gerar o plano automaticamente: o agente strength.build_block não produziu uma saída válida: sessions.0: vazio; mais de 8 séries; sessions: acima do limite',
       ),
     ).toEqual({
       headline:
-        'Não foi possível gerar o plano automaticamente: o agente training-plan não produziu uma saída válida.',
-      problems: ['sessions.0: vazio', 'volume: acima do limite'],
+        'Não foi possível gerar o plano automaticamente: a etapa “Musculação: montar o bloco de treino” não produziu uma proposta válida.',
+      // Nada de id de agente nem caminho de campo cru; o ";" dentro do problema não o quebra.
+      problems: ['Sessão 1: vazio; mais de 8 séries', 'Sessões da semana: acima do limite'],
     });
     expect(splitFailure('A reavaliação do ciclo não virou protocolo novo: sem check-in')).toEqual({
       headline: 'A reavaliação do ciclo não virou protocolo novo: sem check-in',

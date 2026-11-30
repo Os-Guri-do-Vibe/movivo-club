@@ -73,3 +73,36 @@ export function requestAccessLink(phone: string): Promise<{ accepted: true }> {
 export function renewExpiredLink(code: string): Promise<{ accepted: true }> {
   return post<{ accepted: true }>('/subscription/link-renewal', { code });
 }
+
+/** Erro com a mensagem que o servidor escreveu para o aluno (ex.: "Este cupom expirou."). */
+async function postWithMessage<T>(path: string, body?: unknown): Promise<T> {
+  const response = await fetch(`${BASE}${path}`, {
+    method: 'POST',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const value = (await response.json().catch(() => null)) as { message?: unknown } | null;
+  if (!response.ok) {
+    const message =
+      typeof value?.message === 'string' && value.message.length < 200
+        ? value.message
+        : 'Não foi possível aplicar o cupom agora.';
+    throw new Error(message);
+  }
+  return value as T;
+}
+
+/** Aplica o cupom do influenciador; devolve o checkout já com o desconto. */
+export function applyCheckoutCoupon(token: string, code: string): Promise<CheckoutSummary> {
+  return postWithMessage<CheckoutSummary>(
+    `/subscription/checkout/${encodeURIComponent(token)}/coupon`,
+    { code },
+  );
+}
+
+export function removeCheckoutCoupon(token: string): Promise<CheckoutSummary> {
+  return postWithMessage<CheckoutSummary>(
+    `/subscription/checkout/${encodeURIComponent(token)}/coupon/remove`,
+  );
+}

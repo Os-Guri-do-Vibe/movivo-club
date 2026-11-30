@@ -22,6 +22,7 @@ import {
   type PlanPhase,
   type PlanSession,
   type SessionPlan,
+  type TrainingPlanStructure,
   type TrainingVenue,
   type Weekday,
 } from '@movivo/shared';
@@ -279,6 +280,180 @@ export function exercisePreference(view: StateView, kind: 'LIKES' | 'DISLIKES'):
   );
 }
 
+/** Palavras que não identificam um exercício ("com", "no", "livre", "maquina"…). */
+const DISLIKE_FILLER = new Set([
+  'com',
+  'no',
+  'na',
+  'nos',
+  'nas',
+  'de',
+  'do',
+  'da',
+  'e',
+  'o',
+  'a',
+  'os',
+  'as',
+  'em',
+  'um',
+  'uma',
+  'exercicio',
+  'exercicios',
+  'maquina',
+  'aparelho',
+  'livre',
+  'tambem',
+  'nao',
+  'gosto',
+  'odeio',
+]);
+
+const normalizeName = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+/**
+ * Exercícios que o aluno escreveu na anamnese que prefere evitar ("Prefere evitar: Mesa flexora
+ * e cadeira flexora"). A nota era só texto e o gerador ignorava (achado 2026-11-25: o plano veio
+ * com mesa flexora). Um trecho casa com o exercício quando TODAS as palavras dele estão no nome.
+ */
+export function dislikedFromNotes(
+  view: StateView,
+  catalog: readonly CatalogExercise[] = EXERCISE_CATALOG,
+): Set<string> {
+  const note = view.safety.records
+    .filter((r) => r.kind === 'NOTES' && /^prefere evitar:/i.test(r.summary))
+    .map((r) => r.summary.replace(/^prefere evitar:\s*/i, ''))
+    .join('; ');
+  if (!note) return new Set();
+  const phrases = note
+    .replace(/\([^)]*\)/g, ' ')
+    .split(/[,;.]|\s+e\s+|\s+ou\s+/i)
+    .map((p) => p.trim())
+    .filter((p) => p && !/^prefiro\b/i.test(p));
+  const ids = new Set<string>();
+  for (const phrase of phrases) {
+    const terms = normalizeName(phrase)
+      .split(' ')
+      .filter((t) => t.length >= 3 && !DISLIKE_FILLER.has(t));
+    if (terms.length === 0) continue;
+    for (const exercise of catalog) {
+      const words = normalizeName(exercise.name).split(' ');
+      if (terms.every((term) => words.some((w) => w.startsWith(term)))) ids.add(exercise.id);
+    }
+  }
+  return ids;
+}
+
+// --- Preferências de treino escritas em texto livre ------------------------------------------
+//
+// "Superior sem peito", "prefiro peso livre": o texto da anamnese é lido por um agente
+// (`strength.read_training_preferences`) e vira preferência registrada. Daqui para frente é
+// código: o grupo evitado sai do universo de exercícios e o estilo de equipamento pesa na escolha
+// e na verificação final (achado do teste de 2026-11-25: peito no superior da Gisele, plano 100%
+// em máquinas para o André, que escreveu "prefiro livre").
+
+export const MUSCLE_PREFERENCE_PREFIX = 'muscle:';
+export const EQUIPMENT_STYLE_KEY = 'equipment_style';
+export type EquipmentStyle = 'FREE_WEIGHTS' | 'MACHINES';
+
+const MACHINE_EQUIPMENT = new Set(['máquina', 'polia', 'máquina smith']);
+const FREE_EQUIPMENT = new Set([
+  'barra',
+  'halteres',
+  'kettlebell',
+  'anilha',
+  'barra w',
+  'barra hexagonal',
+  'landmine',
+  'saco de areia',
+]);
+export const isMachineExercise = (e: Pick<CatalogExercise, 'equipment'>) =>
+  e.equipment.some((q) => MACHINE_EQUIPMENT.has(q));
+export const isFreeWeightExercise = (e: Pick<CatalogExercise, 'equipment'>) =>
+  !isMachineExercise(e) && e.equipment.some((q) => FREE_EQUIPMENT.has(q));
+
+/** Grupos musculares que o aluno pediu para não treinar (ex.: `peito`). */
+export function avoidedMuscleGroups(view: StateView): Set<string> {
+  return new Set(
+    view.preferences
+      .filter(
+        (p) =>
+          p.domain === 'EXERCISE' &&
+          p.value === 'DISLIKES' &&
+          p.key.startsWith(MUSCLE_PREFERENCE_PREFIX),
+      )
+      .map((p) => p.key.slice(MUSCLE_PREFERENCE_PREFIX.length)),
+  );
+}
+
+export function equipmentStyleOf(view: StateView): EquipmentStyle | null {
+  const value = view.preferences.find(
+    (p) => p.domain === 'EXERCISE' && p.key === EQUIPMENT_STYLE_KEY,
+  )?.value;
+  return value === 'FREE_WEIGHTS' || value === 'MACHINES' ? value : null;
+}
+
+/** Parte do treino de força que contraria o estilo pedido acima disso vira violação. */
+const STYLE_MAX_OFF_SHARE = 0.5;
+
+/**
+ * O que o plano montado desrespeita das preferências de treino do aluno: grupo evitado como
+ * músculo principal de um exercício, ou mais da metade dos exercícios no estilo oposto ao pedido.
+ */
+export function preferenceViolations(
+  plan: TrainingPlanStructure,
+  view: StateView,
+  catalog: readonly CatalogExercise[] = EXERCISE_CATALOG,
+): { message: string }[] {
+  const byId = new Map(catalog.map((e) => [e.id, e]));
+  const avoided = avoidedMuscleGroups(view);
+  const style = equipmentStyleOf(view);
+  const violations: { message: string }[] = [];
+  const all: CatalogExercise[] = [];
+  for (const session of plan.sessions) {
+    if (session.content.modality !== 'STRENGTH') continue;
+    for (const item of session.content.exercises) {
+      const exercise = byId.get(item.exerciseId);
+      if (!exercise) continue;
+      all.push(exercise);
+      const primary = exercise.muscleGroups[0];
+      if (primary && avoided.has(primary)) {
+        violations.push({
+          message: `a sessão "${session.title}" tem ${exercise.name} (${primary}), e o aluno pediu para não treinar ${primary}`,
+        });
+      }
+    }
+  }
+  if (style && all.length >= 4) {
+    const off = all.filter((e) =>
+      style === 'FREE_WEIGHTS' ? isMachineExercise(e) : isFreeWeightExercise(e),
+    ).length;
+    if (off / all.length > STYLE_MAX_OFF_SHARE) {
+      violations.push({
+        message:
+          style === 'FREE_WEIGHTS'
+            ? `o aluno prefere peso livre, mas ${off} de ${all.length} exercícios são em máquina ou polia: troque a maioria por barra, halteres ou kettlebell`
+            : `o aluno prefere máquinas, mas ${off} de ${all.length} exercícios são com peso livre: troque a maioria por máquina ou polia`,
+      });
+    }
+  }
+  return violations;
+}
+
+/** Aversões a exercício: as declaradas (preferências) e as escritas na anamnese. */
+export function dislikedExerciseIds(
+  view: StateView,
+  catalog: readonly CatalogExercise[] = EXERCISE_CATALOG,
+): Set<string> {
+  return new Set([...exercisePreference(view, 'DISLIKES'), ...dislikedFromNotes(view, catalog)]);
+}
+
 const MAJOR_GROUPS = new Set([
   'peito',
   'costas',
@@ -291,6 +466,47 @@ const PER_MAJOR_GROUP = 14;
 const PER_OTHER_GROUP = 6;
 const CANDIDATE_CAP = 160;
 
+/** Até esta intensidade (0–10), a dor da anamnese pede cautela, não a exclusão do grupo todo. */
+const MODERATE_PAIN_MAX = 6;
+/** O que continua fora com dor moderada, por região: o movimento que mais sobrecarrega. */
+const AVOID_WITH_CAUTION: Partial<Record<ContraindicationTag, readonly string[]>> = {
+  SHOULDER: ['VERTICAL_PUSH'],
+  LOWER_BACK: ['HINGE'],
+  KNEE: ['LUNGE'],
+};
+
+/**
+ * Dores moderadas da anamnese (≤ 6/10): a região e o que piora ("piora com: elevação lateral").
+ * Achado 2026-11-25: dor 6/10 no ombro só na elevação lateral tirava TODOS os exercícios de
+ * empurrar e puxar (o catálogo marca todos com SHOULDER) e o plano saiu sem superiores.
+ */
+export function moderatePainTags(
+  view: StateView,
+): Map<ContraindicationTag, { triggerTerms: string[] }> {
+  const out = new Map<ContraindicationTag, { triggerTerms: string[] }>();
+  const severe = new Set<ContraindicationTag>();
+  for (const record of view.safety.records) {
+    if (record.kind !== 'PAIN') {
+      // A mesma região com outra restrição (cirurgia, lesão registrada) continua fora.
+      for (const tag of (record.movementTags ?? []) as ContraindicationTag[]) severe.add(tag);
+      continue;
+    }
+    const intensity = Number(/dor (\d+)\/10/i.exec(record.summary)?.[1] ?? '10');
+    // Só o primeiro trecho do gatilho ("Elevação lateral, na região lateral do braço").
+    const trigger =
+      (/piora com:\s*([^;]+)/i.exec(record.summary)?.[1] ?? '').split(/[,.]/)[0] ?? '';
+    const triggerTerms = normalizeName(trigger.replace(/\([^)]*\)/g, ' '))
+      .split(' ')
+      .filter((t) => t.length >= 4 && !DISLIKE_FILLER.has(t));
+    for (const tag of (record.movementTags ?? []) as ContraindicationTag[]) {
+      if (intensity > MODERATE_PAIN_MAX) severe.add(tag);
+      else out.set(tag, { triggerTerms: [...(out.get(tag)?.triggerTerms ?? []), ...triggerTerms] });
+    }
+  }
+  for (const tag of severe) out.delete(tag);
+  return out;
+}
+
 /** Exercícios de força seguros e viáveis: local e nível do aluno, sem contraindicação nem rejeição. */
 export function viableStrengthExercises(
   view: StateView,
@@ -300,14 +516,32 @@ export function viableStrengthExercises(
   const location = VENUE_TO_LOCATION[venueOf(view, 'STRENGTH')];
   const catalogLevel = LEVEL_TO_CATALOG[level];
   const blocked = contraindicationsOf(view);
-  const disliked = exercisePreference(view, 'DISLIKES');
+  const disliked = dislikedExerciseIds(view, catalog);
+  const avoidedGroups = avoidedMuscleGroups(view);
+  // Dor moderada: a região sai da exclusão total; ficam fora o movimento que a provoca e o que
+  // mais a sobrecarrega (com cautela, como decidiu o RT para restrição articular/muscular).
+  const caution = moderatePainTags(view);
+  const hardBlocked = new Set([...blocked].filter((tag) => !caution.has(tag)));
+  const cautionOut = (e: CatalogExercise) =>
+    e.contraindicatedFor.some((tag) => {
+      const pain = caution.get(tag);
+      if (!pain) return false;
+      if (AVOID_WITH_CAUTION[tag]?.includes(e.pattern)) return true;
+      const words = normalizeName(e.name).split(' ');
+      return (
+        pain.triggerTerms.length > 0 &&
+        pain.triggerTerms.every((term) => words.some((w) => w.startsWith(term.slice(0, 5))))
+      );
+    });
   return catalog.filter(
     (e) =>
       e.pattern !== 'CARDIO' &&
       offeredToLevel(e, catalogLevel) &&
       servesLocation(e, location) &&
       !disliked.has(e.id) &&
-      !e.contraindicatedFor.some((tag) => blocked.has(tag)),
+      !avoidedGroups.has(e.muscleGroups[0] ?? '') &&
+      !e.contraindicatedFor.some((tag) => hardBlocked.has(tag)) &&
+      !cautionOut(e),
   );
 }
 
@@ -328,8 +562,18 @@ export function selectStrengthCandidates(
     const group = exercise.muscleGroups[0] ?? 'outros';
     byGroup.set(group, [...(byGroup.get(group) ?? []), exercise]);
   }
+  const style = equipmentStyleOf(view);
+  const offStyle = (e: CatalogExercise) =>
+    style === 'FREE_WEIGHTS'
+      ? isMachineExercise(e)
+      : style === 'MACHINES'
+        ? isFreeWeightExercise(e)
+        : false;
   const rank = (e: CatalogExercise) =>
-    (liked.has(e.id) ? 0 : 4) + (e.isFavorite ? 0 : 2) + (e.pattern === 'ISOLATION' ? 1 : 0);
+    (liked.has(e.id) ? 0 : 4) +
+    (offStyle(e) ? 3 : 0) +
+    (e.isFavorite ? 0 : 2) +
+    (e.pattern === 'ISOLATION' ? 1 : 0);
   const picked: CatalogExercise[] = [];
   for (const [group, exercises] of byGroup) {
     const cap = MAJOR_GROUPS.has(group) ? PER_MAJOR_GROUP : PER_OTHER_GROUP;

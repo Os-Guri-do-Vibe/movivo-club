@@ -8,12 +8,12 @@
  * Responde à largura do PRÓPRIO painel: a partir de `@2xl` é uma tabela (com o nome do alimento
  * fixo na rolagem horizontal); abaixo disso, cada alimento vira um cartão com os mesmos números.
  */
-import { Columns3, Search } from 'lucide-react';
+import { ChevronDown, Columns3, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
-import type { TacoCatalogFood } from '@movivo/shared';
+import type { TacoCatalogFood, TacoFoodsResponse } from '@movivo/shared';
 
 import { Button } from '@/components/ui/button';
-import { getTacoFoods } from '@/lib/control-center-api';
+import { deleteTacoFood, getTacoFoods } from '@/lib/control-center-api';
 import { cn } from '@/lib/utils';
 
 import {
@@ -29,7 +29,9 @@ import {
   TableScroll,
   type SortDirection,
 } from './control-center-table';
+import { ConfirmAction } from './confirm-action';
 import { ResourceState, useControlCenterResource } from './control-center-ui';
+import { TacoFoodFormDialog } from './knowledge-taco-food-form';
 
 const PAGE_SIZE = 25;
 const NO_VALUE = '—';
@@ -38,37 +40,90 @@ const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 
 interface Column {
   key: string;
+  /** Cabeçalho da tabela: curto, para caber sem rolagem lateral (a unidade fica no título). */
   label: string;
+  /** Nome completo da coluna (leitor de tela e dica ao passar o mouse). */
+  title: string;
   /** Rótulo curto dos cartões, onde não há cabeçalho de coluna. */
   short: string;
   value: (food: TacoCatalogFood) => number | null;
 }
 
 const MACROS: readonly Column[] = [
-  { key: 'energyKcal', label: 'Energia (kcal)', short: 'kcal', value: (f) => f.per100g.energyKcal },
-  { key: 'proteinG', label: 'Proteína (g)', short: 'Prot.', value: (f) => f.per100g.proteinG },
-  { key: 'fatG', label: 'Lipídeos (g)', short: 'Lip.', value: (f) => f.per100g.fatG },
-  { key: 'carbsG', label: 'Carboidrato (g)', short: 'Carb.', value: (f) => f.per100g.carbsG },
-  { key: 'fiberG', label: 'Fibra (g)', short: 'Fibra', value: (f) => f.per100g.fiberG },
+  {
+    key: 'energyKcal',
+    label: 'kcal',
+    title: 'Energia (kcal)',
+    short: 'kcal',
+    value: (f) => f.per100g.energyKcal,
+  },
+  {
+    key: 'proteinG',
+    label: 'Prot. (g)',
+    title: 'Proteína (g)',
+    short: 'Prot.',
+    value: (f) => f.per100g.proteinG,
+  },
+  {
+    key: 'fatG',
+    label: 'Lip. (g)',
+    title: 'Lipídeos (g)',
+    short: 'Lip.',
+    value: (f) => f.per100g.fatG,
+  },
+  {
+    key: 'carbsG',
+    label: 'Carb. (g)',
+    title: 'Carboidrato (g)',
+    short: 'Carb.',
+    value: (f) => f.per100g.carbsG,
+  },
+  {
+    key: 'fiberG',
+    label: 'Fibra (g)',
+    title: 'Fibra (g)',
+    short: 'Fibra',
+    value: (f) => f.per100g.fiberG,
+  },
 ];
 
-const micro = (key: string, label: string, short: string): Column => ({
+const micro = (key: string, label: string, title: string): Column => ({
   key,
   label,
-  short,
+  title,
+  short: label,
   value: (food) => food.per100g.micros[key] ?? null,
 });
 
+/** Micronutrientes em mg (a unidade está na legenda da tabela). */
 const MICROS: readonly Column[] = [
-  micro('calcium_mg', 'Cálcio (mg)', 'Cálcio'),
-  micro('magnesium_mg', 'Magnésio (mg)', 'Magnésio'),
-  micro('iron_mg', 'Ferro (mg)', 'Ferro'),
-  micro('sodium_mg', 'Sódio (mg)', 'Sódio'),
-  micro('potassium_mg', 'Potássio (mg)', 'Potássio'),
-  micro('zinc_mg', 'Zinco (mg)', 'Zinco'),
-  micro('vitamin_c_mg', 'Vitamina C (mg)', 'Vit. C'),
-  micro('cholesterol_mg', 'Colesterol (mg)', 'Colesterol'),
+  micro('calcium_mg', 'Cálcio', 'Cálcio (mg)'),
+  micro('magnesium_mg', 'Magnésio', 'Magnésio (mg)'),
+  micro('iron_mg', 'Ferro', 'Ferro (mg)'),
+  micro('sodium_mg', 'Sódio', 'Sódio (mg)'),
+  micro('potassium_mg', 'Potássio', 'Potássio (mg)'),
+  micro('zinc_mg', 'Zinco', 'Zinco (mg)'),
+  micro('vitamin_c_mg', 'Vit. C', 'Vitamina C (mg)'),
+  micro('cholesterol_mg', 'Colest.', 'Colesterol (mg)'),
 ];
+
+/** Números com menos folga lateral: a tabela inteira cabe sem rolagem horizontal. */
+const NUM = cn(TD_NUM, 'px-2.5');
+const SELECT = cn(
+  'w-full cursor-pointer appearance-none rounded-md border border-input bg-background pr-10 pl-3 text-label',
+  CONTROL_H,
+  FOCUS_RING,
+);
+
+/** Seta própria do select, com folga da borda (a nativa encosta no canto). */
+function SelectArrow() {
+  return (
+    <ChevronDown
+      aria-hidden="true"
+      className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground"
+    />
+  );
+}
 
 function plain(text: string): string {
   return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('pt-BR');
@@ -102,6 +157,9 @@ function sortFoods(foods: readonly TacoCatalogFood[], sort: Sort, columns: reado
 
 const STICKY = 'sticky left-0 z-10 bg-card';
 
+/** Número de exibição: o código interno dos estimados pela IA (um hash) não ajuda a equipe. */
+const shownCode = (food: TacoCatalogFood) => (/^\d+$/.test(food.code) ? food.code : NO_VALUE);
+
 /** Selo de um complemento: valores de outra fonte, não da TACO. */
 function OriginBadge({ origin }: { origin: string }) {
   return (
@@ -124,9 +182,20 @@ const SORT_OPTIONS: ReadonlyArray<{ key: string; label: string; direction: SortD
   { key: 'carbsG', label: 'Mais carboidrato', direction: 'desc' },
 ];
 
-export function TacoFoodsTable() {
+export function TacoFoodsTable({
+  canEdit = false,
+  onChanged,
+}: {
+  /** Pode criar, editar e excluir alimentos (mesma permissão da importação). */
+  canEdit?: boolean;
+  /** Avisa o painel para atualizar os totais e as categorias. */
+  onChanged?: () => void;
+} = {}) {
   const load = useCallback((signal?: AbortSignal) => getTacoFoods(signal), []);
-  const { data, error, forbidden, loading, refresh } = useControlCenterResource(load);
+  const { data, error, forbidden, loading, refresh, setData } = useControlCenterResource(load);
+  // `undefined` = fechado; `null` = alimento novo.
+  const [editing, setEditing] = useState<TacoCatalogFood | null | undefined>(undefined);
+  const [notice, setNotice] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
   const [micros, setMicros] = useState(false);
@@ -150,6 +219,13 @@ export function TacoFoodsTable() {
     );
     return sortFoods(filtered, sort, [...MACROS, ...MICROS]);
   }, [foods, query, category, sort]);
+
+  const saved = (response: TacoFoodsResponse, message: string) => {
+    setData(response);
+    setEditing(undefined);
+    setNotice(message);
+    onChanged?.();
+  };
 
   if (!data) {
     return (
@@ -177,10 +253,17 @@ export function TacoFoodsTable() {
     );
   }
 
-  const header = (key: string, label: string, numeric: boolean, className?: string) => (
+  const header = (
+    key: string,
+    label: string,
+    numeric: boolean,
+    className?: string,
+    title?: string,
+  ) => (
     <SortableTh
       key={key}
       label={label}
+      title={title}
       active={sort.key === key}
       direction={sort.direction}
       onSort={() => sortBy(key, numeric)}
@@ -192,10 +275,10 @@ export function TacoFoodsTable() {
     <section aria-labelledby="taco-foods-title" className="@container">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h3 id="taco-foods-title" className="text-label font-semibold">
-          Alimentos importados
+          Alimentos da base
         </h3>
         <p className="text-xs text-muted-foreground">
-          Composição por 100 g de parte comestível. “—” é não analisado.
+          Composição por 100 g de parte comestível (micronutrientes em mg). “—” é não analisado.
           {foods.some((food) => food.origin)
             ? ' Itens com selo são complementos de outra fonte, não da TACO.'
             : ''}
@@ -225,7 +308,7 @@ export function TacoFoodsTable() {
               )}
             />
           </label>
-          <label className="block min-w-0 grow @xl:grow-0">
+          <label className="relative block min-w-0 grow @xl:grow-0">
             <span className="sr-only">Filtrar por categoria</span>
             <select
               value={category}
@@ -233,11 +316,7 @@ export function TacoFoodsTable() {
                 setCategory(event.target.value);
                 setPage(1);
               }}
-              className={cn(
-                'w-full rounded-md border border-input bg-background px-3 text-label @xl:max-w-64',
-                CONTROL_H,
-                FOCUS_RING,
-              )}
+              className={cn(SELECT, '@xl:max-w-64')}
             >
               <option value="">Todas as categorias</option>
               {categories.map(([name, count]) => (
@@ -246,8 +325,9 @@ export function TacoFoodsTable() {
                 </option>
               ))}
             </select>
+            <SelectArrow />
           </label>
-          <label className="block min-w-0 grow @2xl:hidden">
+          <label className="relative block min-w-0 grow @2xl:hidden">
             <span className="sr-only">Ordenar por</span>
             <select
               value={sort.key}
@@ -259,11 +339,7 @@ export function TacoFoodsTable() {
                   direction: SORT_OPTIONS.find((o) => o.key === key)?.direction ?? 'asc',
                 });
               }}
-              className={cn(
-                'w-full rounded-md border border-input bg-background px-3 text-label',
-                CONTROL_H,
-                FOCUS_RING,
-              )}
+              className={SELECT}
             >
               {SORT_OPTIONS.map((option) => (
                 <option key={option.key} value={option.key}>
@@ -274,6 +350,7 @@ export function TacoFoodsTable() {
                 <option value={sort.key}>Outra coluna</option>
               ) : null}
             </select>
+            <SelectArrow />
           </label>
           <Button
             type="button"
@@ -285,7 +362,21 @@ export function TacoFoodsTable() {
             <Columns3 aria-hidden="true" />
             Micronutrientes
           </Button>
+          {canEdit ? (
+            <Button type="button" className={CONTROL_H} onClick={() => setEditing(null)}>
+              <Plus aria-hidden="true" />
+              Novo alimento
+            </Button>
+          ) : null}
         </div>
+        {notice ? (
+          <p
+            role="status"
+            className="border-b border-border px-4 py-2 text-xs text-muted-foreground"
+          >
+            {notice}
+          </p>
+        ) : null}
 
         <div className="hidden @2xl:block">
           <TableScroll label="Tabela de alimentos da TACO">
@@ -296,12 +387,19 @@ export function TacoFoodsTable() {
                   {header('code', 'Nº', false)}
                   {header('name', 'Alimento', false, cn(STICKY, 'text-left'))}
                   {header('category', 'Categoria', false)}
-                  {columns.map((column) => header(column.key, column.label, true))}
+                  {columns.map((column) =>
+                    header(column.key, column.label, true, undefined, column.title),
+                  )}
+                  {canEdit ? (
+                    <th scope="col" className="px-2 py-2.5 text-center text-xs font-medium">
+                      <span className="sr-only">Ações</span>
+                    </th>
+                  ) : null}
                 </tr>
               </thead>
               <tbody>
                 {visible.length === 0 ? (
-                  <TableEmptyRow colSpan={3 + columns.length}>
+                  <TableEmptyRow colSpan={3 + columns.length + (canEdit ? 1 : 0)}>
                     Nenhum alimento encontrado com esses filtros.
                   </TableEmptyRow>
                 ) : (
@@ -312,17 +410,17 @@ export function TacoFoodsTable() {
                     >
                       <td
                         className={cn(
-                          TD_NUM,
+                          NUM,
                           'text-muted-foreground transition-colors group-hover:bg-muted',
                         )}
                       >
-                        {food.code}
+                        <span title={food.code}>{shownCode(food)}</span>
                       </td>
                       <td
                         className={cn(
                           TD,
                           STICKY,
-                          'min-w-64 font-medium transition-colors group-hover:bg-muted',
+                          'min-w-52 font-medium transition-colors group-hover:bg-muted',
                         )}
                       >
                         {food.name}
@@ -331,7 +429,7 @@ export function TacoFoodsTable() {
                       <td
                         className={cn(
                           TD,
-                          'whitespace-nowrap text-muted-foreground transition-colors group-hover:bg-muted',
+                          'max-w-44 min-w-32 text-xs text-muted-foreground transition-colors group-hover:bg-muted',
                         )}
                       >
                         {food.category}
@@ -339,11 +437,22 @@ export function TacoFoodsTable() {
                       {columns.map((column) => (
                         <td
                           key={column.key}
-                          className={cn(TD_NUM, 'transition-colors group-hover:bg-muted')}
+                          className={cn(NUM, 'transition-colors group-hover:bg-muted')}
                         >
                           {format(column.value(food))}
                         </td>
                       ))}
+                      {canEdit ? (
+                        <td className="px-1.5 py-1 align-middle transition-colors group-hover:bg-muted">
+                          <FoodActions
+                            food={food}
+                            onEdit={() => setEditing(food)}
+                            onDeleted={(response) =>
+                              saved(response, `${food.name} foi excluído da base.`)
+                            }
+                          />
+                        </td>
+                      ) : null}
                     </tr>
                   ))
                 )}
@@ -367,8 +476,17 @@ export function TacoFoodsTable() {
                       {food.origin ? <OriginBadge origin={food.origin} /> : null}
                     </p>
                     <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                      Nº {food.code}
+                      Nº {shownCode(food)}
                     </span>
+                    {canEdit ? (
+                      <FoodActions
+                        food={food}
+                        onEdit={() => setEditing(food)}
+                        onDeleted={(response) =>
+                          saved(response, `${food.name} foi excluído da base.`)
+                        }
+                      />
+                    ) : null}
                   </div>
                   <p className="text-xs text-muted-foreground">{food.category}</p>
                   <dl className="mt-2 grid grid-cols-5 gap-2">
@@ -416,6 +534,58 @@ export function TacoFoodsTable() {
           ) : null}
         </div>
       </div>
+      {editing !== undefined ? (
+        <TacoFoodFormDialog
+          key={editing?.id ?? 'novo'}
+          open
+          food={editing}
+          categories={categories.map(([name]) => name)}
+          onOpenChange={(open) => {
+            if (!open) setEditing(undefined);
+          }}
+          onSaved={(response) =>
+            saved(response, editing ? 'Alimento atualizado.' : 'Alimento adicionado à base.')
+          }
+        />
+      ) : null}
     </section>
+  );
+}
+
+/** Editar e excluir, em ícones, na linha do alimento. */
+function FoodActions({
+  food,
+  onEdit,
+  onDeleted,
+}: {
+  food: TacoCatalogFood;
+  onEdit: () => void;
+  onDeleted: (response: TacoFoodsResponse) => void;
+}) {
+  return (
+    <div className="flex shrink-0 items-center justify-center gap-0.5">
+      <button
+        type="button"
+        aria-label={`Editar ${food.name}`}
+        title="Editar alimento"
+        onClick={onEdit}
+        className={cn(
+          FOCUS_RING,
+          'grid size-9 place-items-center rounded-md text-muted-foreground transition-[color,background-color,transform] duration-150 hover:bg-secondary hover:text-foreground active:scale-[0.97]',
+        )}
+      >
+        <Pencil aria-hidden="true" className="size-4" />
+      </button>
+      <ConfirmAction
+        triggerLabel={`Excluir ${food.name}`}
+        triggerIcon={Trash2}
+        triggerVariant="ghost"
+        triggerSize="icon"
+        title="Excluir este alimento?"
+        description={`${food.name} sai da base que os agentes usam para montar refeições e registrar o que o aluno comeu. Planos e registros já feitos não mudam.`}
+        confirmLabel="Excluir"
+        onConfirm={async () => onDeleted(await deleteTacoFood(food.id))}
+      />
+    </div>
   );
 }

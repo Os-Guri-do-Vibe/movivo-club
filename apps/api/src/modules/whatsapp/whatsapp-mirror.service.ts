@@ -33,6 +33,21 @@ import type { MirrorCapture } from './inbound/inbound-message';
  */
 export const PHONE_CONFIRM_DELAY_MS = 15_000;
 
+/**
+ * Entrega atrasada (API fora do ar, reconexão do Baileys): passado este tanto, a linha leva o
+ * horário do WhatsApp, não o da chegada, para a conversa ficar na ordem em que aconteceu. Abaixo
+ * dele vale o relógio do servidor, o mesmo das respostas dos agentes (o do WhatsApp tem só
+ * segundos e pode divergir um pouco do nosso).
+ */
+export const LATE_DELIVERY_MS = 5_000;
+
+/** Horário da linha-espelho: o do envio no WhatsApp se a entrega atrasou; senão, nenhum (agora). */
+export function mirrorCreatedAt(sentAt: Date | undefined, now = Date.now()): Date | undefined {
+  if (!sentAt) return undefined;
+  const lag = now - sentAt.getTime();
+  return lag > LATE_DELIVERY_MS ? sentAt : undefined;
+}
+
 export interface WhatsappMirrorJob {
   readonly conversationId: string;
   readonly userId: string;
@@ -74,6 +89,7 @@ export class WhatsappMirrorService {
 
       const isMedia = event.kind !== 'TEXT';
       const content = await this.cipher.encryptText(event.text);
+      const createdAt = mirrorCreatedAt(event.sentAt);
       const [row] = await this.db.runAsUser(userId, 'USER', (tx) =>
         tx
           .insert(conversations)
@@ -90,6 +106,7 @@ export class WhatsappMirrorService {
             hiddenInPanel: event.fromMe,
             mediaStatus: isMedia ? 'PENDING' : null,
             mediaSeconds: event.seconds ?? null,
+            ...(createdAt ? { createdAt } : {}),
           })
           .onConflictDoNothing({ target: conversations.whatsappMsgId })
           .returning({ id: conversations.id }),

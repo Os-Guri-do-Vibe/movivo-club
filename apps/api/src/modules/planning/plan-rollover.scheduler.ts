@@ -11,10 +11,10 @@ import { REDIS_CLIENT, REDIS_KEY_BUILDER, type RedisKeyBuilder } from '../../cor
 import { QUEUE } from '../jobs/jobs.config';
 import { QueueManager } from '../jobs/queue-manager.service';
 import { WorkerFactory } from '../jobs/worker.factory';
-import { loadEligibleStudents, localParts } from '../training/eligibility';
+import { loadEligibleStudents, localParts, type ScanOptions } from '../training/eligibility';
 import { PlanRolloverService } from './plan-rollover.service';
 
-type RolloverJob = { kind: 'SCAN'; force?: boolean };
+type RolloverJob = { kind: 'SCAN'; force?: boolean; userIds?: string[] };
 const RUN_TIME = '03:00';
 const MARKER_TTL_SECONDS = 48 * 3_600;
 
@@ -34,7 +34,7 @@ export class PlanRolloverScheduler implements OnModuleInit {
 
   async onModuleInit(): Promise<void> {
     this.workers.create<RolloverJob>(QUEUE.planRollover, (job) =>
-      this.scan(new Date(), { force: job.data.force === true }),
+      this.scan(new Date(), { force: job.data.force === true, userIds: job.data.userIds }),
     );
     await this.queues
       .get(QUEUE.planRollover)
@@ -45,8 +45,8 @@ export class PlanRolloverScheduler implements OnModuleInit {
       );
   }
 
-  async scan(now = new Date(), options: { force?: boolean } = {}) {
-    const eligible = await loadEligibleStudents(this.db);
+  async scan(now = new Date(), options: ScanOptions = {}) {
+    const eligible = await loadEligibleStudents(this.db, options.userIds);
     let scheduled = 0;
     let failed = 0;
     for (const student of eligible) {

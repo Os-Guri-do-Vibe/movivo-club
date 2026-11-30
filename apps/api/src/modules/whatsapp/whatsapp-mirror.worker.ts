@@ -121,18 +121,16 @@ export class WhatsappMirrorWorker implements OnModuleInit {
   }
 
   /**
-   * Fecha o ciclo da linha. A digitada no celular entra no painel agora (com o horário de
-   * confirmação, para o painel — que busca "depois da última" — não a perder).
+   * Fecha o ciclo da linha. A digitada no celular entra no painel agora, mas mantém o horário em
+   * que foi enviada: trocar pelo da confirmação (~15 s depois) a jogava para depois da resposta
+   * do aluno. O painel recebe o aviso com o id e a encaixa no lugar certo.
    */
   private finish(
     conversationId: string,
     change: { mediaStatus?: 'FAILED' },
     fromMe: boolean,
   ): Promise<unknown> {
-    const set = {
-      ...change,
-      ...(fromMe ? { hiddenInPanel: false, createdAt: new Date() } : {}),
-    };
+    const set = { ...change, ...(fromMe ? { hiddenInPanel: false } : {}) };
     if (Object.keys(set).length === 0) return Promise.resolve();
     return this.db.runAsSystem((tx) =>
       tx.update(conversations).set(set).where(eq(conversations.id, conversationId)),

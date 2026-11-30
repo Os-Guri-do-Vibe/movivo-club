@@ -160,10 +160,27 @@ describe('FoodChatService · correção de qualquer refeição', () => {
     expect(foods.readText.mock.calls[0]?.[3]).toMatchObject({
       previous: { meal: 'BREAKFAST', items: [{ label: 'ovo', grams: 100 }] },
     });
-    expect(foods.replaceItems).toHaveBeenCalledWith(USER, 'log-cafe', 'AFTERNOON_SNACK', [
+    // A refeição que o aluno citou vale mais que o palpite do modelo (também corrige o horário).
+    expect(foods.replaceItems).toHaveBeenCalledWith(USER, 'log-cafe', 'BREAKFAST', [
       expect.objectContaining({ label: 'manga' }),
     ]);
     expect(reply?.messages[0]).toMatch(/^Corrigido!/);
+  });
+
+  it('refeição citada sem registro: corrige o último do chat, nunca cria um segundo', async () => {
+    // Caso André (2026-11-25): o "almoço" tinha sido gravado como jantar.
+    const latestLog = vi.fn().mockResolvedValue(null);
+    const find = vi.fn().mockResolvedValue({ ...breakfast, id: 'log-jantar', meal: 'DINNER' });
+    const { service, foods, store } = build({ latestLog, find });
+    store.set('meal-log:last', 'log-jantar');
+    await service.correct(
+      USER,
+      'na verdade o almoço não tinha aquele molho',
+      { meal: 'LUNCH' },
+      NOW,
+    );
+    expect(foods.replaceItems.mock.calls[0]?.[1]).toBe('log-jantar');
+    expect(foods.replaceItems.mock.calls[0]?.[2]).toBe('LUNCH');
   });
 
   it('sem citar a refeição, vale o último registro do chat', async () => {
@@ -228,5 +245,73 @@ describe('itens fora da tabela', () => {
         { foodItemId: null, label: 'farofa da vó', grams: 1, portionSource: 'ESTIMATED' },
       ]),
     ).toEqual({ estimatedLabels: ['pizza'], unmatchedLabels: ['farofa da vó'] });
+  });
+});
+
+describe('FoodChatService · foto com estimativa implausível (achado de 2026-11-25)', () => {
+  const PAO = {
+    foodItemId: '33333333-3333-4333-8333-333333333333',
+    label: 'pão de queijo',
+    grams: 350,
+    portionSource: 'ESTIMATED' as const,
+    matchedName: 'Pão de queijo',
+  };
+  const SUGAR = { ...PAO, foodItemId: null, label: 'açúcar', grams: 100, matchedName: null };
+  const HEAVY = { ...TOTALS, energyKcal: 2_444 };
+  const photo = { mediaType: 'image/jpeg', base64: 'x' } as never;
+  const draft = { logId: 'log-foto', meal: 'AFTERNOON_SNACK', items: [PAO, SUGAR], totals: HEAVY };
+
+  it('2.444 kcal num lanche: pergunta antes de registrar', async () => {
+    const { service, foods, store } = build({
+      draftFromPhoto: vi.fn().mockResolvedValue({ ...draft, needsClarification: null }),
+    });
+    const reply = await service.logPhoto(USER, photo, 'lanche da tarde', NOW);
+    expect(reply.status).toBe('ASKED');
+    expect(reply.messages.join(' ')).toContain('2.444 kcal');
+    expect(foods.confirm).not.toHaveBeenCalled();
+    expect(store.get('meal-log:photo-check')).toBe('log-foto');
+  });
+
+  it('"sim" registra como estava', async () => {
+    const { service, foods, store } = build({
+      find: vi.fn().mockResolvedValue({
+        id: 'log-foto',
+        meal: 'AFTERNOON_SNACK',
+        items: [PAO, SUGAR],
+        loggedOn: '2026-11-11',
+      }),
+    });
+    store.set('meal-log:photo-check', 'log-foto');
+    const reply = await service.answerPhotoCheck(USER, 'sim, está certo', NOW);
+    expect(reply?.status).toBe('LOGGED');
+    expect(foods.confirm).toHaveBeenCalledWith(USER, 'log-foto', expect.anything());
+    expect(store.has('meal-log:photo-check')).toBe(false);
+  });
+
+  it('a correção das quantidades entra no lugar da estimativa', async () => {
+    const { service, foods, store } = build({
+      find: vi.fn().mockResolvedValue({
+        id: 'log-foto',
+        meal: 'AFTERNOON_SNACK',
+        items: [PAO, SUGAR],
+        loggedOn: '2026-11-11',
+      }),
+      readText: vi.fn().mockResolvedValue({
+        meal: 'AFTERNOON_SNACK',
+        items: [{ ...PAO, grams: 60 }],
+        totals: TOTALS,
+        needsClarification: null,
+        discard: false,
+      }),
+    });
+    store.set('meal-log:photo-check', 'log-foto');
+    await service.answerPhotoCheck(USER, 'foram 2 pães de queijo e café sem açúcar', NOW);
+    const [, , confirmed] = foods.confirm.mock.calls[0] ?? [];
+    expect((confirmed as { items: { grams: number }[] }).items[0]?.grams).toBe(60);
+  });
+
+  it('sem conferência pendente, não intercepta nada', async () => {
+    const { service } = build();
+    expect(await service.answerPhotoCheck(USER, 'sim', NOW)).toBeNull();
   });
 });

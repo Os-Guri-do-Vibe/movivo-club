@@ -328,6 +328,7 @@ export class WeeklyReviewService {
       type: 'CONVERSATION_MESSAGE',
       text,
       dedupeId: `review_${decisionId}`,
+      recorded: true,
     };
     await this.queues.enqueue(QUEUE.whatsappOutbound, 'agent-message', job, {
       jobId: `agent-message_review_${decisionId}`,

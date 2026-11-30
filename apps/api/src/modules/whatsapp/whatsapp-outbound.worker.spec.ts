@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AppConfigService } from '../../core/config';
 import type { HealthCipherService } from '../../core/database/health-cipher.service';
 import type { HealthConsentService } from '../../core/database/health-consent.service';
-import { conversations } from '../../core/database/schema';
+import { conversations, users } from '../../core/database/schema';
 import type { TenantDatabase } from '../../core/database/tenant-database.service';
 import type { ConversationEventsService } from '../../core/event-bus/conversation-events.service';
 import { RedisKeyBuilder } from '../../core/redis/redis-key.util';
@@ -26,6 +26,8 @@ interface Deps {
   staffAccounts?: string[];
   /** Simula falha ao listar as contas da equipe. */
   staffLookupFails?: boolean;
+  /** Alunos (conta `USER`) com esses telefones — quem da equipe também é aluno. */
+  studentAccounts?: { id: string; phone: string }[];
   phone?: string | null;
   name?: string | null;
   markerExists?: boolean;
@@ -68,11 +70,13 @@ function makeWorker(deps: Deps = {}) {
   const workers = { create: vi.fn() } as unknown as WorkerFactory;
   const staffTx = {
     select: () => ({
-      from: () => ({
+      from: (table: unknown) => ({
         where: () =>
-          deps.staffLookupFails
-            ? Promise.reject(new Error('db fora do ar'))
-            : Promise.resolve((deps.staffAccounts ?? []).map((phone) => ({ phone }))),
+          table === users
+            ? Promise.resolve(deps.studentAccounts ?? [])
+            : deps.staffLookupFails
+              ? Promise.reject(new Error('db fora do ar'))
+              : Promise.resolve((deps.staffAccounts ?? []).map((phone) => ({ phone }))),
       }),
     }),
   };
@@ -381,7 +385,8 @@ describe('WhatsappOutboundWorker.process', () => {
       'Treino',
       'treino.pdf',
     );
-    expect(inserted).toHaveLength(2);
+    // O texto e cada PDF: tudo o que saiu aparece no painel.
+    expect(inserted).toHaveLength(3);
   });
 
   it('PDF do protocolo vai como arquivo gerado na hora (sem link nem URL para baixar)', async () => {
@@ -478,15 +483,60 @@ describe('WhatsappOutboundWorker.process', () => {
     expect(inserted).toHaveLength(3);
   });
 
-  it('MANUAL_MESSAGE e CONVERSATION_MESSAGE não são regravados (quem os criou já gravou)', async () => {
+  it('MANUAL_MESSAGE e o turno já gravado pelos agentes (`recorded`) não são regravados', async () => {
     const inserted: NonNullable<Deps['inserted']> = [];
     const { worker, send } = makeWorker({ inserted });
 
     await worker.process(job({ type: 'MANUAL_MESSAGE', text: 'Oi, aqui é o profissional.' }));
-    await worker.process(job({ type: 'CONVERSATION_MESSAGE', text: 'Resposta.', dedupeId: 'x' }));
+    await worker.process(
+      job({ type: 'CONVERSATION_MESSAGE', text: 'Resposta.', dedupeId: 'x', recorded: true }),
+    );
 
     expect(send).toHaveBeenCalledTimes(2);
     expect(inserted).toHaveLength(0);
+  });
+
+  it('CONVERSATION_MESSAGE que ninguém gravou (protocolos, trial, pagamento) entra no histórico', async () => {
+    const inserted: NonNullable<Deps['inserted']> = [];
+    const { worker, send } = makeWorker({ inserted });
+
+    await worker.process(
+      job({
+        type: 'CONVERSATION_MESSAGE',
+        text: 'Seus 7 dias\n---\nAssine aqui',
+        dedupeId: 'conv_d7',
+      }),
+    );
+
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(inserted).toHaveLength(2);
+    expect(inserted[0]?.values).toMatchObject({
+      direction: 'OUTBOUND',
+      origin: 'SYSTEM',
+      sourceType: 'CONVERSATION_MESSAGE',
+    });
+  });
+
+  it('STAFF_QUEUE_ALERT: número da equipe que também é aluno vê o alerta na conversa do painel', async () => {
+    const inserted: NonNullable<Deps['inserted']> = [];
+    const { worker, send } = makeWorker({
+      inserted,
+      staffAccounts: ['+5511911111111', '+5511922222222'],
+      studentAccounts: [{ id: 'student-staff', phone: '+5511922222222' }],
+    });
+
+    await worker.process(
+      job({ userId: null, type: 'STAFF_QUEUE_ALERT', text: 'Novo caso', dedupeId: 'c1' }),
+    );
+
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(inserted).toHaveLength(1);
+    expect(inserted[0]?.values).toMatchObject({
+      userId: 'student-staff',
+      direction: 'OUTBOUND',
+      origin: 'SYSTEM',
+      sourceType: 'STAFF_QUEUE_ALERT',
+    });
   });
 
   it('falha ao gravar o histórico não derruba o envio nem o marcador de idempotência', async () => {

@@ -1,3 +1,4 @@
+import { CookiePreferencesButton } from '@/components/cookie-consent/cookie-consent';
 import { cn } from '@/lib/utils';
 import { LANDING_EVENTS } from '@/lib/landing/analytics';
 import {
@@ -98,14 +99,13 @@ export function Footer() {
               <a
                 href={`#${SECTION_IDS.top}`}
                 className={styles.logoLink}
-                aria-label="MOVIVO — voltar ao topo"
+                aria-label="MOVIVO, voltar ao topo"
               >
                 <MovivoLogo className={styles.logo} title={null} />
               </a>
               <p className={styles.description}>
-                Move your potential: A MOVIVO transforma seu potencial em movimento com treinos
-                individualizados, tecnologia inteligente e acompanhamento profissional, tudo pelo
-                WhatsApp.
+                Consultoria de treino e nutrição com acompanhamento contínuo, direto no WhatsApp:
+                musculação, corrida, HYROX e treino híbrido, com plano alimentar integrado.
               </p>
               <p className={styles.professional}>
                 Responsável técnico: {RESPONSIBLE_PROFESSIONAL.fullName} ·{' '}
@@ -145,17 +145,18 @@ export function Footer() {
 
           <div className={styles.legal}>
             <p>© {new Date().getFullYear()} MOVIVO. Todos os direitos reservados.</p>
-            {legal.length ? (
-              <ul className={styles.legalLinks}>
-                {legal.map((link) => (
-                  <li key={link.label}>
-                    <a href={link.href} {...externalProps(link.href)}>
-                      {link.label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
+            <ul className={styles.legalLinks}>
+              {legal.map((link) => (
+                <li key={link.label}>
+                  <a href={link.href} {...externalProps(link.href)}>
+                    {link.label}
+                  </a>
+                </li>
+              ))}
+              <li>
+                <CookiePreferencesButton className={styles.cookieButton} />
+              </li>
+            </ul>
           </div>
         </div>
 

@@ -24,6 +24,8 @@ export function macroLines(totals: DayTotals): string {
   ].join('\n');
 }
 
+const capitalizeLabel = (text: string) => text.charAt(0).toLocaleUpperCase('pt-BR') + text.slice(1);
+
 const namesOf = (labels: readonly string[]) =>
   labels.length <= 1
     ? (labels[0] ?? '')
@@ -40,7 +42,7 @@ export function tableNotes(input: {
   const notes: string[] = [];
   if (input.estimatedLabels.length > 0) {
     notes.push(
-      `Não encontrei ${namesOf(input.estimatedLabels)} na tabela TACO, então usei uma estimativa da composição média e já incluí na nossa base.`,
+      `${capitalizeLabel(namesOf(input.estimatedLabels))} não ${input.estimatedLabels.length > 1 ? 'estão' : 'está'} na tabela de referência, então usei uma estimativa da composição média.`,
     );
   }
   if (input.unmatchedLabels.length > 0) {
@@ -59,6 +61,12 @@ function todayLine(day: {
   return `Hoje até agora: ${num(day.totals.energyKcal)} kcal${day.targetKcal ? ` (meta ~${num(day.targetKcal)})` : ''} · ${num(day.totals.proteinG)} g de proteína${day.targetProteinG ? ` (meta ${num(day.targetProteinG)})` : ''}`;
 }
 
+/** "seu almoço", "sua ceia" (achado: "Registrei seu ceia"). */
+export function mealWithArticle(meal: MealSlot): string {
+  const label = MEAL_SLOT_LABELS[meal].toLowerCase();
+  return `${meal === 'SUPPER' ? 'sua' : 'seu'} ${label}`;
+}
+
 export function foodLogMessage(input: {
   meal: MealSlot;
   items: readonly ListedItem[];
@@ -74,7 +82,7 @@ export function foodLogMessage(input: {
 }): string {
   const { meal, items, mealTotals, day, comment } = input;
   const blocks = [
-    `Registrei seu ${MEAL_SLOT_LABELS[meal].toLowerCase()}:\n${listOf(items)}\n\nEssa refeição teve:\n${macroLines(mealTotals)}`,
+    `Registrei ${mealWithArticle(meal)}:\n${listOf(items)}\n\nEssa refeição teve:\n${macroLines(mealTotals)}`,
   ];
   if (!input.otherDay) blocks.push(todayLine(day));
   if (comment) blocks.push(comment);
@@ -105,6 +113,52 @@ export function foodQueryMessage(input: {
     'Foi só uma consulta: não registrei nada no seu dia. Se você comer, é só me dizer "comi" que eu registro.',
   );
   return blocks.join(WHATSAPP_BUBBLE_SEPARATOR);
+}
+
+// --- Plausibilidade da leitura por foto --------------------------------------------------------
+
+/**
+ * Teto de energia por refeição para uma leitura de FOTO (achado do teste de 2026-11-25: um lanche
+ * de pão de queijo com café virou 2.444 kcal, com 350 g de pão de queijo e 100 g de açúcar). Acima
+ * disso, ou de 3× o previsto no plano, a estimativa pede conferência antes de entrar no dia.
+ */
+const PHOTO_KCAL_CEILING: Readonly<Record<MealSlot, number>> = {
+  BREAKFAST: 1_400,
+  MORNING_SNACK: 1_000,
+  LUNCH: 2_000,
+  AFTERNOON_SNACK: 1_000,
+  DINNER: 2_000,
+  SUPPER: 1_000,
+  PRE_WORKOUT: 900,
+  POST_WORKOUT: 1_100,
+};
+const PLANNED_MULTIPLE = 3;
+
+export function photoLooksImplausible(input: {
+  meal: MealSlot;
+  energyKcal: number;
+  plannedKcal: number | null;
+}): boolean {
+  const ceiling = Math.max(
+    PHOTO_KCAL_CEILING[input.meal],
+    input.plannedKcal ? input.plannedKcal * PLANNED_MULTIPLE : 0,
+  );
+  return input.energyKcal > ceiling;
+}
+
+/** Leitura de foto acima do plausível: mostra o que foi visto e pede para conferir. */
+export function photoPortionCheckMessage(input: {
+  meal: MealSlot;
+  items: readonly ListedItem[];
+  energyKcal: number;
+}): string {
+  return [
+    `Pela foto, estimei para ${mealWithArticle(input.meal)}:
+${listOf(input.items)}
+
+Isso daria cerca de ${num(input.energyKcal)} kcal, bem acima do comum para essa refeição. Antes de registrar, confere as quantidades?`,
+    'Se estiver certo, é só responder "sim". Se não, me diz o que foi e quanto (ex.: "2 pães de queijo e café com 1 colher de açúcar").',
+  ].join(WHATSAPP_BUBBLE_SEPARATOR);
 }
 
 /** Registro apagado a pedido do aluno. */

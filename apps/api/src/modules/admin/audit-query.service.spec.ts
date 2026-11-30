@@ -149,3 +149,34 @@ describe('AuditQueryService.search', () => {
     );
   });
 });
+
+describe('AuditQueryService.overview', () => {
+  it('resume volume, ações e integridade sem gravar nada na trilha', async () => {
+    const results: unknown[][] = [
+      [{ total: 100, last24h: 10, last7d: 50, actors7d: 3, auth_failures: 2 }],
+      [{ action: 'AUTH_LOGIN', total: 20 }],
+      [{ day: '2026-11-30', total: 10 }],
+      [{ checked: 100, invalid_hash: 0, orphans: 0, forks: 1 }],
+    ];
+    const tx = { execute: vi.fn(async () => results.shift() ?? []) };
+    const append = vi.fn();
+    const db = {
+      runAsSystem: vi.fn((cb: (t: unknown) => unknown) => cb(tx)),
+    } as unknown as TenantDatabase;
+    const service = new AuditQueryService(db, { append } as unknown as AuditService);
+
+    const { data } = await service.overview();
+    expect(data).toEqual({
+      total: 100,
+      last24h: 10,
+      last7d: 50,
+      actors7d: 3,
+      authFailures24h: 2,
+      topActions: [{ action: 'AUTH_LOGIN', total: 20 }],
+      daily: [{ day: '2026-11-30', total: 10 }],
+      integrity: { checked: 100, invalidHash: 0, orphans: 0, forks: 1 },
+    });
+    expect(tx.execute).toHaveBeenCalledTimes(4);
+    expect(append).not.toHaveBeenCalled();
+  });
+});

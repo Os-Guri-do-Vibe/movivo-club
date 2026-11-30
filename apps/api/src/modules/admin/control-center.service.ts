@@ -14,9 +14,11 @@ import {
   type CampaignEconomics,
   type ControlCenterCampaignsResponse,
   type ChannelSignal,
-  preferredPeriodSchema,
-  primaryGoalSchema,
-  trainingLocationSchema,
+  DECLARED_GOAL_LABELS,
+  PRIMARY_GOAL_LABELS,
+  SESSION_MODALITY_LABELS,
+  TRAINING_LOCATION_LABELS,
+  type MarketingSegmentDimension,
   ControlCenterCapability as Capability,
   type ExpenseCategory,
   type ControlCenterEntryCohort,
@@ -45,6 +47,7 @@ import {
   isNull,
   lte,
   sql,
+  type SQL,
   type SQLWrapper,
 } from 'drizzle-orm';
 
@@ -66,6 +69,7 @@ import {
   scheduledSessions,
   sessionExecutions,
   studentGoals,
+  studentProfiles,
   trainingPlans,
   subscriptions,
   users,
@@ -80,7 +84,11 @@ import { RedisHealthService } from '../../core/redis';
 import { strictSafeParse } from '../../core/validation/strict-input';
 import { roleHasCapabilities } from '../auth/capabilities';
 import type { AuthenticatedUser } from '../auth/jwt.strategy';
-import { EVOLUTION_TRANSPORT, type EvolutionTransport } from '../whatsapp/evolution-transport';
+import {
+  EVOLUTION_TRANSPORT,
+  latestEvolutionRelease,
+  type EvolutionTransport,
+} from '../whatsapp/evolution-transport';
 import { AuditService } from './audit.service';
 import { assessChurnRisk, CHURN_RISK_THRESHOLDS } from './churn-risk';
 import { summarizeCostDistribution } from './cost-distribution';
@@ -126,6 +134,60 @@ const DAY_FORMATTER = new Intl.DateTimeFormat('en-CA', {
   month: '2-digit',
   day: '2-digit',
 });
+
+/** Etapas do formulário de cadastro, na ordem (o funil da anamnese lê todas). */
+const ANAMNESIS_FUNNEL_STEPS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+const ANAMNESIS_STEP_TITLES: Readonly<Record<number, string>> = {
+  1: 'Cadastro',
+  2: 'Objetivos',
+  3: 'Treino com a MOVIVO',
+  4: 'Sua semana',
+  5: 'Preferências e saúde geral',
+  6: 'Dores e limitações',
+  7: 'Alimentação',
+  8: 'Corpo',
+  9: 'PAR-Q',
+};
+
+/**
+ * Vocabulário fechado de cada dimensão do Perfil de Clientes, com o rótulo que o aluno viu.
+ * Valor fora daqui nunca é publicado. Inclui os códigos do formato antigo do cadastro.
+ */
+const SEGMENT_DIMENSIONS: readonly MarketingSegmentDimension[] = [
+  'PRIMARY_GOAL',
+  'MODALITY',
+  'TRAINING_LOCATION',
+  'PREFERRED_PERIOD',
+  'AGE_BAND',
+  'BIOLOGICAL_SEX',
+];
+const SEGMENT_LABELS: Readonly<
+  Record<MarketingSegmentDimension, Readonly<Record<string, string>>>
+> = {
+  PRIMARY_GOAL: { ...PRIMARY_GOAL_LABELS, ...DECLARED_GOAL_LABELS },
+  MODALITY: SESSION_MODALITY_LABELS,
+  TRAINING_LOCATION: {
+    ...TRAINING_LOCATION_LABELS,
+    TRACK: 'Pista ou rua',
+    HYROX_GYM: 'Box de HYROX',
+  },
+  PREFERRED_PERIOD: {
+    MORNING: 'Manhã',
+    AFTERNOON: 'Tarde',
+    EVENING: 'Noite',
+    NIGHT: 'Noite',
+    ANY: 'Qualquer horário',
+    VARIES: 'Qualquer horário',
+  },
+  AGE_BAND: {
+    '18-24': '18 a 24 anos',
+    '25-34': '25 a 34 anos',
+    '35-44': '35 a 44 anos',
+    '45-54': '45 a 54 anos',
+    '55+': '55 anos ou mais',
+  },
+  BIOLOGICAL_SEX: { MALE: 'Masculino', FEMALE: 'Feminino' },
+};
 
 /** Período padrão da timeline do aluno (US-7.4). */
 const STUDENT_TIMELINE_DAYS = 180;
@@ -207,7 +269,7 @@ export class ControlCenterService {
     }
 
     return this.envelope({ pillars }, [
-      'Cada linha reaproveita o número que o próprio pilar de destino já exibe — nunca um cálculo paralelo.',
+      'Cada linha reaproveita o número que o próprio pilar de destino já exibe, nunca um cálculo paralelo.',
       'Um pilar sem a capability do papel não é calculado no servidor, não só escondido na tela.',
     ]);
   }
@@ -478,7 +540,7 @@ export class ControlCenterService {
       return {
         label,
         state: 'CRITICAL',
-        text: 'Desconectado — alunos sem mensagens; reconectar por QR Code',
+        text: 'Desconectado: alunos sem mensagens; reconecte pelo QR Code',
       };
     } catch {
       return unreadable;
@@ -573,59 +635,6 @@ export class ControlCenterService {
         // parâmetros do fuso e o Postgres recusa o GROUP BY (ver overview()).
         .groupBy(sql`1`, sql`2`);
 
-      const dimensions = [
-        ['PRIMARY_GOAL', 'primaryGoal', primaryGoalSchema],
-        ['TRAINING_LOCATION', 'location', trainingLocationSchema],
-        ['PREFERRED_PERIOD', 'preferredPeriod', preferredPeriodSchema],
-      ] as const;
-      const segments: ControlCenterMarketingResponse['data']['segments'] = [];
-      let suppressedSegments = 0;
-      for (const [dimension, jsonKey, valueSchema] of dimensions) {
-        const value = sql<string>`${anamnesisSessions.dataBlock3}->>${jsonKey}`;
-        const rows = await tx
-          .select({ value, total: count() })
-          .from(anamnesisSessions)
-          .where(and(isNotNull(anamnesisSessions.dataBlock3), sql`${value} is not null`))
-          // group by ordinal: `groupBy(value)` reemite `jsonKey` como outro parâmetro.
-          .groupBy(sql`1`);
-        const validRows = rows.filter((row) => valueSchema.safeParse(row.value).success);
-        suppressedSegments += rows.length - validRows.length;
-        if (validRows.some((row) => row.total < MINIMUM_SEGMENT_SIZE)) {
-          // Supressão primária isolada permite recompor a célula pequena por
-          // diferença. Omitir a dimensão inteira é conservador, mas elimina o
-          // complemento inferível sem inventar ruído estatístico no MVP.
-          suppressedSegments += validRows.length;
-          continue;
-        }
-        for (const row of validRows) {
-          segments.push({ dimension, value: row.value, count: row.total });
-        }
-      }
-
-      // Faixa etária derivada de `data_block_1->>'birthDate'` (etapa 1, dado comum,
-      // não cifrado). A faixa já é a generalização: a data exata nunca sai da query.
-      const birthDate = sql<string>`${anamnesisSessions.dataBlock1}->>'birthDate'`;
-      const ageBand = sql<string>`case
-        when extract(year from age((${birthDate})::date)) < 25 then '18-24'
-        when extract(year from age((${birthDate})::date)) < 35 then '25-34'
-        when extract(year from age((${birthDate})::date)) < 45 then '35-44'
-        when extract(year from age((${birthDate})::date)) < 55 then '45-54'
-        else '55+' end`;
-      const ageRows = await tx
-        .select({ value: ageBand, total: count() })
-        .from(anamnesisSessions)
-        // O regex é defesa em profundidade: o cast só roda sobre o que já tem forma
-        // de data civil, então um bloco corrompido não derruba o painel inteiro.
-        .where(sql`${birthDate} ~ '^\\d{4}-\\d{2}-\\d{2}$'`)
-        .groupBy(sql`1`);
-      if (ageRows.some((row) => row.total < MINIMUM_SEGMENT_SIZE)) {
-        suppressedSegments += ageRows.length;
-      } else {
-        for (const row of ageRows) {
-          segments.push({ dimension: 'AGE_BAND', value: row.value, count: row.total });
-        }
-      }
-
       // --- Aquisição por canal (US-8.2, TASK-8.2.3). Grava-se o bruto; a taxonomia
       // canônica é aplicada AQUI, na leitura. Fonte pronta para a US-8.6.
       const attributionRows = await tx
@@ -673,6 +682,8 @@ export class ControlCenterService {
         (cohort) => cohort.month <= matureBefore.toISOString().slice(0, 7),
       ).length;
       const economics = await this.channelEconomics(tx, acquisitionChannels, matureCohorts);
+      // Por último de propósito: é uma leitura só (UNION ALL) e não depende das anteriores.
+      const { segments, suppressedSegments } = await this.audienceSegments(tx);
 
       return {
         anamnesisFunnel,
@@ -714,20 +725,22 @@ export class ControlCenterService {
       };
     });
     return this.envelope(result, [
-      'Somente dimensões estruturadas não sensíveis são agregadas.',
-      'Métricas entre 1 e 9 e dimensões com qualquer célula menor que 10 são omitidas.',
-      'Aquisição cobre apenas cadastros iniciados a partir da US-8.2; os anteriores aparecem como origem não capturada, nunca como orgânico.',
-      'Canais com menos de 10 cadastros são omitidos; valores fora da taxonomia aparecem como `nao_mapeado` com o valor bruto ao lado.',
-      'O funil da anamnese cobre apenas sessões com desfecho definido (enviadas ou com link já expirado); sessões ainda abertas não contam como abandono.',
-      `Sazonalidade de cadastro cobre os últimos ${INSIGHT_WINDOW_DAYS} dias em ${TIMEZONE}, sobre a criação da sessão de anamnese.`,
-      'Faixa etária é derivada da data de nascimento da etapa 1 e só sai do banco já generalizada em faixas.',
-      'Conversão trial→ativo lê `user_status_transitions`; "convertido" é hoje o proxy `TRIALING→ACTIVE` (pagamento autorizado), a ser trocado por primeiro pagamento liquidado quando `payments` existir.',
-      `Funil de conversão suprimido por inteiro quando há menos de ${MINIMUM_SEGMENT_SIZE} entradas em trial.`,
-      `CAC por canal usa janela de atribuição declarada: convertidos em até ${ATTRIBUTION_WINDOW_DAYS} dias após o cadastro, atribuídos ao canal de primeiro toque — nunca por mês-calendário de gasto.`,
-      'Canal sem investimento registrado em `ad_spend` aparece como "sem investimento direto"; CAC e ROAS ficam indisponíveis, nunca R$ 0,00.',
-      'ROAS usa receita RECEBIDA (`payments`), nunca receita contratada.',
-      `LTV é receita recebida acumulada por convertido e só é publicado como disponível com ao menos 3 coortes de entrada maduras (${MATURE_COHORT_MONTHS}+ meses); abaixo disso é estimativa de baixa confiança.`,
-      'Investimento em mídia é `ad_spend`; a categoria MARKETING de `expenses` cobre marketing que não é mídia direta por canal — as duas nunca descrevem o mesmo real.',
+      'Só entram respostas de múltipla escolha do cadastro; nada de saúde ou texto livre.',
+      'Perfil de clientes: considera quem concluiu o cadastro pela primeira vez, inclusive cadastros feitos no formulário antigo.',
+      'Grupos com menos de 10 pessoas ficam ocultos; quando um grupo de uma dimensão é pequeno, a dimensão inteira sai, para não ser descoberta por subtração.',
+      'Etapas do cadastro com poucas desistências (menos de 10) aparecem somadas com as seguintes.',
+      'A origem só é registrada nos cadastros feitos depois que a medição de origem entrou no ar; os anteriores aparecem como origem não capturada, nunca como orgânicos.',
+      'Canais com menos de 10 cadastros ficam ocultos; links com uma origem que o sistema não reconhece aparecem como "Origem não reconhecida", com o texto do link ao lado.',
+      'O abandono por etapa só conta cadastros já encerrados (enviados ou com o link vencido); quem ainda está preenchendo não conta como desistência.',
+      `O mapa de horários cobre os últimos ${INSIGHT_WINDOW_DAYS} dias, no horário de São Paulo.`,
+      'A faixa etária é calculada a partir da data de nascimento, que nunca sai do banco.',
+      'Conversão de trial em pagante: hoje conta quem teve o pagamento autorizado.',
+      `A conversão de trial fica oculta enquanto houver menos de ${MINIMUM_SEGMENT_SIZE} trials.`,
+      `Custo por cliente: conta quem virou pagante em até ${ATTRIBUTION_WINDOW_DAYS} dias depois do cadastro, no canal pelo qual a pessoa chegou da primeira vez.`,
+      'Canal sem investimento lançado aparece como "sem investimento direto"; custo por cliente e retorno ficam vazios, nunca R$ 0,00.',
+      'O retorno sobre investimento usa só dinheiro que de fato entrou, nunca valor apenas contratado.',
+      `O valor do cliente só é considerado confiável com ao menos 3 meses de entrada com ${MATURE_COHORT_MONTHS} meses ou mais de histórico; antes disso é uma estimativa.`,
+      'Investimento em anúncios é lançado em Campanhas; outros gastos de marketing ficam no Financeiro, sem contar duas vezes.',
     ]);
   }
 
@@ -823,9 +836,69 @@ export class ControlCenterService {
         }),
       }));
 
+      // Criativo (`utm_content`) por titular de primeiro toque, convertido na mesma janela.
+      const creativeRows = await tx.execute<{
+        content: string;
+        campaign: string | null;
+        students: number;
+        converted: number;
+      }>(sql`
+        with origin as (
+          select distinct on (a.user_id)
+                 a.user_id, a.utm_content as content, a.utm_campaign as campaign,
+                 a.created_at as signed_up_at
+          from ${anamnesisSessions} a
+          where a.user_id is not null and a.first_touch_at is not null
+            and a.utm_content is not null and a.utm_content <> ''
+          order by a.user_id, a.created_at
+        ),
+        conv as (
+          select user_id, min(occurred_at) as converted_at
+          from ${userStatusTransitions}
+          where to_status = 'CONVERTED'
+          group by user_id
+        )
+        select o.content, o.campaign,
+               count(*)::int as students,
+               count(*) filter (
+                 where c.converted_at is not null
+                   and c.converted_at <= o.signed_up_at + ${ATTRIBUTION_WINDOW_DAYS} * interval '1 day'
+               )::int as converted
+        from origin o
+        left join conv c on c.user_id = o.user_id
+        group by 1, 2
+        order by 3 desc
+      `);
+      const creatives = creativeRows
+        .map((row) => ({
+          content: row.content,
+          campaign: row.campaign,
+          students: this.number(row.students),
+          converted: this.number(row.converted),
+        }))
+        .filter((row) => row.students >= MINIMUM_SEGMENT_SIZE);
+
+      const monthlySpendRows = await tx
+        .select({
+          month: sql<string>`to_char(${adSpend.spentOn}, 'YYYY-MM')`,
+          channel: adSpend.channel,
+          cents: sql<string>`coalesce(sum(${adSpend.amountCents}), 0)::text`,
+        })
+        .from(adSpend)
+        .where(gte(adSpend.spentOn, sql`(current_date - interval '12 months')::date`))
+        .groupBy(sql`1`, adSpend.channel)
+        .orderBy(sql`1`);
+
       return this.envelope({
         campaigns,
         suppressedCampaigns: all.length - publishable.length,
+        creatives,
+        suppressedCreatives: creativeRows.length - creatives.length,
+        monthlySpend: monthlySpendRows.map((row) => ({
+          month: row.month,
+          channel: row.channel,
+          amountBrl: this.number(row.cents) / 100,
+        })),
         minimumSegmentSize: MINIMUM_SEGMENT_SIZE as 10,
         attributionWindowDays: ATTRIBUTION_WINDOW_DAYS,
         matureCohorts,
@@ -835,83 +908,211 @@ export class ControlCenterService {
   }
 
   /**
-   * Funil por etapa do onboarding (US-7.3). `lastStep` é a etapa CORRENTE da sessão
-   * (o `patchStep` avança para `step + 1`, com teto 3), então "concluiu a etapa N" é
-   * `lastStep > N` — exceto na etapa 3, cuja conclusão é o próprio `submitted_at`.
+   * Funil por etapa do onboarding (9 etapas). `lastStep` é a etapa mais adiantada que a sessão
+   * alcançou (o `patchStep` avança para `step + 1`, com teto 9), então "chegou à etapa N" é
+   * `lastStep >= N`, e a conclusão da etapa 9 é o próprio `submitted_at`.
    *
-   * O denominador é a coorte com desfecho definido: uma sessão criada há dez minutos
-   * não é abandono, é gente ainda preenchendo, e contá-la infla a queda do bloco 1.
+   * O denominador é a coorte com desfecho definido: uma sessão criada há dez minutos não é
+   * abandono, é gente ainda preenchendo. Só cadastros novos (`flow = 'INITIAL'`).
+   *
+   * k-anonimato sem jogar o funil inteiro fora: etapas seguidas cuja queda fica entre 1 e 9 são
+   * **agrupadas** ("Etapas 4–6") até o grupo somar 10 ou mais — nenhuma célula pequena sai, e
+   * a queda de um grupo não é recomponível porque as fronteiras internas não são publicadas.
    */
   private async anamnesisFunnel(
     tx: TenantTransaction,
   ): Promise<ControlCenterMarketingResponse['data']['anamnesisFunnel']> {
-    const settled = sql`(${anamnesisSessions.submittedAt} is not null or ${anamnesisSessions.expiresAt} < now())`;
+    const settled = sql`(${anamnesisSessions.flow} = 'INITIAL' and (${anamnesisSessions.submittedAt} is not null or ${anamnesisSessions.expiresAt} < now()))`;
+    const reachedColumns = Object.fromEntries(
+      ANAMNESIS_FUNNEL_STEPS.slice(1).map((step) => [
+        `reached${step}`,
+        sql<number>`count(*) filter (where ${anamnesisSessions.lastStep} >= ${step})::int`,
+      ]),
+    ) as Record<`reached${number}`, SQL<number>>;
     const [row] = await tx
       .select({
         settledSessions: sql<number>`count(*)::int`,
-        reached2: sql<number>`count(*) filter (where ${anamnesisSessions.lastStep} >= 2)::int`,
-        reached3: sql<number>`count(*) filter (where ${anamnesisSessions.lastStep} >= 3)::int`,
+        ...reachedColumns,
         submitted: sql<number>`count(*) filter (where ${anamnesisSessions.submittedAt} is not null)::int`,
       })
       .from(anamnesisSessions)
       .where(settled);
 
-    const settledSessions = row?.settledSessions ?? 0;
-    const steps = [
-      {
-        step: 1 as const,
-        label: 'Etapa 1 — cadastro',
-        reached: settledSessions,
-        completed: row?.reached2 ?? 0,
-      },
-      {
-        step: 2 as const,
-        label: 'Etapa 2 — anamnese',
-        reached: row?.reached2 ?? 0,
-        completed: row?.reached3 ?? 0,
-      },
-      {
-        step: 3 as const,
-        label: 'Etapa 3 — PAR-Q',
-        reached: row?.reached3 ?? 0,
-        completed: row?.submitted ?? 0,
-      },
-    ].map((step) => ({
-      ...step,
-      abandoned: Math.max(step.reached - step.completed, 0),
-      abandonRate:
-        step.reached === 0 ? null : Math.max(step.reached - step.completed, 0) / step.reached,
-    }));
+    const values = (row ?? {}) as Record<string, number | undefined>;
+    const settledSessions = values.settledSessions ?? 0;
+    const reached = (step: number) =>
+      step === 1 ? settledSessions : Math.min(values[`reached${step}`] ?? 0, settledSessions);
+    const completed = (step: number) =>
+      step === ANAMNESIS_FUNNEL_STEPS.length ? (values.submitted ?? 0) : reached(step + 1);
 
-    // Mesma regra dos segmentos: uma célula entre 1 e 9 é recomponível por
-    // subtração das vizinhas, então a dimensão inteira sai do ar.
-    const publishable = steps.every((step) =>
-      [step.reached, step.completed, step.abandoned].every(
-        (value) => value === 0 || value >= MINIMUM_SEGMENT_SIZE,
-      ),
-    );
-    if (!publishable || settledSessions < MINIMUM_SEGMENT_SIZE) {
-      return {
-        settledSessions: settledSessions < MINIMUM_SEGMENT_SIZE ? 0 : settledSessions,
-        steps: [],
-        worstStep: null,
-        exitPoint: {
-          status: 'UNAVAILABLE',
-          step: null,
-          checkpoint: null,
-          count: null,
-          reason: `Amostra insuficiente: alguma etapa ficaria com menos de ${MINIMUM_SEGMENT_SIZE} sessões e permitiria reidentificação.`,
-        },
-      };
+    const unavailable = (reason: string) => ({
+      settledSessions: settledSessions < MINIMUM_SEGMENT_SIZE ? 0 : settledSessions,
+      steps: [],
+      worstStep: null,
+      exitPoint: {
+        status: 'UNAVAILABLE' as const,
+        step: null,
+        checkpoint: null,
+        count: null,
+        reason,
+      },
+    });
+    if (settledSessions < MINIMUM_SEGMENT_SIZE) {
+      return unavailable(
+        `Amostra insuficiente: menos de ${MINIMUM_SEGMENT_SIZE} cadastros com desfecho definido.`,
+      );
     }
+
+    // Agrupa etapas consecutivas até a queda do grupo ser 0 ou ≥ 10 (e quem chegou, ≥ 10).
+    const groups: Array<{ from: number; to: number }> = [];
+    let from = 1;
+    for (const step of ANAMNESIS_FUNNEL_STEPS) {
+      const abandoned = reached(from) - completed(step);
+      const closes = abandoned === 0 || abandoned >= MINIMUM_SEGMENT_SIZE;
+      if (closes || step === ANAMNESIS_FUNNEL_STEPS.length) {
+        groups.push({ from, to: step });
+        from = step + 1;
+      }
+    }
+    // Grupo final pequeno (ou que poucos alcançaram) se funde ao anterior.
+    const isSmall = (group: { from: number; to: number }) => {
+      const abandoned = reached(group.from) - completed(group.to);
+      return (
+        (abandoned > 0 && abandoned < MINIMUM_SEGMENT_SIZE) ||
+        (reached(group.from) > 0 && reached(group.from) < MINIMUM_SEGMENT_SIZE)
+      );
+    };
+    for (
+      let last = groups.at(-1);
+      groups.length > 1 && last && isSmall(last);
+      last = groups.at(-1)
+    ) {
+      groups.pop();
+      const previous = groups.at(-1);
+      if (previous) previous.to = last.to;
+    }
+    if (groups.some(isSmall)) {
+      return unavailable(
+        `Amostra insuficiente: alguma etapa ficaria com menos de ${MINIMUM_SEGMENT_SIZE} sessões e permitiria reidentificação.`,
+      );
+    }
+
+    const steps = groups.map(({ from: first, to: last }) => {
+      const stepReached = reached(first);
+      const stepCompleted = completed(last);
+      const abandoned = Math.max(stepReached - stepCompleted, 0);
+      const label =
+        first === last
+          ? `Etapa ${first}: ${ANAMNESIS_STEP_TITLES[first]}`
+          : `Etapas ${first} a ${last}: de ${ANAMNESIS_STEP_TITLES[first]} a ${ANAMNESIS_STEP_TITLES[last]}`;
+      return {
+        step: first,
+        toStep: last,
+        label,
+        reached: stepReached,
+        completed: stepCompleted,
+        abandoned,
+        abandonRate: stepReached === 0 ? null : abandoned / stepReached,
+      };
+    });
 
     const worst = steps.reduce((a, b) => ((b.abandonRate ?? -1) > (a.abandonRate ?? -1) ? b : a));
     return {
       settledSessions,
       steps,
       worstStep: worst.abandonRate === null ? null : worst.step,
-      exitPoint: await this.exitPoint(tx, worst.step, settled),
+      exitPoint: await this.exitPoint(tx, worst.step, worst.toStep, settled),
     };
+  }
+
+  /**
+   * Perfil agregado de quem concluiu o cadastro (Perfil de Clientes): objetivo, modalidade,
+   * local, período, faixa etária e sexo. Lê as etapas atuais (`blocks`) e, para cadastros
+   * anteriores ao formulário de 9 etapas, o formato antigo (`data_block_1/3`).
+   *
+   * Vocabulário fechado: valor fora do enum nunca sai (nem como texto cru). Supressão
+   * complementar: uma dimensão com qualquer célula entre 1 e 9 sai inteira.
+   */
+  private async audienceSegments(tx: TenantTransaction): Promise<{
+    segments: ControlCenterMarketingResponse['data']['segments'];
+    suppressedSegments: number;
+  }> {
+    const base = sql`${anamnesisSessions} a where a.flow = 'INITIAL' and a.submitted_at is not null`;
+    const modalities = sql`case when jsonb_typeof(a.blocks->'modalities'->'modalities') = 'array'
+      then a.blocks->'modalities'->'modalities' else '[]'::jsonb end`;
+    const windows = sql`case when jsonb_typeof(a.blocks->'routine'->'windows') = 'array'
+      then a.blocks->'routine'->'windows' else '[]'::jsonb end`;
+    const birthDate = sql`coalesce(a.blocks->'registration'->>'birthDate', a.data_block_1->>'birthDate')`;
+    const rows = await tx.execute<{ dimension: string; value: string | null; total: number }>(sql`
+      select 'PRIMARY_GOAL' as dimension,
+             coalesce(a.blocks->'goals'->'goal'->>'primary', a.data_block_3->>'primaryGoal') as value,
+             count(*)::int as total
+      from ${base} group by 2
+      union all
+      select 'MODALITY', m.item->>'modality', count(distinct a.id)::int
+      from ${anamnesisSessions} a
+      cross join lateral jsonb_array_elements(${modalities}) as m(item)
+      where a.flow = 'INITIAL' and a.submitted_at is not null
+      group by 2
+      union all
+      select 'TRAINING_LOCATION',
+             coalesce(a.blocks->'modalities'->'modalities'->0->>'venue', a.data_block_3->>'location'),
+             count(*)::int
+      from ${base} group by 2
+      union all
+      select 'PREFERRED_PERIOD',
+             coalesce(
+               (select w.item->>'slot' from jsonb_array_elements(${windows}) as w(item)
+                group by 1 order by count(*) desc, 1 limit 1),
+               a.data_block_3->>'preferredPeriod'),
+             count(*)::int
+      from ${base} group by 2
+      union all
+      select 'AGE_BAND',
+             case
+               when ${birthDate} !~ '^\\d{4}-\\d{2}-\\d{2}$' then null
+               when extract(year from age((${birthDate})::date)) < 25 then '18-24'
+               when extract(year from age((${birthDate})::date)) < 35 then '25-34'
+               when extract(year from age((${birthDate})::date)) < 45 then '35-44'
+               when extract(year from age((${birthDate})::date)) < 55 then '45-54'
+               else '55+' end,
+             count(*)::int
+      from ${base} group by 2
+      union all
+      select 'BIOLOGICAL_SEX',
+             coalesce(a.blocks->'registration'->>'biologicalSex', a.data_block_1->>'biologicalSex'),
+             count(*)::int
+      from ${base} group by 2
+    `);
+
+    const segments: ControlCenterMarketingResponse['data']['segments'] = [];
+    let suppressedSegments = 0;
+    for (const dimension of SEGMENT_DIMENSIONS) {
+      const labels = SEGMENT_LABELS[dimension];
+      const dimensionRows = rows.filter((row) => row.dimension === dimension && row.value !== null);
+      const valid = dimensionRows.filter((row) => Object.hasOwn(labels, row.value as string));
+      suppressedSegments += dimensionRows.length - valid.length;
+      // Ex.: PREFERRED_PERIOD legado "EVENING" e o slot novo "EVENING" caem no mesmo rótulo.
+      const merged = new Map<string, { value: string; label: string; count: number }>();
+      for (const row of valid) {
+        const label = labels[row.value as string] ?? (row.value as string);
+        const current = merged.get(label);
+        merged.set(label, {
+          value: current?.value ?? (row.value as string),
+          label,
+          count: (current?.count ?? 0) + this.number(row.total),
+        });
+      }
+      const cells = [...merged.values()];
+      if (cells.some((cell) => cell.count < MINIMUM_SEGMENT_SIZE)) {
+        suppressedSegments += cells.length;
+        continue;
+      }
+      for (const cell of cells.sort((a, b) => b.count - a.count)) {
+        segments.push({ dimension, value: cell.value, label: cell.label, count: cell.count });
+      }
+    }
+    return { segments, suppressedSegments };
   }
 
   /**
@@ -924,7 +1125,8 @@ export class ControlCenterService {
    */
   private async exitPoint(
     tx: TenantTransaction,
-    step: 1 | 2 | 3,
+    step: number,
+    toStep: number,
     settled: SQLWrapper,
   ): Promise<ControlCenterMarketingResponse['data']['anamnesisFunnel']['exitPoint']> {
     if (step !== 1) {
@@ -933,8 +1135,7 @@ export class ControlCenterService {
         step,
         checkpoint: null,
         count: null,
-        reason:
-          'As etapas 2 e 3 só gravam o bloco quando concluídas (e o bloco de saúde é cifrado), então o campo exato de parada exige telemetria de formulário por campo — que não entrou no escopo da Sprint 8 e ainda não tem sprint definida.',
+        reason: `Da etapa 2 em diante o formulário só salva a etapa quando ela é concluída, então não dá para saber em qual pergunta a pessoa parou ${toStep > step ? `entre as etapas ${step} e ${toStep}` : `na etapa ${step}`}.`,
       };
     }
     const [row] = await tx
@@ -970,7 +1171,7 @@ export class ControlCenterService {
       checkpoint: top.checkpoint,
       count: top.count,
       reason:
-        'Checkpoint persistido da etapa 1 (posse do número, US-6.5) — é a maior granularidade que o banco guarda hoje.',
+        'Na etapa 1 o sistema sabe se a pessoa parou antes ou depois de confirmar o WhatsApp.',
     };
   }
 
@@ -1049,7 +1250,7 @@ export class ControlCenterService {
         `Limiares vigentes: ${CHURN_RISK_THRESHOLDS.silentDays} dias sem mensagem, ${CHURN_RISK_THRESHOLDS.unansweredCheckinDays} dias de check-in sem resposta, ${CHURN_RISK_THRESHOLDS.renewalWindowDays} dias até a renovação.`,
         `North Star (treino verificado): média de treinos registrados nos primeiros ${NORTH_STAR_WINDOW_DAYS} dias de assinatura paga, meta ≥${NORTH_STAR_TARGET}. Coorte de ${northStar.cohortSize} aluno(s).`,
         'Adesão verificada e adesão declarada coexistem: a primeira conta treino registrado, a segunda conta resposta a check-in. A divergência entre elas é informação, não erro.',
-        `Taxa de reporte de ${northStar.reportingRate.value ?? 0}%: abaixo de 100%, a North Star é um piso, não uma medida — quem nunca respondeu entra na média como zero.`,
+        `Taxa de reporte de ${northStar.reportingRate.value ?? 0}%: abaixo de 100%, a North Star é um piso, não uma medida, quem nunca respondeu entra na média como zero.`,
       ],
     );
   }
@@ -1251,13 +1452,25 @@ export class ControlCenterService {
         .orderBy(desc(anamnesisSessions.createdAt))
         .limit(10);
       const [trainingPlan] = await tx
-        .select({ version: trainingPlans.version, publishedAt: trainingPlans.publishedAt })
+        // V que o aluno recebeu (a sequência interna conta rascunhos que nunca saíram).
+        .select({
+          version: sql<number>`coalesce(${trainingPlans.deliveredVersion}, ${trainingPlans.version})`,
+          publishedAt: trainingPlans.publishedAt,
+        })
         .from(trainingPlans)
         .where(and(eq(trainingPlans.userId, studentId), eq(trainingPlans.status, 'ACTIVE')));
       const [nutritionPlan] = await tx
-        .select({ version: nutritionPlans.version, publishedAt: nutritionPlans.publishedAt })
+        // V que o aluno recebeu (a sequência interna conta rascunhos que nunca saíram).
+        .select({
+          version: sql<number>`coalesce(${nutritionPlans.deliveredVersion}, ${nutritionPlans.version})`,
+          publishedAt: nutritionPlans.publishedAt,
+        })
         .from(nutritionPlans)
         .where(and(eq(nutritionPlans.userId, studentId), eq(nutritionPlans.status, 'ACTIVE')));
+      const [profile] = await tx
+        .select({ profile: studentProfiles.profile })
+        .from(studentProfiles)
+        .where(eq(studentProfiles.userId, studentId));
       const [goal] = await tx
         .select({ declared: studentGoals.declared, strategy: studentGoals.strategy })
         .from(studentGoals)
@@ -1401,6 +1614,7 @@ export class ControlCenterService {
         anamnesisRows,
         trainingPlan,
         nutritionPlan,
+        modalities: (profile?.profile?.modalities ?? []).map((m) => m.modality),
         goal,
         adherence,
         checkinStats,
@@ -1536,6 +1750,7 @@ export class ControlCenterService {
               : null,
             strategy,
             goal: declaredGoal,
+            modalities: raw.modalities,
           },
           adherence: {
             windowDays: 28,
@@ -1780,7 +1995,7 @@ export class ControlCenterService {
         ),
         aiLatency: this.percentiles(
           ai,
-          'Tempo que o modelo levou para responder — só a chamada de IA, sem fila nem WhatsApp.',
+          'Tempo que o modelo levou para responder, só a chamada de IA, sem fila nem WhatsApp.',
           'Nenhuma chamada de modelo registrou latência na janela.',
         ),
         aiLatencyByModel: db.byModel.map((row) => ({
@@ -1794,7 +2009,7 @@ export class ControlCenterService {
         aiLatencyP95Daily: this.fillDays(this.roundSeries(db.aiDaily)),
         whatsappLatency: this.percentiles(
           db.whatsapp,
-          'Tempo que o aluno de fato espera pela resposta no WhatsApp — inclui fila, IA e envio.',
+          'Tempo que o aluno de fato espera pela resposta no WhatsApp, inclui fila, IA e envio.',
           'Nenhuma mensagem enviada registrou latência ponta-a-ponta na janela.',
         ),
         whatsappLatencyP95Daily: this.fillDays(this.roundSeries(db.whatsappDaily)),
@@ -1815,7 +2030,7 @@ export class ControlCenterService {
             objective:
               'De cada 100 respostas enviadas no WhatsApp, ao menos 95 chegam em até 30 segundos.',
             explanation:
-              'Conta o tempo que o aluno espera, do envio da pergunta até a resposta chegar — não só o tempo do modelo.',
+              'Conta o tempo que o aluno espera, do envio da pergunta até a resposta chegar, não só o tempo do modelo.',
             targetPercent: 95,
             good: db.whatsapp?.withinSla ?? 0,
             total: db.whatsapp?.samples ?? 0,
@@ -1857,14 +2072,14 @@ export class ControlCenterService {
             reason:
               'Dá para ver quanto demorou cada etapa isolada, mas não seguir uma mesma mensagem por todos os serviços.',
             dependency: 'Instrumentação OpenTelemetry e coletor',
-            plannedFor: 'Fase 6 — Infraestrutura',
+            plannedFor: 'Fase 6: Infraestrutura',
           },
         ],
       },
       [
         `Percentis e SLOs cobrem os últimos ${INSIGHT_WINDOW_DAYS} dias em ${TIMEZONE}.`,
         'Latência de IA é o tempo do modelo; latência de WhatsApp é o tempo que o aluno espera. São coisas diferentes e aparecem separadas.',
-        'Percentis saem de `percentile_cont` sobre a latência já persistida em cada chamada de modelo e em cada mensagem — não dependem de OpenTelemetry.',
+        'Percentis saem de `percentile_cont` sobre a latência já persistida em cada chamada de modelo e em cada mensagem, não dependem de OpenTelemetry.',
         'Orçamento de erro acima de 100% significa meta estourada no período: é sinal de parar de entregar novidade e consertar.',
       ],
     );
@@ -1909,9 +2124,49 @@ export class ControlCenterService {
     if (status === 'CONNECTED' && instanceName) {
       await this.evolution.ensureWebhookConfigured(instanceName);
     }
+    const server = await this.evolutionServer();
     return this.envelope({
-      whatsapp: { configured: true, instanceName, status, qrCodeBase64 },
+      whatsapp: { configured: true, instanceName, status, qrCodeBase64, server },
     });
+  }
+
+  /** Versão no ar x última estável publicada. Falha de rede vira `null`, nunca erro do painel. */
+  private async evolutionServer() {
+    const [info, latest] = await Promise.all([
+      this.evolution.serverInfo().catch(() => ({ version: null, whatsappWebVersion: null })),
+      latestEvolutionRelease().catch(() => null),
+    ]);
+    return {
+      version: info.version,
+      whatsappWebVersion: info.whatsappWebVersion,
+      latestVersion: latest?.version ?? null,
+      latestPublishedAt: latest?.publishedAt ?? null,
+      updateAvailable:
+        info.version !== null &&
+        latest !== null &&
+        compareVersions(latest.version, info.version) > 0,
+    };
+  }
+
+  /** Desconecta o número da MOVIVO da Evolution. Auditado; a instância fica para reconectar. */
+  async logoutWhatsapp(actor: AuthenticatedUser): Promise<ControlCenterIntegrationResponse> {
+    if (!this.evolution.hasCredentials()) {
+      throw new BadRequestException('A Evolution não está configurada.');
+    }
+    const instanceName = await this.evolution.currentInstanceName();
+    if (!instanceName) throw new BadRequestException('Nenhuma instância para desconectar.');
+    await this.evolution.logout(instanceName);
+    await this.db.runAsSystem((tx) =>
+      this.audit.append(tx, {
+        actorId: actor.userId,
+        userId: actor.userId,
+        action: 'whatsapp.instance.logout',
+        entityType: 'whatsapp_instance',
+        entityId: actor.userId,
+        changes: { instanceName },
+      }),
+    );
+    return this.integration();
   }
 
   async createWhatsappInstance(rawBody: unknown): Promise<ControlCenterIntegrationResponse> {
@@ -2435,7 +2690,7 @@ export class ControlCenterService {
             )
           : this.unavailable(
               'BRL',
-              'Nenhuma despesa lançada ainda — `expenses` existe, mas está vazia.',
+              'Nenhuma despesa lançada ainda, `expenses` existe, mas está vazia.',
             ),
         totalExpense: hasExpenses
           ? this.metric(
@@ -2455,7 +2710,7 @@ export class ControlCenterService {
                 monthExpense / active,
                 'BRL',
                 'AVAILABLE',
-                'Despesa do mês corrente dividida pelas assinaturas ativas — o custo por usuário ativo/mês do unit economics.',
+                'Despesa do mês corrente dividida pelas assinaturas ativas, o custo por usuário ativo/mês do unit economics.',
               ),
         /**
          * Receita **recebida** do mês, do que liquidou no gateway. Grandeza distinta de
@@ -2470,11 +2725,11 @@ export class ControlCenterService {
             )
           : this.unavailable(
               'BRL',
-              'Nenhuma liquidação registrada ainda — `payments` existe, mas está vazia (nenhum webhook de pagamento chegou).',
+              'Nenhuma liquidação registrada ainda, `payments` existe, mas está vazia (nenhum webhook de pagamento chegou).',
             ),
         partnerDistribution: this.unavailable(
           'BRL',
-          'Distribuição por sócio passou a existir na US-8.7 e é exibida em Sócios & Distribuição, sob `control_center.partners.read` (somente ADMIN) — fora do alcance do papel financeiro por decisão de governança, não por falta de dado.',
+          'Distribuição por sócio passou a existir na US-8.7 e é exibida em Sócios & Distribuição, sob `control_center.partners.read` (somente ADMIN), fora do alcance do papel financeiro por decisão de governança, não por falta de dado.',
         ),
         customerAcquisitionCost: this.unavailable(
           'BRL',
@@ -2523,7 +2778,7 @@ export class ControlCenterService {
           attempts === 0
             ? this.unavailable(
                 'PERCENT',
-                'Nenhuma cobrança tentada no mês corrente — sem denominador não há taxa de inadimplência (zero seria lido como "ninguém deixou de pagar").',
+                'Nenhuma cobrança tentada no mês corrente, sem denominador não há taxa de inadimplência (zero seria lido como "ninguém deixou de pagar").',
               )
             : this.metric(
                 (Number(monthPayments?.failures ?? 0) / attempts) * 100,
@@ -2535,7 +2790,7 @@ export class ControlCenterService {
           settlementLag?.days == null
             ? this.unavailable(
                 'COUNT',
-                'Nenhuma liquidação vinculada a uma assinatura com período iniciado no horizonte — não há de onde medir o prazo.',
+                'Nenhuma liquidação vinculada a uma assinatura com período iniciado no horizonte, não há de onde medir o prazo.',
               )
             : this.metric(
                 this.number(settlementLag.days),
@@ -2557,7 +2812,7 @@ export class ControlCenterService {
           !hasPayments || receivedGrossBrl === 0 || gatewayFeeBrl === 0
             ? this.unavailable(
                 'PERCENT',
-                'O gateway não informou taxa nas liquidações do mês (bruto igual ao líquido) — exibir 0% seria afirmar que não há taxa.',
+                'O gateway não informou taxa nas liquidações do mês (bruto igual ao líquido), exibir 0% seria afirmar que não há taxa.',
               )
             : this.metric(
                 (gatewayFeeBrl / receivedGrossBrl) * 100,
@@ -2577,17 +2832,17 @@ export class ControlCenterService {
     });
     return this.envelope(data, [
       'Nenhum identificador de titular é retornado; a lista de risco usa o id da assinatura.',
-      `Calendário de renovação cobre ${RENEWAL_HORIZON_DAYS} dias de receita contratada a vencer — não é projeção de vendas novas.`,
+      `Calendário de renovação cobre ${RENEWAL_HORIZON_DAYS} dias de receita contratada a vencer, não é projeção de vendas novas.`,
       'MRR = preço do plano ÷ meses do plano; ARR = MRR × 12. Receita contratada, não caixa recebido.',
       'Custo de IA usa o preço de `model_pricing` vigente na data de cada job (não o preço de hoje) e câmbio fixo.',
       `Inteligência de custos usa ${AI_COST_WINDOW_DAYS} dias: média estima o total esperado; P50/P90/P95 mostram o usuário típico e a cauda. O intervalo de confiança da média só aparece com 50+ titulares ativos.`,
       'Unidades WhatsApp contam mensagens outbound observadas em `conversations`; com Evolution são volume simulado, não custo faturado. Nenhum texto de conversa ou identificador de aluno é retornado.',
       'Receita CONTRATADA e receita RECEBIDA são grandezas distintas e nunca devem ser somadas: a diferença entre elas é inadimplência, falha de cartão e prazo de liquidação.',
       'Liquidação sem assinatura correspondente não é descartada: fica em `paymentExceptions` até ser conciliada à mão.',
-      'Estorno e chargeback são linha nova de sinal contrário em `payments` — a linha da cobrança original nunca é alterada, e por isso as somas já saem líquidas.',
-      'Custo por categoria/mês cobre 12 meses por competência (`occurred_on`), líquido de estornos — correção de lançamento é estorno + relançamento, nunca edição.',
+      'Estorno e chargeback são linha nova de sinal contrário em `payments`, a linha da cobrança original nunca é alterada, e por isso as somas já saem líquidas.',
+      'Custo por categoria/mês cobre 12 meses por competência (`occurred_on`), líquido de estornos, correção de lançamento é estorno + relançamento, nunca edição.',
       'Coorte mensal de entrada: mês da primeira entrada em trial; "retido" = assinatura hoje ACTIVE. Coortes com menos de 10 entradas são omitidas.',
-      'Coorte marcada como reconstruída vem do backfill de `subscriptions` (actor BACKFILL), não de evento observado — comparar com coorte observada exige essa ressalva.',
+      'Coorte marcada como reconstruída vem do backfill de `subscriptions` (actor BACKFILL), não de evento observado, comparar com coorte observada exige essa ressalva.',
     ]);
   }
 
@@ -3033,7 +3288,7 @@ export class ControlCenterService {
     const invested = input.investmentCents > 0;
     const investmentBrl = invested ? input.investmentCents / 100 : null;
     const receivedBrl = input.receivedCents / 100;
-    const noInvestment = `Sem investimento direto registrado em \`ad_spend\` para ${input.label} — não há numerador.`;
+    const noInvestment = `Nenhum investimento lançado para ${input.label}, então não há como calcular o custo.`;
     const cac =
       !invested || investmentBrl === null
         ? this.unavailable('BRL', noInvestment)
@@ -3157,4 +3412,22 @@ export class ControlCenterService {
       meta: { generatedAt: new Date().toISOString(), timezone: TIMEZONE, dataQuality },
     };
   }
+}
+
+/** Compara versões `x.y.z` (sufixos como `-rc1` contam como anteriores à versão final). */
+export function compareVersions(a: string, b: string): number {
+  const parse = (value: string) => {
+    const [core = '', pre] = value.replace(/^v/, '').split('-', 2);
+    return { parts: core.split('.').map((part) => Number(part) || 0), pre: pre ?? null };
+  };
+  const left = parse(a);
+  const right = parse(b);
+  for (let i = 0; i < Math.max(left.parts.length, right.parts.length); i += 1) {
+    const diff = (left.parts[i] ?? 0) - (right.parts[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  if (left.pre === right.pre) return 0;
+  if (left.pre === null) return 1;
+  if (right.pre === null) return -1;
+  return left.pre.localeCompare(right.pre);
 }

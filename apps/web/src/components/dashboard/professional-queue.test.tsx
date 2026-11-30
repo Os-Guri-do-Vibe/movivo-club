@@ -329,7 +329,7 @@ describe('Fila do Profissional', () => {
         reviewUrgency: 'MANDATORY',
         autoReleaseAt: null,
         summary:
-          'Não foi possível gerar o plano automaticamente: o agente training-plan não produziu uma saída válida: sessions.0: vazio; volume: acima do limite',
+          'Não foi possível gerar o plano automaticamente: o agente strength.build_block não produziu uma saída válida: sessions.0: vazio; sessions: acima do limite',
       }),
     ]);
     getException.mockResolvedValue(detail({ proposal: null, decision: null }));
@@ -338,8 +338,11 @@ describe('Fila do Profissional', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: /Detalhes e auditoria/ }));
     expect(await screen.findByText('O que aconteceu')).toBeVisible();
-    expect(screen.getByText('sessions.0: vazio')).toBeVisible();
-    expect(screen.getByText('volume: acima do limite')).toBeVisible();
+    // Etapa e campos em português: nada de id de agente nem caminho cru.
+    expect(screen.getByText(/“Musculação: montar o bloco de treino”/)).toBeVisible();
+    expect(screen.getByText('Sessão 1: vazio')).toBeVisible();
+    expect(screen.getByText('Sessões da semana: acima do limite')).toBeVisible();
+    expect(screen.queryByText(/strength\.build_block|sessions\.0/)).toBeNull();
 
     getExceptions.mockResolvedValue([]);
     await userEvent.click(screen.getByRole('button', { name: 'Regerar protocolo' }));

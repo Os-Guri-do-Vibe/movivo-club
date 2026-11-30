@@ -24,10 +24,35 @@
  * Não é dado de aluno: é dado societário da empresa. O controle é capability na API
  * (`PARTNERS_READ`/`PARTNERS_WRITE`, só `ADMIN`) — igual a `expenses`/`model_pricing`.
  */
-import { date, integer, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
+import { date, index, integer, pgTable, text, unique, uuid, varchar } from 'drizzle-orm/pg-core';
 
-import { eventTimestamp, primaryKeyColumn } from './_shared';
+import { bytea, eventTimestamp, primaryKeyColumn } from './_shared';
 import { staff } from './staff';
+
+/**
+ * Pessoa do quadro societário (0123). Estável entre composições: renomear ou atualizar o
+ * contato não reescreve o histórico de `partners`. O CPF é cifrado pela cifra de aplicação
+ * (`HealthCipherService.encryptText`); a tela só recebe os 4 últimos dígitos.
+ */
+export const partnerPeople = pgTable('partner_people', {
+  id: primaryKeyColumn(),
+  name: text('name').notNull(),
+  role: text('role'),
+  email: text('email'),
+  phone: text('phone'),
+  documentEncrypted: text('document_encrypted'),
+  documentLast4: varchar('document_last4', { length: 4 }),
+  joinedOn: date('joined_on'),
+  vestingStart: date('vesting_start'),
+  vestingCliffMonths: integer('vesting_cliff_months'),
+  vestingTotalMonths: integer('vesting_total_months'),
+  notes: text('notes'),
+  createdBy: uuid('created_by').references(() => staff.id, { onDelete: 'restrict' }),
+  createdAt: eventTimestamp('created_at').notNull().defaultNow(),
+  updatedAt: eventTimestamp('updated_at').notNull().defaultNow(),
+});
+
+export type PartnerPersonRow = typeof partnerPeople.$inferSelect;
 
 export const partners = pgTable(
   'partners',
@@ -47,12 +72,52 @@ export const partners = pgTable(
 
     notes: text('notes'),
 
+    /** Pessoa desta linha (0123). */
+    personId: uuid('person_id').references(() => partnerPeople.id, { onDelete: 'restrict' }),
+
+    /** Motivo da composição, igual em todas as linhas da mesma vigência. */
+    changeReason: text('change_reason'),
+
     /** `NULL` = linha semeada pela migração (não houve ator humano). */
     createdBy: uuid('created_by').references(() => staff.id, { onDelete: 'restrict' }),
 
     createdAt: eventTimestamp('created_at').notNull().defaultNow(),
   },
-  (table) => [unique('uq_partners_name_valid_from').on(table.name, table.validFrom)],
+  (table) => [
+    unique('uq_partners_name_valid_from').on(table.name, table.validFrom),
+    index('idx_partners_person').on(table.personId),
+  ],
 );
 
 export type PartnerRow = typeof partners.$inferSelect;
+
+/**
+ * Cofre de documentos da empresa (contrato social, acordo de sócios, certidões...). O arquivo
+ * fica cifrado em `company_document_blobs`; excluir apaga o arquivo e mantém o registro.
+ */
+export const companyDocuments = pgTable('company_documents', {
+  id: primaryKeyColumn(),
+  title: text('title').notNull(),
+  category: text('category').notNull(),
+  description: text('description'),
+  fileName: text('file_name').notNull(),
+  mimeType: text('mime_type').notNull(),
+  sizeBytes: integer('size_bytes').notNull(),
+  sha256: varchar('sha256', { length: 64 }).notNull(),
+  documentDate: date('document_date'),
+  expiresOn: date('expires_on'),
+  personId: uuid('person_id').references(() => partnerPeople.id, { onDelete: 'restrict' }),
+  uploadedBy: uuid('uploaded_by').references(() => staff.id, { onDelete: 'restrict' }),
+  createdAt: eventTimestamp('created_at').notNull().defaultNow(),
+  deletedAt: eventTimestamp('deleted_at'),
+  deletedBy: uuid('deleted_by').references(() => staff.id, { onDelete: 'restrict' }),
+});
+
+export const companyDocumentBlobs = pgTable('company_document_blobs', {
+  documentId: uuid('document_id')
+    .primaryKey()
+    .references(() => companyDocuments.id, { onDelete: 'cascade' }),
+  payload: bytea('payload').notNull(),
+});
+
+export type CompanyDocumentRow = typeof companyDocuments.$inferSelect;

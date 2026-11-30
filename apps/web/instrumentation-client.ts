@@ -18,44 +18,19 @@
  * LGPD (Alexandre/Sato): nenhum identificador direto é enviado. `person_profiles:
  * 'identified_only'` impede a criação de perfil para visitante anônimo, e o telefone
  * do titular — o identificador central do produto — jamais entra em propriedade de
- * evento. A decisão sobre consentimento de cookies/replay é da Sprint 1, com a
- * landing real.
+ * evento. Desde 2026-11-29 o PostHog só carrega depois que a pessoa aceita cookies de
+ * análise no banner (`components/cookie-consent.tsx`); a carga em si vive em
+ * `lib/analytics/posthog.ts`.
  */
-import { sanitizeAnalyticsProperties } from '@/lib/analytics-privacy';
+import { startAnalytics } from '@/lib/analytics/posthog';
 import { publicEnv } from '@/lib/env';
 
-const key = publicEnv.posthog.key;
-
-if (key === undefined) {
+if (publicEnv.posthog.key === undefined) {
   if (process.env.NODE_ENV !== 'production') {
     console.warn(
       '[analytics] NEXT_PUBLIC_POSTHOG_KEY ausente ou placeholder — PostHog desativado.',
     );
   }
 } else {
-  /*
-   * `import()` dinâmico, não estático: o SDK do PostHog pesa dezenas de kB e não pode
-   * entrar no caminho crítico de renderização. Assim ele só é baixado quando existe
-   * uma key válida — e, quando não existe, o custo da analytics para o usuário é
-   * literalmente zero byte.
-   */
-  void import('posthog-js').then(({ default: posthog }) => {
-    posthog.init(key, {
-      api_host: publicEnv.posthog.host,
-      defaults: '2026-06-25',
-      person_profiles: 'identified_only',
-      /* `history_change`: o App Router navega no cliente, sem recarregar documento. */
-      capture_pageview: 'history_change',
-      capture_pageleave: 'if_capture_pageview',
-      /* Session replay entra junto do fluxo de consentimento (Sprint 1) — não antes. */
-      disable_session_recording: true,
-      autocapture: false,
-      before_send: (event) =>
-        event
-          ? { ...event, properties: sanitizeAnalyticsProperties(event.properties ?? {}) }
-          : event,
-      /* O SDK nunca deve derrubar a página; erro de rede é ruído de analytics, não falha. */
-      on_request_error: () => undefined,
-    });
-  });
+  startAnalytics();
 }

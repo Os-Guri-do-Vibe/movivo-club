@@ -52,9 +52,13 @@ export * from './payments';
 
 // Sprint 8 - investimento em midia por canal/campanha (US-8.6). Global, append-only.
 export * from './ad-spend';
+export * from './influencers';
 
 // Sprint 8 - cap table versionado por vigencia (US-8.7). Soma vigente travada em 10.000 bps.
 export * from './partners';
+export * from './social-calendar';
+export * from './system-secrets';
+export * from './idea-assistant';
 
 // Sprint 9 - FAQ determinístico global, versionado e append-only.
 export * from './faq-entries';

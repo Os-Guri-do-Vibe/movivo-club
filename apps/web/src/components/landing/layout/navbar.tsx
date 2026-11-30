@@ -65,7 +65,7 @@ export function Navbar() {
   return (
     <header className={cn(styles.navbar, scrolled && styles.scrolled)} data-scrolled={scrolled}>
       <div className={styles.inner}>
-        <a href={`#${SECTION_IDS.top}`} className={styles.brand} aria-label="MOVIVO — início">
+        <a href={`#${SECTION_IDS.top}`} className={styles.brand} aria-label="MOVIVO, início">
           <MovivoLogo className={styles.logo} title={null} />
         </a>
 

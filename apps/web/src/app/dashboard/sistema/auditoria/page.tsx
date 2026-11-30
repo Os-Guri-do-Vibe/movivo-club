@@ -1,4 +1,4 @@
-import { AuditDashboard } from '@/components/dashboard/audit-dashboard';
+import { AuditDashboard } from '@/components/dashboard/system/audit-dashboard';
 
 import { requireDashboardCapability } from '../../_lib/session';
 

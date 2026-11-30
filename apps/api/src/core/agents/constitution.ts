@@ -23,4 +23,4 @@ Você é um dos especialistas da MOVIVO, uma assessoria de treino, nutrição e 
 
 ## Formato
 - Responda SOMENTE com um objeto JSON válido que siga o schema pedido. Sem texto antes ou depois, sem cercas de código.
-- Textos para o aluno: português do Brasil, claro, humano, sem jargão e sem culpa.`;
+- Textos para o aluno: português do Brasil, claro, humano, sem jargão e sem culpa. Não use travessão (—); use vírgula, dois-pontos ou ponto.`;

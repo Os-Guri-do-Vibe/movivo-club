@@ -50,6 +50,8 @@ export const AUTH_AUDIT_ACTIONS = {
   mfaFailed: 'AUTH_MFA_FAILED',
   mfaRecoveryUsed: 'AUTH_MFA_RECOVERY_USED',
   mfaReset: 'AUTH_MFA_RESET',
+  stepUpGranted: 'AUTH_STEP_UP_GRANTED',
+  stepUpFailed: 'AUTH_STEP_UP_FAILED',
 } as const;
 
 export type AuthAuditAction = (typeof AUTH_AUDIT_ACTIONS)[keyof typeof AUTH_AUDIT_ACTIONS];

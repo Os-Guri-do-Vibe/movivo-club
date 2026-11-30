@@ -114,6 +114,11 @@ export class ConversationsController {
       'ISO 8601 — só mensagens desde esse instante (inclusive), em ordem cronológica. Usado pelo tempo real.',
   })
   @ApiQuery({ name: 'limit', required: false, description: '1 a 100 (padrão 50).' })
+  @ApiQuery({
+    name: 'id',
+    required: false,
+    description: 'UUID — só esta mensagem (o tempo real encaixa a que entrou atrasada).',
+  })
   @ApiResponse({ status: 200, description: 'Mensagens decifradas do aluno.' })
   @ApiResponse({ status: 404, description: 'Aluno inexistente ou fora do escopo do ator.' })
   messages(
@@ -122,6 +127,7 @@ export class ConversationsController {
     @Query('before') before?: string,
     @Query('limit', new ParseIntPipe({ optional: true })) limit?: number,
     @Query('after') after?: string,
+    @Query('id', new ParseUUIDPipe({ optional: true })) id?: string,
   ) {
     const parseInstant = (value: string | undefined, name: string): Date | undefined => {
       if (value === undefined) return undefined;
@@ -137,6 +143,7 @@ export class ConversationsController {
       parseInstant(before, 'before'),
       limit,
       parseInstant(after, 'after'),
+      id,
     );
   }
 

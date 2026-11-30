@@ -14,11 +14,13 @@ import {
   type VendorResult,
   VendorError,
 } from './ai.types';
+import { resolveSecret, type SecretSource } from '../config/secret-source';
 
 const DEEPSEEK_URL = 'https://api.deepseek.com/chat/completions';
 const OPENAI_URL = 'https://api.openai.com/v1/chat/completions';
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
 const ANTHROPIC_VERSION = '2023-06-01';
+const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
 /** Traduz status HTTP em erro classificado (decide retry × failover × abortar). */
 export function classifyStatus(vendor: ModelVendor, status: number, body: string): VendorError {
@@ -104,10 +106,15 @@ function chatCompletionsMessages(system: string, messages: GatewayMessage[]) {
 abstract class BaseVendor implements ModelVendorClient {
   abstract readonly vendor: ModelVendor;
 
+  /** A chave é lida a cada chamada: trocar pelo painel vale sem reiniciar a API. */
   constructor(
-    protected readonly apiKey: string | undefined,
+    private readonly apiKeySource: SecretSource,
     private readonly healthDataApproved: boolean,
   ) {}
+
+  protected get apiKey(): string | undefined {
+    return resolveSecret(this.apiKeySource);
+  }
 
   hasCredentials(): boolean {
     return Boolean(this.apiKey);
@@ -261,5 +268,159 @@ export class AnthropicVendor extends BaseVendor {
         tokensOutput: data.usage?.output_tokens ?? 0,
       },
     };
+  }
+}
+
+/**
+ * Google Gemini (`generateContent`). Só dado SEM aluno: o plano gratuito do AI Studio pode usar
+ * o conteúdo para melhorar os modelos, então `canProcess` recusa dado de saúde sempre, sem
+ * atestado que mude isso. Os modelos 3.x não aceitam mais `temperature`, e o raciocínio
+ * (thinking) conta como saída: o teto de saída da rota precisa comportar os dois.
+ */
+export class GeminiVendor implements ModelVendorClient {
+  readonly vendor = 'GEMINI' as const;
+
+  constructor(private readonly apiKeySource: SecretSource) {}
+
+  private get apiKey(): string | undefined {
+    return resolveSecret(this.apiKeySource);
+  }
+
+  hasCredentials(): boolean {
+    return Boolean(this.apiKey);
+  }
+
+  canProcess(dataClass: DataClass): boolean {
+    return dataClass === 'NON_HEALTH';
+  }
+
+  async complete(request: VendorRequest, signal: AbortSignal): Promise<VendorResult> {
+    const key = this.apiKey;
+    if (!key) throw new VendorError('NO_CREDENTIALS', this.vendor, 'chave de API ausente');
+    if (!/^gemini-[a-z0-9.-]{2,60}$/.test(request.model)) {
+      throw new VendorError('CLIENT', this.vendor, 'nome de modelo inválido');
+    }
+    const data = (await post(
+      this.vendor,
+      `${GEMINI_BASE}/${request.model}:generateContent`,
+      { 'x-goog-api-key': key },
+      {
+        systemInstruction: { parts: [{ text: request.system }] },
+        contents: request.messages.map((message) => ({
+          role: message.role === 'assistant' ? 'model' : 'user',
+          parts:
+            typeof message.content === 'string'
+              ? [{ text: message.content }]
+              : message.content.map((part) =>
+                  part.type === 'text'
+                    ? { text: part.text }
+                    : { inlineData: { mimeType: part.mediaType, data: part.base64 } },
+                ),
+        })),
+        generationConfig: {
+          maxOutputTokens: request.maxOutputTokens,
+          ...(request.json ? { responseMimeType: 'application/json' } : {}),
+        },
+      },
+      signal,
+    )) as {
+      candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[];
+      usageMetadata?: {
+        promptTokenCount?: number;
+        cachedContentTokenCount?: number;
+        candidatesTokenCount?: number;
+        thoughtsTokenCount?: number;
+      };
+    };
+    const cached = data.usageMetadata?.cachedContentTokenCount ?? 0;
+    return {
+      text: (data.candidates?.[0]?.content?.parts ?? [])
+        .filter((part) => !part.thought)
+        .map((part) => part.text ?? '')
+        .join(''),
+      usage: {
+        tokensInput: Math.max(0, (data.usageMetadata?.promptTokenCount ?? 0) - cached),
+        tokensCached: cached,
+        tokensOutput:
+          (data.usageMetadata?.candidatesTokenCount ?? 0) +
+          (data.usageMetadata?.thoughtsTokenCount ?? 0),
+      },
+    };
+  }
+}
+
+// --- Teste de chave (Sistema → Integrações & Chaves) ------------------------------------------
+
+const PROBE_URLS: Record<'DEEPSEEK' | 'OPENAI' | 'ANTHROPIC' | 'GROQ' | 'GEMINI', string> = {
+  GEMINI: `${GEMINI_BASE}?pageSize=1`,
+  DEEPSEEK: 'https://api.deepseek.com/models',
+  OPENAI: 'https://api.openai.com/v1/models',
+  ANTHROPIC: 'https://api.anthropic.com/v1/models?limit=1',
+  GROQ: 'https://api.groq.com/openai/v1/models',
+};
+
+/**
+ * Confere se o provedor aceita a chave, listando os modelos (não gera texto, não tem custo).
+ * Devolve só o resultado: a chave e a resposta do provedor nunca vão para log nem para a tela.
+ */
+export async function probeVendorKey(
+  vendor: keyof typeof PROBE_URLS,
+  apiKey: string,
+  timeoutMs = 8000,
+): Promise<{ ok: boolean; message: string }> {
+  const headers: Record<string, string> =
+    vendor === 'ANTHROPIC'
+      ? { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' }
+      : vendor === 'GEMINI'
+        ? { 'x-goog-api-key': apiKey }
+        : { authorization: `Bearer ${apiKey}` };
+  try {
+    const response = await fetch(PROBE_URLS[vendor], {
+      headers,
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (response.ok) {
+      return {
+        ok: true,
+        message: 'Chave válida. Este teste não confere o saldo: se as chamadas falham, veja os créditos no provedor.',
+      };
+    }
+    if (response.status === 401 || response.status === 403) {
+      return { ok: false, message: 'O provedor recusou a chave (inválida ou revogada).' };
+    }
+    if (response.status === 402 || response.status === 429) {
+      return { ok: false, message: 'Chave aceita, mas sem saldo ou cota no provedor.' };
+    }
+    return { ok: false, message: `O provedor respondeu ${response.status}.` };
+  } catch {
+    return { ok: false, message: 'Sem resposta do provedor (rede ou tempo esgotado).' };
+  }
+}
+
+/**
+ * Confere se o modelo do Gemini existe para a chave (`models.get`, sem gerar texto). Usado ao
+ * trocar o modelo pelo painel.
+ */
+export async function probeGeminiModel(
+  apiKey: string,
+  model: string,
+  timeoutMs = 8000,
+): Promise<{ ok: boolean; message: string }> {
+  if (!/^gemini-[a-z0-9.-]{2,60}$/.test(model)) {
+    return { ok: false, message: 'Nome de modelo inválido.' };
+  }
+  try {
+    const response = await fetch(`${GEMINI_BASE}/${model}`, {
+      headers: { 'x-goog-api-key': apiKey },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (response.ok) return { ok: true, message: `O Gemini reconheceu o modelo ${model}.` };
+    if (response.status === 404) return { ok: false, message: `O modelo ${model} não existe.` };
+    if (response.status === 401 || response.status === 403) {
+      return { ok: false, message: 'A chave do Gemini foi recusada.' };
+    }
+    return { ok: false, message: `O Gemini respondeu ${response.status}.` };
+  } catch {
+    return { ok: false, message: 'Sem resposta do Gemini (rede ou tempo esgotado).' };
   }
 }

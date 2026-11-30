@@ -32,7 +32,11 @@ export class DecisionExecutor {
     taskId: string,
     proposal: CoachingProposal,
     run: (tx: TenantTransaction, decisionId: string) => Promise<CommandResult>,
-    options: { sessionPlannedMinutes?: number; modelRunId?: string | null } = {},
+    options: {
+      sessionPlannedMinutes?: number;
+      extraSessionsThisWeek?: number;
+      modelRunId?: string | null;
+    } = {},
   ): Promise<DecisionOutcome & { execution: CommandResult | null }> {
     const outcome = await this.db.runAsSystem(async (tx) => {
       const decision = await this.pipeline.decide(tx, {
@@ -43,6 +47,7 @@ export class DecisionExecutor {
         modelRunId: options.modelRunId ?? null,
         proposal,
         sessionPlannedMinutes: options.sessionPlannedMinutes,
+        extraSessionsThisWeek: options.extraSessionsThisWeek,
       });
       let execution: CommandResult | null = null;
       if (decision.verdict === 'EXECUTE') {

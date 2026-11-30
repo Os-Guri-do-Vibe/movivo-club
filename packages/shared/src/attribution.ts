@@ -69,6 +69,10 @@ export const attributionInputSchema = z
     utmContent: z.unknown().optional(),
     /** URL completa; o servidor guarda **apenas o host**. */
     referrer: z.unknown().optional(),
+    /** Código do link de afiliado de influenciador (`?ref=`). */
+    referralCode: z.unknown().optional(),
+    /** Cupom que veio no link (`?cupom=`). */
+    couponCode: z.unknown().optional(),
   })
   .catch({});
 export type AttributionInput = z.infer<typeof attributionInputSchema>;
@@ -80,6 +84,22 @@ export interface AttributionRecord {
   utmCampaign: string | null;
   utmContent: string | null;
   referrerHost: string | null;
+  referralCode: string | null;
+  couponCode: string | null;
+}
+
+/** `?ref=` do link de afiliado: minúsculas, números e hífen (3 a 40). */
+export function sanitizeReferralCode(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const value = raw.trim().toLowerCase().slice(0, 40);
+  return /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/.test(value) ? value : null;
+}
+
+/** `?cupom=` do link: maiúsculas e números (4 a 24). */
+export function sanitizeCouponCode(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const value = raw.trim().toUpperCase().slice(0, 24);
+  return /^[A-Z0-9]{4,24}$/.test(value) ? value : null;
 }
 
 export function normalizeAttribution(input: AttributionInput | undefined): AttributionRecord {
@@ -89,6 +109,8 @@ export function normalizeAttribution(input: AttributionInput | undefined): Attri
     utmCampaign: sanitizeAttributionValue(input?.utmCampaign),
     utmContent: sanitizeAttributionValue(input?.utmContent),
     referrerHost: toReferrerHost(input?.referrer),
+    referralCode: sanitizeReferralCode(input?.referralCode),
+    couponCode: sanitizeCouponCode(input?.couponCode),
   };
 }
 
@@ -122,6 +144,8 @@ const CHANNEL_MAP: Record<string, string> = {
   organic: 'organico',
   indicacao: 'indicacao',
   referral: 'indicacao',
+  influenciador: 'influenciador',
+  influencer: 'influenciador',
   [UNKNOWN_SOURCE]: UNKNOWN_SOURCE,
 };
 
@@ -161,3 +185,49 @@ export function attributionLabel(channel: CanonicalChannel | null): string {
   if (!channel) return NOT_CAPTURED_LABEL;
   return channel.mapped ? channel.channel : `${UNMAPPED_CHANNEL} (${channel.raw})`;
 }
+
+/**
+ * Nome de cada canal como aparece no painel. O código (`meta_ads`, `organico`…) continua sendo
+ * a chave no banco e nos links; a tela nunca mostra o código cru.
+ */
+export const CHANNEL_LABELS: Readonly<Record<string, string>> = {
+  meta_ads: 'Anúncios no Instagram/Facebook',
+  instagram: 'Instagram (orgânico)',
+  tiktok: 'TikTok',
+  youtube: 'YouTube',
+  whatsapp: 'WhatsApp',
+  organico: 'Busca no Google (orgânico)',
+  indicacao: 'Indicação',
+  influenciador: 'Influenciadores',
+  [UNKNOWN_SOURCE]: 'Origem desconhecida',
+  [UNMAPPED_CHANNEL]: 'Origem não reconhecida',
+};
+
+/** Rótulo legível de um canal; código desconhecido vira texto legível, nunca some. */
+export function channelLabel(channel: string): string {
+  return CHANNEL_LABELS[channel] ?? channel.replace(/[_-]+/g, ' ');
+}
+
+/**
+ * Parâmetros que o gerador de link de campanha grava para cada canal, já no formato que o
+ * `canonicalChannel` reconhece (assim o cadastro cai no canal certo sem digitação manual).
+ */
+export const CHANNEL_LINK_PRESETS: Readonly<
+  Record<string, { label: string; source: string; medium: string }>
+> = {
+  meta_ads: {
+    label: CHANNEL_LABELS.meta_ads ?? 'meta_ads',
+    source: 'instagram',
+    medium: 'paid_social',
+  },
+  instagram: {
+    label: CHANNEL_LABELS.instagram ?? 'instagram',
+    source: 'instagram',
+    medium: 'social',
+  },
+  tiktok: { label: 'TikTok', source: 'tiktok', medium: 'social' },
+  youtube: { label: 'YouTube', source: 'youtube', medium: 'video' },
+  whatsapp: { label: 'WhatsApp', source: 'whatsapp', medium: 'mensagem' },
+  influenciador: { label: 'Influenciadores', source: 'influenciador', medium: 'parceria' },
+  indicacao: { label: 'Indicação', source: 'indicacao', medium: 'boca_a_boca' },
+};

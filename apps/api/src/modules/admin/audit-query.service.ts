@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import {
   auditSearchQuerySchema,
+  type AuditOverviewResponse,
   type AuditSearchQuery,
   type AuditSearchResponse,
 } from '@movivo/shared';
@@ -14,6 +15,24 @@ import type { AuthenticatedUser } from '../auth/jwt.strategy';
 import { AuditService } from './audit.service';
 
 const TIMEZONE = 'America/Sao_Paulo' as const;
+
+/** Quantas linhas recentes a verificação de integridade recalcula a cada abertura da tela. */
+const INTEGRITY_WINDOW = 20_000;
+
+/** Falhas de autenticação contadas no resumo. */
+const AUTH_FAILURE_ACTIONS = ['AUTH_LOGIN_FAILED', 'AUTH_MFA_FAILED', 'AUTH_STEP_UP_FAILED'];
+
+/**
+ * Hash esperado de uma linha, igual ao do gatilho `audit_logs_chain_before_insert`. O gatilho
+ * usa `created_at::text`, que depende do fuso da sessão que gravou (a API grava em
+ * America/Sao_Paulo; migrações e seeds, em UTC): a linha vale se bater em qualquer um dos dois.
+ */
+function expectedHash(zone: 'UTC' | typeof TIMEZONE) {
+  const offset = zone === 'UTC' ? '+00' : '-03';
+  return sql`encode(public.digest(concat_ws('|', coalesce(a.previous_hash, ''), a.actor_id::text,
+    a.user_id::text, a.action, a.entity_type, a.entity_id::text, a.changes::text,
+    (a.created_at AT TIME ZONE ${zone})::text || ${offset}), 'sha256'), 'hex')`;
+}
 
 @Injectable()
 export class AuditQueryService {
@@ -98,6 +117,74 @@ export class AuditQueryService {
     });
     return {
       data: response,
+      meta: { generatedAt: new Date().toISOString(), timezone: TIMEZONE, dataQuality: [] },
+    };
+  }
+
+  async overview(): Promise<AuditOverviewResponse> {
+    const data = await this.db.runAsSystem(async (tx) => {
+      const [counts] = (await tx.execute(sql`
+        SELECT
+          count(*)::int AS total,
+          count(*) FILTER (WHERE created_at >= now() - interval '24 hours')::int AS last24h,
+          count(*) FILTER (WHERE created_at >= now() - interval '7 days')::int AS last7d,
+          count(DISTINCT actor_id) FILTER (WHERE created_at >= now() - interval '7 days')::int AS actors7d,
+          count(*) FILTER (
+            WHERE created_at >= now() - interval '24 hours'
+              AND action IN (${sql.join(
+                AUTH_FAILURE_ACTIONS.map((action) => sql`${action}`),
+                sql`, `,
+              )})
+          )::int AS auth_failures
+        FROM audit_logs`)) as unknown as Array<Record<string, number>>;
+      const top = (await tx.execute(sql`
+        SELECT action, count(*)::int AS total FROM audit_logs
+        WHERE created_at >= now() - interval '7 days'
+        GROUP BY action ORDER BY total DESC, action LIMIT 8`)) as unknown as Array<{
+        action: string;
+        total: number;
+      }>;
+      const daily = (await tx.execute(sql`
+        SELECT to_char(d.day, 'YYYY-MM-DD') AS day, count(a.id)::int AS total
+        FROM generate_series(
+          (now() AT TIME ZONE ${TIMEZONE})::date - 13,
+          (now() AT TIME ZONE ${TIMEZONE})::date,
+          interval '1 day'
+        ) AS d(day)
+        LEFT JOIN audit_logs a ON (a.created_at AT TIME ZONE ${TIMEZONE})::date = d.day::date
+        GROUP BY d.day ORDER BY d.day`)) as unknown as Array<{ day: string; total: number }>;
+      const [integrity] = (await tx.execute(sql`
+        WITH a AS (SELECT * FROM audit_logs ORDER BY id DESC LIMIT ${INTEGRITY_WINDOW})
+        SELECT
+          count(*)::int AS checked,
+          count(*) FILTER (
+            WHERE a.row_hash NOT IN (${expectedHash('UTC')}, ${expectedHash(TIMEZONE)})
+          )::int AS invalid_hash,
+          count(*) FILTER (WHERE a.previous_hash IS NOT NULL AND p.id IS NULL)::int AS orphans,
+          (SELECT count(*)::int FROM (
+            SELECT previous_hash FROM a WHERE previous_hash IS NOT NULL
+            GROUP BY previous_hash HAVING count(*) > 1) f) AS forks
+        FROM a LEFT JOIN audit_logs p ON p.row_hash = a.previous_hash`)) as unknown as Array<
+        Record<string, number>
+      >;
+      return {
+        total: Number(counts?.total ?? 0),
+        last24h: Number(counts?.last24h ?? 0),
+        last7d: Number(counts?.last7d ?? 0),
+        actors7d: Number(counts?.actors7d ?? 0),
+        authFailures24h: Number(counts?.auth_failures ?? 0),
+        topActions: top.map((row) => ({ action: row.action, total: Number(row.total) })),
+        daily: daily.map((row) => ({ day: row.day, total: Number(row.total) })),
+        integrity: {
+          checked: Number(integrity?.checked ?? 0),
+          invalidHash: Number(integrity?.invalid_hash ?? 0),
+          orphans: Number(integrity?.orphans ?? 0),
+          forks: Number(integrity?.forks ?? 0),
+        },
+      };
+    });
+    return {
+      data,
       meta: { generatedAt: new Date().toISOString(), timezone: TIMEZONE, dataQuality: [] },
     };
   }

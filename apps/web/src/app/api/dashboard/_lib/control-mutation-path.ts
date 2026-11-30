@@ -21,7 +21,32 @@ const STATIC_MUTATIONS = new Set([
   'ai/forbidden-topics/retire',
   'ai/knowledge/review',
   'ai/taco/import',
+  // Base de alimentos: criar (POST) — editar é PUT e excluir é `foods/:id/retire`.
+  'ai/taco/foods',
   'integration/whatsapp/instance',
+  // Desconectar o número (a API exige reconfirmação de identidade).
+  'integration/whatsapp/logout',
+  // Sino do painel: marcar todas as notificações como lidas.
+  'exceptions/notifications/read',
+  // Marketing: lançar investimento em anúncios e cadastrar influenciador.
+  'marketing/ad-spend',
+  'marketing/influencers',
+  'marketing/coupons',
+  // Financeiro → Resultado: lançar despesa (o estorno é `finance/expenses/:id/reverse`).
+  'finance/expenses',
+  // Sócios: nova composição (ou correção). O upload de documento tem rota própria.
+  'partners',
+  // Calendário editorial: criar post, registrar números do mês e pedir sugestão à IA.
+  'marketing/social/posts',
+  'marketing/social/metrics',
+  'marketing/social/profiles',
+  'marketing/social/ai/suggest',
+  // Assistente de ideias: nova conversa e consentimento do conector (a API pede reconfirmação).
+  'marketing/social/assistant/chats',
+  'connector/consent',
+  'system/cicd/dispatch',
+  // Administração: convidar alguém para a equipe (a API exige reconfirmação).
+  'staff/invite',
 ]);
 
 const PARAMETERIZED_MUTATIONS = [
@@ -38,6 +63,30 @@ const PARAMETERIZED_MUTATIONS = [
     `^exceptions/${UUID_SEGMENT}/(?:claim|approve|reject|resolve|request-adjustment|regenerate|review-hold|substitute)$`,
     'i',
   ),
+  new RegExp(`^ai/taco/foods/${UUID_SEGMENT}/retire$`, 'i'),
+  new RegExp(`^finance/expenses/${UUID_SEGMENT}/reverse$`, 'i'),
+  new RegExp(`^partners/documents/${UUID_SEGMENT}/delete$`, 'i'),
+  // Sistema → Filas & Jobs: reprocessar/descartar falha, reprocessar todas, pausar e retomar.
+  /^system\/ops\/queues\/[a-z0-9-]{1,60}\/(?:retry-failed|pause|resume)$/,
+  // Integrações & Chaves: testar e voltar para a do servidor (trocar é PUT, com reconfirmação).
+  /^system\/secrets\/[A-Z][A-Z0-9_]{2,63}\/(?:test|remove)$/,
+  // CI/CD: rodar de novo, cancelar e disparar deploy (a API exige reconfirmação).
+  /^system\/cicd\/runs\/\d{1,20}\/(?:rerun|rerun-failed|cancel)$/,
+  new RegExp(
+    `^staff/${UUID_SEGMENT}/(?:resend-invite|deactivate|activate|reset-mfa|revoke-sessions)$`,
+    'i',
+  ),
+  /^system\/ops\/queues\/[a-z0-9-]{1,60}\/jobs\/[\w:.%-]{1,200}\/(?:retry|remove)$/,
+  new RegExp(`^marketing/social/posts/${UUID_SEGMENT}/(?:status|delete)$`, 'i'),
+  new RegExp(`^marketing/social/media/${UUID_SEGMENT}/delete$`, 'i'),
+  new RegExp(
+    `^marketing/social/assistant/chats/${UUID_SEGMENT}/(?:messages|delete|ideas/save)$`,
+    'i',
+  ),
+  new RegExp(`^connector/grants/${UUID_SEGMENT}/revoke$`, 'i'),
+  /^marketing\/social\/profiles\/[A-Z][A-Z0-9_]{0,29}\/archive$/,
+  // Protocolo montado pelo profissional (do zero ou a partir da falha) e modalidades novas.
+  new RegExp(`^protocols/${UUID_SEGMENT}/(?:manual|modalities)$`, 'i'),
   // Estúdio de metodologia: abrir rascunho de um domínio e editar/testar/publicar/descartar.
   /^methodology\/domains\/[A-Z]{3,16}\/drafts$/,
   new RegExp(`^methodology/documents/${UUID_SEGMENT}/(?:update|test|publish|discard)$`, 'i'),
@@ -46,6 +95,15 @@ const PARAMETERIZED_MUTATIONS = [
   // O agente vem da lista oficial (as personas têm underscore, como PERSONA_FEMALE).
   new RegExp(`^agents/profiles/(?:${agentProfileKeySchema.options.join('|')})/drafts$`),
   new RegExp(`^agents/profiles/documents/${UUID_SEGMENT}/(?:update|test|publish|discard)$`, 'i'),
+  // Marketing: estornar investimento; influenciador (excluir, cupom, contrato, comissão, e-mail).
+  new RegExp(`^marketing/ad-spend/${UUID_SEGMENT}/reverse$`, 'i'),
+  new RegExp(
+    `^marketing/influencers/${UUID_SEGMENT}/(?:archive|coupons|contracts|payouts|emails)$`,
+    'i',
+  ),
+  new RegExp(`^marketing/influencers/payouts/${UUID_SEGMENT}/pay$`, 'i'),
+  // Cupons de desconto: ativar, desativar e excluir.
+  new RegExp(`^marketing/coupons/${UUID_SEGMENT}/(?:activate|deactivate|delete)$`, 'i'),
 ];
 
 /**
@@ -56,7 +114,22 @@ export function isAllowedControlPutPath(path: string): boolean {
   return (
     /^agents\/tiers\/(?:FAST|STANDARD|REASONING|VISION)$/.test(path) ||
     new RegExp(`^exceptions/${UUID_SEGMENT}/protocol$`, 'i').test(path) ||
-    new RegExp(`^protocols/${UUID_SEGMENT}/(?:TRAINING|NUTRITION)$`, 'i').test(path)
+    new RegExp(`^protocols/${UUID_SEGMENT}/(?:TRAINING|NUTRITION)$`, 'i').test(path) ||
+    new RegExp(`^ai/taco/foods/${UUID_SEGMENT}$`, 'i').test(path) ||
+    // Marketing: editar influenciador, cupom e contrato.
+    new RegExp(`^marketing/influencers/(?:coupons/|contracts/)?${UUID_SEGMENT}$`, 'i').test(path) ||
+    // Marketing: editar cupom na tela geral de cupons (marca ou influenciador).
+    new RegExp(`^marketing/coupons/${UUID_SEGMENT}$`, 'i').test(path) ||
+    // Sócios: dados, contato, CPF e vesting de uma pessoa.
+    new RegExp(`^partners/people/${UUID_SEGMENT}$`, 'i').test(path) ||
+    // Calendário editorial: editar post e o perfil da marca numa rede.
+    new RegExp(`^marketing/social/posts/${UUID_SEGMENT}$`, 'i').test(path) ||
+    new RegExp(`^marketing/social/assistant/chats/${UUID_SEGMENT}$`, 'i').test(path) ||
+    /^marketing\/social\/profiles\/[A-Z][A-Z0-9_]{0,29}$/.test(path) ||
+    // Integrações & Chaves: trocar uma chave (a API exige reconfirmação).
+    /^system\/secrets\/[A-Z][A-Z0-9_]{2,63}$/.test(path) ||
+    // Administração: mudar o papel de alguém da equipe.
+    new RegExp(`^staff/${UUID_SEGMENT}/role$`, 'i').test(path)
   );
 }
 

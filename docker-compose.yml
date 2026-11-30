@@ -546,6 +546,10 @@ services:
       # Pré-visualização do cartão do treino com dados de exemplo (página /hoje/demo). Só local:
       # na VPS não existe e a rota responde 404.
       SHARE_CARD_PREVIEW_ENABLED: 'true'
+      # Sandbox do WhatsApp para alunos fictícios de teste: números +55 11 90000-XXXX nunca
+      # recebem nada pela EvolutionAPI (a resposta fica só em "Conversas"). Só local: na VPS
+      # não existe e, mesmo se existisse, a API ignora com APP_ENV=production.
+      WHATSAPP_SANDBOX_PHONE_PREFIX: '+5511900000'
     secrets:
       - postgres_app_password
       - redis_password

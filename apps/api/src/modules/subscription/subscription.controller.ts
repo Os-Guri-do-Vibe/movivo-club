@@ -7,6 +7,7 @@ import {
   Header,
   HttpCode,
   NotFoundException,
+  Optional,
   Param,
   Post,
   Req,
@@ -16,6 +17,7 @@ import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { ApiBody, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import {
   accessLinkRequestSchema,
+  applyCouponSchema,
   createCheckoutSchema,
   checkoutLinkResultSchema,
   checkoutPaymentResultSchema,
@@ -35,6 +37,7 @@ import { zodSchemaToOpenApi } from '../../core/swagger/zod-openapi.util';
 import { parseBody } from '../../core/validation/strict-input';
 import { AccessLinkService } from '../../core/database/access-link.service';
 import { CheckoutTokenService } from './checkout-token.service';
+import { CouponService } from './coupon.service';
 import { InvalidTransitionError } from './subscription-model';
 import { SubscriptionAccessService } from './subscription-access.service';
 import { SubscriptionService } from './subscription.service';
@@ -55,6 +58,7 @@ export class SubscriptionController {
     private readonly access: SubscriptionAccessService,
     private readonly checkoutTokens: CheckoutTokenService,
     private readonly accessLinks: AccessLinkService,
+    @Optional() private readonly coupons?: CouponService,
   ) {}
 
   /** Estado do portal de gestão (US-4.6) — sem PII/dado de cartão. Sem assinatura → 404. */
@@ -92,6 +96,47 @@ export class SubscriptionController {
   @ApiResponse({ status: 404, description: 'Token inválido, adulterado ou expirado.' })
   async checkoutSummary(@Param('token') token: string): Promise<CheckoutSummary> {
     const verified = await this.checkoutToken(token);
+    const summary = await this.subs.getCheckoutSummary(verified.userId, verified.expiresAt);
+    if (!summary) throw new NotFoundException();
+    return summary;
+  }
+
+  /** Aplica cupom de influenciador ao contrato e devolve o checkout já com o desconto. */
+  @Post('checkout/:token/coupon')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Header('Referrer-Policy', 'no-referrer')
+  @ApiOperation({
+    summary: 'Aplica cupom no checkout',
+    description:
+      'Valida o cupom (ativo, dentro da validade, com usos disponíveis e válido para o plano) e reescreve o preço do contrato. Só antes do pagamento.',
+  })
+  @ApiParam({ name: 'token', description: 'Token opaco, autenticado e expirável do checkout.' })
+  @ApiBody({ schema: zodSchemaToOpenApi(applyCouponSchema) })
+  @ApiResponse({ status: 200, schema: zodSchemaToOpenApi(checkoutSummarySchema) })
+  @ApiResponse({ status: 400, description: 'Cupom inválido, vencido, esgotado ou de outro plano.' })
+  async applyCoupon(
+    @Param('token') token: string,
+    @Body() body: unknown,
+  ): Promise<CheckoutSummary> {
+    const verified = await this.checkoutToken(token);
+    if (!this.coupons) throw new NotFoundException();
+    const input = parseBody(applyCouponSchema, body);
+    await this.coupons.apply(verified.userId, input.code);
+    const summary = await this.subs.getCheckoutSummary(verified.userId, verified.expiresAt);
+    if (!summary) throw new NotFoundException();
+    return summary;
+  }
+
+  /** Tira o cupom e volta ao preço de tabela. */
+  @Post('checkout/:token/coupon/remove')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Header('Referrer-Policy', 'no-referrer')
+  @ApiOperation({ summary: 'Remove o cupom do checkout' })
+  @ApiParam({ name: 'token', description: 'Token opaco, autenticado e expirável do checkout.' })
+  @ApiResponse({ status: 200, schema: zodSchemaToOpenApi(checkoutSummarySchema) })
+  async removeCoupon(@Param('token') token: string): Promise<CheckoutSummary> {
+    const verified = await this.checkoutToken(token);
+    await this.coupons?.remove(verified.userId);
     const summary = await this.subs.getCheckoutSummary(verified.userId, verified.expiresAt);
     if (!summary) throw new NotFoundException();
     return summary;

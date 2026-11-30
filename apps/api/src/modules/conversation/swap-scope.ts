@@ -31,9 +31,18 @@ const PLAN_STRONG = [
   /\b(em )?todos os treinos\b/,
   /\btodas as sessoes\b/,
 ];
-/** Só valem como resposta a "só hoje ou no protocolo?": sozinhos podem ser outro assunto. */
-const NEXT_ANSWER = [/^(so )?(hoje|amanha)\b/, /\bproxim[oa] (treino|sessao)\b/, /^(1|um)$/];
-const PLAN_ANSWER = [/^(no )?protocolo\b/, /\bsempre\b/, /\btodos\b/, /^(2|dois)$/];
+/**
+ * Só valem como resposta (curta) a "só hoje ou no protocolo?": sozinhos podem ser outro assunto.
+ * Números não contam: a pergunta não oferece opções numeradas, e um "2" solto costuma responder
+ * outra coisa (achado: "2" de "em quais dias?" confirmou uma troca no protocolo).
+ */
+const NEXT_ANSWER = [/^(so )?(hoje|amanha)\b/, /\bproxim[oa] (treino|sessao)\b/];
+const PLAN_ANSWER = [
+  /\bprotocolo\b/,
+  /\b(troca|trocar|muda|mudar|altera|alterar)( no| o| do| meu)? (plano|treino todo)\b/,
+  /\bsempre\b/,
+  /\btodos\b/,
+];
 
 const matches = (patterns: readonly RegExp[], text: string) => patterns.some((p) => p.test(text));
 
@@ -49,9 +58,38 @@ export function swapScopeOf(text: string, answering = false): SwapScope | null {
   return next ? 'NEXT_SESSION' : 'PLAN';
 }
 
-/** O aluno desistiu da troca em vez de escolher o alcance. */
+/**
+ * O aluno desistiu da troca ou decidiu ficar com o exercício que já tem ("vou optar pelo terra
+ * romeno mesmo", "prefiro manter"). Achado da bateria 2: a mesma oferta saiu 4× para o André.
+ */
 export function declinesSwap(text: string): boolean {
-  return /^(nao|deixa|deixa pra la|esquece|cancela|melhor nao|nao precisa)\b/.test(
-    fold(text).trim(),
+  const t = fold(text).trim();
+  if (/^(nao|deixa|deixa pra la|esquece|cancela|melhor nao|nao precisa)\b/.test(t)) return true;
+  if (/\b(optar|opto|ficar|fico|seguir|sigo|continuar|continuo)\b[^.?!]{0,40}\bmesmo\b/.test(t))
+    return true;
+  return /\b(vou manter|prefiro manter|pode manter|mantem|mantenho|manter (o|a|ele|ela|esse|essa|como esta)|deixa como esta|fica como esta|nao quero trocar|nao vou trocar|nao precisa trocar|vou continuar com|vou ficar com|fico com)\b/.test(
+    t,
+  );
+}
+
+/**
+ * Relato de troca que o aluno JÁ fez no treino ("fiz cadeira flexora no lugar dessa", "troquei o
+ * leg 45 pelo horizontal"): é conversa sobre o treino, não pedido de troca (achado da bateria 2:
+ * o relato virou oferta de outro exercício e, depois, "Combinado! … Você pediu …").
+ */
+export function reportsDoneSwap(text: string): boolean {
+  const t = fold(text).trim();
+  const done =
+    /\b(fiz|troquei|substitui|usei|optei|coloquei)\b[^.?!]{0,60}\b(no lugar|ao inves|em vez|pel[oa]|por)\b/.test(
+      t,
+    ) || /\b(fiz|troquei|substitui)\b[^.?!]{0,20}\b(a troca|essa troca)\b/.test(t);
+  if (!done) return false;
+  return !/\b(pode|posso|quero|queria|da pra|consegue|preciso|tem como|deixa)\b|\?/.test(t);
+}
+
+/** A mensagem pede mesmo para trocar/tirar um exercício (e não só pergunta da técnica dele). */
+export function asksForSwap(text: string): boolean {
+  return /\b(troc|substitu|no lugar|ao inves|em vez|tir(a|ar)\b|outro exercicio|alternativa|nao (consigo|da|tenho|gosto)|sem (o|a) )/.test(
+    fold(text),
   );
 }

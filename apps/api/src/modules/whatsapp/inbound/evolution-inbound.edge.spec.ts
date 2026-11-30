@@ -248,6 +248,8 @@ describe('EvolutionInboundEdge.capture (espelho da aba Conversas)', () => {
       fromMe: false,
       kind: 'TEXT',
       text: 'oi movi',
+      // Horário do WhatsApp (`messageTimestamp`), para a entrega atrasada ficar na ordem certa.
+      sentAt: expect.any(Date),
     });
   });
 

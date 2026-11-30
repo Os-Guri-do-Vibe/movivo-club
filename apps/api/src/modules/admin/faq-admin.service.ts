@@ -113,7 +113,7 @@ export class FaqAdminService {
         .limit(1),
     );
     if (!current) throw new NotFoundException('FAQ inexistente.');
-    if (current.status === 'RETIRED') throw new BadRequestException('O FAQ já está retirado.');
+    if (current.status === 'RETIRED') throw new BadRequestException('O FAQ já foi excluído.');
     return this.insertVersion(
       actor,
       input.faqKey,

@@ -342,8 +342,8 @@ describe('plan-pdf', () => {
     if (!strength || !running) throw new Error('fixture');
     expect(sessionLines(strength)).toEqual([
       'Corpo inteiro',
-      '1. Agachamento — 3 × 8–10 reps · descanso 90 s · 2 rep. em reserva',
-      '2. Prancha — 3 × 30 s · descanso 45 s',
+      '1. Agachamento: 3 × 8–10 reps · descanso 90 s · 2 rep. em reserva',
+      '2. Prancha: 3 × 30 s · descanso 45 s',
     ]);
     expect(sessionLines(running)).toEqual([
       'Intervalado',
@@ -458,7 +458,7 @@ describe('plan-pdf', () => {
   });
 
   it('tira o que a fonte padrão do PDF não desenha (emoji), mantendo acentos', () => {
-    expect(pdfText('Vamos no seu ritmo 💪 — ação')).toBe('Vamos no seu ritmo  — ação');
+    expect(pdfText('Vamos no seu ritmo 💪 — ação')).toBe('Vamos no seu ritmo, ação');
   });
 });
 

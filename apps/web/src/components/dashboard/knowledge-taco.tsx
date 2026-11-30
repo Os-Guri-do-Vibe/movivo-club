@@ -134,7 +134,7 @@ export function KnowledgeTacoPanel({ canImport = false }: { canImport?: boolean 
       <PanelHeader
         id="taco-title"
         title="TACO"
-        description="Tabela Brasileira de Composição de Alimentos (NEPA/UNICAMP). É a base que os agentes de nutrição usam para montar refeições e que calcula os totais do registro alimentar."
+        description="Base que os agentes de nutrição usam para montar refeições e que calcula os totais do registro alimentar."
       />
 
       <StatStrip
@@ -249,7 +249,7 @@ export function KnowledgeTacoPanel({ canImport = false }: { canImport?: boolean 
       ) : null}
 
       {tacoCount + otherCount > 0 ? (
-        <TacoFoodsTable key={imports} />
+        <TacoFoodsTable key={imports} canEdit={canImport} onChanged={() => void refresh()} />
       ) : (
         <p className="rounded-xl border border-dashed border-border p-6 text-center text-label text-muted-foreground">
           Nenhum alimento da TACO importado ainda. Depois da importação, eles aparecem aqui numa

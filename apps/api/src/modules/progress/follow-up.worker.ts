@@ -79,9 +79,15 @@ export class FollowUpWorker implements OnModuleInit {
         // A execução manual do painel diz qual dos dois crons desta fila foi pedido.
         if (data.scriptId === 'meal-routine-scan') return this.mealRoutine.scan();
         if (data.scriptId === 'care-scan') {
-          return this.careScan.scan(new Date(), { force: data.force === true });
+          return this.careScan.scan(new Date(), {
+            force: data.force === true,
+            userIds: data.userIds,
+          });
         }
-        return this.specialistScan.scan(new Date(), { force: data.force === true });
+        return this.specialistScan.scan(new Date(), {
+          force: data.force === true,
+          userIds: data.userIds,
+        });
       }
       if (data.kind === 'MEAL_SCAN') return this.mealRoutine.scan();
       if (data.kind === 'CARE_SCAN') return this.careScan.scan();

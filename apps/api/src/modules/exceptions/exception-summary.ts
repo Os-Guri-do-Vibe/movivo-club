@@ -34,6 +34,8 @@ export interface OpenCaseCounts {
   alertCases: number;
   /** Casos urgentes em Alertas. */
   alertUrgentCases: number;
+  /** Casos abertos (Fila + Alertas) criados depois do último "marcar como lidas". */
+  unreadCases: number;
 }
 
 const EMPTY_COUNTS: OpenCaseCounts = {
@@ -41,6 +43,7 @@ const EMPTY_COUNTS: OpenCaseCounts = {
   queueUrgentStudents: 0,
   alertCases: 0,
   alertUrgentCases: 0,
+  unreadCases: 0,
 };
 
 /** Alunos distintos que atendem ao filtro; caso sem aluno conta sozinho. */
@@ -59,6 +62,7 @@ function casesWhere(filter: SQL): SQL<number> {
 export function openCaseCountsQuery(
   tx: Pick<TenantTransaction, 'select'>,
   domains: readonly ExceptionDomain[] | null,
+  readAt: Date | null = null,
 ) {
   const inQueue = inArray(exceptionCases.kind, [...QUEUE_EXCEPTION_KINDS]);
   const inAlerts = sql`not (${inQueue})`;
@@ -69,6 +73,9 @@ export function openCaseCountsQuery(
       queueUrgentStudents: studentsWhere(sql`${inQueue} and ${urgent}`),
       alertCases: casesWhere(inAlerts),
       alertUrgentCases: casesWhere(sql`${inAlerts} and ${urgent}`),
+      unreadCases: readAt
+        ? casesWhere(sql`${exceptionCases.createdAt} > ${readAt.toISOString()}`)
+        : casesWhere(sql`true`),
     })
     .from(exceptionCases)
     .where(
@@ -82,13 +89,17 @@ export function openCaseCountsQuery(
 export async function openCaseCounts(
   tx: Pick<TenantTransaction, 'select'>,
   domains: readonly ExceptionDomain[] | null,
+  readAt: Date | null = null,
 ): Promise<OpenCaseCounts> {
-  const [row] = await openCaseCountsQuery(tx, domains);
+  const [row] = await openCaseCountsQuery(tx, domains, readAt);
   return row ?? EMPTY_COUNTS;
 }
 
 /** Contrato do `summary` (inalterado): cada painel com `open`/`urgent`; o total soma os dois. */
-export function summaryOf(counts: OpenCaseCounts): ExceptionsSummary {
+export function summaryOf(
+  counts: OpenCaseCounts,
+  readAt: Date | null = null,
+): ExceptionsSummary {
   const queue = { open: counts.queueStudents, urgent: counts.queueUrgentStudents };
   const alerts = { open: counts.alertCases, urgent: counts.alertUrgentCases };
   return {
@@ -96,5 +107,7 @@ export function summaryOf(counts: OpenCaseCounts): ExceptionsSummary {
     urgent: queue.urgent + alerts.urgent,
     queue,
     alerts,
+    unread: counts.unreadCases,
+    readAt: readAt ? readAt.toISOString() : null,
   };
 }

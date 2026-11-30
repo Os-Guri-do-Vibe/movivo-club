@@ -183,6 +183,8 @@ export class ConversationWorker implements OnModuleInit {
       type: 'CONVERSATION_MESSAGE',
       text,
       dedupeId: correlationId,
+      // O turno já foi gravado por `persistTurn` antes do envio.
+      recorded: true,
     };
     await this.queues.enqueue(QUEUE.whatsappOutbound, 'agent-message', job, {
       jobId: `agent-message_${correlationId}`,

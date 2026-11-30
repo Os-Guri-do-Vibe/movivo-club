@@ -36,6 +36,8 @@ const NOT_A_CLIENT_BODY: Readonly<Record<string, string>> = {
     'webhook de provedor autenticado por token; o envelope de terceiro evolui sem aviso',
   'modules/training/strava/strava.service.ts':
     'webhook do Strava: envelope de terceiro com campos extras; só dispara a busca na API dele',
+  'modules/mcp/mcp-oauth.service.ts':
+    'registro dinâmico OAuth (RFC 7591): o padrão manda ignorar metadados desconhecidos (logo, site, contatos) que Claude/ChatGPT mandam; só os campos lidos são gravados',
 };
 
 describe('validação de corpo de request', () => {

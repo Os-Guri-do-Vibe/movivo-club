@@ -192,6 +192,30 @@ export class MfaService {
     };
   }
 
+  /**
+   * Reconfirmação de ação crítica (step-up): só o código do aplicativo autenticador, nunca
+   * código de recuperação. Mesmo bloqueio por tentativas do login (10 erros = 15 min).
+   */
+  async verifyStepUpCode(staffId: string, code: string, meta: AccessMeta = {}): Promise<boolean> {
+    await this.assertNotLocked(staffId);
+    const [row] = await this.db.runAsSystem((tx) =>
+      tx
+        .select({ secretCipher: staff.mfaSecretCipher, lastStep: staff.mfaLastStep })
+        .from(staff)
+        .where(eq(staff.id, staffId))
+        .limit(1),
+    );
+    if (!row?.secretCipher) return false;
+    const secret = await this.cipher.decryptHealth(row.secretCipher);
+    const step = verifyTotp(secret, code.replace(/\s/g, ''), Date.now(), row.lastStep ?? null);
+    if (step !== null && (await this.claimStep(staffId, step))) return true;
+    const failKey = this.keys.global('mfa-fail', staffId);
+    const failures = await this.redis.incr(failKey);
+    if (failures === 1) await this.redis.expire(failKey, LOCK_WINDOW_SECONDS);
+    await this.trail.recordFailedMfa(staffId, meta);
+    return false;
+  }
+
   /** Confirma a inscrição com o 1º código, ativa o MFA e devolve os códigos de recuperação. */
   async enable(
     token: string,

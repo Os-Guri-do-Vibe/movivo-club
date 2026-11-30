@@ -553,6 +553,38 @@ describe('ProtocolReview — edição do treino', () => {
     expect(screen.getAllByRole('list', { name: /^Exercícios da sessão/ })).toHaveLength(1);
   });
 
+  it('corrida e HYROX também se editam à mão: trechos, volume e zona vão no salvar', async () => {
+    saveExceptionProtocol.mockResolvedValue(training);
+    render(<ProtocolReview caseId={ID} canAct onChanged={vi.fn().mockResolvedValue(undefined)} />);
+    await startEditing();
+    await openSession('Corrida leve');
+    expect(screen.getAllByRole('combobox', { name: /^Tipo do trecho 1/ })[0]).toBeVisible();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Adicionar sessão de corrida' }));
+    const added = screen.getByRole('list', { name: 'Trechos da sessão Corrida A' });
+    const minutes = within(added).getByRole('spinbutton', {
+      name: /^Duração em minutos do trecho 2/,
+    });
+    await userEvent.clear(minutes);
+    await userEvent.type(minutes, '30');
+    await userEvent.selectOptions(
+      within(added).getByRole('combobox', { name: /^Intensidade do trecho 2/ }),
+      'Z3',
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar edição' }));
+    await waitFor(() => expect(saveExceptionProtocol).toHaveBeenCalledOnce());
+    const [, body] = saveExceptionProtocol.mock.calls[0] ?? [];
+    const run = (
+      body.structure.sessions as { title: string; content: { segments?: unknown[] } }[]
+    ).find((x) => x.title === 'Corrida A');
+    expect(run?.content.segments?.[1]).toMatchObject({
+      type: 'STEADY',
+      durationSeconds: 1_800,
+      target: { by: 'ZONE', zone: 'Z3' },
+    });
+  });
+
   it('reordena exercícios com ↑/↓, anuncia e mantém o foco no item movido', async () => {
     render(<ProtocolReview caseId={ID} canAct onChanged={vi.fn()} />);
     await startEditing();
@@ -762,11 +794,11 @@ describe('ProtocolReview — plano alimentar (emenda)', () => {
         onChanged={onChanged}
       />,
     );
-    await userEvent.click(await screen.findByRole('button', { name: 'Emendar' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar' }));
     const grams = screen.getByLabelText('Quantidade em gramas de Ovo');
     await userEvent.clear(grams);
     await userEvent.type(grams, '150');
-    expect(screen.getByText(/ao salvar, vira a versão 3/)).toBeInTheDocument();
+    expect(screen.getByText(/ao salvar, vira a V3/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Salvar edição' }));
     await waitFor(() => expect(amendActiveProtocol).toHaveBeenCalledOnce());
     const [studentId, body] = amendActiveProtocol.mock.calls[0] ?? [];

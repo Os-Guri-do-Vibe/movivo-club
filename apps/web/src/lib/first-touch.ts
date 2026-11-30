@@ -17,6 +17,10 @@ export interface FirstTouch {
   utmCampaign?: string;
   utmContent?: string;
   referrer?: string;
+  /** Link de afiliado de influenciador (`?ref=`). */
+  referralCode?: string;
+  /** Cupom que veio no link (`?cupom=`), aplicado no checkout. */
+  couponCode?: string;
 }
 
 /** Teto de leitura: nada além disso é enviado ao servidor (Sato — entrada não confiável). */
@@ -41,6 +45,8 @@ export function captureFirstTouch(): void {
       utmMedium: read(params, 'utm_medium'),
       utmCampaign: read(params, 'utm_campaign'),
       utmContent: read(params, 'utm_content'),
+      referralCode: read(params, 'ref'),
+      couponCode: read(params, 'cupom'),
       // Só referência EXTERNA interessa; navegação interna não é origem.
       referrer:
         document.referrer && !document.referrer.startsWith(window.location.origin)

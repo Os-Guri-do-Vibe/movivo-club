@@ -1,374 +1,347 @@
+/*
+ * Oferta. Tudo centralizado numa coluna: título, um cartão (período → preço → CTA →
+ * garantias) e o que está incluso. Nada de comparativo nem de texto longo no caminho do CTA.
+ */
+
 .pricing {
   position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(50% 40% at 50% 55%, rgba(6, 48, 42, 0.9) 0%, rgba(6, 48, 42, 0) 70%),
+    var(--color-bg-deep);
 }
 
 .header {
   display: grid;
-  justify-items: start;
-  gap: var(--space-5);
-  margin-bottom: clamp(40px, 6vw, 88px);
+  justify-items: center;
+  gap: var(--space-6);
+  margin-bottom: clamp(40px, 5vw, 72px);
+  text-align: center;
 }
 
-@media (min-width: 1024px) {
-  .header {
-    justify-items: center;
-    text-align: center;
-  }
-
-  .header > * {
-    margin-inline: auto;
-  }
+.index {
+  justify-content: center;
 }
 
-/* --- Cartões (desktop) --------------------------------------------------- */
-.cards {
-  display: none;
+.title {
+  max-width: 12ch;
 }
 
-@media (min-width: 1024px) {
-  .cards {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--grid-gap);
-    align-items: stretch;
-  }
+.lead {
+  max-width: 40ch;
 }
 
-.card {
-  position: relative;
-  display: grid;
-  grid-template-rows: auto auto auto auto auto 1fr;
-  gap: var(--space-3);
-  align-content: start;
-  padding: var(--space-8) var(--space-6);
-  border: var(--border-light);
-  border-radius: var(--radius-lg);
-  background: var(--color-white);
-}
-
+/* --- Cartão ------------------------------------------------------------------- */
 /*
- * Plano em destaque: borda Coral Vivo neon com um ponto de luz que percorre o contorno
- * sem parar (gradiente cônico girando, recortado só na borda) e um brilho desfocado que
- * acompanha a luz por fora do cartão. Selo sobre a borda superior, fora do fluxo: o
- * conteúdo dos quatro cartões continua alinhado.
+ * Cartão da oferta com borda viva: um feixe de luz (Verde Pulso → Coral Vivo) percorre o
+ * contorno devagar sobre a borda fina, com um brilho suave por trás. A borda é um gradiente
+ * cônico no `border-box`; só o ângulo anima (`@property`). Movimento reduzido: borda parada.
  */
-@property --orbit {
+@property --border-angle {
   syntax: '<angle>';
   inherits: false;
   initial-value: 0deg;
 }
 
-/* Contexto próprio: o brilho (z-index −1) fica atrás do cartão, mas acima do fundo. */
-.cards,
-.picker {
+.card {
+  --border-angle: 0deg;
+  position: relative;
   isolation: isolate;
+  display: grid;
+  gap: var(--space-6);
+  width: 100%;
+  max-width: 560px;
+  margin-inline: auto;
+  padding: clamp(24px, 4vw, 40px);
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-lg);
+  background:
+    linear-gradient(var(--color-surface-dark), var(--color-surface-dark)) padding-box,
+    conic-gradient(
+        from var(--border-angle),
+        transparent 0deg 250deg,
+        rgba(37, 226, 126, 0.95) 300deg,
+        rgba(255, 106, 61, 0.95) 330deg,
+        transparent 360deg
+      )
+      border-box,
+    linear-gradient(rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.14)) border-box;
+  box-shadow: 0 40px 100px -40px rgba(0, 0, 0, 0.8);
+  text-align: center;
 }
 
-.cardFeatured {
-  border-color: transparent;
-}
-
-.cardFeatured::before,
-.cardFeatured::after {
+/* Brilho atrás do cartão: verde e coral, bem difusos. */
+.card::before {
   content: '';
   position: absolute;
-  inset: -1px;
+  inset: 8% -6% -4%;
+  z-index: -1;
   border-radius: inherit;
-  /* Sobre fundo claro, neon é cor saturada (não branco): base Coral suave e a luz que
-   * corre em Coral pleno, com o pico um tom mais quente. */
-  background: conic-gradient(
-    from var(--orbit),
-    rgba(255, 106, 61, 0.38) 0deg,
-    rgba(255, 106, 61, 0.38) 220deg,
-    var(--color-coral) 275deg,
-    #ff4f1f 318deg,
-    var(--color-coral) 345deg,
-    rgba(255, 106, 61, 0.38) 360deg
-  );
+  background:
+    radial-gradient(50% 60% at 25% 30%, rgba(37, 226, 126, 0.22), transparent 70%),
+    radial-gradient(50% 60% at 80% 80%, rgba(255, 106, 61, 0.16), transparent 70%);
+  filter: blur(40px);
   pointer-events: none;
 }
 
-/* A borda: o gradiente só aparece numa faixa de 2,5px (máscara vazada no miolo). */
-.cardFeatured::before {
-  padding: 2.5px;
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-}
-
-/* O brilho neon por fora: o mesmo gradiente, desfocado, atrás do cartão. */
-.cardFeatured::after {
-  z-index: -1;
-  inset: -3px;
-  filter: blur(14px);
-  opacity: 0.85;
-}
-
 @media (prefers-reduced-motion: no-preference) {
-  .cardFeatured::before,
-  .cardFeatured::after {
-    animation: orbit 3.6s linear infinite;
+  .card {
+    animation: border-orbit 7s linear infinite;
   }
 }
 
-/* Sem movimento: borda Coral inteira e brilho uniforme, sem luz correndo. */
-@media (prefers-reduced-motion: reduce) {
-  .cardFeatured::before,
-  .cardFeatured::after {
-    background: var(--color-coral);
-  }
-
-  .cardFeatured::after {
-    opacity: 0.45;
-  }
-}
-
-@keyframes orbit {
+@keyframes border-orbit {
   to {
-    --orbit: 360deg;
+    --border-angle: 360deg;
   }
 }
 
-.featuredBadge {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  padding: 5px 14px;
-  border-radius: var(--radius-pill);
-  background: var(--color-coral);
-  box-shadow: 0 0 16px -2px rgba(255, 106, 61, 0.65);
-  font-size: 0.6875rem;
+.offerName {
+  font-size: var(--text-eyebrow);
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  white-space: nowrap;
-  /* Grafite sobre Coral (≈6,5:1); branco ficaria em ≈2,6:1. */
-  color: var(--color-grafite);
-  transform: translate(-50%, -50%);
+  color: var(--color-text-secondary-dark);
 }
 
-.cardHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  min-height: 32px;
-}
-
-.planName {
-  font-family: var(--font-display);
-  font-size: 1.5rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-
-.price {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-  margin-top: var(--space-3);
-  color: var(--color-grafite);
-}
-
-.price strong {
-  font-family: var(--font-display);
-  font-size: clamp(2.5rem, 1.6rem + 2vw, 3.25rem);
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.04em;
-}
-
-.currency {
-  align-self: flex-start;
-  margin-top: 0.35em;
-  font-size: 1rem;
-  font-weight: 700;
-}
-
-.per {
-  font-size: 1rem;
-  font-weight: 500;
-  color: var(--color-text-secondary-light);
-}
-
-.total {
-  font-size: 0.9375rem;
-  font-weight: 500;
-  color: var(--color-text-secondary-light);
-}
-
-.discount {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 26px;
-  margin-bottom: var(--space-3);
-  font-size: 0.8125rem;
-  color: var(--color-text-secondary-light);
-}
-
-.discount span {
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background: rgba(37, 226, 126, 0.22);
-  font-weight: 700;
-  color: var(--color-petroleo);
-}
-
-.discountNone {
-  color: var(--color-text-secondary-light);
-}
-
-.benefits {
+/* Períodos: segmentos iguais (2 × 2 em telas estreitas, uma linha a partir de 420px). */
+.periods {
   display: grid;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
-  padding-top: var(--space-5);
-  border-top: var(--border-light);
-}
-
-.benefits li {
-  display: flex;
-  align-items: flex-start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
-  font-size: 0.9375rem;
-  line-height: 1.4;
-}
-
-.benefits svg {
-  width: 18px;
-  height: 18px;
-  flex: none;
-  margin-top: 1px;
-  fill: none;
-  stroke: var(--color-petroleo);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-/* --- Seletor (mobile/tablet) --------------------------------------------- */
-.picker {
-  display: grid;
-  gap: var(--space-4);
-}
-
-@media (min-width: 768px) and (max-width: 1023.98px) {
-  .picker {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-    align-items: start;
-    gap: var(--space-6);
-  }
-}
-
-.options {
-  display: grid;
-  gap: var(--space-2);
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-.option {
+@media (min-width: 420px) {
+  .periods {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.legend {
+  width: 100%;
+  margin-bottom: var(--space-3);
+  padding: 0;
+  font-size: var(--text-small);
+  color: var(--color-text-secondary-dark);
+}
+
+.period {
   position: relative;
   display: grid;
-  grid-template-columns: 22px 1fr auto;
-  grid-template-areas:
-    'radio name price'
-    'radio off price';
-  align-items: center;
-  column-gap: var(--space-3);
+  align-content: center;
+  gap: 2px;
   min-height: 64px;
-  padding: var(--space-3) var(--space-4);
-  border: var(--border-light);
-  border-radius: var(--radius-md);
-  background: var(--color-white);
+  padding: var(--space-3) var(--space-2);
+  border: 1px solid var(--color-border-dark);
+  border-radius: var(--radius-sm);
   cursor: pointer;
   transition:
-    border-color 200ms var(--ease-ui),
-    box-shadow 200ms var(--ease-ui);
+    border-color var(--dur-state) var(--ease-out),
+    background-color var(--dur-state) var(--ease-out),
+    transform var(--dur-press) var(--ease-out);
 }
 
-.optionActive {
-  border-color: var(--color-petroleo);
-  box-shadow: 0 0 0 1px var(--color-petroleo);
+.period:active {
+  transform: scale(0.97);
 }
 
-.option:has(:focus-visible) {
-  outline: 2px solid var(--color-petroleo);
-  outline-offset: 3px;
+@media (hover: hover) and (pointer: fine) {
+  .period:hover {
+    border-color: rgba(255, 255, 255, 0.32);
+  }
 }
 
+.periodActive {
+  border-color: var(--color-pulso);
+  background: var(--color-pulso-08);
+}
+
+.period:has(:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* O rádio nativo cobre a opção inteira: clique, toque e teclado funcionam sem JS extra. */
 .radio {
-  grid-area: radio;
-  width: 20px;
-  height: 20px;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   margin: 0;
-  accent-color: var(--color-petroleo);
+  opacity: 0;
+  cursor: pointer;
 }
 
-.optionName {
-  grid-area: name;
-  font-weight: 700;
-}
-
-.optionPrice {
-  grid-area: price;
-  font-family: var(--font-display);
-  font-size: 1.125rem;
-  font-weight: 700;
-  text-align: right;
-}
-
-.optionPrice small {
-  font-family: var(--font-body);
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--color-text-secondary-light);
-}
-
-.optionOff {
-  grid-area: off;
-  width: fit-content;
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--color-petroleo);
-}
-
-.detail {
-  box-shadow: var(--shadow-premium);
-}
-
-@media (min-width: 1024px) {
-  .picker {
-    display: none;
-  }
-}
-
-/* CTA dos cartões: rótulo completo cabendo na coluna estreita do desktop. */
-.cards .card > a {
-  gap: var(--space-2);
-  padding-inline: var(--space-4);
-  font-size: 0.8125rem;
-  letter-spacing: 0.05em;
-}
-
-/* --- Rodapé da seção ---------------------------------------------------- */
-.footnote {
-  display: grid;
-  gap: var(--space-2);
-  max-width: 62ch;
-  margin-top: clamp(32px, 5vw, 64px);
+.periodName {
   font-size: 0.9375rem;
+  font-weight: 700;
 }
 
-@media (min-width: 1024px) {
-  .footnote {
-    margin-inline: auto;
-    text-align: center;
+.periodOff {
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary-dark);
+}
+
+.periodActive .periodOff {
+  color: var(--color-text-primary-dark);
+}
+
+.badge {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-coral);
+  font-size: 0.5625rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--color-bg-deep);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* --- Preço -------------------------------------------------------------------- */
+.priceDetail {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+}
+
+.price {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  line-height: 1;
+}
+
+.price strong {
+  font-family: var(--font-display);
+  font-size: clamp(3.5rem, 2.6rem + 3vw, 5rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Troca de período: o número novo assenta com 2px de desfoque (esconde a troca de dígitos). */
+@media (prefers-reduced-motion: no-preference) {
+  .amount {
+    animation: amount-in 220ms var(--ease-out);
   }
+}
+
+@keyframes amount-in {
+  from {
+    opacity: 0;
+    filter: blur(2px);
+    transform: translateY(6px);
+  }
+}
+
+.currency {
+  align-self: flex-start;
+  margin-top: 10px;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.per {
+  font-size: 1.125rem;
+  color: var(--color-text-secondary-dark);
+}
+
+.total {
+  font-size: var(--text-small);
+  color: var(--color-text-secondary-dark);
+}
+
+.savings {
+  font-weight: 700;
+  color: var(--color-text-primary-dark);
+}
+
+.cta {
+  min-height: 60px;
+}
+
+.manage {
+  font-size: var(--text-small);
+  color: var(--color-text-secondary-dark);
+}
+
+.manageLink {
+  color: var(--color-text-primary-dark);
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.3);
+  text-underline-offset: 3px;
+  transition: text-decoration-color var(--dur-state) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .manageLink:hover {
+    text-decoration-color: var(--color-pulso);
+  }
+}
+
+/* --- Incluso ------------------------------------------------------------------ */
+.includes {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-6);
+  max-width: 760px;
+  margin: clamp(48px, 6vw, 80px) auto 0;
+}
+
+.includesTitle {
+  font-size: var(--text-eyebrow);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary-dark);
+}
+
+.includeList {
+  display: grid;
+  width: 100%;
+  gap: var(--space-3) var(--space-8);
+}
+
+@media (min-width: 640px) {
+  .includeList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.includeList li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+  border-bottom: var(--border-dark);
+}
+
+.includeList svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: var(--color-pulso);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.footnote {
+  max-width: 60ch;
+  margin: var(--space-10) auto 0;
+  font-size: var(--text-small);
+  text-align: center;
+  color: var(--color-text-muted-dark);
 }

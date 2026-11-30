@@ -5,10 +5,12 @@
  * casos da fila, saúde (só para quem pode) e a linha do tempo. Uma coluna, um container por
  * assunto; dado ausente é sempre "Não informado" para a equipe saber que o campo existe.
  */
-import type {
-  ControlCenterMetric,
-  ControlCenterTimelineEvent,
-  FollowUpAnalysis,
+import {
+  humanizeCaseSummary,
+  type CoachedModality,
+  type ControlCenterMetric,
+  type ControlCenterTimelineEvent,
+  type FollowUpAnalysis,
 } from '@movivo/shared';
 import {
   Activity,
@@ -21,21 +23,18 @@ import {
   UserRound,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useCallback, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { getStudent } from '@/lib/control-center-api';
 import { goalLabel, KIND_LABEL, PRIORITY_LABEL } from '@/lib/exception-copy';
 import { formatPhone } from '@/lib/phone-mask';
+import { decisionLine } from '@/lib/protocol-case';
 
 import { StatusBadge } from './control-center-table';
-import {
-  DataQuality,
-  ResourceState,
-  SectorHeader,
-  useControlCenterResource,
-} from './control-center-ui';
+import { ResourceState, SectorHeader, useControlCenterResource } from './control-center-ui';
 import {
   executionStatusLabel,
   modalityLabel,
@@ -46,6 +45,11 @@ import {
   subscriptionStatus,
 } from './student-labels';
 import { ProtocolReview } from './protocol-review';
+import {
+  ModalityProtocolDialog,
+  modalityList,
+  useNutritionDraftFromFailure,
+} from './protocol-start';
 import { PhysiqueAssessmentCard } from './physique-assessment-card';
 import { StudentEvolutionPanel } from './student-evolution-panel';
 import { describeTimelineEvent } from './student-timeline';
@@ -95,48 +99,111 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /**
- * Emenda do protocolo que o aluno já usa: o profissional do domínio edita, o servidor confere,
- * vira a versão seguinte e o aluno recebe o protocolo atualizado no WhatsApp.
+ * Editar treino e alimentação: sempre à vista, mesmo quando a geração falhou.
+ * - Com protocolo entregue: emenda (o profissional edita, o servidor confere, vira a versão
+ *   seguinte e o aluno recebe o protocolo atualizado no WhatsApp).
+ * - Treino sem protocolo entregue: escolhe as modalidades e gera com IA ou monta do zero.
+ * - Alimentação sem plano entregue: a última proposta da IA que falhou abre como rascunho.
+ * "Outras modalidades" refaz o treino com a combinação escolhida (o aluno pediu outra, por exemplo).
  */
 function ProtocolAmendment({
   studentId,
   hasTraining,
   hasNutrition,
+  modalities,
+  trainingFailureId,
+  nutritionFailureId,
+  initialKind,
   onChanged,
 }: {
   studentId: string;
   hasTraining: boolean;
   hasNutrition: boolean;
+  modalities: readonly CoachedModality[];
+  /** Falha de geração aberta que a montagem do treino substitui. */
+  trainingFailureId: string | null;
+  /** Falha de geração do plano alimentar cuja última proposta vira o rascunho. */
+  nutritionFailureId: string | null;
+  /** `?editar=treino|alimentacao`: abre o editor ao chegar (vindo da Fila). */
+  initialKind: 'TRAINING' | 'NUTRITION' | null;
   onChanged: () => Promise<unknown> | void;
 }) {
-  const [kind, setKind] = useState<'TRAINING' | 'NUTRITION' | null>(null);
+  const [kind, setKind] = useState<'TRAINING' | 'NUTRITION' | null>(() =>
+    (initialKind === 'TRAINING' && hasTraining) || (initialKind === 'NUTRITION' && hasNutrition)
+      ? initialKind
+      : null,
+  );
+  const [dialog, setDialog] = useState(() => initialKind === 'TRAINING' && !hasTraining);
+  const [notice, setNotice] = useState<string | null>(null);
+  const nutritionDraft = useNutritionDraftFromFailure(studentId);
+  // "Editar alimentação" na Fila, sem plano entregue: a última proposta da IA abre no editor.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (autoStarted.current) return;
+    autoStarted.current = true;
+    if (initialKind === 'NUTRITION' && !hasNutrition && nutritionFailureId) {
+      void nutritionDraft.start(nutritionFailureId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só na chegada à ficha
+  }, []);
   const amend = useMemo(() => (kind ? { studentId, kind } : undefined), [studentId, kind]);
-  if (!hasTraining && !hasNutrition) return null;
+
+  const editTraining = () => {
+    setNotice(null);
+    if (hasTraining) setKind(kind === 'TRAINING' ? null : 'TRAINING');
+    else setDialog(true);
+  };
+  const editNutrition = () => {
+    setNotice(null);
+    if (hasNutrition) setKind(kind === 'NUTRITION' ? null : 'NUTRITION');
+    else if (nutritionFailureId) void nutritionDraft.start(nutritionFailureId);
+    else {
+      setNotice(
+        'O plano alimentar ainda não foi gerado. Assim que os agentes terminarem, ele aparece na Fila do Profissional para você revisar e editar.',
+      );
+    }
+  };
+
   return (
     <div className="mt-4 space-y-4 border-t border-border pt-4">
       <div className="flex flex-wrap items-center gap-3">
         <span className="text-xs text-muted-foreground">
-          Alterar o protocolo em uso (o aluno recebe a versão nova):
+          {hasTraining || hasNutrition
+            ? 'Alterar o protocolo em uso (o aluno recebe a versão nova):'
+            : 'Montar o protocolo (o aluno só recebe depois que você aprovar):'}
         </span>
-        {hasTraining ? (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setKind(kind === 'TRAINING' ? null : 'TRAINING')}
-          >
-            {kind === 'TRAINING' ? 'Fechar treino' : 'Emendar treino'}
-          </Button>
-        ) : null}
-        {hasNutrition ? (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setKind(kind === 'NUTRITION' ? null : 'NUTRITION')}
-          >
-            {kind === 'NUTRITION' ? 'Fechar alimentação' : 'Emendar alimentação'}
-          </Button>
-        ) : null}
+        <Button type="button" variant="outline" onClick={editTraining}>
+          {kind === 'TRAINING' ? 'Fechar treino' : 'Editar treino'}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={nutritionDraft.busy}
+          onClick={editNutrition}
+        >
+          {nutritionDraft.busy
+            ? 'Abrindo o rascunho…'
+            : kind === 'NUTRITION'
+              ? 'Fechar alimentação'
+              : 'Editar alimentação'}
+        </Button>
+        <Button type="button" variant="ghost" onClick={() => setDialog(true)}>
+          Outras modalidades
+        </Button>
       </div>
+      {notice || nutritionDraft.error ? (
+        <p role="status" className="text-xs text-muted-foreground">
+          {nutritionDraft.error ?? notice}
+        </p>
+      ) : null}
+      <ModalityProtocolDialog
+        open={dialog}
+        onOpenChange={setDialog}
+        studentId={studentId}
+        current={modalities}
+        failureCaseId={trainingFailureId ?? undefined}
+        onQueued={() => void onChanged()}
+      />
       {amend ? (
         <ProtocolReview
           key={amend.kind}
@@ -192,6 +259,10 @@ function FollowUpReading({
 export function StudentDetail({ id: studentId }: { id: string }) {
   const load = useCallback((signal?: AbortSignal) => getStudent(studentId, signal), [studentId]);
   const { data, error, forbidden, loading, refresh } = useControlCenterResource(load);
+  // Vindo da Fila ("Editar treino" num caso de falha): abre o editor certo ao chegar.
+  const editParam = useSearchParams()?.get('editar') ?? null;
+  const initialEdit =
+    editParam === 'treino' ? 'TRAINING' : editParam === 'alimentacao' ? 'NUTRITION' : null;
 
   if (!data) {
     return (
@@ -267,10 +338,15 @@ export function StudentDetail({ id: studentId }: { id: string }) {
         <dl>
           <Row label="Objetivo declarado">{goal ?? NOT_INFORMED}</Row>
           <Row label="Estratégia">{student.plan.strategy ?? 'Ainda não definida'}</Row>
+          <Row label="Modalidades">
+            {student.plan.modalities.length > 0
+              ? modalityList(student.plan.modalities)
+              : NOT_INFORMED}
+          </Row>
           <Row label="Plano de treino">
             {student.plan.training ? (
               <>
-                v{student.plan.training.version}
+                V{student.plan.training.version}
                 {plan ? (
                   <>
                     {' '}
@@ -283,13 +359,27 @@ export function StudentDetail({ id: studentId }: { id: string }) {
             )}
           </Row>
           <Row label="Plano alimentar">
-            {student.plan.nutrition ? `v${student.plan.nutrition.version}` : 'Sem plano publicado'}
+            {student.plan.nutrition ? `V${student.plan.nutrition.version}` : 'Sem plano publicado'}
           </Row>
         </dl>
         <ProtocolAmendment
           studentId={student.id}
           hasTraining={Boolean(student.plan.training)}
           hasNutrition={Boolean(student.plan.nutrition)}
+          modalities={student.plan.modalities}
+          trainingFailureId={
+            student.exceptions.find(
+              (item) =>
+                item.kind === 'DECISION_FAILURE' &&
+                (item.domain === 'TRAINING' || item.domain === 'GENERAL'),
+            )?.id ?? null
+          }
+          nutritionFailureId={
+            student.exceptions.find(
+              (item) => item.kind === 'DECISION_FAILURE' && item.domain === 'NUTRITION',
+            )?.id ?? null
+          }
+          initialKind={initialEdit}
           onChanged={refresh}
         />
       </Section>
@@ -371,7 +461,7 @@ export function StudentDetail({ id: studentId }: { id: string }) {
                     {' · '}
                     {PRIORITY_LABEL[item.priority as keyof typeof PRIORITY_LABEL] ?? item.priority}
                     {' · '}
-                    {item.summary}
+                    {humanizeCaseSummary(item.summary)}
                   </span>
                 </li>
               ))}
@@ -387,14 +477,9 @@ export function StudentDetail({ id: studentId }: { id: string }) {
                   key={`${decision.action}-${decision.createdAt}`}
                   className="text-muted-foreground"
                 >
-                  <span className="text-foreground">{decision.action}</span>
+                  <span className="text-foreground">{decisionLine(decision).action}</span>
                   {' · '}
-                  {decision.verdict ?? 'sem decisão'}
-                  {decision.decidedBy === 'STAFF'
-                    ? ' pelo profissional'
-                    : decision.verdict
-                      ? ' pelas políticas'
-                      : ''}
+                  {decisionLine(decision).outcome}
                   {' · '}
                   {dateTime.format(new Date(decision.createdAt))}
                 </li>
@@ -461,8 +546,6 @@ export function StudentDetail({ id: studentId }: { id: string }) {
           </ol>
         )}
       </Section>
-
-      <DataQuality notes={data.meta.dataQuality} />
     </article>
   );
 }

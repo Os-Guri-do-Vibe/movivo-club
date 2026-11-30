@@ -7,6 +7,7 @@ import { nutritionTask } from './nutrition';
 import { runningTask } from './running';
 import { strategyTask } from './strategy';
 import { strengthTask } from './strength';
+import { trainingPreferencesCases, trainingPreferencesTask } from './training-preferences';
 
 /** Registra as tarefas de planejamento com os casos de avaliação de cada uma. */
 export function registerPlanningTasks(registry: AgentTaskRegistry): void {
@@ -19,4 +20,5 @@ export function registerPlanningTasks(registry: AgentTaskRegistry): void {
   registry.register(hybridTask, cases(hybridTask.id), checks(hybridTask.id));
   registry.register(nutritionTask, cases(nutritionTask.id), checks(nutritionTask.id));
   registry.register(coordinatorTask, cases(coordinatorTask.id), checks(coordinatorTask.id));
+  registry.register(trainingPreferencesTask, trainingPreferencesCases);
 }

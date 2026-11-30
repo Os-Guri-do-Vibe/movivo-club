@@ -66,7 +66,8 @@ LABEL br.com.movivo.security.access-links="revocable-v1" \
 # de 1 GB do container sem custo perceptível de latência.
 ENV NODE_ENV=production \
     TZ=America/Sao_Paulo \
-    MALLOC_ARENA_MAX=2
+    MALLOC_ARENA_MAX=2 \
+    MOVIVO_REVISION=${MOVIVO_REVISION}
 # tini como PID 1: repassa SIGTERM ao Node (graceful shutdown do Nest drena
 # conexões e deixa os workers BullMQ terminarem o job em voo) e recolhe zumbis.
 RUN apt-get update \

@@ -35,7 +35,9 @@ import {
 import { TenantDatabase } from '../src/core/database/tenant-database.service';
 import { PublishedPolicies } from '../src/modules/coaching/policy/published-policies';
 import { PlanGenerationService } from '../src/modules/planning/plan-generation.service';
+import { PlanPublisher } from '../src/modules/planning/plan-publisher.service';
 import { PlanViewService } from '../src/modules/planning/plan-view.service';
+import { DomainCommands } from '../src/modules/conversation/domain-commands.service';
 import { createStudent, fakeRunner } from './plan-fixtures';
 import { releaseOptionalProtocols } from './plan-publication';
 
@@ -196,6 +198,55 @@ describe('geração do plano', () => {
     const issued = await links.issue('PLAN', userId, userId, 60_000);
     expect(await links.verify(issued.token, 'PLAN')).toMatchObject({ userId });
     expect(await links.verify(issued.token, 'CHECKOUT')).toBeNull();
+  });
+
+  it('versão V só conta o que chegou ao aluno: rascunho que nunca saiu não vira V2', async () => {
+    const userId = await createStudent(db, created);
+    await service.generate(userId, { now: TODAY });
+    const [draft] = await db.runAsSystem((tx) =>
+      tx.select().from(trainingPlans).where(eq(trainingPlans.userId, userId)),
+    );
+    // Um segundo rascunho que nunca chega ao aluno (geração refeita antes do envio).
+    await db.runAsSystem((tx) =>
+      app.get(PlanPublisher).createTrainingDraft(tx, {
+        userId,
+        goalId: draft?.goalId ?? '',
+        structure: draft!.structure,
+        startsOn: draft!.startsOn,
+        methodologyVersions: {},
+      }),
+    );
+
+    await releaseOptionalProtocols(app, userId, TODAY);
+    const delivered = async () =>
+      db.runAsSystem((tx) =>
+        tx
+          .select({
+            version: trainingPlans.version,
+            deliveredVersion: trainingPlans.deliveredVersion,
+            status: trainingPlans.status,
+          })
+          .from(trainingPlans)
+          .where(eq(trainingPlans.userId, userId)),
+      );
+    expect(await delivered()).toEqual(
+      expect.arrayContaining([
+        { version: 1, deliveredVersion: 1, status: 'ACTIVE' },
+        { version: 2, deliveredVersion: null, status: 'DRAFT' },
+      ]),
+    );
+
+    // Mudança num protocolo já entregue (emenda/troca): V2 — sem colidir com o rascunho órfão.
+    await db.runAsSystem((tx) =>
+      app.get(DomainCommands).amendTrainingPlan(tx, userId, draft!.structure, '2026-11-04'),
+    );
+    expect(await delivered()).toEqual(
+      expect.arrayContaining([
+        { version: 1, deliveredVersion: 1, status: 'SUPERSEDED' },
+        { version: 2, deliveredVersion: null, status: 'DRAFT' },
+        { version: 3, deliveredVersion: 2, status: 'ACTIVE' },
+      ]),
+    );
   });
 
   it('é idempotente: um segundo disparo para o mesmo objetivo não duplica o plano', async () => {

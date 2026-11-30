@@ -137,14 +137,24 @@ test('CTA com plano abre /anamnese limpa e "voltar" leva à landing no topo', as
     .getByRole('navigation', { name: 'Navegação principal' })
     .getByRole('link', { name: 'Planos' })
     .click();
-  await page.locator('#planos article', { hasText: 'Trimestral' }).getByRole('link').click();
+  await page
+    .locator('#planos')
+    .getByRole('radio', { name: /Trimestral/ })
+    .check();
+  await page
+    .locator('#planos')
+    .getByRole('link', { name: /Começar 7 dias grátis/ })
+    .click();
 
   await expect(page.getByRole('heading', { name: 'Vamos começar por você' })).toBeVisible();
   await expect(page).toHaveURL(/\/anamnese$/);
 
   await page.goBack();
   await expect(
-    page.getByRole('heading', { level: 1, name: /Move your potential\./i }),
+    page.getByRole('heading', {
+      level: 1,
+      name: /Treino e dieta que cabem na sua rotina\. Acompanhados todo dia no WhatsApp\./,
+    }),
   ).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Vamos começar por você' })).toHaveCount(0);
   await expect(page).toHaveURL(/\/$/);

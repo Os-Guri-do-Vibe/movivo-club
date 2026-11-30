@@ -1,8 +1,9 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import {
   ControlCenterCapability as Capability,
   importTacoSchema,
+  tacoFoodInputSchema,
   tacoCatalogResponseSchema,
   tacoFoodsResponseSchema,
 } from '@movivo/shared';
@@ -76,5 +77,49 @@ export class TacoAdminController {
   })
   import(@CurrentUser() actor: AuthenticatedUser, @Body() body: unknown) {
     return this.taco.importCsv(actor, body);
+  }
+
+  @Post('foods')
+  @RequireCapabilities(Capability.AI_CONFIG_READ, Capability.AI_KNOWLEDGE_WRITE)
+  @ApiOperation({
+    summary: 'Cria um alimento na base',
+    description:
+      'Requer `AI_KNOWLEDGE_WRITE`. Alimento novo da equipe, com composição por 100 g (mesma checagem de plausibilidade da importação). Devolve a lista atualizada.',
+  })
+  @ApiBody({ schema: zodSchemaToOpenApi(tacoFoodInputSchema) })
+  @ApiResponse({ status: 201, schema: zodSchemaToOpenApi(tacoFoodsResponseSchema) })
+  createFood(@CurrentUser() actor: AuthenticatedUser, @Body() body: unknown) {
+    return this.taco.createFood(actor, body);
+  }
+
+  @Put('foods/:id')
+  @RequireCapabilities(Capability.AI_CONFIG_READ, Capability.AI_KNOWLEDGE_WRITE)
+  @ApiOperation({
+    summary: 'Edita um alimento da base (TACO ou da equipe)',
+    description:
+      'Requer `AI_KNOWLEDGE_WRITE`. Vale para as próximas refeições e planos; a reimportação da TACO não desfaz a edição.',
+  })
+  @ApiBody({ schema: zodSchemaToOpenApi(tacoFoodInputSchema) })
+  @ApiResponse({ status: 200, schema: zodSchemaToOpenApi(tacoFoodsResponseSchema) })
+  @ApiResponse({ status: 404, description: 'Alimento inexistente ou já excluído.' })
+  updateFood(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: unknown,
+  ) {
+    return this.taco.updateFood(actor, id, body);
+  }
+
+  @Post('foods/:id/retire')
+  @RequireCapabilities(Capability.AI_CONFIG_READ, Capability.AI_KNOWLEDGE_WRITE)
+  @ApiOperation({
+    summary: 'Exclui um alimento da base',
+    description:
+      'Requer `AI_KNOWLEDGE_WRITE`. Exclusão lógica: sai das buscas e das próximas refeições; planos e registros antigos continuam íntegros e a reimportação da TACO não o traz de volta.',
+  })
+  @ApiResponse({ status: 200, schema: zodSchemaToOpenApi(tacoFoodsResponseSchema) })
+  @ApiResponse({ status: 404, description: 'Alimento inexistente ou já excluído.' })
+  deleteFood(@CurrentUser() actor: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.taco.deleteFood(actor, id);
   }
 }

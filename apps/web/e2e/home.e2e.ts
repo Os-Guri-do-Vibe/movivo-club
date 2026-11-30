@@ -2,10 +2,10 @@
  * Smoke E2E da landing pública.
  *
  * Num browser real, prova que a landing sobe e que o funil existente continua intacto:
- *  - hero com o H1 único, CTA sem plano rolando para os planos;
+ *  - hero com o H1 que explica a oferta e o CTA direto para a anamnese;
  *  - planos com valores do catálogo e o plano preservado até `/anamnese?plano=ID`;
  *  - respaldo CREF sempre visível (guardrail inegociável de linguagem);
- *  - navegação, menu mobile, CTA fixo mobile, movimento reduzido e WebGL sem bloquear;
+ *  - navegação, menu mobile, CTA fixo mobile, movimento reduzido e reveals das fotos;
  *  - nenhuma largura com overflow horizontal.
  */
 import { expect, test } from '@playwright/test';
@@ -15,17 +15,21 @@ test('a landing carrega com hero, CTA e respaldo CREF', async ({ page }) => {
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   await expect(
-    page.getByRole('heading', { level: 1, name: /Move your potential\./i }),
+    page.getByRole('heading', {
+      level: 1,
+      name: /Treino e dieta que cabem na sua rotina\. Acompanhados todo dia no WhatsApp\./,
+    }),
   ).toBeVisible();
 
   // CTA principal sem plano escolhido vai direto à anamnese com o plano mensal.
   const cta = page.locator('[data-analytics-event="hero_start_trial"]');
   await expect(cta).toBeVisible();
   await expect(cta).toHaveAttribute('href', '/anamnese?plano=MONTHLY');
-  await expect(page.getByText('Teste sem cadastrar nenhum cartão')).toBeVisible();
+  await expect(page.getByText(/Sem cartão e sem cobrança automática/)).toBeVisible();
+  await expect(page.locator('#topo')).toContainText('67,90/mês');
 
   // Guardrail de linguagem: o respaldo do profissional CREF é visível.
-  await expect(page.getByText(/registro no CREF/i).first()).toBeAttached();
+  await expect(page.getByText(/profissionais registrados/i).first()).toBeAttached();
   await expect(page.getByText(/Regulamentado CREF sob o nº 206778-G\/SP/).first()).toBeAttached();
 });
 
@@ -34,10 +38,10 @@ test('a landing expõe navegação e seções principais', async ({ page }) => {
   await page.goto('/', { waitUntil: 'networkidle' });
 
   const nav = page.getByRole('navigation', { name: 'Navegação principal' });
-  for (const name of ['Como funciona', 'Tecnologia', 'MOVIVO Club', 'Planos']) {
+  for (const name of ['Como funciona', 'Modalidades', 'Nutrição', 'Planos']) {
     await expect(nav.getByRole('link', { name })).toBeVisible();
   }
-  for (const id of ['#como-funciona', '#tecnologia', '#club', '#planos']) {
+  for (const id of ['#como-funciona', '#modalidades', '#nutricao', '#planos']) {
     await expect(page.locator(id)).toBeAttached();
   }
 
@@ -51,11 +55,11 @@ test('a landing expõe navegação e seções principais', async ({ page }) => {
   await expect(page.locator('#topo')).toBeInViewport();
 });
 
-test('"Conheça a MOVIVO" leva a Como funciona', async ({ page }) => {
+test('"Ver como funciona" leva a Como funciona', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/', { waitUntil: 'networkidle' });
 
-  await page.getByRole('link', { name: 'Conheça a MOVIVO' }).click();
+  await page.getByRole('link', { name: 'Ver como funciona' }).click();
   await expect(page.locator('#como-funciona')).toBeInViewport();
   expect(new URL(page.url()).hash).toBe('');
 });
@@ -68,51 +72,30 @@ test('link externo com âncora leva à seção e limpa a URL', async ({ page }) 
   await expect.poll(() => new URL(page.url()).hash).toBe('');
 });
 
-test('planos no desktop: valores do catálogo, destaque verdadeiro e plano preservado', async ({
+test('oferta no desktop: plano único, valores do catálogo e período preservado', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 1000 });
   await page.goto('/', { waitUntil: 'networkidle' });
 
-  const cards = page.locator('#planos article');
-  await expect(cards).toHaveCount(4);
+  const offer = page.locator('#planos article');
+  await expect(offer).toHaveCount(1);
+  // O que está incluso fica logo abaixo do cartão, na mesma seção.
+  await expect(page.locator('#planos')).toContainText('Plano alimentar integrado');
   await expect(page.getByText(/mais vendido|mais popular/i)).toHaveCount(0);
 
-  const annual = page.locator('#planos article', { hasText: 'Anual' });
-  await expect(annual).toContainText('67,90');
-  await expect(annual).toContainText('814,80 por ano');
-  await expect(annual).toContainText('15% OFF');
-  // Destaque no plano recomendado pelo catálogo, com selo factual.
-  await expect(page.locator('#planos article', { hasText: 'Semestral' })).toContainText(
-    'Recomendado',
-  );
+  // Começa no período recomendado pelo catálogo, com selo factual.
+  await expect(offer.getByRole('radio', { name: /Semestral/ })).toBeChecked();
+  await expect(offer).toContainText('Recomendado');
 
-  const hrefs = await cards.evaluateAll((elements) =>
-    elements.map((card) => card.querySelector('a')?.getAttribute('href')),
-  );
-  expect(hrefs).toEqual([
-    '/anamnese?plano=MONTHLY',
-    '/anamnese?plano=QUARTERLY',
-    '/anamnese?plano=SEMIANNUAL',
-    '/anamnese?plano=ANNUAL',
-  ]);
+  await offer.getByRole('radio', { name: /Anual/ }).check();
+  await expect(offer).toContainText('67,90');
+  await expect(offer).toContainText('814,80 por ano');
+  await expect(offer).toContainText('15% OFF');
 
-  // Cartões alinhados e CTAs dentro dos cartões.
-  const geometry = await cards.evaluateAll((elements) =>
-    elements.map((card) => {
-      const cardRect = card.getBoundingClientRect();
-      const buttonRect = card.querySelector('a')?.getBoundingClientRect();
-      return {
-        top: Math.round(cardRect.top),
-        fits:
-          !!buttonRect && buttonRect.left >= cardRect.left && buttonRect.right <= cardRect.right,
-      };
-    }),
-  );
-  expect(new Set(geometry.map(({ top }) => top)).size).toBe(1);
-  expect(geometry.every(({ fits }) => fits)).toBe(true);
-
-  await annual.getByRole('link').click();
+  const cta = offer.getByRole('link', { name: /Começar 7 dias grátis/ });
+  await expect(cta).toHaveAttribute('href', '/anamnese?plano=ANNUAL');
+  await cta.click();
   await expect(page).toHaveURL(/\/anamnese/);
 });
 
@@ -167,34 +150,33 @@ test('mobile: CTA fixo aparece depois do hero e some nos planos', async ({ page 
   await expect(sticky).toBeHidden();
 });
 
-test('WebGL não bloqueia a página e só carrega perto da seção', async ({ page }) => {
+test('fotografias: cortina uma vez ao entrar na tela, nada escondido depois', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.locator('canvas')).toHaveCount(0);
+  const photos = page.locator('#modalidades [data-reveal-media]');
+  await expect(photos).toHaveCount(4);
+  await expect(photos.first()).toHaveAttribute('data-reveal-pending', '');
 
-  await page.locator('#sistema').scrollIntoViewIfNeeded();
-  await expect(page.locator('#sistema canvas')).toHaveCount(1, { timeout: 10_000 });
+  await page.locator('#modalidades ul').first().scrollIntoViewIfNeeded();
+  await expect(photos.first()).toHaveAttribute('data-revealed', '');
 });
 
-test('movimento reduzido: sem WebGL, sem conteúdo escondido', async ({ browser }) => {
+test('movimento reduzido: sem conteúdo escondido nem cortinas', async ({ browser }) => {
   const context = await browser.newContext({ reducedMotion: 'reduce' });
   const page = await context.newPage();
   await page.goto('/');
-  await page.locator('#sistema').scrollIntoViewIfNeeded();
+  await page.locator('#comecar').scrollIntoViewIfNeeded();
   await page.waitForTimeout(800);
   await expect(page.locator('canvas')).toHaveCount(0);
   // Hero: com movimento reduzido fica só o pôster, nenhum vídeo.
-  await expect(page.locator('#topo video')).toHaveCount(0);
-  await expect(page.locator('#topo img[src*="hero-poster"]')).toHaveCount(1);
-  // Why we move: sem revezamento automático, as seis frases ficam empilhadas e visíveis.
-  await expect(page.locator('[data-motion="manifesto"]')).not.toHaveAttribute(
-    'data-motion-live',
-    '',
-  );
-  await expect(page.locator('[data-manifesto-item]')).toHaveCount(6);
+  // Conversa do Hero completa e parada, sem "digitando…".
+  await expect(
+    page.locator('#topo').getByRole('list', { name: /Conversa ilustrativa com a MOVIVO/ }),
+  ).toContainText('Registrei seu almoço');
+  await expect(page.locator('[data-reveal-pending]')).toHaveCount(0);
   const hidden = await page
-    .locator('[data-reveal], [data-message], [data-manifesto-item], [data-fold-piece]')
+    .locator('[data-reveal-lines], [data-reveal-media], [data-message], [data-hero-in]')
     .evaluateAll(
       (elements) =>
         elements.filter((element) => Number(getComputedStyle(element).opacity) < 1).length,
@@ -203,65 +185,19 @@ test('movimento reduzido: sem WebGL, sem conteúdo escondido', async ({ browser 
   await context.close();
 });
 
-test('hero: filme decorativo sobre pôster prioritário, sem bloquear cliques', async ({ page }) => {
+test('hero: a conversa do WhatsApp acontece sozinha, com o aluno digitando no campo', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/', { waitUntil: 'networkidle' });
-
-  // Pôster (quadro 0) já no HTML do servidor, carregado com prioridade.
-  const poster = page.locator('#topo img[src*="hero-poster"]');
-  await expect(poster).toHaveAttribute('loading', 'eager');
-  await expect(poster).toHaveAttribute('fetchpriority', 'high');
-  await expect(poster).toHaveAttribute('alt', '');
-
-  // Vídeo montado após a hidratação: mudo, inline, em loop, sem controles, decorativo.
-  const video = page.locator('#topo video');
-  await expect(video).toHaveCount(1);
-  await expect(video).toHaveAttribute('aria-hidden', 'true');
-  await expect(video).toHaveAttribute('playsinline', '');
-  await expect(video).toHaveAttribute('loop', '');
-  await expect(video).not.toHaveAttribute('controls');
-  expect(await video.evaluate((element: HTMLVideoElement) => element.muted)).toBe(true);
-  await expect(video.locator('source')).toHaveAttribute(
-    'src',
-    '/assets/movivo/video/cena-hero.mp4',
-  );
-
-  // Máscaras e filme não interceptam o CTA.
-  const cta = page.locator('[data-analytics-event="hero_start_trial"]');
-  const box = await cta.boundingBox();
-  if (!box) throw new Error('CTA do hero sem caixa');
-  const hit = await page.evaluate(
-    ({ x, y }) => document.elementFromPoint(x, y)?.closest('a')?.dataset.analyticsEvent,
-    { x: box.x + box.width / 2, y: box.y + box.height / 2 },
-  );
-  expect(hit).toBe('hero_start_trial');
-});
-
-test('hero: se o filme não carregar, o pôster continua sendo a imagem', async ({ page }) => {
-  await page.route('**/cena-hero.mp4', (route) => route.abort());
-  await page.goto('/', { waitUntil: 'networkidle' });
-  const layer = page.locator('#topo video').locator('xpath=..');
-  await expect(layer).toHaveCSS('opacity', '0');
-  await expect(page.locator('#topo img[src*="hero-poster"]')).toBeVisible();
-});
-
-test('why we move: uma frase por vez, trocando sozinha', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto('/', { waitUntil: 'networkidle' });
-  await page.locator('#manifesto').scrollIntoViewIfNeeded();
-
-  const items = page.locator('[data-manifesto-item]');
-  await expect(items.nth(0)).toHaveAttribute('data-active', '');
-  await expect(items.nth(0)).toBeVisible();
-  // As outras ficam escondidas no mesmo lugar (a caixa não muda de altura).
-  expect(
-    await items.evaluateAll(
-      (all) => all.filter((item) => item.checkVisibility({ visibilityProperty: true })).length,
-    ),
-  ).toBe(1);
-  // Sem scroll nenhum, a próxima frase entra sozinha.
-  await expect(items.nth(1)).toHaveAttribute('data-active', '', { timeout: 8_000 });
-  await expect(items.nth(0)).not.toHaveAttribute('data-active', '');
+  await page.goto('/');
+  const hero = page.locator('#topo');
+  await expect(hero.locator('video')).toHaveCount(0);
+  const thread = hero.getByRole('list', { name: /Conversa ilustrativa com a MOVIVO/ });
+  // Abre com os protocolos já recebidos (o aparelho nunca começa vazio).
+  await expect(thread).toContainText('seu protocolo de treino e dieta estão prontos');
+  // O pedido de troca é digitado no campo antes de virar mensagem; depois a MOVIVO "digita".
+  await expect(thread).toContainText('Dá pra trocar?', { timeout: 15_000 });
+  await expect(hero.getByText('digitando…')).toBeVisible({ timeout: 10_000 });
 });
 
 test('teclado: link de pular conteúdo é o primeiro foco', async ({ page }) => {

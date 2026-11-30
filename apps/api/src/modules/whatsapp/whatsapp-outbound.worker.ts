@@ -13,7 +13,7 @@ import { createHash } from 'node:crypto';
 
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { type Job } from 'bullmq';
-import { and, eq, or } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or } from 'drizzle-orm';
 import { Redis } from 'ioredis';
 import { PinoLogger } from 'nestjs-pino';
 
@@ -37,6 +37,7 @@ import {
   PHONE_VERIFICATION_TEMPLATE,
 } from './message-templates';
 import { WHATSAPP_TRANSPORT, type WhatsappTransport } from './whatsapp-transport';
+import { withoutEmDash } from '../../core/text/punctuation';
 
 export type { WhatsappJobType, WhatsappOutboundJob };
 
@@ -142,11 +143,15 @@ export class WhatsappOutboundWorker implements OnModuleInit {
       return { status: 'ALREADY_SENT' };
     }
 
-    const text = await this.buildText(job.data);
-    if (!text) return { status: 'SKIPPED' };
-    // `CONVERSATION_MESSAGE` e `MANUAL_MESSAGE` já são gravados em `conversations` por quem os cria
-    // (o worker da conversa e a API do painel); gravar de novo duplicaria.
-    const alreadyRecorded = type === 'CONVERSATION_MESSAGE' || type === 'MANUAL_MESSAGE';
+    const built = await this.buildText(job.data);
+    if (!built) return { status: 'SKIPPED' };
+    // Nada sai para o aluno com travessão (frases fixas e respostas da IA).
+    const text = withoutEmDash(built);
+    // Toda mensagem que sai entra na aba "Conversas". Só não grava de novo o que quem enfileirou
+    // já gravou: a mensagem manual (API do painel) e o turno dos agentes (`recorded`). Antes,
+    // todo `CONVERSATION_MESSAGE` era tido como gravado, e protocolos prontos, plano
+    // atualizado, fim do trial e avisos de pagamento saíam no WhatsApp sem aparecer no painel.
+    const alreadyRecorded = type === 'MANUAL_MESSAGE' || job.data.recorded === true;
     await this.sendBubbles(text, phone, job.data, alreadyRecorded ? undefined : userId, partKey);
     for (const [index, document] of (job.data.documents ?? []).entries()) {
       const key = partKey(`d${index}`);
@@ -163,19 +168,19 @@ export class WhatsappOutboundWorker implements OnModuleInit {
         await this.transport.sendDocumentFile?.(
           phone,
           pdf.buffer.toString('base64'),
-          document.caption,
+          withoutEmDash(document.caption),
           pdf.fileName,
         );
       } else if (document.url) {
         await this.transport.sendDocument?.(
           phone,
           document.url,
-          document.caption,
+          withoutEmDash(document.caption),
           document.fileName,
         );
       }
       await this.redis.set(key, '1', 'EX', SENT_MARKER_TTL_SECONDS);
-      await this.recordOutbound(userId, `[PDF] ${document.caption}`, type);
+      await this.recordOutbound(userId, `[PDF] ${withoutEmDash(document.caption)}`, type);
     }
     await this.redis.set(markerKey, '1', 'EX', SENT_MARKER_TTL_SECONDS);
     return { status: 'SENT' };
@@ -280,6 +285,7 @@ export class WhatsappOutboundWorker implements OnModuleInit {
       return { status: 'INVALID' };
     }
     let sent = 0;
+    const studentsByPhone = await this.studentsByPhone(recipients);
     for (const to of recipients) {
       // Um marcador por destinatário: se um número falhar, a nova tentativa só repete esse.
       // O número vira um hash curto: a chave aceita só [A-Za-z0-9._-], e telefone não fica no Redis.
@@ -288,9 +294,36 @@ export class WhatsappOutboundWorker implements OnModuleInit {
       if ((await this.redis.exists(markerKey)) === 1) continue;
       await this.transport.send({ to, text: data.text });
       await this.redis.set(markerKey, '1', 'EX', SENT_MARKER_TTL_SECONDS);
+      // Número da equipe que também é aluno: o alerta está na conversa dele no WhatsApp, então
+      // também aparece no painel (o eco do envio é descartado pelo espelho).
+      const studentId = studentsByPhone.get(to);
+      if (studentId) await this.recordOutbound(studentId, data.text, data.type);
       sent += 1;
     }
     return { status: sent > 0 ? 'SENT' : 'ALREADY_SENT' };
+  }
+
+  /** Alunos (conta `USER` ativa) com esses telefones — melhor esforço, como o próprio alerta. */
+  private async studentsByPhone(phones: readonly string[]): Promise<Map<string, string>> {
+    if (phones.length === 0) return new Map();
+    try {
+      const rows = await this.db.runAsSystem((tx) =>
+        tx
+          .select({ id: users.id, phone: users.phoneNumber })
+          .from(users)
+          .where(
+            and(
+              inArray(users.phoneNumber, [...phones]),
+              eq(users.role, 'USER'),
+              isNull(users.anonymizedAt),
+            ),
+          ),
+      );
+      return new Map(rows.map((row) => [row.phone, row.id]));
+    } catch (err: unknown) {
+      this.logger.warn({ err, event: 'staff_alert_students_failed' }, 'alunos da equipe não lidos');
+      return new Map();
+    }
   }
 
   /** Monta o texto por tipo de job. `null` = nada a enviar. */

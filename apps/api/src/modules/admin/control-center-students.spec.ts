@@ -98,6 +98,7 @@ function studentResults(withHealth: boolean) {
     [{ createdAt: day(-24), submittedAt: day(-23), status: 'COMPLETED', firstTouchAt: null }],
     [{ version: 2, publishedAt: day(-11) }],
     [{ version: 1, publishedAt: day(-11) }],
+    [{ profile: { modalities: [{ modality: 'STRENGTH', level: 'BEGINNER' }] } }],
     [{ declared: { primary: 'FAT_LOSS' }, strategy: { title: 'Perda de gordura com força' } }],
     [{ planned: 10, done: 7 }],
     [{ sent: 4, answered: 3 }],

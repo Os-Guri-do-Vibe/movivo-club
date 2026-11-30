@@ -45,6 +45,12 @@ export const ControlCenterCapability = {
 
   MARKETING_WRITE: 'control_center.marketing.write',
   SYSTEM_OPERATE: 'control_center.system.operate',
+  /** Trocar chaves de integração pela tela (Sistema → Integrações & Chaves). Só ADMIN. */
+  SYSTEM_SECRETS_WRITE: 'control_center.system.secrets.write',
+  /** Acionar CI/CD (rodar de novo, disparar deploy). Só ADMIN. */
+  SYSTEM_DEPLOY: 'control_center.system.deploy',
+  /** Gerir a equipe interna (convidar, papel, desativar, MFA). Só ADMIN. */
+  STAFF_MANAGE: 'control_center.staff.manage',
   /** Ver o pilar IA, incluindo as regras invioláveis L0 (somente leitura) — US-7.6/7.7. */
   AI_CONFIG_READ: 'control_center.ai.config.read',
   /** Publicar configuração L2 (persona/tom/nome) e fazer rollback — US-7.6/7.7. */

@@ -127,4 +127,29 @@ describe('tipo do caso e trilha', () => {
       outcome: 'sem decisão',
     });
   });
+
+  it('trilha do caso: todas as ações do aluno e a liberação automática em português', () => {
+    expect(
+      decisionLine({
+        action: 'SUBSTITUTE_EXERCISE',
+        verdict: 'EXECUTE',
+        decidedBy: 'AUTO_RELEASE',
+      }),
+    ).toEqual({
+      action: 'Trocar exercício',
+      outcome: 'executada automaticamente, ao fim da janela de revisão',
+    });
+    for (const [action, name] of [
+      ['RECORD_CONSTRAINT', 'Registrar a disponibilidade da semana'],
+      ['RECORD_PREFERENCE', 'Registrar uma preferência do aluno'],
+      ['ASK_STUDENT', 'Perguntar ao aluno'],
+      ['SEND_MESSAGE', 'Enviar mensagem ao aluno'],
+      ['RESCHEDULE_WEEK', 'Reorganizar a semana'],
+    ] as const) {
+      expect(decisionLine({ action, verdict: 'ESCALATE', decidedBy: 'POLICY_ENGINE' })).toEqual({
+        action: name,
+        outcome: 'exigiu um profissional pelas políticas',
+      });
+    }
+  });
 });
