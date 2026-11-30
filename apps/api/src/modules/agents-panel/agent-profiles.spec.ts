@@ -22,6 +22,7 @@ import { cycleCareTask } from '../progress/cycle-care-tasks';
 import { reviewTask } from '../progress/tasks';
 import { commentExamTask, readExamTask } from '../medical/exam-tasks';
 import { trainingPreferencesTask } from '../planning/tasks/training-preferences';
+import { raceFuelingTask } from '../races/race-tasks';
 
 const TASK_IDS = new Set(
   [
@@ -44,6 +45,7 @@ const TASK_IDS = new Set(
     specialistAnswerTasks.HEALTH,
     specialistAnswerTasks.RECOVERY,
     cycleCareTask,
+    raceFuelingTask,
   ].map((t) => t.id),
 );
 

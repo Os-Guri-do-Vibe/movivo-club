@@ -319,3 +319,30 @@ describe('rotas de escrita do assistente de ideias e do conector', () => {
     expect(isAllowedControlPutPath('marketing/social/assistant/chats/abc')).toBe(false);
   });
 });
+
+describe('rotas de escrita das Provas', () => {
+  const UUID = '11111111-1111-4111-8111-111111111111';
+
+  it('libera PUT para editar o protocolo de suplementação e POST para pedir ajuste', () => {
+    expect(isAllowedControlPutPath(`races/fueling/${UUID}`)).toBe(true);
+    expect(isAllowedControlMutationPath(`races/fueling/${UUID}/regenerate`)).toBe(true);
+  });
+
+  it.each([
+    'races/fueling/abc/regenerate',
+    `races/fueling/${UUID}`,
+    `races/fueling/${UUID}/regenerate/extra`,
+    `races/students/${UUID}`,
+    `races/fueling/by-case/${UUID}`,
+  ])('recusa POST em %s', (path) => {
+    expect(isAllowedControlMutationPath(path)).toBe(false);
+  });
+
+  it.each([
+    'races/fueling/abc',
+    `races/fueling/${UUID}/regenerate`,
+    `races/fueling/by-case/${UUID}`,
+  ])('recusa PUT em %s', (path) => {
+    expect(isAllowedControlPutPath(path)).toBe(false);
+  });
+});

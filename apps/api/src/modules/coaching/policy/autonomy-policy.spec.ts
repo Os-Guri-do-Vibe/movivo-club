@@ -6,6 +6,7 @@ import {
   type AutonomyPolicy,
   autonomyPolicyFrom,
   evaluateAction,
+  hasAutoRelease,
   type PolicyContext,
 } from './autonomy-policy';
 
@@ -404,5 +405,33 @@ describe('treino a mais na semana (ADD_SESSION)', () => {
       policy,
     );
     expect(verdict.verdict).toBe('ESCALATE');
+  });
+});
+
+describe('protocolo de suplementação da prova (PUBLISH_RACE_FUELING)', () => {
+  const fueling: CoachingAction = {
+    type: 'PUBLISH_RACE_FUELING',
+    protocolId: '22222222-2222-4222-8222-222222222222',
+  };
+
+  it('dentro da metodologia: fila do nutricionista com liberação automática (24 h)', () => {
+    const result = evaluateAction(fueling, calm, policy);
+    expect(result.verdict).toBe('ASK');
+    expect(hasAutoRelease(fueling)).toBe(true);
+  });
+
+  it('caso clínico: só o nutricionista libera', () => {
+    const result = evaluateAction(fueling, { ...calm, clinicalNutritionReview: true }, policy);
+    expect(result.verdict).toBe('ESCALATE');
+    expect(result.reasons.join(' ')).toMatch(/caso clínico/);
+  });
+
+  it('emergência ativa bloqueia', () => {
+    const result = evaluateAction(
+      fueling,
+      { ...calm, activeSignals: [{ kind: 'CHEST_PAIN', severity: 'EMERGENCY', scope: 'ALL' }] },
+      policy,
+    );
+    expect(result.verdict).toBe('BLOCK');
   });
 });

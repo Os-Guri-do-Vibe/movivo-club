@@ -51,6 +51,8 @@ describe('jobs.config', () => {
         'medical-exam',
         // Atividades do Strava (webhook).
         'wearable-sync',
+        // Provas: suplementação, testes nos treinos e reavaliação.
+        'race-fueling',
       ].sort(),
     );
   });

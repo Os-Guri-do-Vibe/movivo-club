@@ -36,6 +36,8 @@ export const INTENTS = [
   'SESSION_MOVE',
   'SESSION_ADD',
   'ROUTINE_CHANGE',
+  'RACE_PLANNING',
+  'FUELING_FEEDBACK',
   'SHORT_ON_TIME',
   'EXERCISE_SWAP',
   'FOOD_DIFFICULTY',
@@ -152,6 +154,8 @@ Intenções:
 - SESSION_MOVE: quer fazer em OUTRO dia um treino da semana, ou trocar dois treinos de dia ("hoje quero fazer o treino B", "troca o treino de hoje pra sexta", "hoje vou treinar peito", "passa o de quinta pra terça", "hoje é superior, não posterior"). Preencha moveSession (o treino que muda, nas palavras dele) e moveTo (o dia para onde vai). Não é UNAVAILABILITY: ele não disse que não pode treinar, só quer mudar a ordem.
 - SESSION_ADD: quer treinar A MAIS nesta semana, além do que está marcado ("dá pra fazer mais um treino sábado?", "amanhã é descanso, mas queria treinar", "consegue gerar uma corrida amanhã cedo?", "quero fazer um treino extra hoje"). Preencha moveSession com o treino ou a atividade (nas palavras dele, senão nulo) e moveTo com o dia. Não é SESSION_MOVE: nenhum treino sai do lugar.
 - ROUTINE_CHANGE: quer mudar a rotina de treinos DE VEZ: incluir ou tirar um dia fixo, mudar quantos dias treina, o tempo máximo por treino, o período do dia ou incluir uma modalidade no plano ("queria incluir a sexta como quinto dia", "a partir de agora só consigo 3 vezes", "quero colocar corrida no meu plano", "dá pra deixar os treinos com no máximo 1 hora?"). Mudança só desta semana continua sendo UNAVAILABILITY ou SESSION_MOVE.
+- RACE_PLANNING: quer se preparar para uma PROVA (corrida de rua, meia, maratona, trilha, HYROX, outra prova de resistência), mudar a data, a distância ou a meta de uma prova, desistir dela ou contar o tempo que fez numa prova ("quero correr a meia do Rio em junho", "me inscrevi numa 10 km dia 20", "quero fazer 5 km em 25 minutos", "desisti da maratona", "fiz a prova em 52 minutos"). Também a resposta a uma pergunta nossa sobre a prova (distância, data, largada, km por semana, peso). Dúvida geral sobre prova, sem ele querer fazer uma, continua TRAINING_QUESTION.
+- FUELING_FEEDBACK: conta como foi o TESTE DA SUPLEMENTAÇÃO da prova no treino (gel, carboidrato, cafeína, bicarbonato, beterraba, hidratação, estômago, peso antes e depois), inclusive respondendo à nossa pergunta sobre o teste ("o gel caiu bem", "tive enjoo com a cafeína", "pesei 70 antes e 68,8 depois").
 - SHORT_ON_TIME: tem pouco tempo hoje ("só tenho 20 minutos"). Preencha minutesAvailable.
 - EXERCISE_SWAP: quer trocar um exercício ("não tenho barra, troca o agachamento"). Preencha exerciseMention (o exercício que SAI) e swapReason (EQUIPMENT se não tem o equipamento, DISCOMFORT se dói/incomoda, PREFERENCE se não gosta, DIFFICULTY se acha difícil demais). Se o aluno disser qual exercício quer fazer no lugar ("troca a mesa flexora por stiff", "fiz agachamento na máquina no lugar"), preencha swapTarget com ele; senão, null. Se ele só disser o exercício novo respondendo a uma troca já oferecida ("faço escada"), exerciseMention é null e swapTarget é o exercício novo.
 - MEAL_SUGGESTION: pede uma opção, ideia ou troca de refeição ou de alimento do cardápio ("o que posso comer no lanche da tarde?", "não tenho frango hoje, o que troco?", "me dá outra opção de almoço"). Preencha mealSlot (BREAKFAST, MORNING_SNACK, LUNCH, AFTERNOON_SNACK, DINNER, SUPPER, PRE_WORKOUT ou POST_WORKOUT) quando a mensagem OU a conversa disserem qual refeição (senão nulo), mealAvoid com o alimento que ele não tem ou não quer, nas palavras dele (senão nulo), e mealAvailable com o que ele diz ter disponível em casa ("tenho pão, queijo e banana"), inclusive quando responde a uma pergunta do coach sobre o que tem em casa (senão nulo).
@@ -582,6 +586,18 @@ const classify = (
 });
 
 export const classifyCases: EvalCase[] = [
+  classify(
+    'quer-fazer-uma-prova',
+    'Decidiu fazer uma prova: vai para o planejamento de provas, sem nova anamnese',
+    'decidi que quero correr a meia maratona do Rio em junho, queria fazer em 1h30',
+    [path('intent', 'eq', 'RACE_PLANNING', 'planejamento de prova')],
+  ),
+  classify(
+    'retorno-do-teste-de-suplementacao',
+    'Conta como foi o gel no longão: retorno do teste',
+    'testei os dois géis no longão, o segundo me deu um pouco de enjoo mas terminei bem',
+    [path('intent', 'eq', 'FUELING_FEEDBACK', 'retorno do teste de suplementação')],
+  ),
   classify(
     'relato-sono-antes-do-treino',
     'Relato de sono ruim antes do treino vira dado',

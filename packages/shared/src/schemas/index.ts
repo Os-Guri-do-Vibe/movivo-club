@@ -58,6 +58,7 @@ export * from './progress/student-evolution.schema';
 export * from './progress/student-progress.schema';
 export * from './progress/student-progress';
 export * from './medical/exam.schema';
+export * from './race/race.schema';
 export * from './events/domain-events.schema';
 export * from './methodology/fields';
 export * from './methodology/domains';

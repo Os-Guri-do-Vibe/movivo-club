@@ -85,6 +85,8 @@ export const coachingActionSchema = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('PUBLISH_TRAINING_PLAN'), planId: uuidSchema }),
   z.object({ type: z.literal('PUBLISH_NUTRITION_PLAN'), planId: uuidSchema }),
+  /** Protocolo de suplementação de uma prova (com os testes nos treinos). */
+  z.object({ type: z.literal('PUBLISH_RACE_FUELING'), protocolId: uuidSchema }),
   z.object({
     type: z.literal('ADJUST_ENERGY_TARGET'),
     /** kcal/dia somadas às duas faixas (treino e descanso). */
@@ -121,6 +123,7 @@ export const coachingActionTypeSchema = z.enum([
   'ADJUST_WEEKLY_VOLUME',
   'PUBLISH_TRAINING_PLAN',
   'PUBLISH_NUTRITION_PLAN',
+  'PUBLISH_RACE_FUELING',
   'ADJUST_ENERGY_TARGET',
   'ADJUST_MEAL_GUIDANCE',
   'DEFINE_STRATEGY',
@@ -139,6 +142,7 @@ export const ACTION_DOMAIN: Readonly<Record<CoachingActionType, CoachingDomain>>
   ADJUST_WEEKLY_VOLUME: 'TRAINING',
   PUBLISH_TRAINING_PLAN: 'TRAINING',
   PUBLISH_NUTRITION_PLAN: 'NUTRITION',
+  PUBLISH_RACE_FUELING: 'NUTRITION',
   ADJUST_ENERGY_TARGET: 'NUTRITION',
   ADJUST_MEAL_GUIDANCE: 'NUTRITION',
   DEFINE_STRATEGY: 'GOALS',

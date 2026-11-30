@@ -37,6 +37,7 @@ const AUTONOMY_DEFAULTS: Record<CoachingActionType, { level: string; limit: numb
   ADJUST_WEEKLY_VOLUME: { level: 'AUTO_WITH_LIMITS', limit: 15 },
   PUBLISH_TRAINING_PLAN: { level: 'ASK', limit: 0 },
   PUBLISH_NUTRITION_PLAN: { level: 'ASK', limit: 0 },
+  PUBLISH_RACE_FUELING: { level: 'AUTO', limit: 0 },
   ADJUST_ENERGY_TARGET: { level: 'AUTO_WITH_LIMITS', limit: 200 },
   ADJUST_MEAL_GUIDANCE: { level: 'AUTO', limit: 0 },
   DEFINE_STRATEGY: { level: 'AUTO', limit: 0 },

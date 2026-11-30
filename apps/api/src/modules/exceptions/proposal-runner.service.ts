@@ -64,6 +64,9 @@ export class ProposalRunner {
       case 'PUBLISH_NUTRITION_PLAN':
         // O planejamento ativa o rascunho ao receber a decisão (`DecisionMade`) da equipe.
         return { command: 'planning.publish_plan', result: { planId: action.planId } };
+      case 'PUBLISH_RACE_FUELING':
+        // O módulo de provas ativa o protocolo e o envia ao aluno ao receber a decisão.
+        return { command: 'races.publish_fueling', result: { protocolId: action.protocolId } };
       case 'DEFINE_STRATEGY':
         throw new BadRequestException(
           'A estratégia é definida pelo fluxo de planejamento, não pela fila.',

@@ -115,6 +115,9 @@ const EXPECTED_TABLES = [
   'weekly_reviews',
   'medical_exams',
   'wearable_connections',
+  'student_races',
+  'race_fueling_protocols',
+  'fueling_trials',
   // Trilha de decisões, fila por exceção e outbox de eventos de domínio.
   'coaching_proposals',
   'coaching_decisions',

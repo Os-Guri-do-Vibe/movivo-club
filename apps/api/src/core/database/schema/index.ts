@@ -102,4 +102,5 @@ export * from './eval-runs';
 export * from './methodology-documents';
 export * from './agent-profiles';
 export * from './medical';
+export * from './races';
 export * from './wearables';

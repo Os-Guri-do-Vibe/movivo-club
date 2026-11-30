@@ -23,6 +23,15 @@ import {
 import { recordUpdateCases, recordUpdateTask } from '../conversation/record-update-task';
 import { scheduleRequestCases, scheduleRequestTask } from '../conversation/schedule-request-task';
 import { commentExamCases, commentExamTask, readExamTask } from '../medical/exam-tasks';
+import {
+  explainAssessmentTask,
+  explainCases,
+  raceFuelingCases,
+  raceFuelingTask,
+  raceIntakeCases,
+  raceIntakeTask,
+  readFuelingFeedbackTask,
+} from '../races/race-tasks';
 import { habitsCases, habitsTask, recoveryCases, recoveryTask } from '../progress/analyst-tasks';
 import { trainingFollowUpTask, trainingTalkTask } from '../progress/training-follow-up-tasks';
 import { nutritionFollowUpTask, nutritionTalkTask } from '../progress/nutrition-follow-up-tasks';
@@ -127,6 +136,10 @@ export class ExecutionTasksModule implements OnModuleInit {
     this.registry.register(nutritionTalkTask, []);
     this.registry.register(readExamTask, []);
     this.registry.register(commentExamTask, commentExamCases);
+    this.registry.register(raceIntakeTask, raceIntakeCases);
+    this.registry.register(explainAssessmentTask, explainCases);
+    this.registry.register(raceFuelingTask, raceFuelingCases);
+    this.registry.register(readFuelingFeedbackTask, []);
     this.registry.register(cycleCareTask, cycleCareCases);
   }
 }

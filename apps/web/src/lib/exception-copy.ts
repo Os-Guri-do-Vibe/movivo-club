@@ -131,6 +131,8 @@ export function describeAction(
       return 'Publicar o protocolo alimentar abaixo e enviá-lo ao aluno.';
     case 'DEFINE_STRATEGY':
       return 'Definir a estratégia do objetivo do aluno.';
+    case 'PUBLISH_RACE_FUELING':
+      return 'Publicar o protocolo de suplementação da prova e enviá-lo ao aluno.';
     default:
       return String(action.type ?? 'Ação desconhecida');
   }

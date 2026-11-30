@@ -96,6 +96,7 @@ export class PlanDelivery implements OnModuleInit {
     if (!plan) return null;
     const student = await this.plans.readStudent(userId);
     const fullName = student.fullName?.trim() || plan.firstName;
+    if (kind === 'prova') return null;
     if (kind === 'treino') {
       return plan.training
         ? {

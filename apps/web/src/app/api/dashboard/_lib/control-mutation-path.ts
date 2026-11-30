@@ -104,6 +104,8 @@ const PARAMETERIZED_MUTATIONS = [
   new RegExp(`^marketing/influencers/payouts/${UUID_SEGMENT}/pay$`, 'i'),
   // Cupons de desconto: ativar, desativar e excluir.
   new RegExp(`^marketing/coupons/${UUID_SEGMENT}/(?:activate|deactivate|delete)$`, 'i'),
+  // Provas: pedir aos agentes que refaçam o protocolo de suplementação com a instrução do CRN.
+  new RegExp(`^races/fueling/${UUID_SEGMENT}/regenerate$`, 'i'),
 ];
 
 /**
@@ -129,7 +131,9 @@ export function isAllowedControlPutPath(path: string): boolean {
     // Integrações & Chaves: trocar uma chave (a API exige reconfirmação).
     /^system\/secrets\/[A-Z][A-Z0-9_]{2,63}$/.test(path) ||
     // Administração: mudar o papel de alguém da equipe.
-    new RegExp(`^staff/${UUID_SEGMENT}/role$`, 'i').test(path)
+    new RegExp(`^staff/${UUID_SEGMENT}/role$`, 'i').test(path) ||
+    // Provas: o nutricionista edita o protocolo de suplementação em revisão.
+    new RegExp(`^races/fueling/${UUID_SEGMENT}$`, 'i').test(path)
   );
 }
 

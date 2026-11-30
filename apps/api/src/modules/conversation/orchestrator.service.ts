@@ -33,6 +33,12 @@ import {
   trainingPlans,
 } from '../../core/database/schema';
 import { TenantDatabase } from '../../core/database/tenant-database.service';
+import { DomainEventBus } from '../../core/event-bus/event-bus.service';
+import {
+  RACE_INBOUND_EVENT,
+  type RaceInboundEvent,
+  type RaceInboundResult,
+} from '../../core/event-bus/events';
 import { REDIS_CLIENT, REDIS_KEY_BUILDER, type RedisKeyBuilder } from '../../core/redis';
 import { ExerciseCatalogProvider } from '../catalog/exercises/exercise-catalog-provider.service';
 import type { CatalogExercise } from '../catalog/exercises/exercise-catalog';
@@ -271,6 +277,10 @@ export class ConversationOrchestrator {
     @Optional()
     @Inject(KnowledgeRetrievalService)
     private readonly retrieval: KnowledgeRetrievalService | null = null,
+    /** Barramento para o módulo de provas (cadastro de prova e retorno do teste de suplementação). */
+    @Optional()
+    @Inject(DomainEventBus)
+    private readonly bus: DomainEventBus | null = null,
   ) {
     this.logger.setContext(ConversationOrchestrator.name);
   }
@@ -371,6 +381,10 @@ export class ConversationOrchestrator {
       };
     }
 
+    // 1g. Prova com resposta pendente (rascunho, pergunta que fizemos ou retorno do teste).
+    const racePending = await this.raceRoute(userId, text, 'PENDING', persona, now);
+    if (racePending) return racePending;
+
     // 2. Classificação.
     const classified = await this.runner.run(
       classifyTask,
@@ -434,6 +448,17 @@ export class ConversationOrchestrator {
           sources,
           persona,
         );
+      case 'RACE_PLANNING':
+      case 'FUELING_FEEDBACK': {
+        const raced = await this.raceRoute(
+          userId,
+          text,
+          intent.intent === 'RACE_PLANNING' ? 'INTAKE' : 'FEEDBACK',
+          persona,
+          now,
+        );
+        return raced ?? this.answer(userId, text, 'TRAINING', sources, persona, intent.intent);
+      }
       case 'SHORT_ON_TIME':
         return this.shortOnTime(userId, intent, today);
       case 'EXERCISE_SWAP':
@@ -2007,6 +2032,26 @@ export class ConversationOrchestrator {
       methodology: (domains) => this.methodology.render(domains),
       state: (slices) => this.state.read(userId, slices, now),
     };
+  }
+
+  /** Mensagem de prova vai para o módulo de provas; `null` quando ele não a tratou. */
+  private async raceRoute(
+    userId: string,
+    text: string,
+    kind: RaceInboundEvent['kind'],
+    persona: PersonaKey,
+    now: Date,
+  ): Promise<HandleResult | null> {
+    if (!this.bus) return null;
+    const result = await this.bus.request<RaceInboundEvent, RaceInboundResult>(RACE_INBOUND_EVENT, {
+      userId,
+      text,
+      kind,
+      persona,
+      now: now.toISOString(),
+    });
+    if (!result?.handled || !result.reply) return null;
+    return { status: result.status, reply: result.reply, intent: result.intent };
   }
 
   /** Regras sempre; o detector de texto só acrescenta (e a falha dele nunca derruba o fluxo). */

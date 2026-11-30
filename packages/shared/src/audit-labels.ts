@@ -31,6 +31,8 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   // Fila do Profissional e protocolos
   'exception.claim': 'Assumiu um item da Fila',
   'exception.approve': 'Aprovou um item da Fila',
+  'race_fueling.edit': 'Editou o protocolo de suplementação de uma prova',
+  'race_fueling.regenerate': 'Pediu ajuste no protocolo de suplementação de uma prova',
   'exception.reject': 'Recusou um item da Fila',
   'exception.resolve': 'Resolveu um item da Fila',
   'exception.substitute': 'Trocou um exercício ou alimento na Fila',
@@ -145,6 +147,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
 };
 
 export const AUDIT_ENTITY_LABELS: Readonly<Record<string, string>> = {
+  race_fueling_protocol: 'Protocolo de suplementação de prova',
   ad_spend: 'Gasto com anúncios',
   agent_profile: 'Perfil de agente',
   ai_forbidden_topic: 'Tema proibido',

@@ -36,6 +36,7 @@ import {
   offeredToLevel,
   servesLocation,
 } from '../catalog/exercises/exercise-catalog';
+import { riegel } from '../races/feasibility';
 import { bodyIndicators } from './calc/body';
 import { CARDIO_PROFILE, cardioPrescription } from './calc/cardio';
 import { dayBounds, estimateExpenditure, type BodyInputs } from './calc/energy';
@@ -867,6 +868,24 @@ function wantsRunningPerformance(view: StateView): boolean {
   );
 }
 
+/** Meta mais rápida que isso, em relação à projeção pelo 5 km, nunca guia o plano. */
+const MAX_TARGET_GAIN = 0.15;
+
+/**
+ * Rede de segurança do planejamento: a meta que chega ao treinador de corrida é a realista do
+ * motor de provas; se ainda vier uma meta crua (ex.: anamnese antes da avaliação) muito mais
+ * rápida do que o 5 km do aluno projeta, ela é ignorada e o bloco segue pela capacidade dele.
+ */
+export function plausibleTarget(
+  targetSeconds: number | null,
+  distanceMeters: number,
+  recent5kSeconds: number | null,
+): number | null {
+  if (targetSeconds === null || recent5kSeconds === null) return targetSeconds;
+  const projected = riegel(recent5kSeconds, 5_000, distanceMeters);
+  return targetSeconds < projected * (1 - MAX_TARGET_GAIN) ? null : targetSeconds;
+}
+
 export function runningInputOf(
   view: StateView,
   options: {
@@ -885,7 +904,11 @@ export function runningInputOf(
       ? {
           distanceMeters: event.distanceMeters,
           weeksToRace: weeksBetween(options.today, event.date),
-          targetSeconds: event.targetSeconds ?? null,
+          targetSeconds: plausibleTarget(
+            event.targetSeconds ?? null,
+            event.distanceMeters,
+            experience?.recent5kSeconds ?? null,
+          ),
         }
       : null;
   // Quem escolhe corrida na anamnese quer treino estruturado, não só "cardio": sem prova nem

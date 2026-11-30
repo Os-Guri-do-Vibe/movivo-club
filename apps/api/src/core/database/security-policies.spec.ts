@@ -94,6 +94,9 @@ describe('buildRlsPoliciesSql', () => {
       'weekly_reviews',
       'medical_exams',
       'wearable_connections',
+      'student_races',
+      'race_fueling_protocols',
+      'fueling_trials',
       // Trilha de decisões, fila por exceção e outbox.
       'coaching_proposals',
       'coaching_decisions',

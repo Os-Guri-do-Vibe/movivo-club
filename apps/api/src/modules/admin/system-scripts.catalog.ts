@@ -118,6 +118,20 @@ export const CRON_SCRIPTS: readonly CronScript[] = [
     resultLabels: { eligible: 'elegíveis', scheduled: 'sessões agendadas' },
   },
   {
+    id: 'race-scan',
+    kind: 'CRON',
+    name: 'Provas: testes de suplementação, calibração e meta realista',
+    description:
+      'Para quem tem prova-alvo: encaixa os testes de suplementação nos longões, manda o lembrete da véspera, escolhe o treino do teste de calibração, pede o protocolo final da prova e, às segundas, reavalia a meta realista. Para os demais alunos, traz a prova informada na anamnese. Roda a cada 15 minutos no fuso de cada aluno.',
+    queue: QUEUE.raceFueling,
+    schedulerId: 'race-scan',
+    cron: '*/15 * * * * (UTC)',
+    schedule: 'A cada 15 minutos (rotina diária a partir das 05:00 do aluno; lembretes às 18:00)',
+    runEffect:
+      'Roda a varredura agora. Cada aluno recebe a rotina do dia uma vez; lembretes e encaixes já feitos não se repetem.',
+    resultLabels: { students: 'alunos verificados', failed: 'com falha' },
+  },
+  {
     id: 'specialist-follow-up-scan',
     targetable: true,
     kind: 'CRON',

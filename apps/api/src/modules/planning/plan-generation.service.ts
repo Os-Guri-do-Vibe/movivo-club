@@ -424,6 +424,33 @@ export class PlanGenerationService {
   }
 
   /**
+   * O aluno registrou, mudou, cancelou ou concluiu a prova-alvo (WhatsApp ou equipe). O objetivo já
+   * tem a prova com a meta REALISTA (motor de viabilidade); a estratégia e os protocolos são refeitos
+   * a partir de hoje com a orientação da fase. A orientação vive no evento (no banco).
+   */
+  async regenerateForRace(
+    userId: string,
+    triggerEventId: string,
+    options: { now?: Date } = {},
+  ): Promise<PlanGenerationResult> {
+    const [event] = await this.db.runAsSystem((tx) =>
+      tx
+        .select({ payload: domainEvents.payload })
+        .from(domainEvents)
+        .where(
+          and(
+            eq(domainEvents.id, triggerEventId),
+            eq(domainEvents.userId, userId),
+            eq(domainEvents.type, 'RaceRegistered'),
+          ),
+        ),
+    );
+    if (!event) return { status: 'SKIPPED', reason: 'NO_ADJUSTMENT' };
+    const renewal = raceRenewal(String(event.payload.change ?? 'REGISTERED'));
+    return this.generate(userId, { triggerEventId, now: options.now, renewal });
+  }
+
+  /**
    * O profissional monta o protocolo de treino "do zero" com as modalidades que escolheu (o aluno
    * pediu outra modalidade, ou a geração falhou e não há protocolo entregue para editar). Vira um
    * rascunho na Fila, revisão obrigatória dele: edita no editor e libera para o aluno.
@@ -1534,5 +1561,38 @@ function proposalOf(
     assumptions: assumptions.slice(0, 5),
     uncertainty: run.correctionRounds >= 2 ? 'MEDIUM' : assumptions.length > 2 ? 'MEDIUM' : 'LOW',
     expectedOutcome,
+  };
+}
+
+/** Orientação da renovação do plano por mudança na prova-alvo. */
+export function raceRenewal(change: string): {
+  trainingInstruction: string;
+  nutritionInstruction: string;
+  notes: string[];
+} {
+  if (change === 'COMPLETED') {
+    return {
+      trainingInstruction:
+        'O aluno acabou de completar a prova-alvo: comece por 1 a 2 semanas de recuperação (volume reduzido, sem sessões de qualidade intensas, corrida leve e mobilidade) e depois retome a evolução.',
+      nutritionInstruction:
+        'Fase pós-prova: recuperação com energia de manutenção, sem restrição nos primeiros dias.',
+      notes: ['Prova concluída: plano renovado com recuperação pós-prova.'],
+    };
+  }
+  if (change === 'CANCELED') {
+    return {
+      trainingInstruction:
+        'O aluno desistiu da prova: volte ao foco de evolução consistente, sem periodização para prova.',
+      nutritionInstruction:
+        'Mantenha a base do plano alimentar; sem a estratégia específica de prova.',
+      notes: ['Prova cancelada pelo aluno: plano sem periodização para prova.'],
+    };
+  }
+  return {
+    trainingInstruction:
+      'Prova-alvo registrada ou alterada pelo aluno no chat: periodize para a data da prova. A meta de tempo do objetivo já é a meta REALISTA calculada pela MOVIVO a partir do histórico do aluno: nunca prescreva ritmo mais rápido do que ela pede, e com meta de completar, foque em chegar à distância com segurança.',
+    nutritionInstruction:
+      'Ajuste a estratégia ao período de preparação para a prova (combustível para os treinos-chave); a suplementação da prova vem em protocolo próprio.',
+    notes: ['Prova-alvo registrada ou alterada pelo aluno: plano refeito para a prova.'],
   };
 }

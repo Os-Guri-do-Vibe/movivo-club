@@ -32,3 +32,29 @@ export interface InboundMediaEvent {
   /** Legenda que o aluno escreveu junto da foto. */
   caption?: string | null;
 }
+
+/**
+ * Mensagem do aluno sobre prova (cadastro, mudança, resultado) ou retorno do teste de
+ * suplementação no treino. A conversa entrega ao módulo de provas sem importar o domínio.
+ * `kind = 'PENDING'`: a conversa só pergunta se há algo em aberto (rascunho ou retorno esperado);
+ * o módulo trata a mensagem se for o caso, e devolve `handled: false` se não for.
+ */
+export const RACE_INBOUND_EVENT = 'race.inbound.received';
+
+export interface RaceInboundEvent {
+  userId: string;
+  text: string;
+  kind: 'INTAKE' | 'FEEDBACK' | 'PENDING';
+  persona: 'PERSONA_FEMALE' | 'PERSONA_MALE';
+  now: string;
+}
+
+export interface RaceInboundResult {
+  handled: boolean;
+  status: 'ASKED' | 'INFORMED' | 'ANSWERED' | 'EXECUTED';
+  reply: string | null;
+  intent: 'RACE_PLANNING' | 'FUELING_FEEDBACK';
+}
+
+/** Retorno do aluno sobre o teste de suplementação no treino (mesmo contrato da prova). */
+export const FUELING_FEEDBACK_EVENT = 'race.fueling-feedback.received';

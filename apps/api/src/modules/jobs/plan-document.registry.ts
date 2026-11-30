@@ -9,7 +9,8 @@
  */
 import { Injectable } from '@nestjs/common';
 
-export type PlanDocumentKind = 'treino' | 'alimentacao';
+/** `prova`: protocolo de suplementação da prova-alvo do aluno. */
+export type PlanDocumentKind = 'treino' | 'alimentacao' | 'prova';
 
 export interface RenderedPlanDocument {
   buffer: Buffer;
@@ -23,14 +24,19 @@ export interface PlanDocumentRenderer {
 
 @Injectable()
 export class PlanDocumentRegistry {
-  private renderer: PlanDocumentRenderer | null = null;
+  private readonly renderers = new Map<PlanDocumentKind, PlanDocumentRenderer>();
 
-  register(renderer: PlanDocumentRenderer): void {
-    this.renderer = renderer;
+  /** Cada módulo registra o gerador dos tipos que sabe montar (padrão: treino e alimentação). */
+  register(
+    renderer: PlanDocumentRenderer,
+    kinds: readonly PlanDocumentKind[] = ['treino', 'alimentacao'],
+  ): void {
+    for (const kind of kinds) this.renderers.set(kind, renderer);
   }
 
   async render(userId: string, kind: PlanDocumentKind): Promise<RenderedPlanDocument | null> {
-    if (!this.renderer) throw new Error('gerador de PDF do protocolo não registrado');
-    return this.renderer.render(userId, kind);
+    const renderer = this.renderers.get(kind);
+    if (!renderer) throw new Error(`gerador de PDF não registrado: ${kind}`);
+    return renderer.render(userId, kind);
   }
 }

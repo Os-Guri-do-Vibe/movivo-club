@@ -51,6 +51,8 @@ export interface PolicyContext {
   extraSessionsThisWeek?: number;
   /** O aluno exige revisão profissional dos protocolos (PAR-Q de risco na anamnese). */
   requiresProfessionalReview?: boolean;
+  /** Caso clínico no protocolo de prova (condição, remédio, gestação…): só o nutricionista libera. */
+  clinicalNutritionReview?: boolean;
 }
 
 export interface PolicyVerdict {
@@ -85,6 +87,8 @@ const UNPUBLISHED_ACTION_DEFAULTS: Partial<
   Record<CoachingAction['type'], { level: AutonomyLevel; limit: number }>
 > = {
   ADD_SESSION: { level: 'AUTO_WITH_LIMITS', limit: 1 },
+  // Protocolo de prova: sai automático dentro da metodologia, com a janela de 24 h do nutricionista.
+  PUBLISH_RACE_FUELING: { level: 'AUTO', limit: 0 },
 };
 
 /** O que o pedido de revisão humana do aluno segura. */
@@ -108,7 +112,11 @@ export function isPlanSubstitution(action: CoachingAction): boolean {
  * respeitam o limite da metodologia: fora dele, só a equipe libera.
  */
 export function hasAutoRelease(action: CoachingAction): boolean {
-  return isPlanPublication(action) || isPlanSubstitution(action);
+  return (
+    isPlanPublication(action) ||
+    isPlanSubstitution(action) ||
+    action.type === 'PUBLISH_RACE_FUELING'
+  );
 }
 
 /** Ações que alteram o protocolo do aluno: o que a IA mudou aparece na Fila do Profissional. */
@@ -255,6 +263,9 @@ export function evaluateAction(
     if (context.uncertainty === 'HIGH') reasons.push('o agente declarou incerteza alta');
     if (context.requiresProfessionalReview && result !== 'BLOCK') {
       reasons.push('PAR-Q de risco: revisão obrigatória do profissional antes do envio');
+      result = 'ESCALATE';
+    } else if (context.clinicalNutritionReview && result !== 'BLOCK') {
+      reasons.push('caso clínico: o nutricionista revisa e libera o protocolo da prova');
       result = 'ESCALATE';
     } else if (result === 'EXECUTE') {
       reasons.push(

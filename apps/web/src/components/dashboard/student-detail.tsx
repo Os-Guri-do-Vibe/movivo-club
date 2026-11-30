@@ -17,6 +17,7 @@ import {
   ArrowLeft,
   ClipboardCheck,
   Dumbbell,
+  Flag,
   History,
   PersonStanding,
   ShieldAlert,
@@ -52,6 +53,7 @@ import {
 } from './protocol-start';
 import { PhysiqueAssessmentCard } from './physique-assessment-card';
 import { StudentEvolutionPanel } from './student-evolution-panel';
+import { StudentRaces } from './student-races';
 import { describeTimelineEvent } from './student-timeline';
 
 const NOT_INFORMED = 'Não informado';
@@ -525,6 +527,14 @@ export function StudentDetail({ id: studentId }: { id: string }) {
           <StudentEvolutionPanel studentId={student.id} />
         </Section>
       ) : null}
+
+      <Section
+        title="Provas"
+        hint="Provas que o aluno quer fazer, a avaliação da meta e o protocolo de suplementação testado nos treinos. Dado de saúde: a leitura fica na auditoria."
+        icon={Flag}
+      >
+        <StudentRaces studentId={student.id} />
+      </Section>
 
       <Section title="Histórico" hint="Do mais recente para o mais antigo." icon={History}>
         {student.timeline.length === 0 ? (

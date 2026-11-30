@@ -116,6 +116,17 @@ import {
   revenueDashboardResponseSchema,
   type ResultDashboardResponse,
   type RevenueDashboardResponse,
+  fuelingProtocolViewSchema,
+  fuelingTrialViewSchema,
+  raceAssessmentSchema,
+  raceDetailsSchema,
+  raceViewSchema,
+  type FuelingProtocol,
+  type FuelingProtocolView,
+  type FuelingTrialView,
+  type RaceAssessment,
+  type RaceDetails,
+  type RaceView,
 } from '@movivo/shared';
 import { looksPortuguese } from './api-message';
 
@@ -1157,6 +1168,99 @@ export async function amendActiveProtocol(
     message,
     details.map((issue) => issue.message),
     details,
+  );
+}
+
+/* --------- Provas: avaliação da meta e protocolo de suplementação -------- */
+
+/** Provas do aluno (da mais nova para a mais antiga), com avaliação, protocolo e testes. */
+export function getStudentRaces(studentId: string, signal?: AbortSignal): Promise<RaceView[]> {
+  return request(`races/students/${encodeURIComponent(studentId)}`, raceViewSchema.array(), signal);
+}
+
+/** Protocolo de prova em revisão num caso da fila, com a prova, a avaliação e os testes. */
+export interface RaceFuelingCaseView {
+  protocol: FuelingProtocolView;
+  race: RaceDetails | null;
+  assessment: RaceAssessment | null;
+  trials: FuelingTrialView[];
+}
+
+const raceFuelingCaseSchema: Parser<RaceFuelingCaseView> = {
+  parse(value) {
+    if (!isRecord(value) || !Array.isArray(value.trials)) {
+      throw new Error('Resposta do protocolo de prova inválida.');
+    }
+    return {
+      protocol: fuelingProtocolViewSchema.parse(value.protocol),
+      race: value.race == null ? null : raceDetailsSchema.parse(value.race),
+      assessment: value.assessment == null ? null : raceAssessmentSchema.parse(value.assessment),
+      trials: value.trials.map((trial) => fuelingTrialViewSchema.parse(trial)),
+    };
+  },
+};
+
+export function getRaceFuelingByCase(
+  caseId: string,
+  signal?: AbortSignal,
+): Promise<RaceFuelingCaseView> {
+  return request(
+    `races/fueling/by-case/${encodeURIComponent(caseId)}`,
+    raceFuelingCaseSchema,
+    signal,
+  );
+}
+
+const RACE_FUELING_MESSAGES = {
+  forbidden: 'Só o nutricionista (CRN) revisa o protocolo de prova.',
+  fallback: 'Não foi possível concluir a ação no protocolo de prova.',
+  contract: 'A resposta veio fora do contrato esperado.',
+};
+
+/** Grava a edição do nutricionista; o servidor recusa (400) o que sair dos limites calculados. */
+export async function saveRaceFueling(
+  protocolId: string,
+  protocol: FuelingProtocol,
+): Promise<FuelingProtocolView> {
+  const response = await fetch(
+    `/api/dashboard/control/races/fueling/${encodeURIComponent(protocolId)}`,
+    {
+      method: 'PUT',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ protocol }),
+    },
+  );
+  const value = (await response.json().catch(() => null)) as unknown;
+  if (!response.ok) {
+    const message =
+      isRecord(value) && typeof value.message === 'string' && looksPortuguese(value.message)
+        ? value.message
+        : response.status === 403
+          ? RACE_FUELING_MESSAGES.forbidden
+          : 'Não foi possível salvar o protocolo de prova.';
+    throw new ControlCenterApiError(response.status, message);
+  }
+  const parsed = fuelingProtocolViewSchema.safeParse(value);
+  if (!parsed.success) throw new ControlCenterApiError(502, RACE_FUELING_MESSAGES.contract);
+  return parsed.data;
+}
+
+/** Os agentes refazem o protocolo com a orientação; o novo chega à fila como caso novo. */
+export function regenerateRaceFueling(
+  protocolId: string,
+  instruction: string,
+): Promise<{ status: 'QUEUED' }> {
+  return mutate(
+    `races/fueling/${encodeURIComponent(protocolId)}/regenerate`,
+    { instruction },
+    {
+      parse(value: unknown) {
+        if (isRecord(value) && value.status === 'QUEUED') return { status: 'QUEUED' as const };
+        throw new Error('Resposta inválida.');
+      },
+    },
+    RACE_FUELING_MESSAGES,
   );
 }
 

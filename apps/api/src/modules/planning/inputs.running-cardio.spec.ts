@@ -5,7 +5,7 @@ import type { ModalityExperience } from '@movivo/shared';
 import { runningRules } from './calc/params';
 import { devMethodologyParameters } from '../../core/database/seed-methodology';
 import { EVAL_TODAY, persona, view } from './cases/personas';
-import { runningInputOf, selectCardioCandidates, strengthInputOf } from './inputs';
+import { plausibleTarget, runningInputOf, selectCardioCandidates, strengthInputOf } from './inputs';
 
 const strength: ModalityExperience = {
   modality: 'STRENGTH',
@@ -233,5 +233,17 @@ describe('cardio da musculação (OMS)', () => {
     );
     expect(input?.cardio).toBeUndefined();
     expect(input?.dailyActivityMinutes).toBeUndefined();
+  });
+});
+
+describe('meta da prova no bloco de corrida', () => {
+  it('meta muito mais rápida que a projeção pelo 5 km não guia o plano', () => {
+    // 5 km em 37:30 projeta ~1h18 nos 10 km; 45 min seria 42% mais rápido.
+    expect(plausibleTarget(45 * 60, 10_000, 37 * 60 + 30)).toBeNull();
+  });
+
+  it('meta plausível (ou sem 5 km de referência) segue como está', () => {
+    expect(plausibleTarget(75 * 60, 10_000, 37 * 60 + 30)).toBe(75 * 60);
+    expect(plausibleTarget(45 * 60, 10_000, null)).toBe(45 * 60);
   });
 });

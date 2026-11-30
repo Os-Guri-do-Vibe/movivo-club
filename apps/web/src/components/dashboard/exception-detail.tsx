@@ -42,6 +42,7 @@ import { StatusBadge } from './control-center-table';
 import { ResourceState, UpdatedAt, useControlCenterResource } from './control-center-ui';
 import { ExamReview } from './exam-review';
 import { ProtocolCase } from './protocol-case';
+import { RaceFuelingCase } from './race-fueling-case';
 import { SwapGapResolution } from './swap-gap-resolution';
 import { CaseConversation, SwapRequestContext } from './swap-case';
 import { ReviewUrgencyBadge, ReviewUrgencyNotice } from './review-urgency';
@@ -122,6 +123,19 @@ export function ExceptionDetail({ id }: { id: string }) {
         error={error}
         forbidden={forbidden}
         onRetry={() => void refresh()}
+      />
+    );
+  }
+
+  // Protocolo de suplementação de prova: tela própria do nutricionista, com limites e testes.
+  if (data.proposal?.action.type === 'PUBLISH_RACE_FUELING') {
+    return (
+      <RaceFuelingCase
+        detail={data}
+        decisions={decisions.data ?? null}
+        onChanged={async () => {
+          await Promise.all([refresh(), decisions.refresh()]);
+        }}
       />
     );
   }

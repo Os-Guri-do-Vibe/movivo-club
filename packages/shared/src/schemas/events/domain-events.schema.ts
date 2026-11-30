@@ -20,6 +20,8 @@ export const domainEventTypeSchema = z.enum([
   'ConstraintChanged',
   /** O aluno mudou a rotina pelo chat (dias, tempo, modalidade): o protocolo é refeito. */
   'RoutineChangeRequested',
+  /** O aluno registrou, mudou ou cancelou a prova-alvo (WhatsApp ou equipe): o plano é refeito. */
+  'RaceRegistered',
   'PreferenceObserved',
   'InboundMessageReceived',
   'ProposalCreated',

@@ -185,6 +185,23 @@ const TENANT_TABLES: ReadonlyArray<TenantTable> = [
   { table: 'medical_exams', column: 'user_id', professional: 'read' },
   // Tokens OAuth do Strava (cifrados): só o titular e o sistema.
   { table: 'wearable_connections', column: 'user_id' },
+  // Provas, protocolo de suplementação (o nutricionista edita e libera) e testes nos treinos.
+  { table: 'student_races', column: 'user_id', professional: 'write' },
+  {
+    table: 'race_fueling_protocols',
+    column: 'user_id',
+    professional: 'write',
+    parents: [{ table: 'student_races', column: 'race_id' }],
+  },
+  {
+    table: 'fueling_trials',
+    column: 'user_id',
+    professional: 'read',
+    parents: [
+      { table: 'student_races', column: 'race_id' },
+      { table: 'race_fueling_protocols', column: 'protocol_id' },
+    ],
+  },
   // --- Trilha de decisões e fila por exceção. A equipe decide (`write`) e resolve sinais/casos.
   { table: 'coaching_proposals', column: 'user_id', professional: 'read' },
   {

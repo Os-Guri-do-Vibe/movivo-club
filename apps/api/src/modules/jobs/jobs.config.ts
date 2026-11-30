@@ -52,6 +52,8 @@ export const QUEUE = {
   medicalExam: 'medical-exam',
   // Webhook do Strava: busca a atividade e registra o treino, fora da requisição.
   wearableSync: 'wearable-sync',
+  // Provas: protocolo de suplementação (modelo), testes nos treinos, lembretes e reavaliação.
+  raceFueling: 'race-fueling',
   knowledgeProcessing: 'knowledge-processing',
   sanity: 'sanity',
   deadLetter: 'dead-letter',
@@ -163,6 +165,13 @@ export const QUEUE_REGISTRY: Readonly<Record<QueueName, QueueSpec>> = {
   // Duas chamadas de modelo (visão + raciocínio); a segunda tentativa cobre falha passageira.
   [QUEUE.medicalExam]: { attempts: 2, backoffMs: [30_000], concurrency: 2, lockMs: 300_000 },
   [QUEUE.wearableSync]: { attempts: 3, backoffMs: [10_000, 60_000, 300_000], concurrency: 3 },
+  // Uma chamada de raciocínio por protocolo; a varredura de testes é leve.
+  [QUEUE.raceFueling]: {
+    attempts: 3,
+    backoffMs: [30_000, 120_000, 600_000],
+    concurrency: 3,
+    lockMs: 300_000,
+  },
   // DLQ é destino final: não retenta, não é reprocessada automaticamente.
   [QUEUE.deadLetter]: { attempts: 1, backoffMs: [], concurrency: 1 },
 } as const;

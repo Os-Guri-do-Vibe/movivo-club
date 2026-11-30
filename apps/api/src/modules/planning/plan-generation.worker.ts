@@ -60,6 +60,17 @@ export class PlanGenerationWorker implements OnModuleInit {
       },
     });
     this.handlers.register({
+      name: 'planning.regenerate-on-race',
+      eventTypes: ['RaceRegistered'],
+      handle: async (event) => {
+        if (!event.userId) return;
+        const data: PlanGenerationJob = { userId: event.userId, triggerEventId: event.id };
+        await this.queues.enqueue(QUEUE.planGeneration, 'race', data, {
+          jobId: `plan-race_${event.id}`,
+        });
+      },
+    });
+    this.handlers.register({
       name: 'planning.generate-on-case-resolved',
       eventTypes: ['ExceptionResolved'],
       handle: async (event) => {
@@ -87,11 +98,13 @@ export class PlanGenerationWorker implements OnModuleInit {
             ? this.service.regenerateFromCase(userId, exceptionCaseId, { triggerEventId })
             : job.name === 'routine' && triggerEventId
               ? this.service.regenerateForRoutine(userId, triggerEventId)
-              : job.name === 'retry' && exceptionCaseId
-                ? this.service.retryFromFailureCase(userId, exceptionCaseId, {
-                    triggerEventId,
-                  })
-                : this.service.generate(userId, { triggerEventId }),
+              : job.name === 'race' && triggerEventId
+                ? this.service.regenerateForRace(userId, triggerEventId)
+                : job.name === 'retry' && exceptionCaseId
+                  ? this.service.retryFromFailureCase(userId, exceptionCaseId, {
+                      triggerEventId,
+                    })
+                  : this.service.generate(userId, { triggerEventId }),
       );
       this.logger.info(
         { userId, job: job.name, status: result.status, pinnedModel },

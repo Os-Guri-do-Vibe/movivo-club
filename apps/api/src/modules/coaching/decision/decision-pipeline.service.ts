@@ -62,6 +62,8 @@ export interface DecideInput {
    * nunca sai sozinho; vai para a Fila como revisão obrigatória até ele aprovar.
    */
   professionalDraft?: boolean;
+  /** Protocolo de prova com caso clínico: revisão obrigatória do nutricionista. */
+  clinicalNutritionReview?: boolean;
 }
 
 export interface DecisionOutcome {
@@ -128,6 +130,7 @@ export class DecisionPipeline {
             sessionPlannedMinutes: input.sessionPlannedMinutes,
             extraSessionsThisWeek: input.extraSessionsThisWeek,
             requiresProfessionalReview: student?.requiresProfessionalReview ?? false,
+            clinicalNutritionReview: input.clinicalNutritionReview ?? false,
           },
           policy,
         );

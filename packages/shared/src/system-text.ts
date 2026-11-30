@@ -11,6 +11,7 @@ import { SAFETY_SIGNAL_LABELS } from './schemas/methodology/domains';
 export const ACTION_TYPE_NAMES: Readonly<Record<CoachingActionType, string>> = {
   PUBLISH_TRAINING_PLAN: 'publicar o protocolo de treino',
   PUBLISH_NUTRITION_PLAN: 'publicar o protocolo alimentar',
+  PUBLISH_RACE_FUELING: 'publicar o protocolo de suplementação da prova',
   SUBSTITUTE_EXERCISE: 'trocar exercício',
   ADJUST_WEEKLY_VOLUME: 'ajustar o volume semanal',
   ADJUST_ENERGY_TARGET: 'ajustar a meta de energia',
