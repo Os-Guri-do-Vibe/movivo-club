@@ -11,20 +11,20 @@ import styles from './nutrition.module.css';
 
 const FEATURES = [
   {
-    title: 'Um plano com a sua comida',
-    text: 'Calorias e proteínas definidas para o seu objetivo e o seu treino, com alimentos que você gosta e sem os que você evita.',
+    title: 'Com a comida que você gosta',
+    text: 'Calorias e proteínas definidas para o seu objetivo e o seu treino, sem os alimentos que você evita.',
   },
   {
-    title: 'Registro em segundos',
-    text: 'Mande o prato por foto, áudio ou texto. Calorias, proteínas, carboidratos e gorduras voltam na hora.',
+    title: 'Registro numa foto',
+    text: 'Mande o prato por foto, áudio ou texto. Calorias e macros voltam na hora, com porções estimadas que você pode corrigir.',
   },
   {
     title: 'Faltou um ingrediente? Tudo bem.',
     text: 'Conte o que tem em casa e receba uma refeição possível, com o resto do dia equilibrado.',
   },
   {
-    title: 'Refeições livres no plano',
-    text: 'Previstas desde o início, sem culpa, para a estratégia caber na vida real.',
+    title: 'Refeição livre, sem culpa',
+    text: 'Prevista desde o início, para o plano caber na vida real.',
   },
   {
     title: 'Revista toda semana',
@@ -44,11 +44,11 @@ export function Nutrition() {
         <div className={styles.copy}>
           <SectionIndex label="Nutrição integrada" />
           <h2 id="nutrition-title" className={cn(landing.h2, styles.title)}>
-            Seu treino e sua alimentação na mesma direção.
+            Comer bem sem virar refém do plano.
           </h2>
           <p className={cn(landing.lead, landing.secondaryText)}>
-            O plano alimentar nasce do seu objetivo, do seu treino e da sua rotina, e continua sendo
-            acompanhado depois. Incluso na assinatura, sem custo extra.
+            Seu plano alimentar nasce do seu objetivo, do seu treino e da comida que você já come, e
+            se adapta quando o dia não sai como previsto. Incluso na assinatura, sem custo extra.
           </p>
 
           <ul className={styles.features}>

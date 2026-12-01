@@ -271,23 +271,9 @@
   min-height: 60px;
 }
 
-.manage {
+.reassure {
   font-size: var(--text-small);
   color: var(--color-text-secondary-dark);
-}
-
-.manageLink {
-  color: var(--color-text-primary-dark);
-  text-decoration: underline;
-  text-decoration-color: rgba(255, 255, 255, 0.3);
-  text-underline-offset: 3px;
-  transition: text-decoration-color var(--dur-state) var(--ease-out);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .manageLink:hover {
-    text-decoration-color: var(--color-pulso);
-  }
 }
 
 /* --- Incluso ------------------------------------------------------------------ */

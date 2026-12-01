@@ -13,7 +13,7 @@ import { RevealLines } from '../ui/reveal-lines';
 import styles from './final-cta.module.css';
 
 /**
- * Fechamento: a frase da marca em corpo de cartaz e o CTA, ao lado da fotografia de
+ * Fechamento: responde o H1 ("Largou o treino e a dieta de novo?") em corpo de cartaz e o CTA, ao lado da fotografia de
  * corredores vistos de cima (no mobile, a foto vira o fundo). Sem WebGL: a imagem faz o
  * trabalho que os fios de luz faziam, com uma fração do custo.
  */
@@ -40,23 +40,23 @@ export function FinalCta() {
           id="final-title"
           className={cn(landing.poster, styles.display)}
           lines={[
-            'Você já tem',
-            'o potencial.',
+            'Desta vez,',
+            'o plano',
             <span key="s" className={styles.accent}>
-              Agora tem a estrutura.
+              acompanha você.
             </span>,
           ]}
         />
         <p className={styles.lead}>
-          Treino, nutrição e acompanhamento no seu WhatsApp. Responda a anamnese, receba o seu plano
-          e teste por {TRIAL_DAYS} dias, sem cartão.
+          Responda a anamnese, receba seu treino e seu plano alimentar no WhatsApp e teste por{' '}
+          {TRIAL_DAYS} dias, sem cartão.
         </p>
         <div className={styles.action}>
           <TrialCta event={LANDING_EVENTS.finalStartTrial}>
-            Começar {TRIAL_DAYS} dias grátis
+            Começar meus {TRIAL_DAYS} dias grátis
           </TrialCta>
           <p className={styles.micro}>
-            Depois, a partir de {formatBRL(lowestMonthlyCents())}/mês · cancele quando quiser
+            Sem cobrança automática. Depois, a partir de {formatBRL(lowestMonthlyCents())}/mês.
           </p>
         </div>
       </div>

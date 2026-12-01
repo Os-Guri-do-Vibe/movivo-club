@@ -39,7 +39,7 @@ describe('Navbar', () => {
     await user.click(screen.getByRole('button', { name: 'Abrir menu' }));
     const menu = screen.getByRole('navigation', { name: 'Navegação mobile' });
     expect(menu).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Começar 7 dias grátis' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Começar meus 7 dias grátis' })).toBeVisible();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('navigation', { name: 'Navegação mobile' })).toBeNull();
   });
@@ -67,7 +67,7 @@ describe('MobileStickyCta', () => {
       window.dispatchEvent(new Event('scroll'));
     });
     await waitFor(() => expect(bar).toHaveAttribute('data-visible', 'true'));
-    expect(screen.getByRole('link', { name: /Começar 7 dias grátis/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Começar meus 7 dias grátis/ })).toHaveAttribute(
       'href',
       '/anamnese?plano=MONTHLY',
     );

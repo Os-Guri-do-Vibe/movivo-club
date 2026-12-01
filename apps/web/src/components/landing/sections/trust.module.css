@@ -1,23 +1,39 @@
+/*
+ * Duas colunas iguais a partir de 1200px. Abaixo disso, empilhado como no tablet: em meia
+ * coluna de 1024px o cartão ficaria estreito demais para foto e texto lado a lado. Em duas
+ * colunas, o texto ganha largura (título em 2 ou 3 linhas, não 5) e o cartão fica mais alto;
+ * com as alturas próximas, as colunas se esticam juntas: topo e base alinhados, conteúdo do
+ * cartão centralizado nele, sem vão acima ou abaixo.
+ */
 .layout {
   display: grid;
   gap: var(--space-12);
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1200px) {
   .layout {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: clamp(40px, 5vw, 88px);
-    align-items: center;
+    align-items: stretch;
   }
 }
 
 .copy {
   display: grid;
+  align-content: center;
   gap: var(--space-6);
 }
 
 .title {
-  max-width: 13ch;
+  max-width: 16ch;
+}
+
+/* Em meia coluna, o H2 da página (até 80px) empilharia em 5 linhas: aqui ele acompanha a coluna. */
+@media (min-width: 1200px) {
+  .title {
+    max-width: none;
+    font-size: clamp(2.5rem, 0.9rem + 2.6vw, 3.25rem);
+  }
 }
 
 .pillars {
@@ -85,7 +101,30 @@
   filter: grayscale(1) contrast(1.05);
 }
 
+/*
+ * Duas colunas (≥ 1200px): o cartão estica até a altura da coluna de texto, e a foto acompanha (preenche a
+ * altura em vez de boiar em 4:5 no meio do cartão). O `!important` vence o aspect-ratio
+ * inline do MediaSlot; a imagem já é `object-fit: cover`.
+ */
+@media (min-width: 1200px) {
+  .leo {
+    align-items: stretch;
+  }
+
+  .leoPortrait {
+    height: 100%;
+    min-height: 320px;
+    aspect-ratio: auto !important;
+  }
+
+  .leoInfo {
+    align-self: center;
+  }
+}
+
+/* Container: o nome escala com a coluna de informações e nunca encosta na borda do cartão. */
 .leoInfo {
+  container-type: inline-size;
   display: grid;
   gap: var(--space-2);
   padding: 0 var(--space-2) var(--space-2);
@@ -99,7 +138,7 @@
 
 .leoName {
   font-family: var(--font-display);
-  font-size: clamp(2.25rem, 1.4rem + 2.2vw, 3.25rem);
+  font-size: min(clamp(2.25rem, 1.4rem + 2.2vw, 3.25rem), 17cqi);
   font-weight: 800;
   line-height: 0.95;
   letter-spacing: -0.035em;

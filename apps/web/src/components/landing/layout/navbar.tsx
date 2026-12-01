@@ -128,9 +128,9 @@ export function Navbar() {
                 </nav>
                 <div className={styles.menuFooter} onClickCapture={handleMenuClick}>
                   <TrialCta event={LANDING_EVENTS.navStartTrial} width="full">
-                    Começar 7 dias grátis
+                    Começar meus 7 dias grátis
                   </TrialCta>
-                  <p className={styles.menuNote}>Sem cobrança durante o período de teste.</p>
+                  <p className={styles.menuNote}>Sem cartão e sem cobrança automática.</p>
                 </div>
               </Dialog.Content>
             </Dialog.Portal>

@@ -1,7 +1,6 @@
 'use client';
 
 import { useId, useState } from 'react';
-import Link from 'next/link';
 
 import type { SubscriptionPlanId } from '@movivo/shared';
 
@@ -69,7 +68,7 @@ export function PricingPlans() {
             {plan.isDefault ? <span className={styles.badge}>{FEATURED_LABEL}</span> : null}
             <span className={styles.periodName}>{plan.label}</span>
             <span className={styles.periodOff}>
-              {plan.discountPercent > 0 ? `${plan.discountPercent}% OFF` : 'Sem desconto'}
+              {plan.discountPercent > 0 ? `${plan.discountPercent}% OFF` : 'Sem fidelidade'}
             </span>
           </label>
         ))}
@@ -91,7 +90,7 @@ export function PricingPlans() {
         </p>
         <p className={styles.total}>
           {selected.months === 1
-            ? 'Cobrança mensal, sem fidelidade'
+            ? 'Cobrança mês a mês, cancele quando quiser'
             : `${formatBRL(selected.totalCents)} ${billingCadence(selected.months)}`}
           {selected.savingsCents > 0 ? (
             <span className={styles.savings}>
@@ -109,14 +108,11 @@ export function PricingPlans() {
         className={styles.cta}
         onTrack={() => selectPlan(selected.id)}
       >
-        Começar {TRIAL_DAYS} dias grátis
+        Começar meus {TRIAL_DAYS} dias grátis
       </TrialCta>
 
-      <p className={styles.manage}>
-        Para gerenciar sua assinatura, acesse{' '}
-        <Link href="/conta" className={styles.manageLink}>
-          movivo.com.br/conta
-        </Link>
+      <p className={styles.reassure}>
+        Hoje você não paga nada. Sem cartão e sem cobrança automática.
       </p>
     </article>
   );

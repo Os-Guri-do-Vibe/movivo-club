@@ -143,7 +143,7 @@ test('CTA com plano abre /anamnese limpa e "voltar" leva à landing no topo', as
     .check();
   await page
     .locator('#planos')
-    .getByRole('link', { name: /Começar 7 dias grátis/ })
+    .getByRole('link', { name: /Começar meus 7 dias grátis/ })
     .click();
 
   await expect(page.getByRole('heading', { name: 'Vamos começar por você' })).toBeVisible();
@@ -153,7 +153,7 @@ test('CTA com plano abre /anamnese limpa e "voltar" leva à landing no topo', as
   await expect(
     page.getByRole('heading', {
       level: 1,
-      name: /Treino e dieta que cabem na sua rotina\. Acompanhados todo dia no WhatsApp\./,
+      name: /Largou o treino e a dieta de novo\? O problema não era você\./,
     }),
   ).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Vamos começar por você' })).toHaveCount(0);

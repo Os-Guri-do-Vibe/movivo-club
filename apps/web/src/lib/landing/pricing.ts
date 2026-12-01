@@ -36,13 +36,16 @@ export interface LandingPlan {
  * corresponde a uma função que existe no produto — nada aqui é roadmap.
  */
 export const OFFER_INCLUDES = [
+  { title: 'Treino do dia no WhatsApp', detail: 'Com registro de séries, cargas e ritmo.' },
   { title: 'Plano de treino individual', detail: 'Musculação, corrida, HYROX ou híbrido.' },
   { title: 'Plano alimentar integrado', detail: 'Calculado para o seu objetivo e o seu treino.' },
-  { title: 'Treino do dia no WhatsApp', detail: 'Com registro de séries, cargas e ritmo.' },
-  { title: 'Registro de refeições', detail: 'Por foto, áudio ou texto, com calorias e macros.' },
-  { title: 'Check-ins diários e semanais', detail: 'Disposição, sono, peso e rotina.' },
-  { title: 'Ajustes ao longo das semanas', detail: 'No treino e na alimentação.' },
+  { title: 'Ajustes quando a rotina muda', detail: 'No treino e na alimentação.' },
+  {
+    title: 'Registro de refeições por foto, áudio ou texto',
+    detail: 'Com calorias e macros.',
+  },
   { title: 'Dúvidas a qualquer hora', detail: 'Pelo WhatsApp, inclusive no fim de semana.' },
+  { title: 'Check-ins diários e semanais', detail: 'Disposição, sono, peso e rotina.' },
   { title: 'Relatório mensal e reavaliação', detail: 'Evolução em PDF e novo ciclo.' },
   {
     title: 'Metodologia baseada em ciência e supervisão profissional',
@@ -100,6 +103,14 @@ export const LANDING_PLANS: readonly LandingPlan[] = buildLandingPlans();
 /** Menor mensalidade do catálogo ("a partir de"), sempre derivada dos planos reais. */
 export function lowestMonthlyCents(plans: readonly LandingPlan[] = LANDING_PLANS): number {
   return Math.min(...plans.map((plan) => plan.monthlyEquivalentCents));
+}
+
+/**
+ * Menor custo por dia do catálogo ("a partir de R$ X por dia"): mensalidade × 12 ÷ 365,
+ * arredondado para cima para nunca anunciar menos do que se paga.
+ */
+export function lowestDailyCents(plans: readonly LandingPlan[] = LANDING_PLANS): number {
+  return Math.ceil((lowestMonthlyCents(plans) * 12) / 365);
 }
 
 /** "a cada 3 meses" / "por ano" / "por mês" — a periodicidade da cobrança, em PT-BR. */

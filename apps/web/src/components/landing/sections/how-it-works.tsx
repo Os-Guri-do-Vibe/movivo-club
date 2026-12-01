@@ -16,24 +16,24 @@ import styles from './how-it-works.module.css';
 
 const ACTS = [
   {
-    label: 'Conhecemos você',
+    label: 'Você conta',
     title: 'Você conta quem é e aonde quer chegar.',
-    text: 'Uma anamnese online sobre objetivo, rotina, experiência, onde você treina, alimentação, preferências e saúde. Você responde uma vez, no seu tempo.',
+    text: 'Uma anamnese online sobre objetivo, rotina, experiência, onde você treina, alimentação e saúde. Você responde uma vez, no seu tempo.',
   },
   {
-    label: 'Construímos sua estratégia',
-    title: 'Seu plano de treino e de alimentação chega no WhatsApp.',
-    text: 'Treino da sua modalidade e plano alimentar pensados juntos, em PDF e num link sempre atualizado.',
+    label: 'Você recebe',
+    title: 'Seu treino e seu plano alimentar chegam no WhatsApp.',
+    text: 'Pensados juntos, dentro dos métodos definidos por um profissional registrado. Em PDF e num link sempre atualizado.',
   },
   {
-    label: 'Acompanhamos sua evolução',
+    label: 'Você treina',
     title: 'O dia a dia acontece na conversa.',
-    text: 'O treino do dia chega em um check-in diário diretamente no seu WhatsApp. Você registra séries e cargas, manda as refeições por foto, áudio ou texto e responde check-ins rápidos.',
+    text: 'Todo dia o treino chega no seu WhatsApp. Você registra séries e cargas, manda a refeição por foto, áudio ou texto e responde um check-in rápido.',
   },
   {
-    label: 'Adaptamos quando necessário',
-    title: 'Quando a vida muda, o plano muda junto.',
-    text: 'Dormiu mal, a agenda apertou, apareceu um desconforto? A estratégia é revista com base no que você conta e no que você registra.',
+    label: 'Seu plano se ajusta',
+    title: 'A semana mudou? O plano também.',
+    text: 'Dormiu mal, a agenda apertou, o aparelho estava ocupado? Conte na conversa: o exercício é trocado, o treino fica mais curto ou a semana é reorganizada.',
   },
 ] as const;
 
@@ -143,7 +143,7 @@ export function HowItWorks() {
         </ul>
         <div className={styles.whatsappCta}>
           <TrialCta event={LANDING_EVENTS.whatsappStart} width="block">
-            Começar {TRIAL_DAYS} dias grátis
+            Começar meus {TRIAL_DAYS} dias grátis
           </TrialCta>
           <p>Sem cartão. Seu plano chega no WhatsApp.</p>
         </div>

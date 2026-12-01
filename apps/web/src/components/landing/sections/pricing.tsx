@@ -1,5 +1,5 @@
 import { cn } from '@/lib/utils';
-import { OFFER_INCLUDES } from '@/lib/landing/pricing';
+import { OFFER_INCLUDES, formatBRL, lowestDailyCents } from '@/lib/landing/pricing';
 import { SECTION_IDS } from '@/lib/landing/site';
 
 import landing from '../landing.module.css';
@@ -27,7 +27,8 @@ export function Pricing() {
             Um plano. Tudo incluso.
           </h2>
           <p className={cn(landing.lead, landing.secondaryText, styles.lead)}>
-            Treino, nutrição e acompanhamento para todo mundo. Você escolhe só o período.
+            Treino, plano alimentar e acompanhamento todo dia, a partir de{' '}
+            {formatBRL(lowestDailyCents())} por dia. Você escolhe só o período.
           </p>
         </header>
 

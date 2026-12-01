@@ -14,21 +14,20 @@ const SITUATIONS = [
   'Treina com esforço, mas não sabe se está fazendo o certo para o seu objetivo.',
   'O treino vem de um lugar, a dieta de outro, e um não conversa com o outro.',
   'Segue um plano feito para a semana perfeita, que quase nunca acontece.',
-  'Organiza, ajusta e cobra tudo sozinho, e torce para dar certo.',
 ] as const;
 
 const PILLARS = [
   {
     title: 'Treino individualizado',
-    text: 'Plano da sua modalidade, para o seu nível, os seus dias e o equipamento que você tem. O treino do dia chega em um check-in diário diretamente no seu WhatsApp.',
+    text: 'Para o seu nível, os seus dias e o equipamento que você tem. Nada de ficha genérica copiada da internet.',
   },
   {
     title: 'Nutrição integrada',
-    text: 'Plano alimentar calculado para o seu objetivo e para o seu treino, com a comida da sua rotina e refeições livres previstas.',
+    text: 'Com a comida que você já come, calculada para o seu objetivo e para o treino que você faz.',
   },
   {
     title: 'Acompanhamento contínuo',
-    text: 'Check-ins, leitura da sua semana e ajustes no treino e na alimentação quando a realidade pede. Dúvidas a qualquer hora.',
+    text: 'A semana saiu do roteiro? O plano se ajusta a ela, para você seguir em vez de recomeçar.',
   },
 ] as const;
 
@@ -58,8 +57,8 @@ export function Manifesto() {
               lines={['Você não precisa de', 'mais uma ficha de treino.']}
             />
             <p className={cn(landing.lead, landing.secondaryText)}>
-              Precisa de uma estratégia que acompanhe a sua vida, inclusive nas semanas que não saem
-              como planejado.
+              Precisa de um plano que acompanhe a sua vida, inclusive nas semanas que não saem como
+              planejado.
             </p>
           </header>
 
@@ -77,7 +76,7 @@ export function Manifesto() {
 
         <p className={styles.turn}>
           Não é falta de <s className={styles.strike}>força de vontade</s>.{' '}
-          <strong>É falta de estrutura</strong> e de alguém acompanhando o processo com você.
+          <strong>É falta de estrutura</strong> e de acompanhamento de verdade no dia a dia.
         </p>
       </div>
 
@@ -103,9 +102,9 @@ export function Manifesto() {
 
           <div className={styles.answer}>
             <p className={cn(landing.lead, styles.answerLead)}>
-              Em vez de juntar profissionais, aplicativos e planilhas, você tem tudo integrado num
-              só lugar. Cada parte considera as outras, e tudo parte de você: objetivo, rotina,
-              preferências e evolução.
+              Em vez de juntar aplicativos, planilhas e conselhos soltos, você tem tudo integrado na
+              conversa que já abre todo dia. Cada parte considera as outras, e tudo parte de você:
+              objetivo, rotina, preferências e evolução.
             </p>
             <ol className={styles.pillars}>
               {PILLARS.map((pillar) => (

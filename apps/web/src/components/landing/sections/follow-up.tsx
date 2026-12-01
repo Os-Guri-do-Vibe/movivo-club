@@ -47,9 +47,9 @@ const CHANGES = [
   },
   {
     signal: 'Apareceu um desconforto',
-    answer: 'Exercícios adaptados e, se preciso, avaliação de um profissional.',
+    answer: 'O exercício é adaptado e, se preciso, um profissional avalia.',
   },
-  { signal: 'Sumiu por uns dias', answer: 'A MOVIVO chama você de volta, sem cobrança nem culpa.' },
+  { signal: 'Sumiu por uns dias', answer: 'A MOVIVO chama você de volta, sem sermão e sem culpa.' },
 ] as const;
 
 export function FollowUp() {
@@ -62,14 +62,13 @@ export function FollowUp() {
     >
       <div className={landing.container}>
         <header className={styles.header}>
-          <SectionIndex label="O diferencial" />
+          <SectionIndex label="O acompanhamento" />
           <h2 id="follow-up-title" className={cn(landing.h2, styles.title)}>
-            Um bom plano no primeiro dia é só o começo.
+            Montar um plano é fácil. Difícil é continuar.
           </h2>
           <p className={cn(landing.lead, landing.secondaryText)}>
-            Um aplicativo ou uma IA conseguem montar um treino. Mas a rotina muda, a disposição
-            muda, os resultados aparecem e surgem dificuldades novas. A MOVIVO acompanha tudo isso e
-            ajusta a estratégia com você.
+            A rotina muda, a disposição oscila, aparecem dúvidas novas. É aí que muita gente larga,
+            e é aí que a MOVIVO está: todo dia, na mesma conversa, ajustando o caminho com você.
           </p>
         </header>
 
@@ -94,9 +93,7 @@ export function FollowUp() {
         </SectionMotion>
 
         <div className={styles.changes}>
-          <h3 className={cn(landing.h3, styles.changesTitle)}>
-            Quando algo muda, o plano muda junto.
-          </h3>
+          <h3 className={cn(landing.h3, styles.changesTitle)}>E quando a semana sai do roteiro:</h3>
           <dl className={styles.changeList}>
             {CHANGES.map((change) => (
               <div key={change.signal} className={styles.change}>
@@ -109,9 +106,9 @@ export function FollowUp() {
 
         <div className={styles.cta}>
           <TrialCta event={LANDING_EVENTS.followUpStart} width="block">
-            Quero ser acompanhado
+            Começar meus {TRIAL_DAYS} dias grátis
           </TrialCta>
-          <p className={styles.ctaNote}>{TRIAL_DAYS} dias grátis · sem cartão</p>
+          <p className={styles.ctaNote}>Sem cartão e sem cobrança automática.</p>
         </div>
       </div>
     </section>

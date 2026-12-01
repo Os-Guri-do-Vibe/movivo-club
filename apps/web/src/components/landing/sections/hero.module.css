@@ -159,6 +159,27 @@
   white-space: nowrap;
 }
 
+/* Respaldo CREF perto do CTA: a prova que existe hoje, com link para quem quer conferir. */
+.seal {
+  font-size: var(--text-small);
+  color: var(--color-text-muted-dark);
+}
+
+.seal a {
+  color: var(--color-text-secondary-dark);
+  white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.3);
+  text-underline-offset: 3px;
+  transition: text-decoration-color var(--dur-state) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .seal a:hover {
+    text-decoration-color: var(--color-pulso);
+  }
+}
+
 /* Modalidades como índice tipográfico, não como etiquetas. */
 .modalities {
   display: flex;

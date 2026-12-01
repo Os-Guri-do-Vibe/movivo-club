@@ -14,6 +14,7 @@ import {
   buildLandingPlans,
   formatAmount,
   formatBRL,
+  lowestDailyCents,
   lowestMonthlyCents,
 } from './pricing';
 
@@ -103,5 +104,13 @@ describe('formatação', () => {
   it('"a partir de" é a menor mensalidade real do catálogo', () => {
     const lowest = Math.min(...SUBSCRIPTION_PLANS.map((plan) => plan.monthlyCents));
     expect(lowestMonthlyCents()).toBe(lowest);
+  });
+});
+
+describe('lowestDailyCents', () => {
+  it('converte a menor mensalidade em custo por dia, arredondando para cima', () => {
+    // R$ 67,90 × 12 ÷ 365 = R$ 2,2323…: nunca anuncia menos do que se paga.
+    expect(lowestDailyCents()).toBe(224);
+    expect(lowestDailyCents() * 365).toBeGreaterThanOrEqual(lowestMonthlyCents() * 12);
   });
 });

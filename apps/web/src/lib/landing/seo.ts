@@ -5,11 +5,11 @@
 export const SITE_NAME = 'MOVIVO';
 
 /** <title> da home: diz o que se compra, curto o bastante para não ser cortado no resultado. */
-export const HOME_TITLE = 'Movivo - Treino e nutrição com acompanhamento no WhatsApp';
+export const HOME_TITLE = 'Movivo - Treino e dieta com acompanhamento no WhatsApp';
 
 /** Meta description da home (≤ 160 caracteres). */
 export const HOME_DESCRIPTION =
-  'Consultoria de treino e nutrição pelo WhatsApp: musculação, corrida, HYROX ou híbrido, plano alimentar e ajustes contínuos. Teste 7 dias grátis, sem cartão.';
+  'Treino e dieta no WhatsApp, acompanhados todo dia e ajustados à sua rotina. Musculação, corrida, HYROX ou híbrido. 7 dias grátis, sem cartão.';
 
 /** Descrição mais longa, usada nos dados estruturados. */
 export const ORGANIZATION_DESCRIPTION =

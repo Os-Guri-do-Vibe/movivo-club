@@ -75,7 +75,7 @@ export function MobileStickyCta() {
       data-sticky-cta=""
     >
       <TrialCta event={LANDING_EVENTS.stickyMobileStartTrial} width="full">
-        Começar 7 dias grátis
+        Começar meus 7 dias grátis
       </TrialCta>
     </div>
   );

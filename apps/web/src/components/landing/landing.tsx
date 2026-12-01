@@ -31,11 +31,12 @@ function StructuredData() {
 }
 
 /**
- * Página de vendas da MOVIVO, em dez atos. Sequência de decisão: entender a oferta (Hero)
- * → o problema e a resposta (uma estratégia só) → como funciona, no WhatsApp →
- * modalidades e para quem é → nutrição → o diferencial do acompanhamento → quem está por
- * trás → a oferta → objeções (FAQ) → CTA final. Um só caminho de conversão: o trial pela
- * anamnese.
+ * Página de vendas da MOVIVO, em dez atos. Sequência de decisão: a dor e a oferta (Hero)
+ * → o problema e a resposta (uma estratégia só) → como funciona, no WhatsApp → o
+ * acompanhamento que evita o recomeço → quem está por trás (responde "é só uma IA?" logo
+ * depois de a dúvida nascer) → modalidades e para quem é → nutrição → a oferta → objeções
+ * (FAQ) → CTA final. Os temas seguem alternando escuro e claro. Um só caminho de conversão:
+ * o trial pela anamnese.
  */
 export function Landing() {
   return (
@@ -48,10 +49,10 @@ export function Landing() {
         <Hero />
         <Manifesto />
         <HowItWorks />
-        <Modalities />
-        <Nutrition />
         <FollowUp />
         <Trust />
+        <Modalities />
+        <Nutrition />
         <Pricing />
         <Faq />
         <FinalCta />

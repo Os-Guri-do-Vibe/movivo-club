@@ -87,6 +87,7 @@ export function Footer() {
   const legal = [
     { label: 'Termos de uso', href: LEGAL_LINKS.terms },
     { label: 'Privacidade', href: LEGAL_LINKS.privacy },
+    { label: 'Gerenciar assinatura', href: '/conta' },
     { label: 'Contato', href: CONTACT_URL },
   ].filter((link): link is { label: string; href: string } => link.href !== null);
 

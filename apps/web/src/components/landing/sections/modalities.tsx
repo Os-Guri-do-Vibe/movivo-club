@@ -51,10 +51,10 @@ const REVEAL_DELAYS = [0, 140, 240, 300] as const;
 
 /* Para quem é (e não é): quatro de cada lado, comparados linha a linha. */
 const FOR_WHO = [
-  'Vai começar a treinar e quer fazer certo desde o início.',
-  'Já treina e tem experiência, mas sente que parou de evoluir ou quer um acompanhamento próximo e de qualidade.',
-  'Quer ganhar massa, perder gordura, correr melhor ou se preparar para uma prova específica, ou busca apenas saúde e qualidade de vida.',
-  'Quer constância sem complicar a rotina.',
+  'Já começou e parou mais de uma vez, e quer conseguir manter.',
+  'Vai começar agora e quer fazer certo desde o primeiro treino.',
+  'Já treina, mas parou de evoluir ou quer acompanhamento de perto.',
+  'Quer ganhar massa, perder gordura, correr melhor, encarar uma prova ou ter mais saúde.',
 ] as const;
 
 const NOT_FOR = [
@@ -85,8 +85,8 @@ export function Modalities() {
             lines={['Escolha a sua.', 'Ou combine.']}
           />
           <p className={cn(landing.lead, landing.secondaryText, styles.lead)}>
-            Cada modalidade tem a própria metodologia. O que muda de pessoa para pessoa é como ela é
-            aplicada: no seu nível, no seu tempo e no seu objetivo.
+            Cada modalidade tem método próprio. O que muda é como ele se aplica a você: no seu
+            nível, no seu tempo e no seu objetivo.
           </p>
         </header>
       </div>
@@ -139,7 +139,7 @@ export function Modalities() {
           data-section-view="audience"
         >
           <h3 id="audience-title" className={styles.audienceTitle}>
-            Para quem quer evoluir com direção.
+            Feito para quem quer continuar desta vez.
           </h3>
 
           <div className={styles.compare}>

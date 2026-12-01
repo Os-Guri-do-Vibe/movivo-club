@@ -17,7 +17,7 @@ test('a landing carrega com hero, CTA e respaldo CREF', async ({ page }) => {
   await expect(
     page.getByRole('heading', {
       level: 1,
-      name: /Treino e dieta que cabem na sua rotina\. Acompanhados todo dia no WhatsApp\./,
+      name: /Largou o treino e a dieta de novo\? O problema não era você\./,
     }),
   ).toBeVisible();
 
@@ -25,7 +25,9 @@ test('a landing carrega com hero, CTA e respaldo CREF', async ({ page }) => {
   const cta = page.locator('[data-analytics-event="hero_start_trial"]');
   await expect(cta).toBeVisible();
   await expect(cta).toHaveAttribute('href', '/anamnese?plano=MONTHLY');
-  await expect(page.getByText(/Sem cartão e sem cobrança automática/)).toBeVisible();
+  await expect(
+    page.locator('#topo').getByText(/sem cartão e sem cobrança automática/),
+  ).toBeVisible();
   await expect(page.locator('#topo')).toContainText('67,90/mês');
 
   // Guardrail de linguagem: o respaldo do profissional CREF é visível.
@@ -93,7 +95,7 @@ test('oferta no desktop: plano único, valores do catálogo e período preservad
   await expect(offer).toContainText('814,80 por ano');
   await expect(offer).toContainText('15% OFF');
 
-  const cta = offer.getByRole('link', { name: /Começar 7 dias grátis/ });
+  const cta = offer.getByRole('link', { name: /Começar meus 7 dias grátis/ });
   await expect(cta).toHaveAttribute('href', '/anamnese?plano=ANNUAL');
   await cta.click();
   await expect(page).toHaveURL(/\/anamnese/);
@@ -124,7 +126,7 @@ test('menu mobile abre em tela cheia, fecha com ESC e navega', async ({ page }) 
   const mobileNavigation = page.getByRole('navigation', { name: 'Navegação mobile' });
   await expect(mobileNavigation).toBeVisible();
   await expect(
-    page.getByRole('dialog').getByRole('link', { name: /Começar 7 dias grátis/ }),
+    page.getByRole('dialog').getByRole('link', { name: /Começar meus 7 dias grátis/ }),
   ).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(mobileNavigation).toHaveCount(0);

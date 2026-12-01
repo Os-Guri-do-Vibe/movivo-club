@@ -20,7 +20,7 @@ const PILLARS = [
   },
   {
     title: 'Avaliação humana quando importa',
-    text: 'Sinais de saúde, dores e situações fora das regras seguem para a equipe, com um responsável técnico certificado.',
+    text: 'Sinais de saúde, dores e situações fora das regras seguem para a equipe, com responsável técnico registrado no CREF.',
   },
 ] as const;
 
@@ -37,7 +37,7 @@ export function Trust() {
         <div className={styles.copy}>
           <SectionIndex label="Quem está por trás" />
           <h2 id="trust-title" className={cn(landing.h2, styles.title)}>
-            Ciência, método e gente responsável.
+            Por trás de cada mensagem, um método validado por um profissional.
           </h2>
           <ul className={styles.pillars}>
             {PILLARS.map((pillar) => (
@@ -49,8 +49,8 @@ export function Trust() {
           </ul>
           <p className={styles.transparency}>
             <strong>Com transparência:</strong> quem conversa com você no WhatsApp é a assistente da
-            MOVIVO, uma inteligência artificial treinada que trabalha, a qualquer hora, dentro das
-            regras e metodologias definidas por profissionais.
+            MOVIVO, uma inteligência artificial. Ela responde a qualquer hora, sempre dentro da
+            metodologia e das regras definidas por profissionais.
           </p>
         </div>
 

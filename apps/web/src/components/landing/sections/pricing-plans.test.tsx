@@ -25,7 +25,7 @@ function normalized(text: string | null | undefined): string {
 }
 
 function cta() {
-  return screen.getByRole('link', { name: /Começar 7 dias grátis/ });
+  return screen.getByRole('link', { name: /Começar meus 7 dias grátis/ });
 }
 
 describe('PricingPlans', () => {
@@ -49,7 +49,9 @@ describe('PricingPlans', () => {
     expect(text).toContain('15% OFF');
 
     await user.click(screen.getByRole('radio', { name: /Mensal/ }));
-    expect(normalized(container.textContent)).toContain('Cobrança mensal, sem fidelidade');
+    const monthly = normalized(container.textContent);
+    expect(monthly).toContain('Cobrança mês a mês, cancele quando quiser');
+    expect(monthly).toContain('Sem fidelidade');
   });
 
   it('trocar o período rastreia a escolha e atualiza o CTA', async () => {
@@ -71,11 +73,11 @@ describe('PricingPlans', () => {
     expect(track).toHaveBeenCalledWith('form_started', { plan: 'SEMIANNUAL' });
   });
 
-  it('leva à gestão da assinatura (cancelamento) pela página real', () => {
+  it('reforça o risco zero junto do CTA, sem link de gestão de assinatura no cartão', () => {
     render(<PricingPlans />);
-    expect(screen.getByRole('link', { name: 'movivo.com.br/conta' })).toHaveAttribute(
-      'href',
-      '/conta',
-    );
+    expect(
+      screen.getByText('Hoje você não paga nada. Sem cartão e sem cobrança automática.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /movivo\.com\.br\/conta/ })).toBeNull();
   });
 });

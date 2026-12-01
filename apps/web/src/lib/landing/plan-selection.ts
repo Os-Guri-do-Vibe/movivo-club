@@ -3,7 +3,7 @@
  * quando a landing é desmontada — por exemplo, ao seguir para a anamnese).
  *
  * Store mínimo (sem provider): o seletor de planos grava, os CTAs genéricos leem. Com
- * plano escolhido, "Começar 7 dias grátis" vai direto para a anamnese com ele; sem
+ * plano escolhido, "Começar meus 7 dias grátis" vai direto para a anamnese com ele; sem
  * escolha, rola até os planos. Nada é persistido — a fonte de verdade do plano continua
  * sendo o parâmetro `plano` que a anamnese já recebe.
  */

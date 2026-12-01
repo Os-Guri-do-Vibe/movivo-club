@@ -29,7 +29,7 @@ describe('Landing', () => {
     const h1 = screen.getAllByRole('heading', { level: 1 });
     expect(h1).toHaveLength(1);
     expect(h1[0]).toHaveTextContent(
-      /Treino e dieta que cabem na sua rotina\. Acompanhados todo dia no WhatsApp\./,
+      /Largou o treino e a dieta de novo\? O problema não era você\./,
     );
 
     const ids = [...container.querySelectorAll('main > section')].map((section) => section.id);
@@ -37,10 +37,10 @@ describe('Landing', () => {
       'topo',
       'o-problema',
       'como-funciona',
-      'modalidades',
-      'nutricao',
       'acompanhamento',
       'quem-esta-por-tras',
+      'modalidades',
+      'nutricao',
       'planos',
       'perguntas-frequentes',
       'comecar',
@@ -57,7 +57,7 @@ describe('Landing', () => {
 
   it('o iPhone do Hero mostra uma conversa com os textos reais do produto, como texto', () => {
     render(<Landing />);
-    const hero = screen.getByRole('region', { name: /Treino e dieta que cabem na sua rotina/ });
+    const hero = screen.getByRole('region', { name: /Largou o treino e a dieta de novo/ });
     const thread = within(hero).getByRole('list', { name: /Conversa ilustrativa com a MOVIVO/ });
     const text = thread.textContent ?? '';
     // Mesmo formato das mensagens que a API envia (ver `sections/chat-scripts.ts`).
@@ -100,7 +100,7 @@ describe('Landing', () => {
 
   it('CTA principal leva direto à anamnese com o plano mensal e os planos também', () => {
     render(<Landing />);
-    const hero = screen.getByRole('region', { name: /Treino e dieta que cabem na sua rotina/ });
+    const hero = screen.getByRole('region', { name: /Largou o treino e a dieta de novo/ });
     expect(hero.querySelector('[data-analytics-event="hero_start_trial"]')).toHaveAttribute(
       'href',
       anamnesisHref('MONTHLY'),
@@ -134,7 +134,7 @@ describe('Landing', () => {
     expect(faq?.querySelectorAll('details')).toHaveLength(buildFaq().length);
     // Conteúdo no DOM mesmo com as perguntas fechadas: é o que buscadores e IAs leem.
     expect(faq?.textContent).toMatch(
-      /consultoria de treino e nutrição potencializada por IA que acontece no WhatsApp/,
+      /acompanhamento de treino e alimentação que acontece no WhatsApp/,
     );
 
     const script = container.querySelector('script[type="application/ld+json"]');

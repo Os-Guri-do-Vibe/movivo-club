@@ -31,21 +31,24 @@ teste grátis. Regras que valem para qualquer mudança:
 Dez atos (antes eram treze seções). Blocos fundidos mantêm a própria âncora e o próprio
 `section_view_*`.
 
-| #   | Seção (componente)                 | id                     | Papel na decisão                                                                                                 |
-| --- | ---------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| —   | Hero (`hero.tsx`)                  | `topo`                 | O que é, para quem, como, quanto ("a partir de"), CTA. iPhone com a conversa real no WhatsApp.                   |
-| 01  | Manifesto (`manifesto.tsx`)        | `o-problema`           | Problema sem culpa; bloco `a-solucao`: "Treino. Nutrição. Acompanhamento. Uma estratégia só."                    |
-| 02  | Como funciona (`how-it-works.tsx`) | `como-funciona`        | 4 passos (anamnese real no Safari + 3 telas do WhatsApp); bloco `whatsapp`: "Sem baixar outro aplicativo" + CTA. |
-| 03  | Modalidades (`modalities.tsx`)     | `modalidades`          | Fotografia P&B por modalidade; bloco `para-quem`: dois blocos iguais (é / não é para você).                      |
-| 04  | Nutrição (`nutrition.tsx`)         | `nutricao`             | Plano alimentar integrado; conversa roteirizada de refeição adaptada.                                            |
-| 05  | Diferencial (`follow-up.tsx`)      | `acompanhamento`       | Ritmo real (dia, semana, mês, ciclo) e "quando algo muda" + CTA.                                                 |
-| 06  | Confiança (`trust.tsx`)            | `quem-esta-por-tras`   | Metodologia, regras, avaliação humana, responsável técnico CREF, transparência de IA.                            |
-| 07  | Oferta (`pricing.tsx`)             | `planos`               | Um cartão: período (segmentos) → preço → CTA → 3 garantias; incluso logo abaixo.                                 |
-| 08  | FAQ (`faq.tsx`)                    | `perguntas-frequentes` | Objeções de compra (mesma lista do JSON-LD `FAQPage`).                                                           |
-| —   | CTA final (`final-cta.tsx`)        | `comecar`              | Frase da marca em corpo de cartaz + foto das sombras de corredores.                                              |
+| #   | Seção (componente)                 | id                     | Papel na decisão                                                                                                                       |
+| --- | ---------------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| —   | Hero (`hero.tsx`)                  | `topo`                 | A dor no H1 ("Largou o treino e a dieta de novo? O problema não era você."), o como, CTA, risco zero, preço "a partir de" e selo CREF. |
+| 01  | Manifesto (`manifesto.tsx`)        | `o-problema`           | Problema sem culpa; bloco `a-solucao`: "Treino. Nutrição. Acompanhamento. Uma estratégia só."                                          |
+| 02  | Como funciona (`how-it-works.tsx`) | `como-funciona`        | 4 passos (anamnese real no Safari + 3 telas do WhatsApp); bloco `whatsapp`: "Sem baixar outro aplicativo" + CTA.                       |
+| 03  | Acompanhamento (`follow-up.tsx`)   | `acompanhamento`       | O que evita o recomeço: ritmo real (dia, semana, mês, ciclo) e "quando a semana sai do roteiro" + CTA.                                 |
+| 04  | Confiança (`trust.tsx`)            | `quem-esta-por-tras`   | Logo depois de a dúvida "é só uma IA?" nascer: metodologia, regras, avaliação humana, CREF, transparência de IA.                       |
+| 05  | Modalidades (`modalities.tsx`)     | `modalidades`          | Fotografia P&B por modalidade; bloco `para-quem`: dois blocos iguais (é / não é para você).                                            |
+| 06  | Nutrição (`nutrition.tsx`)         | `nutricao`             | Plano alimentar integrado; conversa roteirizada de refeição adaptada.                                                                  |
+| 07  | Oferta (`pricing.tsx`)             | `planos`               | Um cartão: período (segmentos) → preço → CTA → risco zero; preço por dia derivado do catálogo; incluso logo abaixo.                    |
+| 08  | FAQ (`faq.tsx`)                    | `perguntas-frequentes` | Objeções de compra, risco e confiança primeiro (mesma lista do JSON-LD `FAQPage`).                                                     |
+| —   | CTA final (`final-cta.tsx`)        | `comecar`              | Responde o H1 em corpo de cartaz ("Desta vez, o plano acompanha você.") + foto dos corredores.                                         |
+
+Racional da copy, variações testáveis e guardrails: [`docs/landing-copy/17-relatorio-bruno.md`](../../docs/landing-copy/17-relatorio-bruno.md).
 
 Temas: escuro (Hero) → Névoa (01) → branco (02) → escuro (03) → Névoa (04) → escuro (05) →
-Névoa (06) → escuro (07) → Névoa (08) → escuro (CTA final).
+Névoa (06) → escuro (07) → Névoa (08) → escuro (CTA final). A ordem das seções preserva essa
+alternância: mudar a ordem exige conferir que dois atos do mesmo tema não fiquem colados.
 
 ### Direção visual
 
@@ -107,7 +110,7 @@ estado final; o runtime só esconde o que está abaixo da dobra.
 
 ```
 src/lib/landing/          fontes únicas de verdade (sem JSX)
-  pricing.ts              planos derivados de @movivo/shared, OFFER_INCLUDES, lowestMonthlyCents
+  pricing.ts              planos derivados de @movivo/shared, OFFER_INCLUDES, lowestMonthlyCents, lowestDailyCents
   faq.ts                  FAQ (seção + JSON-LD); preço sempre do catálogo
   seo.ts                  title, description, textos do JSON-LD
   analytics.ts            eventos e seções rastreadas

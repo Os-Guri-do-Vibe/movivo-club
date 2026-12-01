@@ -12,9 +12,10 @@ import styles from './hero.module.css';
 const MODALITIES = ['Musculação', 'Corrida', 'HYROX', 'Híbrido'] as const;
 
 /**
- * Hero: pouco texto, o produto funcionando ao lado. A dor e a solução no título (treino e
- * dieta que cabem na rotina, acompanhados no WhatsApp) → uma linha que deixa claro que não é
- * aplicativo → CTA e preço → para quem é (modalidades). O iPhone mostra o resto.
+ * Hero: pouco texto, o produto funcionando ao lado. A dor do público no título (largar o
+ * treino e a dieta) e a culpa tirada dele → a causa e o como numa linha (faltava
+ * acompanhamento: treino e dieta no WhatsApp, acompanhados todo dia e ajustados) →
+ * CTA, risco zero e preço → modalidades e o respaldo CREF. O iPhone mostra o resto.
  * Mobile: uma coluna centralizada, com um CTA principal e o secundário como link.
  */
 export function Hero() {
@@ -33,11 +34,12 @@ export function Hero() {
       <div className={cn(landing.container, styles.layout)}>
         <div className={styles.copy}>
           <h1 id="hero-title" className={styles.title} data-hero-in="1">
-            <span className={styles.titleMain}>Treino e dieta que cabem na sua rotina.</span>{' '}
-            <span className={styles.titleSub}>Acompanhados todo dia no WhatsApp.</span>
+            <span className={styles.titleMain}>Largou o treino e a dieta de novo?</span>{' '}
+            <span className={styles.titleSub}>O problema não era você.</span>
           </h1>
           <p className={styles.lead} data-hero-in="2">
-            Sem aplicativo para baixar: o plano chega na conversa e muda quando a sua semana muda.
+            Faltava acompanhamento. Na MOVIVO, seu treino e sua dieta chegam no WhatsApp, são
+            acompanhados todo dia e se ajustam quando a semana aperta.
           </p>
 
           {/* CTAs, preço e modalidades: um bloco da largura dos botões, centralizado neles. */}
@@ -48,7 +50,7 @@ export function Hero() {
                 width="block"
                 className={styles.primaryCta}
               >
-                Começar {TRIAL_DAYS} dias grátis
+                Começar meus {TRIAL_DAYS} dias grátis
               </TrialCta>
               <PulseLink
                 href={`#${SECTION_IDS.howItWorks}`}
@@ -60,7 +62,7 @@ export function Hero() {
               </PulseLink>
             </div>
             <p className={styles.micro} data-hero-in="3">
-              Sem cartão e sem cobrança automática. Depois, a partir de{' '}
+              Sem app, sem cartão e sem cobrança automática. Depois, a partir de{' '}
               <strong>{fromPrice}/mês</strong>.
             </p>
 
@@ -69,6 +71,10 @@ export function Hero() {
                 <li key={modality}>{modality}</li>
               ))}
             </ul>
+            <p className={styles.seal} data-hero-in="3">
+              Método com responsável técnico registrado no CREF.{' '}
+              <a href={`#${SECTION_IDS.trust}`}>Quem está por trás</a>
+            </p>
           </div>
         </div>
 
