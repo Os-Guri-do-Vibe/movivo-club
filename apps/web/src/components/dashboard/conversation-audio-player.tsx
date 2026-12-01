@@ -157,7 +157,7 @@ export function ConversationAudioPlayer({
       ref={rootRef}
       role="group"
       aria-label={accessibleName}
-      className="flex w-[17rem] max-w-full items-center gap-3 py-0.5"
+      className="flex w-full min-w-0 items-center gap-3 py-0.5"
       style={{ '--progress': '0' } as CSSProperties}
     >
       <audio

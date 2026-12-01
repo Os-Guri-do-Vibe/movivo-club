@@ -24,6 +24,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Rocket,
+  Search,
   ScrollText,
   ServerCog,
   Settings,
@@ -38,7 +39,7 @@ import {
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   hasAllCapabilities,
@@ -47,6 +48,7 @@ import {
 } from '@/lib/control-center-access';
 import { cn } from '@/lib/utils';
 
+import { CommandPalette, usePaletteShortcut, type PaletteItem } from './command-palette';
 import { ExceptionsSummaryProvider, useExceptionsSummary } from './exceptions-summary';
 import { NotificationsBell } from './notifications-bell';
 import { AvatarMenu } from './avatar-menu';
@@ -330,6 +332,56 @@ export function navigationGroupsFor(capabilities: readonly DashboardCapability[]
   })).filter((pillar) => pillar.items.length > 0);
 }
 
+/** Telas que a busca (⌘K) pode abrir: as mesmas do menu, com o nome da categoria. */
+export function paletteItemsFor(capabilities: readonly DashboardCapability[]): PaletteItem[] {
+  return navigationGroupsFor(capabilities).flatMap((group) =>
+    group.items.flatMap((item) =>
+      item.href
+        ? [{ href: item.href, label: item.label, group: group.label ?? 'Geral', icon: item.icon }]
+        : [],
+    ),
+  );
+}
+
+/** "⌘ K" no Mac e "Ctrl K" nos demais; decidido no navegador para não divergir do servidor. */
+function useShortcutLabel(): string {
+  const [label, setLabel] = useState('⌘ K');
+  useEffect(() => {
+    const platform =
+      (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData
+        ?.platform ?? navigator.platform;
+    if (!/mac|iphone|ipad/i.test(platform)) setLabel('Ctrl K');
+  }, []);
+  return label;
+}
+
+function SidebarSearch({ collapsed, onSearch }: { collapsed: boolean; onSearch: () => void }) {
+  const shortcut = useShortcutLabel();
+  return (
+    <button
+      type="button"
+      onClick={onSearch}
+      aria-label={collapsed ? 'Buscar tela' : undefined}
+      aria-keyshortcuts="Meta+K Control+K"
+      title={collapsed ? `Buscar tela (${shortcut})` : undefined}
+      className={cn(
+        'flex h-10 w-full items-center gap-2.5 rounded-xl border border-[var(--petroleo-borda)]/60 bg-[var(--petroleo-superficie)]/60 px-3 text-label text-[var(--nevoa-suave)] transition-colors hover:bg-[var(--petroleo-superficie)] hover:text-nevoa focus-visible:ring-[3px] focus-visible:ring-verde-pulso focus-visible:outline-none',
+        collapsed && 'justify-center px-0',
+      )}
+    >
+      <Search aria-hidden="true" className="size-4 shrink-0" />
+      {collapsed ? null : (
+        <>
+          <span className="flex-1 text-left">Buscar…</span>
+          <kbd className="rounded-md border border-[var(--petroleo-borda)] px-1.5 py-0.5 font-mono text-[0.625rem] text-[var(--nevoa-suave)]">
+            {shortcut}
+          </kbd>
+        </>
+      )}
+    </button>
+  );
+}
+
 function isCurrent(pathname: string, href: string): boolean {
   return href === '/dashboard' ? pathname === href : pathname.startsWith(href);
 }
@@ -537,11 +589,13 @@ function SidebarBody({
   collapsed,
   onToggleCollapse,
   onNavigate,
+  onSearch,
 }: {
   capabilities: readonly DashboardCapability[];
   collapsed: boolean;
   onToggleCollapse?: () => void;
   onNavigate?: () => void;
+  onSearch: () => void;
 }) {
   return (
     <>
@@ -563,6 +617,9 @@ function SidebarBody({
             className="h-auto w-36"
           />
         )}
+      </div>
+      <div className={cn('shrink-0 px-3 pt-4', collapsed && 'px-2')}>
+        <SidebarSearch collapsed={collapsed} onSearch={onSearch} />
       </div>
       <nav
         aria-label="Setores do Control Center"
@@ -630,10 +687,12 @@ function MobileDrawer({
   capabilities,
   open,
   onClose,
+  onSearch,
 }: {
   capabilities: readonly DashboardCapability[];
   open: boolean;
   onClose: () => void;
+  onSearch: () => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
 
@@ -692,7 +751,15 @@ function MobileDrawer({
             <X aria-hidden="true" className="size-5" />
           </button>
         </div>
-        <SidebarBody capabilities={capabilities} collapsed={false} onNavigate={onClose} />
+        <SidebarBody
+          capabilities={capabilities}
+          collapsed={false}
+          onNavigate={onClose}
+          onSearch={() => {
+            onClose();
+            onSearch();
+          }}
+        />
       </div>
     </div>
   );
@@ -726,6 +793,10 @@ export function DashboardShell({
     setDrawerOpen(false);
     menuButton.current?.focus();
   }, []);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const openPalette = useCallback(() => setPaletteOpen(true), []);
+  usePaletteShortcut(openPalette);
+  const paletteItems = useMemo(() => paletteItemsFor(capabilities), [capabilities]);
 
   useEffect(() => {
     setDrawerOpen(false);
@@ -765,7 +836,13 @@ export function DashboardShell({
         {/* Espaçador com a largura do botão de menu: mantém a logo centralizada. */}
         <span aria-hidden="true" className="size-11" />
       </div>
-      <MobileDrawer capabilities={capabilities} open={drawerOpen} onClose={closeDrawer} />
+      <MobileDrawer
+        capabilities={capabilities}
+        open={drawerOpen}
+        onClose={closeDrawer}
+        onSearch={openPalette}
+      />
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} items={paletteItems} />
 
       <aside
         className={cn(
@@ -773,7 +850,12 @@ export function DashboardShell({
           collapsed ? 'md:w-18' : 'md:w-68',
         )}
       >
-        <SidebarBody capabilities={capabilities} collapsed={collapsed} onToggleCollapse={toggle} />
+        <SidebarBody
+          capabilities={capabilities}
+          collapsed={collapsed}
+          onToggleCollapse={toggle}
+          onSearch={openPalette}
+        />
       </aside>
 
       <div

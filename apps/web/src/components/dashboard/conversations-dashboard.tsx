@@ -9,7 +9,16 @@ import {
   type ControlCenterConversationMessage,
   type ControlCenterConversationSummary,
 } from '@movivo/shared';
-import { ArrowDown, ArrowLeft, Pause, Play, RefreshCw, Search, SendHorizontal } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowLeft,
+  FileText,
+  Pause,
+  Play,
+  RefreshCw,
+  Search,
+  SendHorizontal,
+} from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -362,11 +371,21 @@ function MessageMedia({
         loading="lazy"
         decoding="async"
         onError={() => setFailed(true)}
-        className="max-h-80 w-auto max-w-full rounded-lg object-contain"
+        className="max-h-80 w-full rounded-lg bg-muted/40 object-contain"
       />
     </a>
   );
 }
+
+/**
+ * Larguras dos balões (padrão único para os dois lados da conversa, espelhados):
+ * - Texto: cresce com o conteúdo até ~34rem (≈ 65 caracteres por linha, a medida confortável
+ *   de leitura) ou 85% da coluna em telas estreitas.
+ * - Mídia (áudio e imagem): largura fixa, a mesma do player. Legenda e transcrição quebram
+ *   dentro dessa largura, nunca passam do componente de áudio.
+ */
+const TEXT_BUBBLE_WIDTH = 'w-fit max-w-[min(85%,34rem)]';
+const MEDIA_BUBBLE_WIDTH = 'w-[min(85%,20rem)]';
 
 function MessageBubble({
   message,
@@ -387,57 +406,73 @@ function MessageBubble({
   // Mídia sem texto ainda precisa de um balão (e do horário).
   const bubbles = parts.length > 0 ? parts : [''];
   const time = timeFormat.format(new Date(message.createdAt));
+  const isAudio = message.media?.kind === 'AUDIO';
   return (
     <div className={cn('flex flex-col gap-1', outbound ? 'items-end' : 'items-start')}>
-      <span className="mb-0.5 max-w-[80%] truncate px-1 text-[0.6875rem] text-muted-foreground">
+      <span className="mb-0.5 max-w-[min(85%,34rem)] truncate px-1 text-[0.6875rem] text-muted-foreground">
         {senderLabel(message, studentLabel)}
       </span>
-      {bubbles.map((part, index) => (
-        <div
-          key={index}
-          className={cn(
-            'max-w-[85%] rounded-2xl border px-3 py-2 text-body sm:max-w-[75%]',
-            outbound ? 'border-verde-pulso/30 bg-verde-pulso/15' : 'border-border bg-card',
-            // Só o primeiro balão tem a "ponta" do remetente, como no WhatsApp.
-            index === 0 && (outbound ? 'rounded-tr-sm' : 'rounded-tl-sm'),
-          )}
-        >
-          {index === 0 && typeLabel ? (
-            <span className="mb-1 block text-[0.6875rem] font-semibold tracking-wide text-muted-foreground uppercase">
-              {typeLabel}
-            </span>
-          ) : null}
-          {index === 0 && message.media ? (
-            <div className="mb-1">
+      {bubbles.map((part, index) => {
+        const withMedia = index === 0 && Boolean(message.media);
+        return (
+          <div
+            key={index}
+            className={cn(
+              'min-w-0 rounded-2xl border px-3.5 py-2.5 text-body leading-relaxed shadow-xs [overflow-wrap:anywhere]',
+              withMedia ? MEDIA_BUBBLE_WIDTH : TEXT_BUBBLE_WIDTH,
+              outbound ? 'border-verde-pulso/30 bg-verde-pulso/15' : 'border-border bg-card',
+              // Só o primeiro balão tem a "ponta" do remetente, como no WhatsApp.
+              index === 0 && (outbound ? 'rounded-tr-sm' : 'rounded-tl-sm'),
+            )}
+          >
+            {index === 0 && typeLabel ? (
+              <span className="mb-1 block text-[0.6875rem] font-semibold tracking-wide text-muted-foreground uppercase">
+                {typeLabel}
+              </span>
+            ) : null}
+            {withMedia && message.media ? (
               <MessageMedia
                 media={message.media}
                 message={message}
                 studentId={studentId}
                 studentLabel={studentLabel}
               />
-            </div>
-          ) : null}
-          {part ? (
-            message.media?.kind === 'AUDIO' ? (
-              // Transcrição é fala convertida em texto: nunca tem marcação do WhatsApp.
-              <>
-                <span className="mb-0.5 block text-[0.6875rem] font-semibold tracking-wide text-muted-foreground uppercase">
-                  Transcrição
-                </span>
-                <p className="break-words whitespace-pre-wrap text-foreground">{part}</p>
-              </>
-            ) : (
-              <WhatsappText text={part} />
-            )
-          ) : null}
-          <time
-            dateTime={message.createdAt}
-            className="mt-1 block text-right text-[0.625rem] text-muted-foreground"
-          >
-            {time}
-          </time>
-        </div>
-      ))}
+            ) : null}
+            {part ? (
+              isAudio ? (
+                // Transcrição é fala convertida em texto: nunca tem marcação do WhatsApp.
+                <div
+                  className={cn(
+                    'mt-2.5 border-t pt-2',
+                    outbound ? 'border-verde-pulso/25' : 'border-border',
+                  )}
+                >
+                  <span className="flex items-center gap-1.5 text-[0.6875rem] font-semibold tracking-wide text-muted-foreground uppercase">
+                    <FileText aria-hidden="true" className="size-3" />
+                    Transcrição
+                  </span>
+                  <p className="mt-1 text-label leading-relaxed whitespace-pre-wrap text-foreground/90">
+                    {part}
+                  </p>
+                </div>
+              ) : withMedia ? (
+                // Legenda da imagem: um respiro entre a foto e o texto.
+                <div className="mt-2">
+                  <WhatsappText text={part} />
+                </div>
+              ) : (
+                <WhatsappText text={part} />
+              )
+            ) : null}
+            <time
+              dateTime={message.createdAt}
+              className="mt-1 block text-right text-[0.625rem] leading-none text-muted-foreground tabular-nums"
+            >
+              {time}
+            </time>
+          </div>
+        );
+      })}
     </div>
   );
 }

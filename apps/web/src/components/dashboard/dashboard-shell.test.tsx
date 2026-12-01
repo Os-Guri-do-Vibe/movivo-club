@@ -2,8 +2,11 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const route = vi.hoisted(() => ({ pathname: '/dashboard/analytics' }));
-vi.mock('next/navigation', () => ({ usePathname: () => route.pathname }));
+const route = vi.hoisted(() => ({ pathname: '/dashboard/analytics', push: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  usePathname: () => route.pathname,
+  useRouter: () => ({ push: route.push }),
+}));
 vi.mock('./logout-button', () => ({ LogoutButton: () => <button>Sair</button> }));
 
 import { DashboardShell, navigationFor, navigationGroupsFor } from './dashboard-shell';
@@ -259,5 +262,48 @@ describe('DashboardShell', () => {
     expect(window.localStorage.getItem('movivo.sidebar.collapsed')).toBe('1');
     await userEvent.click(screen.getByRole('button', { name: 'Expandir menu lateral' }));
     expect(window.localStorage.getItem('movivo.sidebar.collapsed')).toBe('0');
+  });
+
+  it('busca de telas: Ctrl+K abre, filtra sem acento e Enter abre a tela', async () => {
+    const user = userEvent.setup();
+    route.push.mockReset();
+    render(
+      <DashboardShell
+        role="ADMIN"
+        capabilities={ADMIN_CAPABILITIES}
+        name="Rodrigo"
+        avatarUrl={null}
+      >
+        <p>conteúdo</p>
+      </DashboardShell>,
+    );
+    await user.keyboard('{Control>}k{/Control}');
+    const input = await screen.findByRole('combobox', { name: 'Buscar tela' });
+    await user.type(input, 'calendario');
+    const options = screen.getAllByRole('option');
+    expect(options.map((option) => option.textContent)).toEqual(['Calendário editorial']);
+    await user.keyboard('{Enter}');
+    expect(route.push).toHaveBeenCalledWith('/dashboard/calendario');
+    expect(screen.queryByRole('combobox', { name: 'Buscar tela' })).toBeNull();
+  });
+
+  it('busca de telas só lista o que o papel pode abrir', async () => {
+    const user = userEvent.setup();
+    render(
+      <DashboardShell
+        role="FINANCE"
+        capabilities={['control_center.finance.read']}
+        name="Ana Souza"
+        avatarUrl={null}
+      >
+        <p>conteúdo</p>
+      </DashboardShell>,
+    );
+    await user.click(screen.getByRole('button', { name: /Buscar/ }));
+    await screen.findByRole('combobox', { name: 'Buscar tela' });
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Receita & Assinaturas',
+      'Resultado & Projeção',
+    ]);
   });
 });

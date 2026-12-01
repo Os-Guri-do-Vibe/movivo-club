@@ -245,11 +245,15 @@ export class ControlCenterService {
    * o detalhe "fila do profissional" da linha Alunos. `criticalAlerts` (SAFETY + PAR-Q
    * bloqueado) segue existindo — é o sinal mais forte de `CRITICAL` que a plataforma tem.
    */
-  async overview(actor: AuthenticatedUser): Promise<ControlCenterOverviewResponse> {
+  async overview(
+    actor: AuthenticatedUser,
+    /** Leitura de `system()` já feita por quem chama (o resumo da Visão Geral), para não repetir. */
+    preloadedSystem?: Promise<ControlCenterSystemResponse>,
+  ): Promise<ControlCenterOverviewResponse> {
     const pillars: ControlCenterOverviewResponse['data']['pillars'] = [];
     // IA e Sistema leem o mesmo `system()` (latência da IA, falhas de job, SLOs): uma
     // consulta só por Visão Geral, feita sob demanda para quem tem ao menos um dos dois.
-    let systemSnapshot: Promise<ControlCenterSystemResponse> | null = null;
+    let systemSnapshot: Promise<ControlCenterSystemResponse> | null = preloadedSystem ?? null;
     const system = () => (systemSnapshot ??= this.system());
 
     if (roleHasCapabilities(actor.role, [Capability.STUDENTS_READ])) {

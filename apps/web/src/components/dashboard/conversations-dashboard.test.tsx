@@ -242,6 +242,30 @@ describe('ConversationsDashboard', () => {
     expect(screen.getByText('*isso*')).toBeInTheDocument();
   });
 
+  it('balão de áudio tem a largura do player: a transcrição quebra dentro dele', async () => {
+    getConversations.mockResolvedValue(list);
+    const long = 'transcrição bem longa '.repeat(30).trim();
+    getConversationMessages.mockResolvedValue(
+      history([
+        msg('m1', 'INBOUND', long, '2026-10-09T15:00:00.000Z', 'AUDIO', {
+          media: { kind: 'AUDIO', status: 'READY', mimeType: 'audio/ogg', seconds: 3 },
+        }),
+        msg('m2', 'OUTBOUND', 'Resposta em texto', '2026-10-09T15:01:00.000Z'),
+      ]),
+    );
+    render(<ConversationsDashboard />);
+    await userEvent.click(await screen.findByRole('button', { name: /Ana Souza/ }));
+    const player = await screen.findByRole('group', { name: /Áudio de/ });
+    const audioBubble = screen.getByText(long).closest('.rounded-2xl') as HTMLElement;
+    // Player e transcrição no mesmo balão, de largura fixa (não cresce com o texto).
+    expect(audioBubble).toContainElement(player);
+    expect(audioBubble.className).toContain('w-[min(85%,20rem)]');
+    expect(player).toHaveClass('w-full');
+    // Balão de texto cresce com o conteúdo até a medida de leitura.
+    const textBubble = screen.getByText('Resposta em texto').closest('.rounded-2xl') as HTMLElement;
+    expect(textBubble.className).toContain('max-w-[min(85%,34rem)]');
+  });
+
   it('rotula quem escreveu: aluno, IA, aviso automático e profissional', async () => {
     getConversations.mockResolvedValue(list);
     const at = '2026-10-09T15:00:00.000Z';

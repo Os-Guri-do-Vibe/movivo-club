@@ -9,6 +9,7 @@ export * from './auth.schema';
 export * from './common.schema';
 export * from './consent.schema';
 export * from './control-center.schema';
+export * from './overview-digest.schema';
 export * from './marketing-analytics.schema';
 export * from './influencer.schema';
 export * from './finance-dashboard.schema';

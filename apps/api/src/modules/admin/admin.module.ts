@@ -62,6 +62,8 @@ import { L1GuardrailAdminService } from './l1-guardrail-admin.service';
 import { KnowledgeAdminController } from './knowledge-admin.controller';
 import { KnowledgeAdminService } from './knowledge-admin.service';
 import { KnowledgeProcessingWorker } from './knowledge-processing.worker';
+import { OverviewDigestController } from './overview-digest.controller';
+import { OverviewDigestService } from './overview-digest.service';
 import { PartnersController } from './partners.controller';
 import { PartnersService } from './partners.service';
 import { SystemScriptsController } from './system-scripts.controller';
@@ -73,6 +75,7 @@ import { SystemScriptsService } from './system-scripts.service';
   imports: [AnamnesisModule, AuthModule, CatalogModule, JobsModule, WhatsappModule],
   controllers: [
     ControlCenterController,
+    OverviewDigestController,
     ConfigGateController,
     ConversationsController,
     FinanceController,
@@ -99,6 +102,7 @@ import { SystemScriptsService } from './system-scripts.service';
   providers: [
     AuditService,
     ControlCenterService,
+    OverviewDigestService,
     ConversationsService,
     FinanceService,
     MarketingService,

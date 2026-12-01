@@ -128,3 +128,50 @@ describe('chaves de IA', () => {
     ).toBeVisible();
   });
 });
+
+describe('todos os grupos de chaves', () => {
+  it('só a bolinha verde quando funciona; falha e ausência continuam escritas', async () => {
+    sys.getSystemSecrets.mockResolvedValue({
+      data: {
+        entries: [
+          {
+            key: 'ASAAS_API_KEY',
+            configured: true,
+            source: 'SERVER',
+            value: null,
+            updatedAt: null,
+            updatedByName: null,
+            lastTest: { ok: true, message: 'Conta acessível.', at: meta.generatedAt },
+          },
+          {
+            key: 'RESEND_API_KEY',
+            configured: true,
+            source: 'PANEL',
+            value: null,
+            updatedAt: meta.generatedAt,
+            updatedByName: 'Rodrigo',
+            lastTest: { ok: false, message: 'Chave recusada.', at: meta.generatedAt },
+          },
+        ],
+        serverManaged: [
+          { label: 'Banco de dados', configured: true },
+          { label: 'Cofre (Vault)', configured: false },
+        ],
+        canWrite: true,
+      },
+      meta,
+    });
+    render(<IntegrationsDashboard />);
+    // Pagamento testado e ok: bolinha; e-mail com teste falho: sem bolinha, motivo escrito.
+    expect(await screen.findAllByText('Ativa e testada')).toHaveLength(1);
+    expect(screen.getByText(/Chave recusada\./)).toBeVisible();
+    for (const removed of ['Do servidor', 'Teste ok', 'Teste falhou', 'Definida pelo painel']) {
+      expect(screen.queryByText(removed)).toBeNull();
+    }
+    // Segredos só do servidor: bolinha quando configurado, "Ausente" quando falta.
+    expect(screen.getByText('Configurado')).toHaveClass('sr-only');
+    expect(screen.getByText('Ausente')).toBeVisible();
+    // Nenhum grupo oferece mais o "voltar para a do servidor" (nem chave definida pelo painel).
+    expect(screen.queryByRole('button', { name: /para a do servidor/ })).toBeNull();
+  });
+});

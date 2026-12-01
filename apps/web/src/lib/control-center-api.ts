@@ -81,6 +81,7 @@ import {
   type ControlCenterWebAnalyticsResponse,
   type MarketingPeriodDays,
   controlCenterOverviewResponseSchema,
+  overviewDigestResponseSchema,
   controlCenterStudentDetailResponseSchema,
   controlCenterStudentsResponseSchema,
   controlCenterConversationsResponseSchema,
@@ -100,6 +101,7 @@ import {
   type ControlCenterFinanceResponse,
   type ControlCenterMarketingResponse,
   type ControlCenterOverviewResponse,
+  type OverviewDigestResponse,
   type ControlCenterStudentDetailResponse,
   type ControlCenterStudentsResponse,
   type ControlCenterSystemResponse,
@@ -308,6 +310,11 @@ export const parseControlCenterCompliance = (value: unknown) =>
 
 export function getOverview(signal?: AbortSignal): Promise<ControlCenterOverviewResponse> {
   return request('overview', controlCenterOverviewResponseSchema, signal);
+}
+
+/** Visão Geral em atalhos: indicadores, série de receita e o compilado de cada categoria. */
+export function getOverviewDigest(signal?: AbortSignal): Promise<OverviewDigestResponse> {
+  return request('overview/digest', overviewDigestResponseSchema, signal);
 }
 
 export function getMarketing(signal?: AbortSignal): Promise<ControlCenterMarketingResponse> {

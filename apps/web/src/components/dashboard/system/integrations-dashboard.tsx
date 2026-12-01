@@ -7,15 +7,7 @@
  * de senha, sem botão de revelar, sem preenchimento automático e limpo ao fechar; trocar pede
  * reconfirmação (senha + código) e o token dela fica em cookie httpOnly.
  */
-import {
-  KeyRound,
-  Loader2,
-  MessageSquare,
-  RotateCcw,
-  ShieldCheck,
-  Unplug,
-  Wifi,
-} from 'lucide-react';
+import { KeyRound, Loader2, MessageSquare, ShieldCheck, Unplug, Wifi } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import {
   SECRET_CATALOG,
@@ -33,13 +25,7 @@ import {
   createWhatsappInstance,
   getIntegration,
 } from '@/lib/control-center-api';
-import {
-  getSystemSecrets,
-  logoutWhatsapp,
-  removeSecret,
-  setSecret,
-  testSecret,
-} from '@/lib/system-api';
+import { getSystemSecrets, logoutWhatsapp, setSecret, testSecret } from '@/lib/system-api';
 import { cn } from '@/lib/utils';
 
 import { StatusBadge } from '../control-center-table';
@@ -56,11 +42,20 @@ const WHATSAPP_LABEL = {
   NOT_CONFIGURED: 'Não configurado',
 } as const;
 
-const SOURCE_LABEL = {
-  PANEL: 'Definida pelo painel',
-  SERVER: 'Do servidor',
-  MISSING: 'Sem valor',
-} as const;
+/**
+ * Sinal único de "está funcionando" em todo o painel: só a bolinha verde, sem selo de texto.
+ * O que não está bem continua escrito (falha de teste, ausente, desconectado).
+ */
+function HealthyDot({ label }: { label: string }) {
+  return (
+    <span
+      title={label}
+      className="inline-block size-2 shrink-0 rounded-full bg-[#0a7d52] dark:bg-verde-pulso"
+    >
+      <span className="sr-only">{label}</span>
+    </span>
+  );
+}
 
 export function IntegrationsDashboard() {
   const loadSecrets = useCallback((signal?: AbortSignal) => getSystemSecrets(signal), []);
@@ -151,9 +146,11 @@ export function IntegrationsDashboard() {
                 className="flex items-center justify-between gap-3 px-3 py-2 text-xs"
               >
                 <span>{item.label}</span>
-                <StatusBadge tone={item.configured ? 'positive' : 'attention'}>
-                  {item.configured ? 'Configurado' : 'Ausente'}
-                </StatusBadge>
+                {item.configured ? (
+                  <HealthyDot label="Configurado" />
+                ) : (
+                  <StatusBadge tone="attention">Ausente</StatusBadge>
+                )}
               </li>
             ))}
           </ul>
@@ -176,7 +173,6 @@ export function IntegrationsDashboard() {
                     busy={busy === definition.key}
                     onTest={() => void act(definition.key, () => testSecret(definition.key))}
                     onEdit={() => setEditing(definition)}
-                    onRevert={() => void act(definition.key, () => removeSecret(definition.key))}
                   />
                 );
               })}
@@ -247,7 +243,6 @@ function SecretRow({
   busy,
   onTest,
   onEdit,
-  onRevert,
 }: {
   definition: SecretDefinition;
   entry: SecretEntry;
@@ -255,38 +250,18 @@ function SecretRow({
   busy: boolean;
   onTest: () => void;
   onEdit: () => void;
-  onRevert: () => void;
 }) {
-  // Inteligência artificial: visual enxuto, só a bolinha verde quando a chave está ativa e
-  // testada, e sem o "voltar para a do servidor".
-  const simple = definition.group === 'AI';
-  const healthy = entry.configured && entry.lastTest?.ok === true;
+  // Visual enxuto em todos os grupos: só a bolinha verde quando a chave está configurada e o
+  // último teste passou. Sem "Do servidor" nem "Teste ok"; a falha segue escrita na linha abaixo.
+  const healthy = entry.configured && (entry.lastTest ? entry.lastTest.ok : !definition.testable);
   return (
     <li className="grid gap-2 py-3 sm:grid-cols-[1fr_auto] sm:items-center">
       <div className="min-w-0">
         <p className="flex flex-wrap items-center gap-2 text-label font-medium">
           {definition.label}
-          {simple ? (
-            healthy ? (
-              <span
-                className="size-2 rounded-full bg-[#0a7d52] dark:bg-verde-pulso"
-                title="Ativa e testada"
-              >
-                <span className="sr-only">Ativa e testada</span>
-              </span>
-            ) : null
-          ) : (
-            <>
-              <StatusBadge tone={entry.configured ? 'positive' : 'quiet'}>
-                {SOURCE_LABEL[entry.source]}
-              </StatusBadge>
-              {entry.lastTest ? (
-                <StatusBadge tone={entry.lastTest.ok ? 'positive' : 'attention'}>
-                  {entry.lastTest.ok ? 'Teste ok' : 'Teste falhou'}
-                </StatusBadge>
-              ) : null}
-            </>
-          )}
+          {healthy ? (
+            <HealthyDot label={definition.testable ? 'Ativa e testada' : 'Configurada'} />
+          ) : null}
         </p>
         <p className="text-xs text-muted-foreground">{definition.description}</p>
         <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
@@ -332,19 +307,6 @@ function SecretRow({
           >
             <KeyRound aria-hidden="true" /> {entry.configured ? 'Trocar' : 'Cadastrar'}
           </Button>
-          {entry.source === 'PANEL' && !simple ? (
-            <Button
-              type="button"
-              variant="ghost"
-              className="size-8 p-0"
-              disabled={busy}
-              aria-label={`Voltar ${definition.label} para a do servidor`}
-              title="Voltar para a do servidor"
-              onClick={onRevert}
-            >
-              <RotateCcw aria-hidden="true" />
-            </Button>
-          ) : null}
         </div>
       ) : null}
     </li>
@@ -505,13 +467,13 @@ function WhatsappPanel() {
       title="WhatsApp"
       description="Número da MOVIVO conectado pela Evolution. É por ele que os agentes falam com os alunos."
       actions={
-        <StatusBadge
-          tone={
-            status === 'CONNECTED' ? 'positive' : status === 'CONNECTING' ? 'neutral' : 'attention'
-          }
-        >
-          {WHATSAPP_LABEL[status]}
-        </StatusBadge>
+        status === 'CONNECTED' ? (
+          <HealthyDot label={WHATSAPP_LABEL.CONNECTED} />
+        ) : (
+          <StatusBadge tone={status === 'CONNECTING' ? 'neutral' : 'attention'}>
+            {WHATSAPP_LABEL[status]}
+          </StatusBadge>
+        )
       }
     >
       {!whatsapp ? (

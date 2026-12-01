@@ -339,9 +339,13 @@ export class SystemOpsService {
 
   // --- Filas --------------------------------------------------------------------------------
 
-  private async queueStats() {
+  /**
+   * Contagem por fila (sem ler os jobs com falha). Também alimenta a Visão Geral; `null` quando
+   * o Redis não responde a tempo.
+   */
+  async queueCounts(): Promise<SystemOpsResponse['data']['queues'] | null> {
     try {
-      const list = await withTimeout(
+      return await withTimeout(
         Promise.all(
           this.queues.registeredNames().map(async (name) => {
             const queue = this.queues.get(name);
@@ -363,6 +367,15 @@ export class SystemOpsService {
         ),
         8000,
       );
+    } catch {
+      return null;
+    }
+  }
+
+  private async queueStats() {
+    try {
+      const list = await this.queueCounts();
+      if (!list) return { ok: false, list: [], failedJobs: [] };
       const withFailures = list.filter((queue) => queue.failed > 0);
       const failedJobs = (
         await Promise.all(
