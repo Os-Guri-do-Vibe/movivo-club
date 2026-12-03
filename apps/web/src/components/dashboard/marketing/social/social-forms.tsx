@@ -2,20 +2,17 @@
 
 /**
  * Diálogos menores do Calendário editorial: marcar como publicado, perfil da rede, números do
- * mês, envio de mídia e ideias de pauta sugeridas pela IA.
+ * mês e envio de mídia. Ideias de pauta com IA ficam no assistente (`idea-assistant.tsx`).
  */
-import { FileUp, Loader2, Plus, Sparkles } from 'lucide-react';
+import { FileUp } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
-  CONTENT_PILLAR_LABELS,
   DEFAULT_CAPTION_LIMIT,
   NETWORK_ICONS,
   SOCIAL_NETWORK_PRESETS,
   MAX_SOCIAL_MEDIA_BYTES,
-  POST_FORMAT_LABELS,
   type BrandProfile,
   type NetworkIcon,
-  type SocialAiSuggestion,
   type SocialMetric,
   type SocialPost,
 } from '@movivo/shared';
@@ -24,24 +21,14 @@ import { Button } from '@/components/ui/button';
 import {
   archiveSocialNetwork,
   createSocialNetwork,
-  createSocialPost,
   saveSocialMetric,
   setSocialPostStatus,
-  suggestSocial,
   updateBrandProfile,
   uploadSocialMedia,
 } from '@/lib/social-api';
 import { cn } from '@/lib/utils';
 
-import {
-  CheckboxCards,
-  FormDialog,
-  FormField,
-  FormGrid,
-  INPUT_CLASS,
-  SelectInput,
-  useAction,
-} from '../form-ui';
+import { FormDialog, FormField, FormGrid, INPUT_CLASS, SelectInput, useAction } from '../form-ui';
 import { formatBytes, NetworkLogo, useNetworks } from './social-ui';
 
 // --- Marcar como publicado ----------------------------------------------------------------
@@ -573,148 +560,6 @@ export function MediaUploadDialog({
           />
         )}
       </FormField>
-    </FormDialog>
-  );
-}
-
-// --- Ideias com IA ------------------------------------------------------------------------
-
-export function AiIdeasDialog({
-  open,
-  onClose,
-  onSaved,
-}: {
-  open: boolean;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const registry = useNetworks();
-  const [networks, setNetworks] = useState<string[]>([]);
-  const [topic, setTopic] = useState('');
-  const [ideas, setIdeas] = useState<SocialAiSuggestion['ideas']>([]);
-  const [saved, setSaved] = useState<Set<number>>(new Set());
-  const [pending, setPending] = useState(false);
-  const action = useAction();
-
-  useEffect(() => {
-    if (!open) return;
-    setNetworks(registry.active.slice(0, 1).map((profile) => profile.network));
-    setIdeas([]);
-    setSaved(new Set());
-    action.setError('');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
-
-  const generate = async () => {
-    setPending(true);
-    action.setError('');
-    try {
-      const response = await suggestSocial({ kind: 'IDEAS', networks, topic });
-      setIdeas(response.data.ideas);
-      setSaved(new Set());
-    } catch (error) {
-      action.setError(error instanceof Error ? error.message : 'A IA não respondeu agora.');
-    } finally {
-      setPending(false);
-    }
-  };
-
-  const keep = async (index: number) => {
-    const idea = ideas[index];
-    if (!idea) return;
-    const ok = await action.run(() =>
-      createSocialPost({
-        title: idea.title,
-        networks,
-        format: idea.format,
-        pillar: idea.pillar,
-        status: 'IDEA',
-        notes: idea.angle,
-      }),
-    );
-    if (ok) {
-      setSaved((current) => new Set(current).add(index));
-      onSaved();
-    }
-  };
-
-  return (
-    <FormDialog
-      open={open}
-      onOpenChange={(next) => (next ? null : onClose())}
-      title="Ideias de pauta com IA"
-      description="A IA sugere pautas no tom da MOVIVO. Guarde as que fizerem sentido no banco de ideias."
-      submitLabel="Fechar"
-      onSubmit={onClose}
-      pending={false}
-      error={action.error}
-      wide
-    >
-      <CheckboxCards<string>
-        legend="Para quais redes"
-        options={registry.active.map((profile) => ({
-          value: profile.network,
-          label: profile.name,
-        }))}
-        selected={networks}
-        onChange={setNetworks}
-      />
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <input
-          aria-label="Tema ou foco das ideias (opcional)"
-          className={INPUT_CLASS}
-          placeholder="Tema ou foco (opcional). Ex.: lançamento, corrida, Black Friday"
-          maxLength={500}
-          value={topic}
-          onChange={(event) => setTopic(event.target.value)}
-        />
-        <Button
-          type="button"
-          className="h-11 shrink-0"
-          disabled={pending || networks.length === 0}
-          onClick={() => void generate()}
-        >
-          {pending ? (
-            <Loader2 aria-hidden="true" className="animate-spin" />
-          ) : (
-            <Sparkles aria-hidden="true" />
-          )}
-          {ideas.length ? 'Gerar outras' : 'Gerar ideias'}
-        </Button>
-      </div>
-      {ideas.length ? (
-        <ul className="divide-y divide-border rounded-xl border border-border">
-          {ideas.map((idea, index) => (
-            <li
-              key={`${idea.title}-${index}`}
-              className="flex items-start justify-between gap-3 p-3"
-            >
-              <div className="min-w-0">
-                <p className="text-label font-semibold">{idea.title}</p>
-                {idea.angle ? <p className="text-xs text-muted-foreground">{idea.angle}</p> : null}
-                <p className="mt-1 text-[11px] text-muted-foreground">
-                  {POST_FORMAT_LABELS[idea.format]} · {CONTENT_PILLAR_LABELS[idea.pillar]}
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant={saved.has(index) ? 'ghost' : 'outline'}
-                className="h-8 shrink-0 text-xs"
-                disabled={saved.has(index) || action.pending}
-                onClick={() => void keep(index)}
-              >
-                {saved.has(index) ? (
-                  'Guardada'
-                ) : (
-                  <>
-                    <Plus aria-hidden="true" /> Guardar
-                  </>
-                )}
-              </Button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
     </FormDialog>
   );
 }

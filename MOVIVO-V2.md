@@ -176,7 +176,7 @@ Quem conversa com o aluno no WhatsApp é uma **persona** de IA, como na v1: **Ma
 - Squash de migrações só depois do deploy completo.
 - E2E com EvolutionAPI e Asaas reais não rodado.
 - Landing ainda cita "MOVIVO CLUB" como item a validar; páginas dedicadas de nutrição/CRN não existem.
-- `AGENTS.md` e `CLAUDE.md` foram esvaziados (estavam desatualizados); este arquivo os substitui.
+- `AGENTS.md` e `CLAUDE.md` da raiz saíram do repositório em 2026-12-03 (estavam vazios desde que ficaram desatualizados); este arquivo os substitui.
 
 ---
 

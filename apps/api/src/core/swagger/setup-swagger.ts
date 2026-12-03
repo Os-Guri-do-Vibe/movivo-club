@@ -8,7 +8,7 @@
  * ferramentas externas como Postman/Insomnia via `/docs-json`).
  *
  * Se um dia a MOVIVO abrir uma API pública para parceiros B2B (Fase 8, fora do escopo do
- * MVP — ver `CLAUDE.md`), essa decisão precisa ser revisitada com Sato: nesse cenário a
+ * MVP), essa decisão precisa ser revisitada com Sato: nesse cenário a
  * doc pública passaria a ser desejável, mas só para o subconjunto de rotas realmente
  * externas, nunca para os controllers `admin/*`.
  */

@@ -75,13 +75,6 @@ export function sessionMovedMessage(
   return `Fechado! ${moved.title} ficou para ${moved.day}${rest}.${link}`;
 }
 
-/** Qual treino mudar: a semana em uma linha. */
-export function sessionMoveWhichMessage(week: readonly { title: string; day: string }[]): string {
-  if (week.length === 0)
-    return 'Você não tem mais treinos marcados nesta semana para mudar de dia.';
-  return `Qual treino você quer mudar de dia? Nesta semana você tem: ${week.map((s) => `${s.day}, ${s.title}`).join('; ')}.`;
-}
-
 /** Treino que tinha ficado de fora da semana voltou, no dia pedido. */
 export function sessionRestoredMessage(
   title: string,
@@ -93,14 +86,6 @@ export function sessionRestoredMessage(
   return `Fechado! ${title} tinha ficado de fora desta semana e voltou para ${day}.${swap}${link}`;
 }
 
-export function sessionMoveWhenMessage(title: string): string {
-  return `Para qual dia você quer levar ${title}?`;
-}
-
-export function sessionAlreadyThereMessage(title: string, day: string): string {
-  return `${title} já está marcado para ${day}.`;
-}
-
 /** Confirmação antes de reorganizar a semana inteira. */
 export function confirmAvailabilityMessage(days: string): string {
   return `Pelo que entendi, nesta semana você pode treinar ${days}. Posso reorganizar os treinos nesses dias? Responda *sim* ou me diga os dias certos.`;
@@ -109,13 +94,10 @@ export function confirmAvailabilityMessage(days: string): string {
 export const AVAILABILITY_KEPT_MESSAGE =
   'Tudo bem, deixei a sua semana como estava. Se quiser mudar só um treino de dia, é só me dizer qual e para quando.';
 
-export const SESSION_MOVE_OUTSIDE_WEEK_MESSAGE =
-  'Por aqui eu consigo mudar os treinos dentro desta semana (até domingo). Para a próxima, me avise na segunda que eu organizo.';
-
-/** Cumprimento depois da primeira apresentação: sem se reapresentar a cada "bom dia". */
 export const PHOTO_CHECK_DISCARDED_MESSAGE =
   'Tudo bem, não registrei essa foto. Quando quiser, me manda de novo ou me conta o que comeu.';
 
+/** Cumprimento depois da primeira apresentação: sem se reapresentar a cada "bom dia". */
 export const SHORT_GREETING_MESSAGE = 'Oi! Como posso te ajudar hoje?';
 
 /** O treino de hoje ficou aberto no link: o chat pergunta a duração e fecha. */
@@ -278,14 +260,6 @@ export function swapRequestedRefusedMessage(
 
 export const SWAP_NO_EQUIVALENT_MESSAGE =
   'Não encontrei um equivalente seguro para esse exercício. Deixei com a equipe de profissionais da MOVIVO, que retorna por aqui.';
-
-export function foodDraftMessage(
-  items: readonly { label: string; grams: number }[],
-  link: string,
-): string {
-  const list = items.map((i) => `${i.label} (${i.grams} g)`).join(', ');
-  return `Anotei como rascunho: ${list}.${WHATSAPP_BUBBLE_SEPARATOR}Confira e confirme aqui para contar no seu dia: ${link}`;
-}
 
 export const FOOD_CLARIFICATION_FALLBACK =
   'Não entendi bem o que você comeu. Pode me dizer os alimentos e, se souber, a quantidade?';

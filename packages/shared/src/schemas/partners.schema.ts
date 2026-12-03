@@ -129,7 +129,11 @@ export const partnerCompositionSchema = z.object({
   createdByName: z.string().nullable(),
   createdAt: z.string(),
   partners: z.array(
-    z.object({ personId: z.uuid().nullable(), name: z.string(), shareBasisPoints: z.number().int() }),
+    z.object({
+      personId: z.uuid().nullable(),
+      name: z.string(),
+      shareBasisPoints: z.number().int(),
+    }),
   ),
 });
 export type PartnerComposition = z.infer<typeof partnerCompositionSchema>;

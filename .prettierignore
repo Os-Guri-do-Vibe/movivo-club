@@ -22,5 +22,8 @@ next-env.d.ts
 docs/
 # Termos de Uso e Política de Privacidade (páginas públicas): texto jurídico, não se reformata.
 apps/web/content/legal/
+# Artigos padrão da Base de Conhecimento: o manifest.json guarda o sha256 de cada arquivo e dos
+# trechos; reformatar mudaria o hash e obrigaria a regenerar os vetores (build-default-knowledge).
+apps/api/assets/knowledge/articles/
 CLAUDE.md
 AGENTS.md

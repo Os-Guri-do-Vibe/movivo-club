@@ -75,7 +75,7 @@ corepack prepare pnpm@11.15.1 --activate
 ├─ infra/                  # Postgres, PgBouncer, Redis, nginx e deploy da VPS
 ├─ scripts/                # segredos locais, subir/verificar o ambiente
 ├─ eslint.config.mjs · tsconfig.base.json · turbo.json · knip.jsonc
-└─ CLAUDE.md · AGENTS.md · README.md
+└─ README.md · MOVIVO-V2.md
 ```
 
 ---
@@ -320,7 +320,7 @@ pnpm --filter @movivo/shared run build
 ## Backend (`apps/api`)
 
 Monólito modular NestJS. Os módulos de domínio ficam em `src/modules` e a infraestrutura
-compartilhada em `src/core` (lista completa em [`CLAUDE.md`](CLAUDE.md)).
+compartilhada em `src/core` (uma pasta por módulo).
 
 ### Rodar localmente
 
@@ -524,7 +524,7 @@ e antes de testar a API ou o web isoladamente.
 ## Convenção de commits
 
 **Conventional Commits** com tipo em inglês e descrição em **PT-BR**, uma única
-responsabilidade por commit. Regras completas em [`CLAUDE.md`](CLAUDE.md).
+responsabilidade por commit.
 
 ```
 feat(anamnesis): adiciona salvamento de progresso por bloco no formulário

@@ -96,10 +96,7 @@ export async function openCaseCounts(
 }
 
 /** Contrato do `summary` (inalterado): cada painel com `open`/`urgent`; o total soma os dois. */
-export function summaryOf(
-  counts: OpenCaseCounts,
-  readAt: Date | null = null,
-): ExceptionsSummary {
+export function summaryOf(counts: OpenCaseCounts, readAt: Date | null = null): ExceptionsSummary {
   const queue = { open: counts.queueStudents, urgent: counts.queueUrgentStudents };
   const alerts = { open: counts.alertCases, urgent: counts.alertUrgentCases };
   return {

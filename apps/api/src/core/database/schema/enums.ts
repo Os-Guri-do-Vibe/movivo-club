@@ -109,7 +109,12 @@ export const staffRoleEnum = pgEnum('staff_role', [
 ]);
 
 /** Ciclo de vida da conta interna — bem mais simples que o do titular (sem trial/churn). */
-export const staffStatusEnum = pgEnum('staff_status', ['ACTIVE', 'INACTIVE', 'SUSPENDED', 'INVITED']);
+export const staffStatusEnum = pgEnum('staff_status', [
+  'ACTIVE',
+  'INACTIVE',
+  'SUSPENDED',
+  'INVITED',
+]);
 
 // ---------------------------------------------------------------------------
 // ANAMNESE
@@ -187,7 +192,7 @@ export const messageTypeEnum = pgEnum('message_type', [
  *
  * Divergência consciente do DDL de Rafael: ele lista `BASICO`/`PRO`, tiering que
  * foi **explicitamente rejeitado** por Eduardo (retenção vem do compromisso de
- * período, não de gate de feature) e consolidado no `CLAUDE.md`. Modelar
+ * período, não de gate de feature). Modelar
  * `BASICO`/`PRO` no banco reintroduziria uma decisão de negócio já revertida.
  */
 // `SEMIANNUAL` acrescentado no fim (decisão do fundador 2026-08-01: 4 planos no MVP) —

@@ -382,7 +382,10 @@ export const envSchema = z
     /** Endpoint OTLP do Grafana Cloud (ex.: https://otlp-gateway-prod-sa-east-1.grafana.net/otlp). */
     GRAFANA_OTLP_ENDPOINT: z.url().optional(),
     /** Instance ID do stack (usuário do Basic Auth). */
-    GRAFANA_OTLP_INSTANCE_ID: z.string().regex(/^\d{3,12}$/).optional(),
+    GRAFANA_OTLP_INSTANCE_ID: z
+      .string()
+      .regex(/^\d{3,12}$/)
+      .optional(),
     /** Token de acesso do Grafana Cloud com escopo de escrita de logs/métricas/traces. `*_FILE`. */
     GRAFANA_OTLP_TOKEN: z.string().min(20).max(512).optional(),
     // ------------------------------------------ Strava (OAuth do atleta + webhook de

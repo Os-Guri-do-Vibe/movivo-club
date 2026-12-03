@@ -12,7 +12,6 @@ import {
   type NumberRange,
   type RaceAssessment,
   type RaceDataGap,
-  type RaceGoalType,
   type RacePriority,
   type RaceRisk,
   type RaceSource,
@@ -40,21 +39,10 @@ export const RACE_SOURCE_LABEL: Readonly<Record<RaceSource, string>> = {
   STAFF: 'Equipe',
 };
 
-export const RACE_GOAL_TYPE_LABEL: Readonly<Record<RaceGoalType, string>> = {
-  FINISH: 'Completar a prova',
-  TIME: 'Fazer um tempo',
-};
-
 export const CONFIDENCE_LABEL: Readonly<Record<RaceAssessment['confidence'], string>> = {
   LOW: 'Baixa',
   MEDIUM: 'Média',
   HIGH: 'Alta',
-};
-
-export const LEVEL_LABEL: Readonly<Record<RaceAssessment['basis']['level'], string>> = {
-  BEGINNER: 'Iniciante',
-  INTERMEDIATE: 'Intermediário',
-  ADVANCED: 'Avançado',
 };
 
 export const RACE_RISK_LABEL: Readonly<Record<RaceRisk, string>> = {

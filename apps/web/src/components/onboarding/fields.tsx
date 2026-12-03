@@ -30,9 +30,6 @@ const QUESTION_TITLE_CLASS_NAME =
 const REVEAL_CLASS_NAME =
   'motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 motion-safe:duration-300 motion-safe:ease-out';
 
-/** Pergunta que depende da resposta anterior: recuo com um fio verde à esquerda. */
-export const FOLLOW_UP_CLASS_NAME = 'border-l-2 border-primary pl-4';
-
 /** Superfície comum de toda entrada de texto: altura, borda, foco e erro iguais. */
 const INPUT_CLASS_NAME = cn(
   'h-[52px] w-full rounded-xl border border-input bg-white px-4 text-body text-foreground outline-none placeholder:text-muted-foreground',

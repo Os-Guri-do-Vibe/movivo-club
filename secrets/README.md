@@ -28,7 +28,8 @@ Os arquivos são as **fontes** dos Docker Secrets declarados em
 [`docker-compose.secrets.yml`](../docker-compose.secrets.yml). O Docker os monta
 dentro dos containers em `/run/secrets/<nome>`, **somente leitura** e fora da imagem.
 A aplicação os lê pelo contrato `*_FILE` documentado em
-[`docs/SECURITY.md`](../docs/SECURITY.md).
+`SECURITY.md` do repositório de documentação (`movivo-docs/SECURITY.md`, fora deste
+repositório).
 
 ### Como gerar
 
@@ -84,7 +85,7 @@ passa pelo Mac:
 
 `pgcrypto_key` e `backup_encryption_key` são insubstituíveis (perdê-las inutiliza o dado
 de saúde e os backups); a cópia de segurança fica no Keychain — ver
-`docs/operacoes/deploy-producao.md`.
+`movivo-docs/operacoes/deploy-producao.md` (fora deste repositório).
 
 ## Regras
 

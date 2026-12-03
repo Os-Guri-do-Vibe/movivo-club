@@ -63,7 +63,10 @@ export const ideaChatMessages = pgTable('idea_chat_messages', {
     .references(() => ideaChats.id, { onDelete: 'cascade' }),
   role: text('role').$type<'USER' | 'ASSISTANT' | 'TOOL'>().notNull(),
   content: text('content').notNull(),
-  ideas: jsonb('ideas').$type<StoredIdea[]>().notNull().default(sql`'[]'::jsonb`),
+  ideas: jsonb('ideas')
+    .$type<StoredIdea[]>()
+    .notNull()
+    .default(sql`'[]'::jsonb`),
   model: text('model'),
   failed: boolean('failed').notNull().default(false),
   createdAt: eventTimestamp('created_at').notNull().defaultNow(),

@@ -65,10 +65,6 @@ export function setSecret(key: string, input: SecretWriteInput) {
   return call('PUT', `system/secrets/${key}`, secretActionResponseSchema, input);
 }
 
-export function removeSecret(key: string) {
-  return call('POST', `system/secrets/${key}/remove`, secretActionResponseSchema, {});
-}
-
 // --- CI/CD --------------------------------------------------------------------------------
 
 export function getCicd(signal?: AbortSignal) {

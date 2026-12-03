@@ -31,13 +31,6 @@ export const FOOTER =
   'Protocolo da equipe MOVIVO: profissionais de Educação Física (CREF) e Nutrição (CRN), usando IA como ferramenta. ' +
   'Sentiu dor, mal-estar ou ficou com dúvida? Fale com a gente pelo WhatsApp antes de seguir.';
 
-export const WEEKDAYS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
-export const SLOT_LABELS: Record<string, string> = {
-  MORNING: 'manhã',
-  AFTERNOON: 'tarde',
-  EVENING: 'noite',
-  ANY: '',
-};
 export const ENERGY_LABELS: Record<string, string> = {
   DEFICIT: 'Déficit moderado de calorias',
   MAINTENANCE: 'Manutenção de calorias',
@@ -76,13 +69,6 @@ export function pdfText(text: string): string {
   return withoutEmDash(drawable)
     .replace(/[ \t]+,/g, ',')
     .trim();
-}
-
-export function dayLabel(date: string, slot: string): string {
-  const d = new Date(`${date}T00:00:00Z`);
-  const short = `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
-  const when = SLOT_LABELS[slot];
-  return `${WEEKDAYS[d.getUTCDay()] ?? ''}, ${short}${when ? ` · ${when}` : ''}`;
 }
 
 export function pace(seconds: number): string {

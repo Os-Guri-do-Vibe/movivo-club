@@ -4,7 +4,7 @@
  * Kit visual da categoria Sistema: selo de situação (ponto + rótulo), tempo de atividade e
  * datas relativas. A composição (Panel, KpiStrip, DataTable) é a mesma de Marketing e Financeiro.
  */
-import { COMPONENT_STATE_LABELS, type ComponentState } from '@movivo/shared';
+import type { ComponentState } from '@movivo/shared';
 
 import { cn } from '@/lib/utils';
 
@@ -16,14 +16,6 @@ export const STATE_DOT: Record<ComponentState, string> = {
   NOT_CONFIGURED: 'bg-muted-foreground/40',
 };
 
-const STATE_TEXT: Record<ComponentState, string> = {
-  OK: 'text-emerald-700 dark:text-emerald-300',
-  DEGRADED: 'text-amber-700 dark:text-amber-300',
-  DOWN: 'text-[#b4441f] dark:text-coral',
-  IDLE: 'text-muted-foreground',
-  NOT_CONFIGURED: 'text-muted-foreground',
-};
-
 export function StateDot({ state, pulse = false }: { state: ComponentState; pulse?: boolean }) {
   return (
     <span aria-hidden="true" className="relative inline-flex size-2 shrink-0">
@@ -31,21 +23,6 @@ export function StateDot({ state, pulse = false }: { state: ComponentState; puls
         <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#0a7d52]/50 motion-reduce:hidden dark:bg-verde-pulso/50" />
       ) : null}
       <span className={cn('relative inline-flex size-2 rounded-full', STATE_DOT[state])} />
-    </span>
-  );
-}
-
-export function StateLabel({ state, className }: { state: ComponentState; className?: string }) {
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1.5 text-xs font-medium',
-        STATE_TEXT[state],
-        className,
-      )}
-    >
-      <StateDot state={state} />
-      {COMPONENT_STATE_LABELS[state]}
     </span>
   );
 }

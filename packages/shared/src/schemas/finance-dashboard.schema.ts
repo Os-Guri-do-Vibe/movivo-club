@@ -11,7 +11,7 @@
  */
 import { z } from 'zod';
 
-import { ExpenseCategory, ExpenseRecurrencePeriod } from '../enums/expense';
+import { type ExpenseCategory, type ExpenseRecurrencePeriod } from '../enums/expense';
 import { controlCenterMetaSchema, financialProjectionSchema } from './control-center.schema';
 
 // --- Rótulos ------------------------------------------------------------------------------
@@ -164,9 +164,7 @@ export const revenueDashboardSchema = z.object({
     adjustmentsCents: cents,
     endMrrCents: cents,
   }),
-  byPlan: z.array(
-    z.object({ plan: z.string(), subscribers: z.number().int(), mrrCents: cents }),
-  ),
+  byPlan: z.array(z.object({ plan: z.string(), subscribers: z.number().int(), mrrCents: cents })),
   byPaymentMethod: z.array(z.object({ method: z.string(), subscribers: z.number().int() })),
   cancelReasons: z.array(
     z.object({ reason: z.string(), total: z.number().int(), last90Days: z.number().int() }),

@@ -62,7 +62,10 @@ describe('PrivacyOverviewService', () => {
     const { data } = await setup({ cipherOk: false, withoutMfa: 2 }).overview();
     const byKey = new Map(data.controls.map((control) => [control.key, control]));
     expect(byKey.get('health-cipher')?.ok).toBe(false);
-    expect(byKey.get('staff-mfa')).toMatchObject({ ok: false, detail: expect.stringContaining('2 conta') });
+    expect(byKey.get('staff-mfa')).toMatchObject({
+      ok: false,
+      detail: expect.stringContaining('2 conta'),
+    });
   });
 
   it('exige compliance e auditoria', () => {

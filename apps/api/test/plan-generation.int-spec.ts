@@ -206,13 +206,14 @@ describe('geração do plano', () => {
     const [draft] = await db.runAsSystem((tx) =>
       tx.select().from(trainingPlans).where(eq(trainingPlans.userId, userId)),
     );
+    if (!draft) throw new Error('a geração não criou o protocolo de treino');
     // Um segundo rascunho que nunca chega ao aluno (geração refeita antes do envio).
     await db.runAsSystem((tx) =>
       app.get(PlanPublisher).createTrainingDraft(tx, {
         userId,
-        goalId: draft?.goalId ?? '',
-        structure: draft!.structure,
-        startsOn: draft!.startsOn,
+        goalId: draft.goalId ?? '',
+        structure: draft.structure,
+        startsOn: draft.startsOn,
         methodologyVersions: {},
       }),
     );
@@ -238,7 +239,7 @@ describe('geração do plano', () => {
 
     // Mudança num protocolo já entregue (emenda/troca): V2 — sem colidir com o rascunho órfão.
     await db.runAsSystem((tx) =>
-      app.get(DomainCommands).amendTrainingPlan(tx, userId, draft!.structure, '2026-11-04'),
+      app.get(DomainCommands).amendTrainingPlan(tx, userId, draft.structure, '2026-11-04'),
     );
     expect(await delivered()).toEqual(
       expect.arrayContaining([

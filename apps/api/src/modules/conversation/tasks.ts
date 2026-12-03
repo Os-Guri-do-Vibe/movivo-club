@@ -18,16 +18,9 @@ import {
 
 import { defineAgentTask, type Validator, type Violation } from '../../core/agents/agent-task';
 import type { Assertion, EvalCase } from '../../core/agents/eval-case';
-import {
-  citationViolations,
-  evidenceChunkSchema,
-  evidenceListSchema,
-} from '../../core/knowledge/evidence-rules';
+import { citationViolations, evidenceListSchema } from '../../core/knowledge/evidence-rules';
 import { OBSERVATION_KINDS, OBSERVATION_PHASES } from '../../core/database/schema';
 import { fold, languageViolations, outputLanguageViolations } from '../planning/tasks/common';
-
-// O formato do trecho e a proibição de citar fonte valem para todo agente que recebe evidência.
-export { evidenceChunkSchema };
 
 // --- Classificação da mensagem ------------------------------------------------------------
 

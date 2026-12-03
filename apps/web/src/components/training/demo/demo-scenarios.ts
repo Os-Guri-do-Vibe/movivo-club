@@ -9,7 +9,6 @@ import type {
   SessionContent,
   SessionModality,
   SessionPriority,
-  TrainingDaySession,
 } from '@movivo/shared';
 
 // --- Conteúdo dos treinos ----------------------------------------------------------------------
@@ -545,7 +544,5 @@ export const DEMO_WEEK_TEMPLATE: Readonly<
   4: [treadmillRun],
   6: [hyrox],
 };
-
-export type DemoSession = TrainingDaySession;
 
 export { strengthSets };

@@ -18,11 +18,6 @@ export function protocolKindOf(detail: Pick<ExceptionDetail, 'proposal'>): Proto
   return null;
 }
 
-export const PROTOCOL_TITLE: Record<ProtocolKind, string> = {
-  TRAINING: 'Protocolo de treino',
-  NUTRITION: 'Protocolo alimentar',
-};
-
 export interface ReviewStatus {
   tone: 'attention' | 'neutral' | 'quiet';
   /** "Revisão opcional · libera automaticamente em 1 h 42 min". */

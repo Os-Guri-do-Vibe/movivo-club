@@ -445,7 +445,6 @@ export const draftItemSchema = z.object({
   unit: draftUnitSchema.optional(),
   swaps: z.array(draftSwapSchema).max(3),
 });
-export type DraftItem = z.infer<typeof draftItemSchema>;
 
 export const draftOptionSchema = z.object({
   title: z.string().trim().min(1).max(80),

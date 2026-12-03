@@ -45,7 +45,6 @@ apps/api/uploads
 .github
 .claude
 docs
-sprint
 infra/vps
 VIDEOS-TUTORIAL
 **/*.md

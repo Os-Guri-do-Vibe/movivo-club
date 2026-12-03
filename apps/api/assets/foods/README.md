@@ -32,5 +32,5 @@ número do alimento que ele ocupa na TACO, ou um próprio.
 
 ## Licença e citação
 
-A TACO é de acesso público (NEPA/UNICAMP): NEPA-UNICAMP. *Tabela brasileira de composição de
-alimentos (TACO)*. 4. ed. rev. e ampl. Campinas: NEPA-UNICAMP, 2011.
+A TACO é de acesso público (NEPA/UNICAMP): NEPA-UNICAMP. _Tabela brasileira de composição de
+alimentos (TACO)_. 4. ed. rev. e ampl. Campinas: NEPA-UNICAMP, 2011.

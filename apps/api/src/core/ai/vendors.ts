@@ -382,7 +382,8 @@ export async function probeVendorKey(
     if (response.ok) {
       return {
         ok: true,
-        message: 'Chave válida. Este teste não confere o saldo: se as chamadas falham, veja os créditos no provedor.',
+        message:
+          'Chave válida. Este teste não confere o saldo: se as chamadas falham, veja os créditos no provedor.',
       };
     }
     if (response.status === 401 || response.status === 403) {

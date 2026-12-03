@@ -19,7 +19,6 @@ vi.mock('@/lib/control-center-api', async (importOriginal) => ({
 const sys = vi.hoisted(() => ({
   getSystemSecrets: vi.fn(),
   logoutWhatsapp: vi.fn(),
-  removeSecret: vi.fn(),
   setSecret: vi.fn(),
   testSecret: vi.fn(),
 }));

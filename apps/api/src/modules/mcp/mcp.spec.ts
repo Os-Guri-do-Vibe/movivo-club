@@ -309,7 +309,9 @@ describe('servidor MCP', () => {
         params: {
           name: 'salvar_ideias',
           arguments: {
-            ideias: [{ titulo: 'Treino de 20 min — em casa', formato: 'VIDEO_CURTO', pilar: 'EDUCACAO' }],
+            ideias: [
+              { titulo: 'Treino de 20 min — em casa', formato: 'VIDEO_CURTO', pilar: 'EDUCACAO' },
+            ],
             conversa: 'Dezembro',
           },
         },

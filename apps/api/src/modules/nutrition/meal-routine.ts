@@ -3,7 +3,6 @@
  * e o que falta) e o resumo que fecha o dia. Funções puras: o relógio e os dados vêm de fora.
  */
 import {
-  MEAL_SLOT_LABELS,
   type DailyTargets,
   type MealOption,
   type MealSlot,
@@ -139,10 +138,6 @@ export function daySummaryBlock(input: {
   ];
   if (waterMl !== null && waterMl > 0) lines.push('', `Água: ${litersLabel(waterMl)}`);
   return lines.join('\n');
-}
-
-export function slotLabel(slot: MealSlot): string {
-  return MEAL_SLOT_LABELS[slot].toLowerCase();
 }
 
 // --- Números do texto livre dos agentes ------------------------------------------------------

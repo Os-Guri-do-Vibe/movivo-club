@@ -29,7 +29,7 @@ updates:
     labels:
       - 'dependencies'
     commit-message:
-      # Conventional Commits (CLAUDE.md): tipo em inglês, descrição PT-BR.
+      # Conventional Commits (README §Convenção de commits): tipo em inglês, descrição PT-BR.
       prefix: 'chore'
       prefix-development: 'chore'
       include: 'scope'

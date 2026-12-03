@@ -1,13 +1,9 @@
 /**
- * Configuração do Playwright — smoke E2E do frontend (US-0.8 / TASK-0.8.2).
+ * Configuração do Playwright — E2E do frontend (`e2e/*.e2e.ts`: home, anamnese e painel).
  *
- * Escopo da Sprint 0: UM smoke que prova que a casca sobe de verdade num browser real
- * (home carrega + um componente do design system aparece). Os fluxos de produto
- * (anamnese, dashboard CREF) chegam com telas nas próximas sprints.
- *
- * `webServer` sobe o dev server na 3000 (recado de Felipe, US-0.5) e o reaproveita se já
- * estiver no ar localmente; no CI ele sempre sobe do zero. Chromium só — cobertura de
- * navegadores é decisão de sprint posterior, não de fundação.
+ * `webServer` sobe a API simulada (`e2e/mock-dashboard-api.mjs`, porta 3101) e o build de
+ * produção do Next na 3000 (`serve:e2e`); localmente reaproveita servidores já no ar, no CI
+ * sempre sobe do zero. Só Chromium.
  */
 import { defineConfig, devices } from '@playwright/test';
 

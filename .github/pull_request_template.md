@@ -6,7 +6,7 @@
 
 ## O que este PR faz
 
-<!-- 1–3 frases. Uma responsabilidade por PR (regra de commit do CLAUDE.md). -->
+<!-- 1–3 frases. Uma responsabilidade por PR (convenção de commits do README). -->
 
 ## Por que
 

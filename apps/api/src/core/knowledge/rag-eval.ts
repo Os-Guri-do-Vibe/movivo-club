@@ -39,8 +39,6 @@ export const goldenSetSchema = z
   .refine((set) => new Set(set.questions.map((q) => q.id)).size === set.questions.length, {
     message: 'ids de perguntas repetidos',
   });
-export type GoldenSet = z.infer<typeof goldenSetSchema>;
-
 const fold = (value: string): string => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 export interface ScoredChunk {

@@ -50,10 +50,6 @@ import {
   type PublishExerciseCatalogEntryInput,
   type RetireExerciseCatalogEntryInput,
   faqEntriesResponseSchema,
-  forbiddenTopicsResponseSchema,
-  type CreateForbiddenTopicInput,
-  type ForbiddenTopicActionInput,
-  type ForbiddenTopicsResponse,
   l1GuardrailsResponseSchema,
   type AuditSearchQuery,
   type AuditSearchResponse,
@@ -185,9 +181,6 @@ export interface KnowledgeDocumentsViewResponse extends Omit<KnowledgeDocumentsR
     documents: KnowledgeDocumentView[];
   };
 }
-
-export type MethodologyStatus =
-  'DRAFT' | 'IN_REVIEW' | 'APPROVED' | 'PUBLISHED' | 'REJECTED' | 'ARCHIVED';
 
 export class ControlCenterApiError extends Error {
   constructor(
@@ -609,43 +602,6 @@ export function rollbackL1Guardrail(
 
 export function retireL1Guardrail(input: RetireL1GuardrailInput): Promise<L1GuardrailsResponse> {
   return mutate('ai/guardrails/retire', input, l1GuardrailsResponseSchema);
-}
-
-/* ------------------------- Temas proibidos (workflow auditável) ------------------------- */
-
-/**
- * Temas proibidos são entidade própria, **não** um campo da persona: o contrato
- * (`forbidden-topic.schema.ts`) separa `label` — que vai ao prompt — de `phrases`, que
- * nunca sai do comparador determinístico do servidor. Por isso a publicação também é
- * separada: propor exige `AI_CONFIG_WRITE` e aprovar exige `AI_GUARDRAIL_APPROVE`.
- * `PROFESSIONAL` segue maker-checker; `ADMIN` pode executar todas as transições.
- */
-export function getForbiddenTopics(signal?: AbortSignal): Promise<ForbiddenTopicsResponse> {
-  return request('ai/forbidden-topics', forbiddenTopicsResponseSchema, signal);
-}
-
-export function proposeForbiddenTopic(
-  input: CreateForbiddenTopicInput,
-): Promise<ForbiddenTopicsResponse> {
-  return mutate('ai/forbidden-topics', input, forbiddenTopicsResponseSchema);
-}
-
-export function submitForbiddenTopic(
-  input: ForbiddenTopicActionInput,
-): Promise<ForbiddenTopicsResponse> {
-  return mutate('ai/forbidden-topics/submit', input, forbiddenTopicsResponseSchema);
-}
-
-export function approveForbiddenTopic(
-  input: ForbiddenTopicActionInput,
-): Promise<ForbiddenTopicsResponse> {
-  return mutate('ai/forbidden-topics/approve', input, forbiddenTopicsResponseSchema);
-}
-
-export function retireForbiddenTopic(
-  input: ForbiddenTopicActionInput,
-): Promise<ForbiddenTopicsResponse> {
-  return mutate('ai/forbidden-topics/retire', input, forbiddenTopicsResponseSchema);
 }
 
 export function getKnowledgeDocuments(

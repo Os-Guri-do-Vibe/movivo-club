@@ -13,15 +13,6 @@ import { StudentAlert } from './student-nav';
 const SECONDARY =
   'min-h-11 rounded-xl border border-verde-pulso bg-card px-4 text-label font-bold text-petroleo transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50';
 
-/** "28:14" ou "1:05:30" → segundos; `null` se o formato não for reconhecido. */
-export function parseClock(text: string): number | null {
-  const parts = text.trim().split(':').map(Number);
-  if (parts.length < 2 || parts.length > 3 || parts.some((p) => !Number.isFinite(p) || p < 0)) {
-    return null;
-  }
-  return parts.reduce((total, p) => total * 60 + p, 0);
-}
-
 export function MetricsSummary({ metrics }: { metrics: EnduranceMetrics }) {
   const rows: [string, string][] = [];
   if (metrics.distanceMeters !== undefined) {
