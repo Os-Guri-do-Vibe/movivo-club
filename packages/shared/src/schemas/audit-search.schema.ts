@@ -38,3 +38,23 @@ export const auditSearchResponseSchema = z.object({
   meta: controlCenterMetaSchema,
 });
 export type AuditSearchResponse = z.infer<typeof auditSearchResponseSchema>;
+
+export const auditOverviewResponseSchema = z.object({
+  data: z.object({
+    total: z.number().int().nonnegative(),
+    last24h: z.number().int().nonnegative(),
+    last7d: z.number().int().nonnegative(),
+    actors7d: z.number().int().nonnegative(),
+    authFailures24h: z.number().int().nonnegative(),
+    topActions: z.array(z.object({ action: z.string(), total: z.number().int() })),
+    daily: z.array(z.object({ day: z.iso.date(), total: z.number().int() })),
+    integrity: z.object({
+      checked: z.number().int().nonnegative(),
+      invalidHash: z.number().int().nonnegative(),
+      orphans: z.number().int().nonnegative(),
+      forks: z.number().int().nonnegative(),
+    }),
+  }),
+  meta: controlCenterMetaSchema,
+});
+export type AuditOverviewResponse = z.infer<typeof auditOverviewResponseSchema>;

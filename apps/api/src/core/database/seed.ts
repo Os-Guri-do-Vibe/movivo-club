@@ -1,33 +1,11 @@
-/**
- * Seed de desenvolvimento (TASK-0.4.4).
- *
- * Popula o mínimo para desenvolver e para os testes de integração da Mariana
- * (US-0.8) sem depender de um fluxo de onboarding que ainda não existe.
- *
- * ## Dados sintéticos — regra, não recomendação
- * Nenhum dado real de pessoa entra aqui, **nunca**. Os telefones usam o prefixo
- * `+5555` (código de país inexistente) e o domínio `@example.invalid`
- * (reservado pela RFC 2606 e garantidamente não-resolvível). Isso é deliberado:
- * um seed com telefone plausível é um acidente esperando para acontecer quando
- * alguém apontar o ambiente para uma API real de WhatsApp. Ver `ARQUITETURA.md` §8.
- *
- * ## Idempotência
- * `ON CONFLICT DO NOTHING` sobre a chave natural (`phone_number`, que é UNIQUE).
- * Rodar N vezes converge para o mesmo estado — o script é seguro em `make reset`,
- * em CI e na máquina de qualquer dev.
- *
- * Roda pela conexão de **migração** (direta, `movivo_migrator`), e não pela 5433,
- * porque é uma tarefa de manutenção de schema/dados de dev — o mesmo caminho do
- * `db:migrate`, não o caminho de runtime da aplicação.
- */
 import { drizzle } from 'drizzle-orm/postgres-js';
-import { eq } from 'drizzle-orm';
 import argon2 from 'argon2';
 import postgres from 'postgres';
 import { migrationPostgresTls } from './postgres-tls';
 
 import { loadEnv } from '../config/load-env';
-import { professionalAssignments, staff, users } from './schema';
+import { staff, users } from './schema';
+import { seedDevMethodology } from './seed-methodology';
 
 const { env } = loadEnv();
 
@@ -43,11 +21,6 @@ if (!host || !Number.isFinite(port) || !user || !password || !database) {
   );
 }
 
-/**
- * Usuários sintéticos cobrindo os dois estados que os testes precisam distinguir:
- * um em trial (caminho feliz da conversão) e um que exige revisão do profissional
- * CREF por PAR-Q positivo (o caminho em que a IA **não** decide sozinha).
- */
 const SEED_USERS = [
   {
     phoneNumber: '+5555000000001',
@@ -63,7 +36,6 @@ const SEED_USERS = [
     email: 'dev-dois@example.invalid',
     whatsappName: 'Dev Dois',
     status: 'ONBOARDING' as const,
-    // PAR-Q positivo: gate que obriga revisão humana (Clóvis/Alexandre).
     requiresProfessionalReview: true,
   },
 ];
@@ -78,9 +50,7 @@ async function main(): Promise<void> {
     ssl: migrationPostgresTls(env, host),
     max: 1,
     idle_timeout: 5,
-    onnotice: () => {
-      /* notices do Postgres não vão para o log: podem conter valores. */
-    },
+    onnotice: () => undefined,
   });
 
   try {
@@ -92,7 +62,6 @@ async function main(): Promise<void> {
         SEED_USERS.map((seedUser) => ({
           ...seedUser,
           trialStartedAt: seedUser.status === 'TRIAL' ? new Date() : null,
-          // Trial de 7 dias sem cartão (Eduardo, 07-relatorio-eduardo.md).
           trialEndsAt:
             seedUser.status === 'TRIAL' ? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) : null,
         })),
@@ -117,26 +86,12 @@ async function main(): Promise<void> {
           status: 'ACTIVE',
           role: 'PROFESSIONAL',
           passwordHash,
-          crefNumber: '000000-G',
-          crefRegion: 'ZZ',
-          crefActive: true,
+          councilNumber: '000000-G',
+          councilRegion: 'ZZ',
+          councilActive: true,
         })
         .onConflictDoNothing({ target: staff.email });
-      const [professional] = await db
-        .select({ id: staff.id })
-        .from(staff)
-        .where(eq(staff.email, 'cref-dev@example.invalid'))
-        .limit(1);
-      const titulars = await db.select({ id: users.id }).from(users).where(eq(users.role, 'USER'));
-      if (professional) {
-        await db
-          .insert(professionalAssignments)
-          .values(
-            titulars.map((titular) => ({ professionalId: professional.id, userId: titular.id })),
-          )
-          .onConflictDoNothing();
-      }
-      console.log('[db:seed] Conta CREF sintetica provisionada com vinculos explicitos.');
+      console.log('[db:seed] Conta CREF sintetica provisionada.');
     } else {
       console.warn('[db:seed] DEV_PROFESSIONAL_PASSWORD_FILE ausente; conta CREF dev ignorada.');
     }
@@ -162,6 +117,11 @@ async function main(): Promise<void> {
         `${total} no total (idempotente: reexecutar não duplica).`,
     );
 
+    const methodologyDomains = await seedDevMethodology(db);
+    console.log(
+      `[db:seed] Metodologia de desenvolvimento (fictícia): ${methodologyDomains} domínio(s) publicados.`,
+    );
+
     if (total !== SEED_USERS.length) {
       console.warn(
         `[db:seed] Aviso: total (${total}) difere do seed (${SEED_USERS.length}). ` +
@@ -173,7 +133,6 @@ async function main(): Promise<void> {
   }
 }
 
-// Trava de segurança: seed jamais roda contra produção.
 if (env.NODE_ENV === 'production' || env.APP_ENV === 'production') {
   throw new Error('[db:seed] Recusado: seed não roda em produção.');
 }

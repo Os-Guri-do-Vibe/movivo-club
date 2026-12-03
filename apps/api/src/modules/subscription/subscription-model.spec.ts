@@ -49,12 +49,12 @@ describe('subscription-model — máquina de estados (US-4.1)', () => {
     expect(canTransition('ACTIVE', 'PAUSED')).toBe(true);
     expect(canTransition('PAST_DUE', 'ACTIVE')).toBe(true);
     expect(canTransition('PAUSED', 'ACTIVE')).toBe(true);
-    expect(canTransition('EXPIRED', 'ACTIVE')).toBe(true); // win-back
-    expect(canTransition('ACTIVE', 'EXPIRED')).toBe(true); // período pago sem renovação
+    expect(canTransition('EXPIRED', 'ACTIVE')).toBe(true);
+    expect(canTransition('ACTIVE', 'EXPIRED')).toBe(true);
   });
 
   it('rejeita transições inválidas', () => {
-    expect(canTransition('CANCELED', 'ACTIVE')).toBe(false); // terminal
+    expect(canTransition('CANCELED', 'ACTIVE')).toBe(false);
     expect(canTransition('TRIALING', 'PAST_DUE')).toBe(false);
     expect(canTransition('PAUSED', 'PAST_DUE')).toBe(false);
   });
@@ -148,7 +148,6 @@ describe('subscription-model — contrato vigente e período pago', () => {
     expect(
       referencesContract({ externalSubscriptionId: 'pay_new', externalPaymentId: 'pay_new' }, pix),
     ).toBe(true);
-    // Qualquer ID do contrato serve: o débito do Pix Automático só traz a autorização.
     const auto = contract({
       paymentMethod: 'PIX_AUTOMATIC',
       externalSubscriptionId: null,
@@ -160,7 +159,6 @@ describe('subscription-model — contrato vigente e período pago', () => {
         auto,
       ),
     ).toBe(true);
-    // Contrato desvinculado (troca em andamento) não casa com nada.
     expect(
       referencesContract(
         { externalSubscriptionId: 'sub_1' },
@@ -174,7 +172,6 @@ describe('subscription-model — contrato vigente e período pago', () => {
     expect(
       paidThroughFor({ plan: 'MONTHLY', paymentMethod: 'CARD' }, '2026-10-23T03:00:00.000Z', at),
     ).toEqual(new Date('2026-11-23T03:00:00.000Z'));
-    // Pix Automático trimestral: um débito cobre um mês, não os 90 dias do contrato.
     expect(
       paidThroughFor({ plan: 'QUARTERLY', paymentMethod: 'PIX_AUTOMATIC' }, undefined, at),
     ).toEqual(new Date('2026-10-23T15:00:00Z'));

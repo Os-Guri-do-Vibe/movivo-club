@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { CoachAttendanceService } from '../../core/database/coach-attendance.service';
+import type { AttendanceService } from '../../core/database/attendance.service';
 import type { ConversationMediaStorage } from '../../core/database/conversation-media-storage.service';
 import type { ConversationEventsService } from '../../core/event-bus/conversation-events.service';
 import type { HealthCipherService } from '../../core/database/health-cipher.service';
@@ -22,7 +22,6 @@ const ACTOR = {
 const STUDENT_ID = '33333333-3333-4333-8333-333333333333';
 const MESSAGE_ID = '44444444-4444-4444-8444-444444444444';
 
-/** Cadeia do Drizzle que resolve para `result` em qualquer ponto terminal. */
 function chain(result: unknown[]) {
   const c: Record<string, unknown> = {};
   for (const m of ['from', 'innerJoin', 'where', 'groupBy', 'orderBy', 'limit']) c[m] = () => c;
@@ -103,7 +102,7 @@ function build(
     redis as never,
     redisKeys as unknown as RedisKeyBuilder,
     evolution as unknown as EvolutionTransport,
-    attendance as unknown as CoachAttendanceService,
+    attendance as unknown as AttendanceService,
     consent as unknown as HealthConsentService,
     queues as unknown as QueueManager,
     events as unknown as ConversationEventsService,
@@ -135,7 +134,7 @@ describe('ConversationsService.list', () => {
             name: null,
             whatsappName: 'Duda',
             phoneNumber: '+5511999999999',
-            coachPausedAt: null,
+            attendancePausedAt: null,
             unreadCount: 3,
             lastMessageAt: '2026-10-09T12:00:00.000Z',
           },
@@ -186,7 +185,6 @@ describe('ConversationsService.messages', () => {
 
   it('devolve em ordem cronológica, decifrado, e audita como leitura de saúde', async () => {
     const { service, audit, cipher } = build({
-      // o banco devolve da mais nova para a mais antiga
       selects: [
         [student],
         [
@@ -513,7 +511,6 @@ describe('ConversationsService.markRead', () => {
     await service.markRead(ACTOR, STUDENT_ID, { upTo: '2999-01-01T00:00:00.000Z' });
     const after = Date.now();
 
-    // O parâmetro do `GREATEST(...)` é o único chunk de texto cru do SQL gerado.
     const { conversationReadAt } = updates[0] as { conversationReadAt: { queryChunks: unknown[] } };
     const iso = conversationReadAt.queryChunks.find(
       (chunk): chunk is string => typeof chunk === 'string' && /^\d{4}-/.test(chunk),

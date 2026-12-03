@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, type MouseEvent, type ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import Link from 'next/link';
 
 import type { SubscriptionPlanId } from '@movivo/shared';
@@ -13,10 +13,8 @@ import {
 } from '@/lib/landing/analytics';
 import { selectPlan, useSelectedPlan } from '@/lib/landing/plan-selection';
 import { anamnesisHref } from '@/lib/landing/pricing';
-import { PRICING_HASH } from '@/lib/landing/site';
 
 import styles from './button.module.css';
-import { useMagnetic } from './use-magnetic';
 
 type Variant = 'primary' | 'secondary';
 
@@ -24,12 +22,9 @@ type SharedProps = {
   children: ReactNode;
   variant?: Variant;
   size?: 'default' | 'compact';
-  /** `block`: largura total só no mobile; `full`: sempre largura total. */
   width?: 'auto' | 'block' | 'full';
-  /** Seções claras: borda e hover do secundário ajustados ao fundo Névoa. */
   onLight?: boolean;
   arrow?: boolean;
-  magnetic?: boolean;
   className?: string;
 };
 
@@ -39,7 +34,7 @@ export function buttonClassName({
   width = 'auto',
   onLight = false,
   className,
-}: Omit<SharedProps, 'children' | 'arrow' | 'magnetic'>): string {
+}: Omit<SharedProps, 'children' | 'arrow'>): string {
   return cn(
     styles.button,
     variant === 'primary' ? styles.primary : styles.secondary,
@@ -68,13 +63,11 @@ export function ArrowIcon() {
 type PulseLinkProps = SharedProps & {
   href: string;
   event?: LandingEvent;
-  /** `false` quando quem chama já rastreia o clique (com propriedades próprias). */
   trackClick?: boolean;
   onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
   ariaLabel?: string;
 };
 
-/** Link com a pele do Pulse Button. Rotas internas usam `next/link`; âncoras, `<a>`. */
 export function PulseLink({
   href,
   event,
@@ -83,12 +76,8 @@ export function PulseLink({
   ariaLabel,
   children,
   arrow = true,
-  magnetic = true,
   ...style
 }: PulseLinkProps) {
-  const ref = useRef<HTMLAnchorElement>(null);
-  useMagnetic(ref, magnetic);
-
   function handleClick(clickEvent: MouseEvent<HTMLAnchorElement>) {
     if (event && trackClick) trackLandingEvent(event);
     onClick?.(clickEvent);
@@ -101,7 +90,6 @@ export function PulseLink({
     </>
   );
   const shared = {
-    ref,
     className: buttonClassName(style),
     onClick: handleClick,
     'aria-label': ariaLabel,
@@ -121,48 +109,27 @@ export function PulseLink({
 
 type TrialCtaProps = SharedProps & {
   event: LandingCtaEvent;
-  /** Plano fixo (cartões de preço). Sem ele, vale o plano escolhido nesta visita, se houver. */
   plan?: SubscriptionPlanId;
-  /**
-   * Plano usado quando não há `plan` nem escolha na visita — o CTA vai direto à anamnese em
-   * vez de rolar até os planos (ex.: Hero, que já é a porta de entrada do trial).
-   */
-  fallbackPlan?: SubscriptionPlanId;
-  /** Complemento só para leitor de tela (ex.: tradução de um rótulo em inglês). */
   srSuffix?: string;
-  /** Rastreamento adicional do chamador (ex.: `pricing_select_*`). */
   onTrack?: () => void;
 };
 
-/**
- * CTA de início do trial. Preserva o fluxo existente: com plano → `/anamnese?plano=ID`
- * (a anamnese persiste o plano na sessão); sem plano nem `fallbackPlan` → rola até os
- * planos para a escolha. `form_started` (evento de funil da US-1.5) só dispara quando o clique
- * realmente leva à anamnese.
- */
-export function TrialCta({
-  event,
-  plan,
-  fallbackPlan,
-  srSuffix,
-  onTrack,
-  children,
-  ...rest
-}: TrialCtaProps) {
+const DEFAULT_TRIAL_PLAN: SubscriptionPlanId = 'MONTHLY';
+
+export function TrialCta({ event, plan, srSuffix, onTrack, children, ...rest }: TrialCtaProps) {
   const selected = useSelectedPlan();
-  const target = plan ?? selected ?? fallbackPlan;
+  const target = plan ?? selected ?? DEFAULT_TRIAL_PLAN;
 
   function handleClick() {
     onTrack?.();
-    trackLandingEvent(event, target ? { plan: target } : undefined);
-    if (!target) return;
+    trackLandingEvent(event, { plan: target });
     selectPlan(target);
     trackLandingEvent('form_started', { plan: target });
   }
 
   return (
     <PulseLink
-      href={target ? anamnesisHref(target) : PRICING_HASH}
+      href={anamnesisHref(target)}
       event={event}
       trackClick={false}
       onClick={handleClick}

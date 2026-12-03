@@ -39,10 +39,6 @@ export function Navbar() {
     };
   }, []);
 
-  /*
-   * Âncora dentro do menu: fecha o diálogo primeiro e só rola quando o scroll-lock do
-   * Radix já foi removido. O foco vai para a seção de destino, não de volta ao botão.
-   */
   function handleMenuClick(event: MouseEvent<HTMLElement>) {
     const anchor = (event.target as HTMLElement).closest('a');
     const href = anchor?.getAttribute('href');
@@ -65,7 +61,7 @@ export function Navbar() {
   return (
     <header className={cn(styles.navbar, scrolled && styles.scrolled)} data-scrolled={scrolled}>
       <div className={styles.inner}>
-        <a href={`#${SECTION_IDS.top}`} className={styles.brand} aria-label="MOVIVO — início">
+        <a href={`#${SECTION_IDS.top}`} className={styles.brand} aria-label="MOVIVO, início">
           <MovivoLogo className={styles.logo} title={null} />
         </a>
 
@@ -128,9 +124,9 @@ export function Navbar() {
                 </nav>
                 <div className={styles.menuFooter} onClickCapture={handleMenuClick}>
                   <TrialCta event={LANDING_EVENTS.navStartTrial} width="full">
-                    Começar 7 dias grátis
+                    Começar meus 7 dias grátis
                   </TrialCta>
-                  <p className={styles.menuNote}>Sem cobrança durante o período de teste.</p>
+                  <p className={styles.menuNote}>Sem cartão e sem cobrança automática.</p>
                 </div>
               </Dialog.Content>
             </Dialog.Portal>

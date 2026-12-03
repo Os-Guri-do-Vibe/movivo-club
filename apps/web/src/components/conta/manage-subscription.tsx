@@ -7,7 +7,7 @@ import { AlertTriangle, RotateCcw, Undo2, X } from 'lucide-react';
 import type { PaymentMethodId, SubscriptionPlanId, SubscriptionStatus } from '@movivo/shared';
 
 import { Button } from '@/components/ui/button';
-import { isAnalyticsEnabled } from '@/lib/env';
+import { captureEvent } from '@/lib/analytics/posthog';
 import {
   getCheckoutLink,
   manageSubscription,
@@ -17,15 +17,8 @@ import {
 
 import styles from './manage-subscription.module.css';
 
-/**
- * Ações self-service do portal (US-4.6/4.5): retomar, cancelar, pedir estorno por
- * arrependimento (7 dias) e assinar de novo.
- *
- * Cancelar é sempre visível e a um toque. Após a ação, revalida o estado do portal.
- */
 function track(event: string, props?: Record<string, unknown>): void {
-  if (!isAnalyticsEnabled) return;
-  void import('posthog-js').then(({ default: posthog }) => posthog.capture(event, props));
+  captureEvent(event, props);
 }
 
 const CAN_CANCEL: SubscriptionStatus[] = [
@@ -48,9 +41,7 @@ export function ManageSubscription({
   status: SubscriptionStatus;
   plan: SubscriptionPlanId;
   paymentMethod: PaymentMethodId | null;
-  /** Fim do prazo de arrependimento, enquanto o estorno ainda é possível. */
   refundEligibleUntil?: string | null;
-  /** Cancelado com período pago em curso: a recompra só vale a partir desta data. */
   canRepurchaseAt?: string | null;
 }) {
   const router = useRouter();

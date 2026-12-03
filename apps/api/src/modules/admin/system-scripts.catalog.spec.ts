@@ -2,7 +2,14 @@ import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { ALL_SCRIPTS, CRON_SCRIPTS, TERMINAL_SCRIPTS } from './system-scripts.catalog';
+import {
+  ALL_SCRIPTS,
+  CRON_SCRIPTS,
+  HOST_TIMERS,
+  INFRA_ENTRYPOINTS,
+  INFRA_SCRIPTS,
+  TERMINAL_SCRIPTS,
+} from './system-scripts.catalog';
 
 const API_ROOT = resolve(__dirname, '../../..');
 const REPO_ROOT = resolve(API_ROOT, '../..');
@@ -48,8 +55,33 @@ describe('catálogo "Sistema → Scripts" não deriva do código', () => {
     expect(cataloged.sort()).toEqual(onDisk);
   });
 
+  it('cobre todo script de operação em infra/ (fora os de entrada de container)', () => {
+    const onDisk = walk(join(REPO_ROOT, 'infra'))
+      .filter((file) => /\.(sh|py)$/.test(file))
+      .map(rel)
+      .filter((file) => !INFRA_ENTRYPOINTS.includes(file))
+      .sort();
+    expect(INFRA_SCRIPTS.map((script) => script.file).sort()).toEqual(onDisk);
+  });
+
+  it('cobre todo timer do systemd da VPS', () => {
+    const onDisk = walk(join(REPO_ROOT, 'infra'))
+      .filter((file) => file.endsWith('.timer'))
+      .map(rel)
+      .sort();
+    expect(HOST_TIMERS.map((timer) => timer.file).sort()).toEqual(onDisk);
+  });
+
+  it('todo argumento de comando existe no comando', () => {
+    for (const script of [...TERMINAL_SCRIPTS, ...INFRA_SCRIPTS]) {
+      for (const param of script.params ?? []) {
+        expect(script.command, `${script.id} ${param.token}`).toContain(param.token);
+      }
+    }
+  });
+
   it('todo script de terminal aponta para um arquivo que existe', () => {
-    for (const script of TERMINAL_SCRIPTS) {
+    for (const script of [...TERMINAL_SCRIPTS, ...INFRA_SCRIPTS, ...HOST_TIMERS]) {
       expect(existsSync(join(REPO_ROOT, script.file)), script.file).toBe(true);
     }
   });

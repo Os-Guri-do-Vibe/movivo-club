@@ -1,14 +1,3 @@
-/**
- * US-8.5 / TASK-8.5.3 — conciliação da liquidação.
- *
- * O que estes testes provam: o sinal do valor por tipo de evento (estorno é linha
- * NEGATIVA, nunca alteração da original), o líquido de taxa, o vínculo com a assinatura,
- * a fila de exceção do órfão e o `onConflictDoNothing` que delega a idempotência ao banco.
- *
- * O que NÃO é provado aqui, de propósito: a idempotência em si. Ela é uma constraint do
- * PostgreSQL e um mock de Drizzle não consegue demonstrá-la — está em
- * `test/payments-immutability.int-spec.ts`, contra o banco real.
- */
 import { describe, expect, it, vi } from 'vitest';
 
 import type { GatewayEvent } from './payment/payment-gateway.types';
@@ -30,7 +19,6 @@ function event(over: Partial<GatewayEvent> = {}): GatewayEvent {
   };
 }
 
-/** Mock do `tx` do Drizzle: só o encadeamento usado pelo worker. */
 function makeTx(linked: { id: string; userId: string } | null) {
   const values = vi.fn(() => ({ onConflictDoNothing: vi.fn(() => Promise.resolve()) }));
   const insert = vi.fn(() => ({ values }));
@@ -114,7 +102,6 @@ describe('financialKeyOf — uma linha por cobrança, não por evento', () => {
     const inProgress = event({ type: 'REFUNDED', eventId: 'evt_a', externalPaymentId: 'pay_1' });
     const done = event({ type: 'REFUNDED', eventId: 'evt_b', externalPaymentId: 'pay_1' });
     expect(financialKeyOf(inProgress, 'REFUNDED')).toBe(financialKeyOf(done, 'REFUNDED'));
-    // Liquidação e estorno da mesma cobrança são linhas distintas (a soma dá o líquido).
     expect(financialKeyOf(done, 'REFUNDED')).not.toBe(financialKeyOf(done, 'SETTLED'));
   });
 

@@ -1,7 +1,3 @@
-/**
- * Adaptador Asaas. Toda chamada externa de pagamento fica confinada neste arquivo.
- * O cartão é preenchido somente no Checkout hospedado pelo Asaas (Sandbox e produção).
- */
 import { timingSafeEqual } from 'node:crypto';
 
 import type { SubscriptionPlan } from '../subscription-model';
@@ -16,6 +12,7 @@ import {
   type PaymentStartResult,
   type StartPaymentInput,
 } from './payment-gateway.types';
+import { resolveSecret, type SecretSource } from '../../../core/config/secret-source';
 
 type Json = Record<string, unknown>;
 
@@ -23,18 +20,25 @@ export class AsaasGateway implements PaymentGateway {
   readonly name = 'ASAAS' as const;
 
   constructor(
-    private readonly apiKey: string | undefined,
-    private readonly webhookToken: string | undefined,
+    private readonly apiKeySource: SecretSource,
+    private readonly webhookTokenSource: SecretSource,
     private readonly apiUrl: string,
     private readonly timeoutMs = 10_000,
   ) {}
+
+  private get apiKey(): string | undefined {
+    return resolveSecret(this.apiKeySource);
+  }
+
+  private get webhookToken(): string | undefined {
+    return resolveSecret(this.webhookTokenSource);
+  }
 
   hasCredentials(): boolean {
     return Boolean(this.apiKey && this.webhookToken);
   }
 
   async startPayment(input: StartPaymentInput): Promise<PaymentStartResult> {
-    // Cartão só existe no Checkout hospedado do Asaas: número e CVV nunca passam pela MOVIVO.
     if (input.method === 'CARD') return this.startHostedCard(input);
     const customerId = await this.ensureCustomer(input);
     switch (input.method) {
@@ -58,7 +62,6 @@ export class AsaasGateway implements PaymentGateway {
     const eventId = stringAt(payload, 'id');
     const eventName = stringAt(payload, 'event');
     if (!eventId || !eventName) return null;
-    // A partir daqui a origem está provada: o que não mapeamos é ignorado com 200, nunca 401.
     const ignored: IgnoredWebhookEvent = { ignored: true, eventName };
     const webhookOccurredAt = asIso(stringAt(payload, 'dateCreated'));
 
@@ -104,8 +107,6 @@ export class AsaasGateway implements PaymentGateway {
           method: 'POST',
         });
       } catch (error) {
-        // Sessão inexistente (404) ou já encerrada (400 "não está ativo": expirada, cancelada ou
-        // paga): não há mais nada a cancelar, e travar aqui impediria uma nova compra.
         if (error instanceof AsaasHttpError && error.status === 404) return;
         if (
           error instanceof AsaasHttpError &&
@@ -123,15 +124,12 @@ export class AsaasGateway implements PaymentGateway {
     try {
       await this.request(path, { method: 'DELETE' });
     } catch (error) {
-      // Já removido no Asaas (retentativa, cancelamento pelo painel): o objetivo foi atingido.
       if (error instanceof AsaasHttpError && error.status === 404) return;
       throw error;
     }
   }
 
   async refundContract(refs: ExternalContractRefs, reason: string): Promise<void> {
-    // Parcelado é estornado pelo parcelamento; cobrança avulsa (Pix, cartão à vista ou o
-    // primeiro mês da assinatura) pela própria cobrança. Nunca um ID no endpoint do outro.
     const path = refs.installmentId
       ? `/installments/${encodeURIComponent(refs.installmentId)}/refund`
       : refs.paymentId
@@ -139,6 +137,13 @@ export class AsaasGateway implements PaymentGateway {
         : undefined;
     if (!path) throw new PaymentGatewayError('ASAAS.refund: contrato sem cobrança para estornar');
     await this.request(path, { method: 'POST', body: { description: reason.slice(0, 200) } });
+  }
+
+  async updateRecurringValue(externalSubscriptionId: string, valueCents: number): Promise<void> {
+    await this.request(`/subscriptions/${encodeURIComponent(externalSubscriptionId)}`, {
+      method: 'PUT',
+      body: { value: brl(valueCents), updatePendingPayments: true },
+    });
   }
 
   async getSubscription(externalSubscriptionId: string): Promise<GatewaySubscription | null> {
@@ -172,7 +177,6 @@ export class AsaasGateway implements PaymentGateway {
       addressComplement: payer.addressComplement,
     };
     if (existingId) {
-      // Cliente de uma tentativa anterior pode estar sem endereço; o Checkout hospedado exige.
       await this.request(`/customers/${encodeURIComponent(existingId)}`, {
         method: 'PUT',
         body: fields,
@@ -191,8 +195,6 @@ export class AsaasGateway implements PaymentGateway {
 
   private async startHostedCard(input: StartPaymentInput): Promise<PaymentStartResult> {
     if (!input.returnUrl) throw new PaymentGatewayError('ASAAS.checkout: URL de retorno ausente');
-    // O cliente nasce antes do Checkout: com ele, a página do Asaas já abre com identificação
-    // e endereço completos e pede só os dados do cartão.
     const customerId = await this.ensureCustomer(input);
     const count = input.installments ?? input.months;
     const response = await this.request('/checkouts', {
@@ -203,7 +205,6 @@ export class AsaasGateway implements PaymentGateway {
         chargeTypes: input.plan === 'MONTHLY' ? ['RECURRENT'] : ['DETACHED', 'INSTALLMENT'],
         minutesToExpire: 60,
         externalReference: externalReference(input),
-        // O retorno só navega: quem confirma o pagamento é o webhook autenticado.
         callback: {
           successUrl: callbackUrl(input.returnUrl, 'sucesso'),
           cancelUrl: callbackUrl(input.returnUrl, 'cancelado'),
@@ -211,7 +212,7 @@ export class AsaasGateway implements PaymentGateway {
         },
         items: [
           {
-            name: `MOVIVO — Plano ${planLabel(input.plan)}`,
+            name: `Plano ${planLabel(input.plan)} MOVIVO`,
             quantity: 1,
             value: brl(input.plan === 'MONTHLY' ? input.monthlyCents : input.totalCents),
           },
@@ -220,8 +221,6 @@ export class AsaasGateway implements PaymentGateway {
           ? {
               subscription: {
                 cycle: 'MONTHLY',
-                // A data da primeira cobrança: hoje, para o cartão ser cobrado na hora do checkout.
-                // Os meses seguintes o próprio Asaas agenda.
                 nextDueDate: isoDate(new Date()),
               },
             }
@@ -259,7 +258,7 @@ export class AsaasGateway implements PaymentGateway {
           billingType: 'PIX',
           value: brl(input.totalCents),
           dueDate,
-          description: `MOVIVO — Plano ${planLabel(input.plan)}`,
+          description: `Plano ${planLabel(input.plan)} MOVIVO`,
           externalReference: reference,
         },
       }));
@@ -271,8 +270,6 @@ export class AsaasGateway implements PaymentGateway {
       status: normalizeStartStatus(stringAt(payment, 'status')),
       externalCustomerId: customerId,
       externalPaymentId: paymentId,
-      // O Asaas deixa o QR pagável por até um ano, mas a cobrança vence no `dueDate`: é esse o
-      // prazo que o aluno vê (depois dele, "gerar novo QR" cancela esta cobrança).
       qrCode: clampQrExpiration(parseQr(qr), stringAt(payment, 'dueDate') ?? dueDate),
     };
   }
@@ -299,7 +296,6 @@ export class AsaasGateway implements PaymentGateway {
           frequency: 'MONTHLY',
           contractId,
           startDate: isoDate(startDate),
-          // O número máximo de débitos autorizados é sempre o período contratado.
           finishDate: isoDate(addMonths(startDate, input.months - 1)),
           value: brl(input.monthlyCents),
           description: `MOVIVO ${planLabel(input.plan)}`.slice(0, 35),
@@ -378,21 +374,15 @@ export class AsaasGateway implements PaymentGateway {
     switch (eventName) {
       case 'PIX_AUTOMATIC_RECURRING_AUTHORIZATION_ACTIVATED':
         return { type: 'AUTHORIZATION_ACTIVE', ...base };
-      // O pagador revogou no banco: interrompe os débitos futuros.
       case 'PIX_AUTOMATIC_RECURRING_AUTHORIZATION_CANCELLED':
         return { type: 'SUBSCRIPTION_CANCELED', ...base };
-      // O QR da primeira mensalidade expirou sem pagamento: é falha do primeiro pagamento,
-      // não fim de contrato — o aluno precisa poder tentar de novo.
       case 'PIX_AUTOMATIC_RECURRING_AUTHORIZATION_REFUSED':
         return { type: 'PAYMENT_FAILED', ...base };
-      // `EXPIRED` é o fim natural em `finishDate`, depois do último débito: quem encerra o
-      // acesso é a varredura de fim do período pago, não o evento.
       default:
         return null;
     }
   }
 
-  /** Débito mensal do Pix Automático recusado pelo banco do pagador → inadimplência. */
   private instructionEvent(
     eventId: string,
     eventName: string,
@@ -469,10 +459,6 @@ function requiredPayer(input: StartPaymentInput) {
   return input.payer;
 }
 
-/**
- * URL de retorno do Checkout. O Asaas recusa `localhost` ("successUrl inválido") mas aceita
- * `127.0.0.1`, então o desenvolvimento local volta pelo IP de loopback; produção não muda.
- */
 function callbackUrl(returnUrl: string, outcome: 'sucesso' | 'cancelado' | 'expirado'): string {
   const url = new URL(returnUrl);
   if (url.hostname === 'localhost') url.hostname = '127.0.0.1';
@@ -514,13 +500,9 @@ function paymentEventType(event: string): GatewayEvent['type'] | undefined {
     return 'PAYMENT_FAILED';
   }
   if (['PAYMENT_REFUNDED', 'PAYMENT_REFUND_IN_PROGRESS'].includes(event)) return 'REFUNDED';
-  // `PAYMENT_DELETED` fica de fora de propósito: remover uma cobrança pendente (Pix
-  // regenerado, troca de método) não encerra o contrato. O fim do contrato chega por
-  // `SUBSCRIPTION_DELETED` ou pela autorização do Pix Automático.
   return undefined;
 }
 
-/** A referência exata de cada contrato; nunca um ID de cobrança no lugar de assinatura. */
 function cancelPathFor(refs: ExternalContractRefs): string | undefined {
   if (refs.authorizationId) {
     return `/pix/automatic/authorizations/${encodeURIComponent(refs.authorizationId)}`;
@@ -556,11 +538,9 @@ function parseQr(value: Json): PaymentQrCode {
   if (!encodedImage || !payload || !expirationDate) {
     throw new PaymentGatewayError('ASAAS.pixQrCode: resposta inválida');
   }
-  // ISO 8601 em UTC: "2027-10-11 23:59:59" (hora de Brasília, sem fuso) não é lido igual por todo navegador.
   return { encodedImage, payload, expirationDate: asIso(expirationDate) ?? expirationDate };
 }
 
-/** O QR nunca "vale" além do fim do dia de vencimento (23:59:59 de Brasília). */
 function clampQrExpiration(qr: PaymentQrCode, dueDate: string): PaymentQrCode {
   const dueEnd = asIso(`${dueDate.slice(0, 10)} 23:59:59`);
   if (!dueEnd) return qr;
@@ -614,15 +594,9 @@ function brl(cents: number): number {
   return Number((cents / 100).toFixed(2));
 }
 
-/**
- * O Asaas fala em hora civil de Brasília, sem fuso no texto (`"2026-07-10 14:32:18"`,
- * `"2026-07-10"`). Brasília é UTC−3 fixo desde o fim do horário de verão (2019). Ler essas
- * datas no fuso do servidor (UTC em container) as deslocaria 3h.
- */
 const ASAAS_UTC_OFFSET = '-03:00';
 const ASAAS_OFFSET_MS = -3 * 60 * 60 * 1000;
 
-/** Data civil de Brasília (`YYYY-MM-DD`) — depois das 21h UTC−3 ainda é "hoje" para o Asaas. */
 function isoDate(value: Date): string {
   return new Date(value.getTime() + ASAAS_OFFSET_MS).toISOString().slice(0, 10);
 }

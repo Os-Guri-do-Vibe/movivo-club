@@ -1,6 +1,3 @@
-/**
- * Unit — `TokenDenylistService` (US-1.4): revogação de jti por TTL no Redis.
- */
 import { describe, expect, it, vi } from 'vitest';
 
 import { RedisKeyBuilder } from '../../core/redis/redis-key.util';

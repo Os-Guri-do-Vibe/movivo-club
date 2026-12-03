@@ -1,312 +1,484 @@
 'use client';
 
 import { Megaphone } from 'lucide-react';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
+import {
+  channelLabel,
+  DEFAULT_MARKETING_PERIOD_DAYS,
+  type ChannelEconomics,
+  type ControlCenterMarketingResponse,
+  type MarketingPeriodDays,
+} from '@movivo/shared';
 
-import { getMarketing } from '@/lib/control-center-api';
+import { getMarketing, getMarketingInsights, getWebAnalytics } from '@/lib/control-center-api';
 import { cn } from '@/lib/utils';
 
-import { ActivityHeatmap } from './overview-charts';
+import { StatusBadge, TableScroll, TBODY_ROW, TD, TD_NUM, THEAD_ROW } from './control-center-table';
+import type { StatusTone } from './control-center-table';
 import {
-  DataQuality,
   EmptyState,
   formatMetric,
   ResourceState,
   SectorHeader,
   useControlCenterResource,
 } from './control-center-ui';
+import {
+  BarList,
+  ControlsBar,
+  Delta,
+  formatCount,
+  formatDecimal,
+  formatDuration,
+  formatPercent,
+  FunnelSteps,
+  KpiStrip,
+  MarketingSkeleton,
+  Panel,
+  PanelGrid,
+  PeriodTabs,
+  TabbedPanel,
+  TrendArea,
+} from './marketing/marketing-ui';
+import { WebAnalyticsNotice } from './marketing/traffic-dashboard';
+import { ActivityHeatmap } from './overview-charts';
 
-const DIMENSION_LABELS = {
-  PRIMARY_GOAL: 'Objetivo principal',
-  TRAINING_LOCATION: 'Local de treino',
-  PREFERRED_PERIOD: 'Período preferido',
-  AGE_BAND: 'Faixa etária',
-} as const;
-
-const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
-const SIGNAL_LABELS = {
-  GREEN: { label: 'Dentro da meta', className: 'bg-accent text-accent-foreground' },
-  ATTENTION: { label: 'Atenção', className: 'bg-secondary text-secondary-foreground' },
-  CRITICAL: { label: 'Fora da meta', className: 'bg-destructive/10 text-destructive' },
-  UNKNOWN: { label: 'Sem base', className: 'border border-border text-muted-foreground' },
-} as const;
+const SIGNAL: Record<ChannelEconomics['signal'], { label: string; tone: StatusTone }> = {
+  GREEN: { label: 'Dentro da meta', tone: 'positive' },
+  ATTENTION: { label: 'Atenção', tone: 'neutral' },
+  CRITICAL: { label: 'Fora da meta', tone: 'attention' },
+  UNKNOWN: { label: 'Sem base', tone: 'quiet' },
+};
 
-/** Rótulo do investimento. Canal sem gasto NUNCA exibe R$ 0,00 (TASK-8.6.2). */
 const NO_INVESTMENT_LABEL = 'sem investimento direto';
 
-export function MarketingDashboard() {
-  const load = useCallback((signal?: AbortSignal) => getMarketing(signal), []);
-  const state = useControlCenterResource(load);
-  if (!state.data) {
+type Series = 'started' | 'submitted';
+type MarketingData = ControlCenterMarketingResponse['data'];
+
+function AnamnesisDropoff({ funnel }: { funnel: MarketingData['anamnesisFunnel'] }) {
+  if (!funnel.steps.length) {
     return (
-      <ResourceState
-        loading={state.loading}
-        error={state.error}
-        forbidden={state.forbidden}
-        onRetry={() => void state.refresh()}
+      <EmptyState title="Funil suprimido por privacidade" description={funnel.exitPoint.reason} />
+    );
+  }
+  return (
+    <>
+      <BarList
+        valueLabel="Abandono"
+        limit={9}
+        max={1}
+        format={(value) => formatPercent(value)}
+        rows={funnel.steps.map((step) => ({
+          key: `${step.step}-${step.toStep ?? step.step}`,
+          label: step.step === funnel.worstStep ? `${step.label} · maior queda` : step.label,
+          value: step.abandonRate,
+          secondary: `${formatCount(step.abandoned)} de ${formatCount(step.reached)}`,
+        }))}
+      />
+      <p className="mt-4 rounded-lg bg-secondary/60 px-3 py-2 text-xs text-muted-foreground">
+        {funnel.exitPoint.status === 'AVAILABLE' && funnel.exitPoint.checkpoint
+          ? `Ponto de parada mais frequente: ${funnel.exitPoint.checkpoint} (${formatCount(funnel.exitPoint.count)} sessões).`
+          : funnel.exitPoint.reason}
+      </p>
+    </>
+  );
+}
+
+function ChannelTable({ data }: { data: MarketingData }) {
+  if (!data.channelEconomics.length) {
+    return (
+      <EmptyState
+        title="Sem canais publicáveis"
+        description={`Nenhum canal alcançou ${data.minimumSegmentSize} cadastros. Publicar abaixo disso permitiria identificar pessoas.`}
       />
     );
   }
-  const { data, meta } = state.data;
-  const { anamnesisFunnel } = data;
-  const funnel = [
-    { label: 'Formulário iniciado', metric: data.funnel.formStarted },
-    { label: 'Formulário concluído', metric: data.funnel.formSubmitted },
-    { label: 'Protocolo ativo', metric: data.funnel.protocolActive },
-    { label: 'Assinatura ativa', metric: data.funnel.subscriptionActive },
+  const columns = [
+    'Canal',
+    'Cadastros',
+    'Convertidos',
+    'Conversão',
+    'Investimento',
+    'CAC',
+    'Receita recebida',
+    'ROAS',
+    'LTV/CAC',
+    'Payback',
+    'Sinal',
   ];
+  return (
+    <div className="overflow-hidden rounded-xl border border-border">
+      <TableScroll label="Desempenho por canal, área rolável">
+        <table className="w-full min-w-[60rem] text-sm">
+          <thead className="bg-secondary/40">
+            <tr className={THEAD_ROW}>
+              {columns.map((column) => (
+                <th
+                  key={column}
+                  scope="col"
+                  className="px-4 py-2.5 text-center text-xs font-medium text-muted-foreground"
+                >
+                  {column}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {data.channelEconomics.map((channel) => {
+              const signal = SIGNAL[channel.signal];
+              return (
+                <tr key={channel.channel} className={TBODY_ROW}>
+                  <th scope="row" className={cn(TD, 'text-left font-semibold')}>
+                    {channelLabel(channel.channel)}
+                  </th>
+                  <td className={TD_NUM}>{formatCount(channel.students)}</td>
+                  <td className={TD_NUM}>{formatCount(channel.converted)}</td>
+                  <td className={TD_NUM}>
+                    {formatPercent(channel.students ? channel.converted / channel.students : null)}
+                  </td>
+                  <td className={TD_NUM}>
+                    {channel.investmentBrl === null
+                      ? NO_INVESTMENT_LABEL
+                      : brl.format(channel.investmentBrl)}
+                  </td>
+                  <td className={TD_NUM} title={channel.cac.definition}>
+                    {formatMetric(channel.cac)}
+                  </td>
+                  <td className={TD_NUM} title={channel.receivedRevenue.definition}>
+                    {formatMetric(channel.receivedRevenue)}
+                  </td>
+                  <td className={TD_NUM} title={channel.roas.definition}>
+                    {formatMetric(channel.roas)}
+                  </td>
+                  <td className={TD_NUM} title={channel.ltvToCac.definition}>
+                    {formatMetric(channel.ltvToCac)}
+                  </td>
+                  <td className={TD_NUM} title={channel.paybackMonths.definition}>
+                    {formatMetric(channel.paybackMonths)}
+                  </td>
+                  <td className={cn(TD, 'whitespace-nowrap')}>
+                    <StatusBadge tone={signal.tone}>{signal.label}</StatusBadge>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </TableScroll>
+    </div>
+  );
+}
+
+export function MarketingDashboard() {
+  const [periodDays, setPeriodDays] = useState<MarketingPeriodDays>(DEFAULT_MARKETING_PERIOD_DAYS);
+  const [series, setSeries] = useState<Series>('started');
+
+  const marketing = useControlCenterResource(
+    useCallback((signal?: AbortSignal) => getMarketing(signal), []),
+  );
+  const insights = useControlCenterResource(
+    useCallback((signal?: AbortSignal) => getMarketingInsights(periodDays, signal), [periodDays]),
+  );
+  const web = useControlCenterResource(
+    useCallback((signal?: AbortSignal) => getWebAnalytics(periodDays, { signal }), [periodDays]),
+  );
+
+  if (!marketing.data) {
+    return marketing.loading && !marketing.error ? (
+      <MarketingSkeleton />
+    ) : (
+      <ResourceState
+        loading={marketing.loading}
+        error={marketing.error}
+        forbidden={marketing.forbidden}
+        onRetry={() => void marketing.refresh()}
+      />
+    );
+  }
+
+  const { data, meta } = marketing.data;
+  const period = insights.data?.data;
+  const webData = web.data?.data;
+  const webOk = webData?.status === 'OK' || (webData?.status === 'ERROR' && webData.kpis !== null);
+  const webVisitors = webOk ? webData?.kpis?.visitors : undefined;
+  const webMissing =
+    webData?.status === 'NOT_CONFIGURED' ? 'PostHog não configurado' : 'sem dado do PostHog';
+  const refreshing = marketing.loading || insights.loading || web.loading;
+  const trial = data.trialConversion;
+
   return (
     <div>
       <SectorHeader
         title="Aquisição & Canais"
         icon={Megaphone}
         meta={meta}
-        refreshing={state.loading}
-        onRefresh={() => void state.refresh()}
+        refreshing={refreshing}
+        onRefresh={() => {
+          void marketing.refresh();
+          void insights.refresh();
+          void web.refresh();
+        }}
+      />
+      <ControlsBar>
+        <PeriodTabs value={periodDays} onChange={setPeriodDays} />
+      </ControlsBar>
+      <WebAnalyticsNotice data={webData} />
+
+      {period ? (
+        <KpiStrip
+          selected={series}
+          onSelect={(id) => setSeries(id as Series)}
+          items={[
+            {
+              id: 'visitors',
+              label: 'Visitantes no site',
+              value: webOk ? formatCount(webData?.kpis?.visitors.current) : '—',
+              delta: webVisitors ? <Delta {...webVisitors} periodDays={periodDays} /> : undefined,
+              hint: webOk ? undefined : webMissing,
+              source: 'posthog',
+              selectable: false,
+            },
+            {
+              id: 'started',
+              label: 'Cadastros iniciados',
+              value: formatMetric(period.funnel.started.current),
+              delta: (
+                <Delta
+                  current={period.funnel.started.current.value}
+                  previous={period.funnel.started.previous.value}
+                  periodDays={periodDays}
+                />
+              ),
+              source: 'movivo',
+            },
+            {
+              id: 'submitted',
+              label: 'Cadastros concluídos',
+              value: formatMetric(period.funnel.submitted.current),
+              delta: (
+                <Delta
+                  current={period.funnel.submitted.current.value}
+                  previous={period.funnel.submitted.previous.value}
+                  periodDays={periodDays}
+                />
+              ),
+              source: 'movivo',
+            },
+            {
+              id: 'paid',
+              label: 'Assinaturas pagas',
+              value: formatMetric(period.funnel.paid.current),
+              delta: (
+                <Delta
+                  current={period.funnel.paid.current.value}
+                  previous={period.funnel.paid.previous.value}
+                  periodDays={periodDays}
+                />
+              ),
+              hint: 'Primeiro pagamento liquidado da coorte',
+              source: 'movivo',
+              selectable: false,
+            },
+          ]}
+        >
+          <TrendArea
+            points={period.pace.map((point) => ({ date: point.date, value: point[series] }))}
+            unit={series === 'started' ? 'cadastros iniciados' : 'cadastros concluídos'}
+          />
+        </KpiStrip>
+      ) : (
+        <div className="mt-4 h-72 animate-pulse rounded-2xl bg-muted" aria-hidden="true" />
+      )}
+
+      <Panel
+        className="mt-4"
+        title="Funil completo do período"
+        description="Cada coluna diz de onde vem o número. Visitas são pessoas no navegador; da terceira etapa em diante, cadastros reais da coorte do período."
+      >
+        <FunnelSteps
+          steps={[
+            {
+              key: 'visitors',
+              label: 'Visitaram o site',
+              value: webOk ? (webData?.kpis?.visitors.current ?? null) : null,
+              source: 'posthog',
+              missing: webMissing,
+            },
+            {
+              key: 'cta',
+              label: 'Clicaram em começar',
+              value: webOk ? (webData?.landing?.ctaVisitors.current ?? null) : null,
+              source: 'posthog',
+              missing: webMissing,
+            },
+            {
+              key: 'started',
+              label: 'Iniciaram o cadastro',
+              value: period?.funnel.started.current.value ?? null,
+              source: 'movivo',
+              missing: period ? 'menos de 10' : 'carregando',
+            },
+            {
+              key: 'submitted',
+              label: 'Concluíram o cadastro',
+              value: period?.funnel.submitted.current.value ?? null,
+              source: 'movivo',
+              missing: period ? 'menos de 10' : 'carregando',
+            },
+            {
+              key: 'trial',
+              label: 'Entraram em trial',
+              value: period?.funnel.trialStarted.current.value ?? null,
+              source: 'movivo',
+              missing: period ? 'menos de 10' : 'carregando',
+            },
+            {
+              key: 'paid',
+              label: 'Pagaram a assinatura',
+              value: period?.funnel.paid.current.value ?? null,
+              source: 'movivo',
+              missing: period ? 'menos de 10' : 'carregando',
+            },
+          ]}
+        />
+      </Panel>
+
+      <KpiStrip
+        label="Tempo e conversão"
+        items={[
+          {
+            id: 'minutes',
+            label: 'Tempo para concluir o cadastro',
+            value:
+              period?.medianMinutesToSubmit.value == null
+                ? '—'
+                : formatDuration(period.medianMinutesToSubmit.value * 60),
+            hint: 'Mediana da coorte do período',
+            source: 'movivo',
+          },
+          {
+            id: 'days',
+            label: 'Do cadastro ao 1º pagamento',
+            value:
+              period?.medianDaysToPaid.value == null
+                ? '—'
+                : `${formatDecimal(period.medianDaysToPaid.value)} dias`,
+            hint: 'Mediana, inclui os 7 dias de trial',
+            source: 'movivo',
+          },
+          {
+            id: 'trial',
+            label: 'Conversão trial → pago',
+            value:
+              trial.conversionRatePercent === null
+                ? '—'
+                : `${formatDecimal(trial.conversionRatePercent)}%`,
+            hint:
+              trial.status === 'UNAVAILABLE'
+                ? (trial.reason ?? 'Amostra insuficiente')
+                : trial.medianDaysToConversion === null
+                  ? 'Desde o início'
+                  : `Desde o início · mediana de ${formatDecimal(trial.medianDaysToConversion)} dias`,
+            source: 'movivo',
+          },
+        ]}
       />
 
-      <section
-        aria-labelledby="funnel-title"
-        className="mt-6 rounded-xl border border-border bg-card p-5 sm:p-6"
-      >
-        <h2 id="funnel-title" className="text-h2 font-bold">
-          Funil de aquisição
-        </h2>
-        <ol className="mt-5 grid gap-4 lg:grid-cols-4">
-          {funnel.map(({ label, metric }, index) => (
-            <li key={label} className="relative rounded-lg bg-secondary p-4">
-              <span className="text-xs font-semibold text-muted-foreground">Etapa {index + 1}</span>
-              <p className="mt-1 text-label font-semibold">{label}</p>
-              <p className="mt-3 font-mono text-h2 font-bold">
-                {metric.status === 'UNAVAILABLE' || metric.value === null
-                  ? '—'
-                  : metric.value.toLocaleString('pt-BR')}
-              </p>
-              <p className="mt-2 text-xs text-muted-foreground">{metric.definition}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <section
-        aria-labelledby="anamnesis-funnel-title"
-        className="mt-6 rounded-xl border border-border bg-card p-5 sm:p-6"
-      >
-        <h2 id="anamnesis-funnel-title" className="text-h2 font-bold">
-          Onde o cadastro se perde
-        </h2>
-        <p className="mt-1 text-label text-muted-foreground">
-          Abandono por etapa do onboarding, sobre sessões com desfecho definido.
-        </p>
-        {anamnesisFunnel.steps.length ? (
-          <>
-            <ul className="mt-5 grid gap-4 lg:grid-cols-3">
-              {anamnesisFunnel.steps.map((step) => {
-                const worst = step.step === anamnesisFunnel.worstStep;
-                return (
-                  <li
-                    key={step.step}
-                    className={cn(
-                      'rounded-lg bg-secondary p-4',
-                      worst && 'ring-2 ring-destructive/60',
-                    )}
-                  >
-                    <p className="text-label font-semibold">{step.label}</p>
-                    <p className="mt-3 font-mono text-h2 font-bold">
-                      {step.abandonRate === null ? '—' : percent.format(step.abandonRate)}
-                    </p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {step.abandoned.toLocaleString('pt-BR')} de{' '}
-                      {step.reached.toLocaleString('pt-BR')} desistiram nesta etapa
-                    </p>
-                    {worst ? (
-                      <p className="mt-2 text-xs font-semibold text-destructive">
-                        Maior queda do funil
-                      </p>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-            <p className="mt-4 text-label text-muted-foreground">
-              {anamnesisFunnel.exitPoint.status === 'AVAILABLE' &&
-              anamnesisFunnel.exitPoint.checkpoint
-                ? `Ponto de parada mais frequente: ${anamnesisFunnel.exitPoint.checkpoint} (${anamnesisFunnel.exitPoint.count?.toLocaleString('pt-BR')} sessões).`
-                : anamnesisFunnel.exitPoint.reason}
-            </p>
-          </>
-        ) : (
-          <div className="mt-4">
-            <EmptyState
-              title="Funil suprimido por privacidade"
-              description={anamnesisFunnel.exitPoint.reason}
-            />
-          </div>
-        )}
-      </section>
-
-      <section aria-labelledby="attribution-title" className="mt-8">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            {/*
-             * Achado 2026-09-04: renomeado de "Aquisição & Canais" — o título da página
-             * (`SectorHeader`, acima) passou a usar exatamente esse texto (mesmo nome da
-             * sidebar), e `getByRole('heading', { name })` do RTL não distinguia mais os
-             * dois "Aquisição & Canais" na mesma tela.
-             */}
-            <h2 id="attribution-title" className="text-h2 font-bold">
-              Desempenho por canal
-            </h2>
-            <p className="mt-1 text-label text-muted-foreground">
-              CAC, ROAS e LTV/CAC por origem. Janela de atribuição: convertidos em até{' '}
-              {data.attributionWindowDays} dias após o cadastro, atribuídos ao canal de primeiro
-              toque. ROAS usa receita <strong>recebida</strong>, nunca contratada.
-            </p>
-          </div>
-          <p className="rounded-full bg-secondary px-3 py-1 text-xs text-muted-foreground">
-            {data.suppressedChannels.toLocaleString('pt-BR')} canais suprimidos (n&lt;
-            {data.minimumSegmentSize})
-          </p>
-        </div>
-        <p className="mt-2 text-xs text-muted-foreground">
-          Investimento em mídia lançado: {brl.format(data.mediaInvestmentBrl)} · LTV sustentado por{' '}
-          {data.matureCohorts} coorte(s) de entrada madura(s)
-          {data.matureCohorts < 3
-            ? ' — estimativa de baixa confiança, é hipótese, não medida.'
-            : '.'}{' '}
-          Origem não capturada: {data.attributionNotCaptured.toLocaleString('pt-BR')} cadastros
-          anteriores à captura de origem — nunca contados como orgânicos.
-        </p>
-        {data.channelEconomics.length ? (
-          <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {data.channelEconomics.map((channel) => {
-              const signal = SIGNAL_LABELS[channel.signal];
-              return (
-                <article
-                  key={channel.channel}
-                  className="rounded-xl border border-border bg-card p-5"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <h3 className="text-h3 font-semibold">{channel.channel}</h3>
-                    <span
-                      className={cn(
-                        'rounded-full px-2 py-1 text-xs font-semibold',
-                        signal.className,
-                      )}
-                    >
-                      {signal.label}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {channel.students.toLocaleString('pt-BR')} cadastros ·{' '}
-                    {channel.converted.toLocaleString('pt-BR')} convertidos na janela
+      <PanelGrid>
+        <Panel
+          title="Onde o cadastro se perde"
+          description={`Abandono por etapa do formulário, desde o início, sobre ${formatCount(data.anamnesisFunnel.settledSessions)} cadastros com desfecho. Etapas com queda pequena aparecem agrupadas.`}
+          source="movivo"
+        >
+          <AnamnesisDropoff funnel={data.anamnesisFunnel} />
+        </Panel>
+        <TabbedPanel
+          title="Origem dos cadastros"
+          description="Canal de primeiro toque (desde o início) e site de onde a pessoa veio (período)."
+          source="movivo"
+          tabs={[
+            { id: 'channels', label: 'Canais' },
+            { id: 'sites', label: 'Sites' },
+          ]}
+          render={(tab) =>
+            tab === 'channels' ? (
+              <>
+                <BarList
+                  valueLabel="Cadastros"
+                  emptyText={`Nenhum canal com ${data.minimumSegmentSize} cadastros ou mais.`}
+                  rows={data.acquisitionChannels.map((channel) => ({
+                    key: `${channel.channel}:${channel.raw}`,
+                    label: channel.mapped
+                      ? channelLabel(channel.channel)
+                      : `${channelLabel(channel.channel)} (${channel.raw})`,
+                    value: channel.count,
+                    secondary: formatPercent(
+                      data.acquisition.value ? channel.count / data.acquisition.value : null,
+                    ),
+                  }))}
+                />
+                <p className="mt-3 text-xs text-muted-foreground">
+                  {formatCount(data.suppressedChannels)} canais com menos de{' '}
+                  {data.minimumSegmentSize} cadastros ocultos ·{' '}
+                  {formatCount(data.attributionNotCaptured)} cadastros anteriores à captura de
+                  origem (nunca contados como orgânicos).
+                </p>
+              </>
+            ) : (
+              <>
+                <BarList
+                  valueLabel="Cadastros"
+                  emptyText="Nenhum site trouxe 10 cadastros ou mais no período."
+                  rows={(period?.referrers ?? []).map((row) => ({
+                    key: row.host,
+                    label: row.host.replace(/^www\./, ''),
+                    value: row.count,
+                  }))}
+                />
+                {period?.suppressedReferrers ? (
+                  <p className="mt-3 text-xs text-muted-foreground">
+                    {formatCount(period.suppressedReferrers)} sites com menos de 10 cadastros
+                    ocultos.
                   </p>
-                  <dl className="mt-4 grid grid-cols-2 gap-3 text-label">
-                    <div>
-                      <dt className="text-xs text-muted-foreground">Investimento</dt>
-                      <dd className="font-mono font-semibold">
-                        {channel.investmentBrl === null
-                          ? NO_INVESTMENT_LABEL
-                          : brl.format(channel.investmentBrl)}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-muted-foreground">CAC</dt>
-                      <dd className="font-mono font-semibold">{formatMetric(channel.cac)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-muted-foreground">Receita recebida</dt>
-                      <dd className="font-mono font-semibold">
-                        {formatMetric(channel.receivedRevenue)}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-muted-foreground">ROAS</dt>
-                      <dd className="font-mono font-semibold">{formatMetric(channel.roas)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-muted-foreground">LTV/CAC (meta ≥ 3)</dt>
-                      <dd className="font-mono font-semibold">{formatMetric(channel.ltvToCac)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-muted-foreground">Payback (meta ≤ 3 meses)</dt>
-                      <dd className="font-mono font-semibold">
-                        {formatMetric(channel.paybackMonths)}
-                      </dd>
-                    </div>
-                  </dl>
-                  <p className="mt-3 text-xs text-muted-foreground">{channel.ltv.definition}</p>
-                </article>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="mt-4">
-            <EmptyState
-              title="Sem canais publicáveis"
-              description={`Nenhum canal alcançou ${data.minimumSegmentSize} cadastros — publicar abaixo disso permitiria reidentificação.`}
-            />
-          </div>
-        )}
-        <p className="mt-4 text-xs text-muted-foreground">{data.acquisition.definition}</p>
-      </section>
+                ) : null}
+              </>
+            )
+          }
+        />
+      </PanelGrid>
 
-      <section id="publico-agregado" aria-labelledby="audience-title" className="mt-8">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 id="audience-title" className="text-h2 font-bold">
-              Público agregado
-            </h2>
-            <p className="mt-1 text-label text-muted-foreground">
-              Grupos com menos de {data.minimumSegmentSize} pessoas são ocultados para impedir
-              reidentificação.
-            </p>
-          </div>
-          <p className="rounded-full bg-secondary px-3 py-1 text-xs text-muted-foreground">
-            {data.suppressedSegments.toLocaleString('pt-BR')} segmentos suprimidos
-          </p>
-        </div>
-        {data.segments.length ? (
-          <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {data.segments.map((segment) => (
-              <article
-                key={`${segment.dimension}-${segment.value}`}
-                className="rounded-xl border border-border bg-card p-5"
-              >
-                <p className="text-xs font-semibold text-muted-foreground">
-                  {DIMENSION_LABELS[segment.dimension]}
-                </p>
-                <h3 className="mt-1 text-h3 font-semibold">{segment.value}</h3>
-                <p className="mt-3 font-mono text-h2 font-bold">
-                  {segment.count.toLocaleString('pt-BR')}
-                </p>
-              </article>
-            ))}
-          </div>
-        ) : (
-          <div className="mt-4">
-            <EmptyState
-              title="Sem segmentos publicáveis"
-              description="Ainda não há grupos com tamanho suficiente para uma análise segura."
-            />
-          </div>
-        )}
-      </section>
-      <section aria-labelledby="seasonality-title" className="mt-8">
-        <h2 id="seasonality-title" className="sr-only">
-          Sazonalidade de cadastro
-        </h2>
+      <Panel
+        className="mt-4"
+        title="Desempenho por canal"
+        description={
+          <>
+            CAC, ROAS e LTV/CAC por origem, desde o início. Janela de atribuição: convertidos em até{' '}
+            {data.attributionWindowDays} dias após o cadastro, no canal de primeiro toque. ROAS usa
+            receita <strong>recebida</strong>, nunca contratada. Investimento lançado:{' '}
+            {brl.format(data.mediaInvestmentBrl)}
+            {data.matureCohorts < 3
+              ? ` · LTV com ${data.matureCohorts} coorte(s) madura(s): estimativa de baixa confiança.`
+              : '.'}
+          </>
+        }
+        source="movivo"
+      >
+        <ChannelTable data={data} />
+        <p className="mt-3 text-xs text-muted-foreground">
+          {formatCount(data.suppressedChannels)} canal(is) com menos de {data.minimumSegmentSize}{' '}
+          cadastros ficam ocultos por privacidade.
+        </p>
+      </Panel>
+
+      <section aria-label="Sazonalidade de cadastro" className="mt-4 [&>section]:rounded-2xl">
         <ActivityHeatmap
           cells={data.signupSeasonality}
-          title="Cadastros iniciados por dia e hora"
-          description="Quando as pessoas começam o cadastro. Base para horário de veiculação e plantão de atendimento, no fuso de São Paulo."
+          title="Quando as pessoas começam o cadastro"
+          description="Cadastros iniciados por dia da semana e hora, nos últimos 30 dias (São Paulo). Base para horário de anúncio e plantão de atendimento."
           unitLabel="cadastros"
         />
       </section>
-
-      <DataQuality notes={meta.dataQuality} />
     </div>
   );
 }

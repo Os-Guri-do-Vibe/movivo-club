@@ -1,3 +1,4 @@
+import { CookiePreferencesButton } from '@/components/cookie-consent/cookie-consent';
 import { cn } from '@/lib/utils';
 import { LANDING_EVENTS } from '@/lib/landing/analytics';
 import {
@@ -20,7 +21,6 @@ import styles from './footer.module.css';
 
 const GLASS_FILTER_ID = 'movivo-glass-effect';
 
-/** Glifo do Instagram em traço, no mesmo desenho dos ícones Lucide da landing. */
 function InstagramMark({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -35,11 +35,6 @@ function externalProps(href: string) {
   return href.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {};
 }
 
-/*
- * Vidro da assinatura: sombra externa + brilho interno de cima + sombra interna nas bordas,
- * aplicados ao lettering branco sobre a Névoa. Os valores ficam em px porque o filtro é
- * referenciado por CSS num elemento HTML.
- */
 function GlassFilter() {
   return (
     <svg className={styles.filterDefs} aria-hidden="true" focusable="false">
@@ -77,15 +72,11 @@ function GlassFilter() {
   );
 }
 
-/**
- * Rodapé em cartões sobrepostos: um corpo Névoa mais escuro abraça o cartão branco com a
- * marca, o respaldo CREF e a navegação; a barra legal fica no corpo, fora do cartão.
- * Embaixo, a assinatura "movivo" gigante em vidro, com o lettering oficial.
- */
 export function Footer() {
   const legal = [
     { label: 'Termos de uso', href: LEGAL_LINKS.terms },
     { label: 'Privacidade', href: LEGAL_LINKS.privacy },
+    { label: 'Gerenciar assinatura', href: '/conta' },
     { label: 'Contato', href: CONTACT_URL },
   ].filter((link): link is { label: string; href: string } => link.href !== null);
 
@@ -98,14 +89,13 @@ export function Footer() {
               <a
                 href={`#${SECTION_IDS.top}`}
                 className={styles.logoLink}
-                aria-label="MOVIVO — voltar ao topo"
+                aria-label="MOVIVO, voltar ao topo"
               >
                 <MovivoLogo className={styles.logo} title={null} />
               </a>
               <p className={styles.description}>
-                Move your potential: A MOVIVO transforma seu potencial em movimento com treinos
-                individualizados, tecnologia inteligente e acompanhamento profissional, tudo pelo
-                WhatsApp.
+                Consultoria de treino e nutrição com acompanhamento contínuo, direto no WhatsApp:
+                musculação, corrida, HYROX e treino híbrido, com plano alimentar integrado.
               </p>
               <p className={styles.professional}>
                 Responsável técnico: {RESPONSIBLE_PROFESSIONAL.fullName} ·{' '}
@@ -145,17 +135,18 @@ export function Footer() {
 
           <div className={styles.legal}>
             <p>© {new Date().getFullYear()} MOVIVO. Todos os direitos reservados.</p>
-            {legal.length ? (
-              <ul className={styles.legalLinks}>
-                {legal.map((link) => (
-                  <li key={link.label}>
-                    <a href={link.href} {...externalProps(link.href)}>
-                      {link.label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
+            <ul className={styles.legalLinks}>
+              {legal.map((link) => (
+                <li key={link.label}>
+                  <a href={link.href} {...externalProps(link.href)}>
+                    {link.label}
+                  </a>
+                </li>
+              ))}
+              <li>
+                <CookiePreferencesButton className={styles.cookieButton} />
+              </li>
+            </ul>
           </div>
         </div>
 

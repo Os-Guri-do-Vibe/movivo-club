@@ -3,6 +3,7 @@ import {
   ConflictException,
   Controller,
   Get,
+  HttpCode,
   Param,
   ParseIntPipe,
   ParseUUIDPipe,
@@ -28,6 +29,7 @@ import { RequireCapabilities } from '../auth/capabilities.decorator';
 import { CapabilitiesGuard } from '../auth/capabilities.guard';
 import { CurrentUser } from '../auth/roles.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { RequireStepUp } from '../auth/step-up.guard';
 import type { AuthenticatedUser } from '../auth/jwt.strategy';
 import { ControlCenterService } from './control-center.service';
 
@@ -94,14 +96,6 @@ export class ControlCenterController {
     return this.controlCenter.students(actor);
   }
 
-  /**
-   * Ficha unificada do aluno (US-7.4). `STUDENTS_READ` abre a ficha; a **seção de
-   * saúde** (PAR-Q, relato de dor, evolução declarada, conteúdo de conversa) só entra
-   * no payload para quem também tem `STUDENTS_HEALTH_READ` — o corte é no serviço, não
-   * na UI. Suporte abre a mesma ficha e recebe `health: null`.
-   *
-   * `days` recorta a timeline por período (1..365).
-   */
   @Get('students/:id')
   @RequireCapabilities(Capability.STUDENTS_READ)
   @ApiOperation({
@@ -159,10 +153,6 @@ export class ControlCenterController {
     return this.controlCenter.finance();
   }
 
-  /**
-   * Painel "Sistema → Integração" — conexão WhatsApp via EvolutionAPI (QR Code).
-   * Reusa `SYSTEM_READ`/`SYSTEM_OPERATE`.
-   */
   @Get('integration')
   @RequireCapabilities(Capability.SYSTEM_READ)
   @ApiOperation({
@@ -186,6 +176,20 @@ export class ControlCenterController {
   @ApiResponse({ status: 403, description: 'Ator sem a capability SYSTEM_OPERATE.' })
   createWhatsappInstance(@Body() body: unknown) {
     return this.controlCenter.createWhatsappInstance(body);
+  }
+
+  @Post('integration/whatsapp/logout')
+  @HttpCode(200)
+  @RequireCapabilities(Capability.SYSTEM_OPERATE)
+  @RequireStepUp()
+  @ApiOperation({
+    summary: 'Desconecta o WhatsApp da instância da EvolutionAPI',
+    description:
+      'Requer `SYSTEM_OPERATE` e reconfirmação de identidade. Os alunos deixam de receber e enviar mensagens até um novo QR Code ser lido.',
+  })
+  @ApiResponse({ status: 200, description: 'Instância desconectada.' })
+  logoutWhatsapp(@CurrentUser() actor: AuthenticatedUser) {
+    return this.controlCenter.logoutWhatsapp(actor);
   }
 
   @Get('compliance')

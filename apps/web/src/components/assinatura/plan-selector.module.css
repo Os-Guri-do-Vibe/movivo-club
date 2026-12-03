@@ -640,7 +640,6 @@
 
 @media (max-width: 900px) {
   .checkoutGrid {
-    /* `1fr` = minmax(auto, 1fr): um texto longo (código Pix) esticaria a página inteira. */
     grid-template-columns: minmax(0, 1fr);
     gap: 24px;
   }
@@ -717,7 +716,6 @@
   }
 }
 
-/* Selo de marca do checkout (substitui o subtítulo genérico). */
 .seal {
   max-width: 520px;
   margin: 18px 0 32px;
@@ -758,4 +756,96 @@
 .secondaryActions button:focus-visible {
   outline: 3px solid var(--ring);
   outline-offset: 2px;
+}
+
+.couponLink {
+  justify-self: start;
+  margin-top: 14px;
+  border: 0;
+  padding: 0;
+  color: var(--petroleo-vivo);
+  background: none;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.couponLink:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.coupon {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+}
+.coupon label {
+  color: var(--grafite);
+  font-size: 13px;
+  font-weight: 600;
+}
+.couponRow {
+  display: flex;
+  gap: 8px;
+}
+.couponRow input {
+  min-width: 0;
+  min-height: 46px;
+  flex: 1;
+  border: 1px solid color-mix(in srgb, var(--petroleo-vivo) 22%, transparent);
+  border-radius: 12px;
+  padding: 0 14px;
+  color: var(--grafite);
+  background: var(--branco);
+  font: inherit;
+  font-family: var(--font-mono, monospace);
+  letter-spacing: 0.04em;
+}
+.couponRow input:focus {
+  outline: 3px solid color-mix(in srgb, var(--verde-pulso) 55%, transparent);
+  outline-offset: 1px;
+}
+.couponRow button {
+  min-height: 46px;
+  border: 0;
+  border-radius: 12px;
+  padding: 0 18px;
+  color: var(--branco);
+  background: var(--petroleo-vivo);
+  font-weight: 700;
+  cursor: pointer;
+}
+.couponRow button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.couponError {
+  margin: 0;
+  color: #b4441f;
+  font-size: 13px;
+}
+.couponApplied {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 14px;
+  border: 1px solid color-mix(in srgb, var(--verde-pulso) 55%, transparent);
+  border-radius: 14px;
+  padding: 12px 14px;
+  background: color-mix(in srgb, var(--verde-pulso) 12%, white);
+}
+.couponApplied > div {
+  display: grid;
+  gap: 2px;
+  color: var(--grafite);
+  font-size: 13px;
+}
+.couponApplied strong {
+  color: var(--petroleo-vivo);
+  font-size: 14px;
+}
+.couponApplied .couponLink {
+  margin-top: 0;
 }

@@ -1,5 +1,4 @@
 import { migrationPostgresTls } from '../src/core/database/postgres-tls';
-/** Integração real: guardrails L1 são append-only e o banco só admite a ação FLAG. */
 import { randomUUID } from 'node:crypto';
 
 import { sql } from 'drizzle-orm';
@@ -25,9 +24,7 @@ const appClient = postgres({
   max: 3,
   prepare: false,
   idle_timeout: 5,
-  onnotice: () => {
-    /* Notices não entram no log do teste. */
-  },
+  onnotice: () => {},
 });
 const tenant = new TenantDatabase(drizzle(appClient) as unknown as DrizzleClient);
 const migratorClient = postgres({
@@ -41,9 +38,7 @@ const migratorClient = postgres({
   max: 1,
   prepare: false,
   idle_timeout: 5,
-  onnotice: () => {
-    /* Notices não entram no log do teste. */
-  },
+  onnotice: () => {},
 });
 let authorId = '';
 

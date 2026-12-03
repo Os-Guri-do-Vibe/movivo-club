@@ -1,4 +1,3 @@
-/** Navbar: navegação principal, estado após rolagem e menu mobile acessível. */
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -14,8 +13,11 @@ describe('Navbar', () => {
       within(nav)
         .getAllByRole('link')
         .map((link) => link.getAttribute('href')),
-    ).toEqual(['#como-funciona', '#tecnologia', '#club', '#planos']);
-    expect(screen.getByRole('link', { name: 'Começar grátis' })).toHaveAttribute('href', '#planos');
+    ).toEqual(['#como-funciona', '#modalidades', '#nutricao', '#planos']);
+    expect(screen.getByRole('link', { name: 'Começar grátis' })).toHaveAttribute(
+      'href',
+      '/anamnese?plano=MONTHLY',
+    );
   });
 
   it('ganha fundo depois de 80px de rolagem', async () => {
@@ -36,7 +38,7 @@ describe('Navbar', () => {
     await user.click(screen.getByRole('button', { name: 'Abrir menu' }));
     const menu = screen.getByRole('navigation', { name: 'Navegação mobile' });
     expect(menu).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Começar 7 dias grátis' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Começar meus 7 dias grátis' })).toBeVisible();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('navigation', { name: 'Navegação mobile' })).toBeNull();
   });
@@ -64,9 +66,9 @@ describe('MobileStickyCta', () => {
       window.dispatchEvent(new Event('scroll'));
     });
     await waitFor(() => expect(bar).toHaveAttribute('data-visible', 'true'));
-    expect(screen.getByRole('link', { name: /Começar 7 dias grátis/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Começar meus 7 dias grátis/ })).toHaveAttribute(
       'href',
-      '#planos',
+      '/anamnese?plano=MONTHLY',
     );
     Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
   });

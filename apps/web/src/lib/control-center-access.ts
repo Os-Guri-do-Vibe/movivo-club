@@ -38,19 +38,10 @@ export function isDashboardCapability(value: unknown): value is DashboardCapabil
   return typeof value === 'string' && (DASHBOARD_CAPABILITIES as readonly string[]).includes(value);
 }
 
-/**
- * Compatibilidade de apresentação enquanto uma API antiga não devolve capabilities.
- * A autorização real continua no backend; este mapa só decide o que a UI exibe.
- */
 export function defaultCapabilitiesForRole(role: DashboardRole): readonly DashboardCapability[] {
   return CAPABILITIES_BY_ROLE[role];
 }
 
-/**
- * AND explícito: espelha `roleHasCapabilities` do backend, que exige TODAS as
- * capacidades declaradas na rota. Nome verboso de propósito — `can(...)` era
- * ambíguo e escondia um OR que divergia do backend.
- */
 export function hasAllCapabilities(
   capabilities: readonly DashboardCapability[],
   ...required: readonly DashboardCapability[]
@@ -74,18 +65,12 @@ export function defaultDashboardPath(capabilities: readonly DashboardCapability[
   );
 }
 
-/**
- * Rota padrão por papel após o login (US-7.1, TASK-7.1.5): cada pessoa cai no que ela
- * abre todo dia, não a três cliques dali. A capability continua mandando — um papel
- * que, por qualquer motivo, não tiver a capability do destino cai no fallback por
- * capability e, em último caso, na Visão Geral.
- */
 const LANDING_BY_ROLE: Partial<
   Record<DashboardRole, { path: string; requires: readonly DashboardCapability[] }>
 > = {
   PROFESSIONAL: {
-    path: '/dashboard/educacao-fisica',
-    requires: [Capability.STUDENTS_READ, Capability.STUDENTS_HEALTH_READ],
+    path: '/dashboard/fila',
+    requires: [Capability.EXCEPTIONS_READ],
   },
   FINANCE: { path: '/dashboard/financeiro', requires: [Capability.FINANCE_READ] },
   MARKETING: { path: '/dashboard/analytics', requires: [Capability.MARKETING_READ] },

@@ -7,9 +7,8 @@ import { RESPONSIBLE_PROFESSIONAL, crefLabel, type Credential } from '@/lib/land
 
 import { useLandingPortal } from '../ui/use-landing-portal';
 
-import styles from './intelligence-human.module.css';
+import styles from './trust.module.css';
 
-/** Área à esquerda, grau e situação à direita; "em andamento" fica mais discreto. */
 function CredentialList({ items }: { items: readonly Credential[] }) {
   return (
     <ul className={styles.drawerList}>
@@ -25,7 +24,6 @@ function CredentialList({ items }: { items: readonly Credential[] }) {
   );
 }
 
-/** Formação completa do Responsável Técnico em um drawer (ESC, foco preso, retorno do foco). */
 export function LeonardoDetails() {
   const portal = useLandingPortal();
   const professional = RESPONSIBLE_PROFESSIONAL;
@@ -100,11 +98,6 @@ export function LeonardoDetails() {
             </ol>
             <p className={styles.drawerSummary}>{professional.pillarsNote}</p>
           </section>
-
-          <p className={styles.drawerNote}>
-            Medicina e Nutrição estão em andamento: na MOVIVO, a atuação do Leonardo é como
-            profissional de Educação Física, responsável pela metodologia de treino.
-          </p>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

@@ -1,8 +1,3 @@
-/**
- * Cifra de aplicação: novas escritas nunca enviam plaintext/chave ao PostgreSQL.
- * AES-256-GCM local com ID autenticado ou Vault Transit (chave não sai do Vault).
- * Leitura de pgcrypto antigo preservada exclusivamente para migração/restore.
- */
 import { request as httpsRequest } from 'node:https';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
@@ -14,7 +9,9 @@ import { type DrizzleClient } from './database.module';
 
 const PREFIX = 'movivo:health:v1:';
 const TEXT_PREFIX = 'movivo:health:text:v1:';
+const ENVELOPE_PREFIX = 'movivo:health:env:v1:';
 const LEGACY_KEY_ID = 'legacy-derived';
+export const ENVELOPE_MIN_BYTES = 256 * 1024;
 
 @Injectable()
 export class HealthCipherService {
@@ -24,8 +21,6 @@ export class HealthCipherService {
   ) {}
 
   private localKey(id: string): Buffer {
-    // ponytail: compatibilidade MVP usa o segredo aleatório existente; migrar para
-    // keyring independente ou Vault antes de retirar a chave dos backups legados.
     if (id === LEGACY_KEY_ID) {
       return createHash('sha256').update(this.config.pgcryptoKey).digest();
     }
@@ -38,7 +33,6 @@ export class HealthCipherService {
     throw new Error('Chave indisponível');
   }
 
-  /** CA privada só é confiada neste endpoint, sem ampliar a trust store de outros provedores. */
   private async vaultResponse(url: string, body: string): Promise<Response> {
     const cfg = this.config.healthCipher;
     const options = {
@@ -83,7 +77,6 @@ export class HealthCipherService {
     });
   }
 
-  /** Erros externos e causas nunca atravessam este boundary (podem conter segredos). */
   private async transit(operation: 'encrypt' | 'decrypt', value: string): Promise<string> {
     const cfg = this.config.healthCipher;
     if (!cfg?.vaultAddr || !cfg.vaultToken) throw new Error('Vault indisponível');
@@ -109,31 +102,83 @@ export class HealthCipherService {
 
   async encryptHealth(plaintext: string): Promise<Buffer> {
     try {
-      if (this.config.healthCipher?.provider === 'VAULT') {
-        return Buffer.from(
-          await this.transit('encrypt', Buffer.from(plaintext).toString('base64')),
-        );
+      if (
+        this.config.healthCipher?.provider === 'VAULT' &&
+        Buffer.byteLength(plaintext, 'utf8') > ENVELOPE_MIN_BYTES
+      ) {
+        return await this.sealEnvelope(plaintext);
       }
-      const id = this.config.healthCipher?.keyId ?? LEGACY_KEY_ID;
-      const header = `${PREFIX}${id}:`;
-      const iv = randomBytes(12);
-      const cipher = createCipheriv('aes-256-gcm', this.localKey(id), iv, {
-        authTagLength: 16,
-      });
-      cipher.setAAD(Buffer.from(header));
-      const encrypted = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
-      return Buffer.concat([Buffer.from(header), iv, cipher.getAuthTag(), encrypted]);
+      return await this.sealSmall(plaintext);
     } catch {
       throw new Error('HealthCipherService: falha ao cifrar.');
     }
   }
 
-  /** Envelope ASCII para colunas TEXT existentes, sem mudar contratos ou índices. */
+  private async sealSmall(plaintext: string): Promise<Buffer> {
+    if (this.config.healthCipher?.provider === 'VAULT') {
+      return Buffer.from(await this.transit('encrypt', Buffer.from(plaintext).toString('base64')));
+    }
+    const id = this.config.healthCipher?.keyId ?? LEGACY_KEY_ID;
+    const header = `${PREFIX}${id}:`;
+    const iv = randomBytes(12);
+    const cipher = createCipheriv('aes-256-gcm', this.localKey(id), iv, {
+      authTagLength: 16,
+    });
+    cipher.setAAD(Buffer.from(header));
+    const encrypted = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
+    return Buffer.concat([Buffer.from(header), iv, cipher.getAuthTag(), encrypted]);
+  }
+
+  private async sealEnvelope(plaintext: string): Promise<Buffer> {
+    const dek = randomBytes(32);
+    try {
+      const wrapped = await this.sealSmall(dek.toString('base64'));
+      const header = Buffer.concat([Buffer.from(`${ENVELOPE_PREFIX}${wrapped.length}:`), wrapped]);
+      const iv = randomBytes(12);
+      const cipher = createCipheriv('aes-256-gcm', dek, iv, { authTagLength: 16 });
+      cipher.setAAD(header);
+      const encrypted = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
+      return Buffer.concat([header, iv, cipher.getAuthTag(), encrypted]);
+    } finally {
+      dek.fill(0);
+    }
+  }
+
+  private async openEnvelope(ciphertext: Buffer): Promise<string> {
+    const start = ENVELOPE_PREFIX.length;
+    const separator = ciphertext.indexOf(58, start);
+    if (separator < 0 || separator > start + 6) throw new Error('Envelope inválido');
+    const lengthText = ciphertext.subarray(start, separator).toString();
+    if (!/^[1-9]\d{0,5}$/.test(lengthText)) throw new Error('Envelope inválido');
+    const wrappedEnd = separator + 1 + Number(lengthText);
+    if (ciphertext.length < wrappedEnd + 28) throw new Error('Envelope inválido');
+    const dek = Buffer.from(
+      await this.openSmall(ciphertext.subarray(separator + 1, wrappedEnd)),
+      'base64',
+    );
+    try {
+      if (dek.length !== 32) throw new Error('Envelope inválido');
+      const decipher = createDecipheriv(
+        'aes-256-gcm',
+        dek,
+        ciphertext.subarray(wrappedEnd, wrappedEnd + 12),
+        { authTagLength: 16 },
+      );
+      decipher.setAAD(ciphertext.subarray(0, wrappedEnd));
+      decipher.setAuthTag(ciphertext.subarray(wrappedEnd + 12, wrappedEnd + 28));
+      return Buffer.concat([
+        decipher.update(ciphertext.subarray(wrappedEnd + 28)),
+        decipher.final(),
+      ]).toString('utf8');
+    } finally {
+      dek.fill(0);
+    }
+  }
+
   async encryptText(plaintext: string): Promise<string> {
     return TEXT_PREFIX + (await this.encryptHealth(plaintext)).toString('base64');
   }
 
-  /** Plaintext anterior à migração continua legível até a recifra ser verificada. */
   async decryptText(value: string): Promise<string> {
     if (!value.startsWith(TEXT_PREFIX)) return value;
     const encoded = value.slice(TEXT_PREFIX.length);
@@ -143,7 +188,6 @@ export class HealthCipherService {
     return this.decryptHealth(Buffer.from(encoded, 'base64'));
   }
 
-  /** PDF binário cifrado pelo mesmo Transit, preservando formato antigo durante recifra. */
   async encryptBytes(value: Buffer): Promise<Buffer> {
     return this.encryptHealth(value.toString('base64'));
   }
@@ -159,6 +203,19 @@ export class HealthCipherService {
 
   async decryptHealth(ciphertext: Buffer): Promise<string> {
     try {
+      if (ciphertext.subarray(0, ENVELOPE_PREFIX.length).toString() === ENVELOPE_PREFIX) {
+        return await this.openEnvelope(ciphertext);
+      }
+      return await this.openSmall(ciphertext);
+    } catch {
+      throw new Error(
+        'HealthCipherService: falha ao decifrar (chave indisponível ou dado corrompido).',
+      );
+    }
+  }
+
+  private async openSmall(ciphertext: Buffer): Promise<string> {
+    {
       if (ciphertext.subarray(0, 6).toString() === 'vault:') {
         const value = await this.transit('decrypt', ciphertext.toString());
         return Buffer.from(value, 'base64').toString('utf8');
@@ -183,18 +240,12 @@ export class HealthCipherService {
           decipher.final(),
         ]).toString('utf8');
       }
-      // pgcrypto OpenPGP inicia com packet header de bit alto. Envelope corrompido
-      // ou formato futuro não pode cair silenciosamente na leitura legada.
       if (!((ciphertext[0] ?? 0) & 0x80)) throw new Error('Formato inválido');
       const rows = (await this.db.execute(
         sql`SELECT pgp_sym_decrypt(${ciphertext}::bytea, ${this.config.pgcryptoKey}) AS plaintext`,
       )) as unknown as Array<{ plaintext: string }>;
       if (typeof rows[0]?.plaintext !== 'string') throw new Error('Legado inválido');
       return rows[0].plaintext;
-    } catch {
-      throw new Error(
-        'HealthCipherService: falha ao decifrar (chave indisponível ou dado corrompido).',
-      );
     }
   }
 }

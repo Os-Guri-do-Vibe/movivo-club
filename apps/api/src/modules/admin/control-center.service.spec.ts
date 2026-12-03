@@ -12,22 +12,13 @@ import {
 import { getTableName, isTable } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { AgentConfigRepository } from '../../core/agent-config/agent-config.repository';
 import type { TenantDatabase } from '../../core/database/tenant-database.service';
 import type { DatabaseHealthService } from '../../core/database';
 import type { RedisHealthService } from '../../core/redis';
-import type { Redis } from 'ioredis';
-
-import type { HealthCipherService } from '../../core/database/health-cipher.service';
-import { RedisKeyBuilder } from '../../core/redis';
 import type { AuditService } from './audit.service';
 import { ControlCenterService } from './control-center.service';
 import type { EvolutionTransport } from '../whatsapp/evolution-transport';
 
-/**
- * Tabelas alcançadas por `.from(...)` desde o último `serviceWithSystemResults`. Existe
- * para a regra anti-dupla-contagem da TASK-8.9.4: `finance()` não pode ler `ad_spend`.
- */
 const touchedTables: string[] = [];
 
 function query(rows: unknown[]) {
@@ -56,34 +47,19 @@ const ACTOR = {
   jti: 'j1',
 } as const;
 
-/**
- * Fila de retornos de `tx.execute` (SQL cru). Desde a US-8.4 o custo de IA por modelo sai
- * do query builder (precisa de LATERAL contra `model_pricing`), então a fixture do
- * financeiro precisa alimentar `execute`, não `select`. Consumida em ordem por
- * `serviceWithSystemResults`; `withExecute` a preenche antes de instanciar o serviço.
- */
 let nextExecuteRows: unknown[][] = [];
 function withExecute(...rows: unknown[][]) {
   nextExecuteRows = rows;
 }
 
-/** Transporte da Evolution do próximo `serviceWithSystemResults` (padrão: sem credencial). */
 let nextEvolution: Partial<EvolutionTransport> = { hasCredentials: () => false };
 function withEvolution(evolution: Partial<EvolutionTransport>) {
   nextEvolution = evolution;
 }
 
-/** Persona ativa devolvida pelo repositório (padrão: nenhuma publicada). */
-let nextPersona: { version: number } | null = null;
-function withPersonas(persona: { version: number } | null) {
-  nextPersona = persona;
-}
-
 function serviceWithSystemResults(...results: unknown[][]) {
   const select = vi.fn();
   for (const rows of results) select.mockImplementationOnce(() => query(rows));
-  // US-8.1: North Star/adesão declarada rodam DEPOIS dos selects enumerados; um
-  // fallback vazio evita reenumerar todas as queries em cada teste desta suíte.
   select.mockImplementation(() => query([]));
   const executeQueue = [...nextExecuteRows];
   nextExecuteRows = [];
@@ -101,14 +77,9 @@ function serviceWithSystemResults(...results: unknown[][]) {
     { ping: vi.fn().mockResolvedValue({ latencyMs: 2 }) } as unknown as DatabaseHealthService,
     { ping: vi.fn().mockResolvedValue({ latencyMs: 3 }) } as unknown as RedisHealthService,
     audit as unknown as AuditService,
-    { decryptJson: vi.fn().mockReturnValue(null) } as unknown as HealthCipherService,
-    { mget: vi.fn().mockResolvedValue([]) } as unknown as Redis,
-    new RedisKeyBuilder('movivo'),
-    { activePayload: vi.fn().mockResolvedValue(nextPersona) } as unknown as AgentConfigRepository,
     nextEvolution as unknown as EvolutionTransport,
   );
   nextEvolution = { hasCredentials: () => false };
-  nextPersona = null;
   return { service, db, audit };
 }
 
@@ -131,11 +102,6 @@ function metric(
   };
 }
 
-/**
- * `overview()` (US-7.8) é uma composição dos pilares — cada um já testado nas próprias
- * suítes (finance/marketing/students/system). Testar a agregação/gating aqui via
- * `vi.spyOn` nos métodos públicos evita reencenar a cadeia de `select` de cada pilar.
- */
 function stubPillar<K extends 'students' | 'finance' | 'marketing' | 'system'>(
   service: ControlCenterService,
   method: K,
@@ -225,12 +191,12 @@ function systemFixture(
     errorBudgetConsumedPercent: number | null;
     objective: string;
   }>,
+  failures = 2,
 ): ControlCenterSystemResponse {
   return {
     data: {
       slos,
-      aiFailures: metric(2),
-      aiDlq: metric(1),
+      aiFailures: metric(failures),
       whatsappLatency: { samples: 50, p50: metric(4000), p95: metric(9000), p99: metric(20000) },
     } as unknown as ControlCenterSystemResponse['data'],
     meta: META,
@@ -239,7 +205,7 @@ function systemFixture(
 
 const SLO_OK = {
   status: 'GREEN' as const,
-  title: 'Resposta do AI Coach em até 30 segundos',
+  title: 'Resposta da IA em até 30 segundos',
   currentPercent: 99,
   errorBudgetConsumedPercent: 10,
   objective: 'Ao menos 95% em até 30s.',
@@ -282,7 +248,6 @@ describe('ControlCenterService overview (US-7.8)', () => {
       'SYSTEM',
     ]);
     const students = response.data.pillars.find((p) => p.pillar === 'STUDENTS');
-    // A âncora de Alunos é a North Star, não o total de cadastrados.
     expect(students?.headline.metric.value).toBe(6);
     const finance = response.data.pillars.find((p) => p.pillar === 'FINANCE');
     expect(finance?.headline.metric.value).toBe(500);
@@ -338,7 +303,6 @@ describe('ControlCenterService overview (US-7.8)', () => {
     const response = await service.overview({ ...ACTOR, role: 'MARKETING' });
 
     const marketing = response.data.pillars[0];
-    // O canal principal é o de mais cadastros (meta_ads), não o primeiro da lista.
     expect(marketing?.details.at(-1)).toMatchObject({
       label: 'CAC do canal principal (meta_ads)',
       metric: { value: 200 },
@@ -346,8 +310,7 @@ describe('ControlCenterService overview (US-7.8)', () => {
     expect(marketing).toMatchObject({ state: 'ATTENTION' });
   });
 
-  it('IA ancora na taxa bloqueada e fica ATTENTION quando ela passa do limiar', async () => {
-    withPersonas({ version: 3 });
+  it('IA ancora na taxa retida e fica ATTENTION quando ela passa do limiar', async () => {
     const { service } = serviceWithSystemResults([{ blocked: 6, validated: 100 }]);
     stubPillar(service, 'system', systemFixture([SLO_OK]));
 
@@ -356,44 +319,38 @@ describe('ControlCenterService overview (US-7.8)', () => {
     const ai = response.data.pillars.find((p) => p.pillar === 'AI');
     expect(ai?.state).toBe('ATTENTION');
     expect(ai?.headline).toMatchObject({
-      label: 'Resposta bloqueada pela validação',
+      label: 'Resposta retida pela validação',
       metric: { value: 6 },
     });
-    expect(ai?.reason).toMatch(/bloqueada/);
+    expect(ai?.reason).toMatch(/retida/);
   });
 
-  it('IA traz a latência p95 do coach e as falhas de job (falha + DLQ), e fica OK dentro dos limites', async () => {
-    withPersonas({ version: 3 });
+  it('IA traz a latência p95 do WhatsApp e, com chamadas falhando, pede ação nos fornecedores', async () => {
     const { service } = serviceWithSystemResults([{ blocked: 1, validated: 100 }]);
     stubPillar(service, 'system', systemFixture([SLO_OK]));
 
     const response = await service.overview({ ...ACTOR, role: 'ENGINEERING' });
 
     const ai = response.data.pillars.find((p) => p.pillar === 'AI');
-    expect(ai?.state).toBe('OK');
-    expect(ai?.reason).toBeNull();
+    expect(ai?.state).toBe('ATTENTION');
     expect(ai?.details).toEqual([
       expect.objectContaining({
-        label: 'Resposta do coach (p95)',
+        label: 'Resposta no WhatsApp (p95)',
         metric: expect.objectContaining({ value: 9000 }),
       }),
-      expect.objectContaining({ metric: expect.objectContaining({ value: 3 }) }),
+      expect.objectContaining({ metric: expect.objectContaining({ value: 2 }) }),
     ]);
-    expect(ai?.signals).toEqual([
-      { label: 'Personas', state: 'OK', text: 'Masculina v3 · Feminina v3' },
-    ]);
+    expect(ai?.reason).toMatch(/créditos e chaves/);
   });
 
-  it('IA fica ATTENTION sem persona publicada, mesmo com a taxa bloqueada baixa', async () => {
+  it('IA fica OK com taxa baixa e nenhuma chamada falha', async () => {
     const { service } = serviceWithSystemResults([{ blocked: 0, validated: 100 }]);
-    stubPillar(service, 'system', systemFixture([SLO_OK]));
+    stubPillar(service, 'system', systemFixture([SLO_OK], 0));
 
     const response = await service.overview({ ...ACTOR, role: 'ENGINEERING' });
 
     const ai = response.data.pillars.find((p) => p.pillar === 'AI');
-    expect(ai?.state).toBe('ATTENTION');
-    expect(ai?.signals[0]).toMatchObject({ state: 'ATTENTION', text: 'Nenhuma publicada' });
-    expect(ai?.reason).toMatch(/persona/);
+    expect(ai).toMatchObject({ state: 'OK', reason: null, signals: [] });
   });
 
   it('IA e Sistema compartilham uma única leitura de system() por Visão Geral', async () => {
@@ -546,13 +503,21 @@ describe('ControlCenterService overview (US-7.8)', () => {
 });
 
 describe('ControlCenterService projections', () => {
-  /**
-   * Ordem dos `select` em `marketing()`: funil macro, funil da anamnese, ponto de
-   * parada da etapa 1, sazonalidade de cadastro e as quatro dimensões agregadas.
-   */
+  const FUNNEL_9 = {
+    settledSessions: 100,
+    reached2: 60,
+    reached3: 40,
+    reached4: 40,
+    reached5: 40,
+    reached6: 40,
+    reached7: 40,
+    reached8: 40,
+    reached9: 40,
+    submitted: 30,
+  };
   function marketingHead(
     macro: unknown,
-    funnel: unknown = { settledSessions: 100, reached2: 60, reached3: 40, submitted: 30 },
+    funnel: unknown = FUNNEL_9,
     exit: unknown = { identification: 25, codeSent: 15, afterVerification: 0 },
   ) {
     return [
@@ -626,20 +591,27 @@ describe('ControlCenterService projections', () => {
   });
 
   it('suprime segmentos de marketing com menos de 10 registros', async () => {
+    withExecute(
+      [],
+      [],
+      [],
+      [
+        { dimension: 'PRIMARY_GOAL', value: 'GAIN_STRENGTH', total: 9 },
+        { dimension: 'PRIMARY_GOAL', value: 'FAT_LOSS', total: 10 },
+        { dimension: 'TRAINING_LOCATION', value: 'HOME', total: 8 },
+        { dimension: 'PREFERRED_PERIOD', value: 'MORNING', total: 11 },
+        { dimension: 'AGE_BAND', value: '25-34', total: 14 },
+        { dimension: 'MODALITY', value: 'STRENGTH', total: 20 },
+        { dimension: 'MODALITY', value: 'RUNNING', total: 12 },
+      ],
+    );
     const { service } = serviceWithSystemResults(
       ...marketingHead({
         formStarted: 20,
         formSubmitted: 18,
-        protocolActive: 15,
+        planActive: 15,
         subscriptionActive: 12,
       }),
-      [
-        { value: 'GAIN_STRENGTH', total: 9 },
-        { value: 'LOSE_FAT', total: 10 },
-      ],
-      [{ value: 'HOME', total: 8 }],
-      [{ value: 'MORNING', total: 11 }],
-      [{ value: '25-34', total: 14 }],
       [],
       [{ total: 0 }],
     );
@@ -647,8 +619,10 @@ describe('ControlCenterService projections', () => {
     const response = await service.marketing();
 
     expect(response.data.segments).toEqual([
-      { dimension: 'PREFERRED_PERIOD', value: 'MORNING', count: 11 },
-      { dimension: 'AGE_BAND', value: '25-34', count: 14 },
+      { dimension: 'MODALITY', value: 'STRENGTH', label: 'Musculação', count: 20 },
+      { dimension: 'MODALITY', value: 'RUNNING', label: 'Corrida', count: 12 },
+      { dimension: 'PREFERRED_PERIOD', value: 'MORNING', label: 'Manhã', count: 11 },
+      { dimension: 'AGE_BAND', value: '25-34', label: '25 a 34 anos', count: 14 },
     ]);
     expect(response.data.suppressedSegments).toBe(3);
     expect(response.data.acquisition).toMatchObject({ value: 0, status: 'AVAILABLE' });
@@ -660,13 +634,9 @@ describe('ControlCenterService projections', () => {
       ...marketingHead({
         formStarted: 12,
         formSubmitted: 9,
-        protocolActive: 1,
+        planActive: 1,
         subscriptionActive: 0,
       }),
-      [],
-      [],
-      [],
-      [],
       [],
       [{ total: 0 }],
     );
@@ -678,7 +648,7 @@ describe('ControlCenterService projections', () => {
       value: null,
       status: 'UNAVAILABLE',
     });
-    expect(response.data.funnel.protocolActive).toMatchObject({
+    expect(response.data.funnel.planActive).toMatchObject({
       value: null,
       status: 'UNAVAILABLE',
     });
@@ -689,17 +659,19 @@ describe('ControlCenterService projections', () => {
   });
 
   it('não devolve valor de segmento fora do vocabulário fechado', async () => {
+    withExecute(
+      [],
+      [],
+      [],
+      [{ dimension: 'PRIMARY_GOAL', value: 'pessoa@example.com', total: 12 }],
+    );
     const { service } = serviceWithSystemResults(
       ...marketingHead({
         formStarted: 20,
         formSubmitted: 20,
-        protocolActive: 20,
+        planActive: 20,
         subscriptionActive: 20,
       }),
-      [{ value: 'pessoa@example.com', total: 12 }],
-      [],
-      [],
-      [],
       [],
       [{ total: 0 }],
     );
@@ -716,13 +688,9 @@ describe('ControlCenterService projections', () => {
       ...marketingHead({
         formStarted: 100,
         formSubmitted: 30,
-        protocolActive: 25,
+        planActive: 25,
         subscriptionActive: 20,
       }),
-      [],
-      [],
-      [],
-      [],
       [],
       [{ total: 0 }],
     );
@@ -730,7 +698,10 @@ describe('ControlCenterService projections', () => {
     const response = await service.marketing();
     const { anamnesisFunnel, signupSeasonality } = response.data;
 
-    expect(anamnesisFunnel.steps.map((step) => step.abandoned)).toEqual([40, 20, 10]);
+    expect(anamnesisFunnel.steps.map((step) => step.abandoned)).toEqual([
+      40, 20, 0, 0, 0, 0, 0, 0, 10,
+    ]);
+    expect(anamnesisFunnel.steps[8]).toMatchObject({ step: 9, label: 'Etapa 9: PAR-Q' });
     expect(anamnesisFunnel.worstStep).toBe(1);
     expect(anamnesisFunnel.exitPoint).toMatchObject({
       status: 'AVAILABLE',
@@ -744,76 +715,107 @@ describe('ControlCenterService projections', () => {
     );
   });
 
-  /**
-   * TASK-7.9.2 — k-anonimato do pilar Marketing como gate bloqueante. A asserção é
-   * sobre o payload inteiro contra o contrato (`kAnonymousCount`), não sobre uma
-   * célula escolhida a dedo: plantar qualquer célula entre 1 e 9 em qualquer
-   * dimensão (segmento, funil da anamnese ou heatmap) reprova aqui.
-   */
   it('nenhuma célula entre 1 e 9 sai no payload do Marketing, nem no heatmap de sazonalidade', async () => {
+    withExecute(
+      [],
+      [],
+      [],
+      [
+        { dimension: 'PRIMARY_GOAL', value: 'LOSE_FAT', total: 3 },
+        { dimension: 'TRAINING_LOCATION', value: 'HOME', total: 1 },
+        { dimension: 'PREFERRED_PERIOD', value: 'MORNING', total: 9 },
+        { dimension: 'AGE_BAND', value: '25-34', total: 2 },
+      ],
+    );
     const { service } = serviceWithSystemResults(
       ...marketingHead({
         formStarted: 40,
         formSubmitted: 35,
-        protocolActive: 30,
+        planActive: 30,
         subscriptionActive: 25,
       }),
-      [{ value: 'LOSE_FAT', total: 3 }],
-      [{ value: 'HOME', total: 1 }],
-      [{ value: 'MORNING', total: 9 }],
-      [{ value: '25-34', total: 2 }],
       [],
       [{ total: 0 }],
     );
 
     const response = await service.marketing();
 
-    // Contrato: `kAnonymousCount` reprova qualquer inteiro entre 1 e 9 no payload.
     expect(controlCenterMarketingResponseSchema.safeParse(response).success).toBe(true);
-    // A célula pequena do heatmap é suprimida; a grande continua publicada.
     const cell = (dayOfWeek: number, hour: number) =>
       response.data.signupSeasonality.find((c) => c.dayOfWeek === dayOfWeek && c.hour === hour)
         ?.value;
     expect(cell(3, 9)).toBe(0);
     expect(cell(2, 20)).toBe(12);
-    // Supressão complementar: a dimensão inteira sai, senão a célula pequena volta por subtração.
     expect(response.data.segments).toEqual([]);
     expect(response.data.suppressedSegments).toBe(4);
   });
 
   it('não abre drill-down para indivíduo a partir do Marketing', async () => {
+    withExecute([], [], [], [{ dimension: 'PRIMARY_GOAL', value: 'FAT_LOSS', total: 21 }]);
     const { service } = serviceWithSystemResults(
       ...marketingHead({
         formStarted: 40,
         formSubmitted: 35,
-        protocolActive: 30,
+        planActive: 30,
         subscriptionActive: 25,
       }),
-      [{ value: 'LOSE_FAT', total: 21 }],
-      [],
-      [],
-      [],
       [],
       [{ total: 0 }],
     );
 
     const payload = JSON.stringify(await service.marketing());
 
-    // Nenhum identificador direto nem indireto que permita chegar a uma pessoa.
     expect(payload).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
     expect(payload).not.toMatch(/userId|studentId|subscriptionId|phone|email|birthDate|@/i);
   });
 
-  it('suprime o funil da anamnese inteiro quando uma célula cairia entre 1 e 9', async () => {
+  it('agrupa etapas com queda entre 1 e 9 até o grupo somar 10 ou mais', async () => {
     const { service } = serviceWithSystemResults(
       ...marketingHead(
-        { formStarted: 100, formSubmitted: 30, protocolActive: 25, subscriptionActive: 20 },
-        { settledSessions: 100, reached2: 95, reached3: 90, submitted: 85 },
+        { formStarted: 100, formSubmitted: 30, planActive: 25, subscriptionActive: 20 },
+        {
+          settledSessions: 100,
+          reached2: 95,
+          reached3: 90,
+          reached4: 80,
+          reached5: 80,
+          reached6: 80,
+          reached7: 80,
+          reached8: 80,
+          reached9: 80,
+          submitted: 70,
+        },
       ),
       [],
-      [],
-      [],
-      [],
+      [{ total: 0 }],
+    );
+
+    const response = await service.marketing();
+    const { steps } = response.data.anamnesisFunnel;
+
+    expect(steps[0]).toMatchObject({ step: 1, toStep: 2, reached: 100, abandoned: 10 });
+    expect(steps.every((step) => step.abandoned === 0 || step.abandoned >= 10)).toBe(true);
+    expect(controlCenterMarketingResponseSchema.safeParse(response).success).toBe(true);
+  });
+
+  it('suprime o funil da anamnese inteiro quando nem agrupando sai do 1–9', async () => {
+    const { service } = serviceWithSystemResults(
+      ...marketingHead(
+        { formStarted: 100, formSubmitted: 30, planActive: 25, subscriptionActive: 20 },
+        {
+          ...FUNNEL_9,
+          settledSessions: 12,
+          reached2: 11,
+          reached3: 11,
+          submitted: 4,
+          reached4: 11,
+          reached5: 11,
+          reached6: 11,
+          reached7: 11,
+          reached8: 11,
+          reached9: 11,
+        },
+      ),
       [],
       [{ total: 0 }],
     );
@@ -825,12 +827,6 @@ describe('ControlCenterService projections', () => {
     expect(response.data.anamnesisFunnel.exitPoint.status).toBe('UNAVAILABLE');
   });
 
-  /**
-   * US-8.6 — CAC, ROAS e LTV/CAC por canal. Confere contra o cálculo manual (tolerância 0)
-   * e prova a regra que a DoD mede: canal sem investimento **nunca** exibe R$ 0,00.
-   *
-   * `execute` em ordem: conversão de trial, coortes de entrada, origem por titular.
-   */
   it('calcula CAC/ROAS/LTV-CAC por canal e nunca publica CAC zero em canal sem investimento', async () => {
     withExecute(
       [{ trials: 60, converted: 15, median_days: '5', reconstructed: 0 }],
@@ -850,22 +846,15 @@ describe('ControlCenterService projections', () => {
       ...marketingHead({
         formStarted: 60,
         formSubmitted: 50,
-        protocolActive: 40,
+        planActive: 40,
         subscriptionActive: 30,
       }),
-      [],
-      [],
-      [],
-      [],
-      // Aquisição por canal (US-8.2) e origem não capturada.
       [
         { source: 'instagram', medium: 'cpc', total: 40 },
         { source: 'organico', medium: null, total: 20 },
       ],
       [{ total: 0 }],
-      // `ad_spend` agregado por canal: só mídia paga tem investimento.
       [{ channel: 'meta_ads', cents: '200000' }],
-      // Meses distintos com liquidação — divisor do ARPU mensal do payback.
       [{ months: 2 }],
     );
 
@@ -877,20 +866,16 @@ describe('ControlCenterService projections', () => {
     expect(response.data.attributionWindowDays).toBe(60);
     expect(response.data.mediaInvestmentBrl).toBe(2000);
 
-    // R$2.000 ÷ 10 convertidos = R$200 de CAC; R$4.000 recebidos ÷ R$2.000 = ROAS 2.
     expect(paid?.investmentBrl).toBe(2000);
     expect(paid?.cac.value).toBe(200);
     expect(paid?.roas.value).toBe(2);
     expect(paid?.receivedRevenue.value).toBe(4000);
-    // LTV = R$4.000 ÷ 10; sem coorte madura a estimativa NÃO pode sair como disponível.
     expect(paid?.ltv.value).toBe(400);
     expect(paid?.ltv.status).toBe('PROXY');
     expect(paid?.ltvToCac.value).toBe(2);
-    // Payback = CAC ÷ (LTV ÷ 2 meses observados) = 200 ÷ 200 = 1 mês.
     expect(paid?.paybackMonths.value).toBe(1);
     expect(paid?.signal).toBe('ATTENTION');
 
-    // Canal orgânico: rótulo, nunca zero — dividir por zero produz um número bonito e falso.
     expect(organic?.investmentBrl).toBeNull();
     expect(organic?.investmentStatus).toBe('NO_DIRECT_INVESTMENT');
     expect(organic?.cac).toMatchObject({ value: null, status: 'UNAVAILABLE' });
@@ -900,10 +885,6 @@ describe('ControlCenterService projections', () => {
     expect(controlCenterMarketingResponseSchema.safeParse(response).success).toBe(true);
   });
 
-  /**
-   * Ordem dos `select` em `finance()`: billing, planos, calendário, risco, churn, despesas,
-   * e — desde a US-8.5 — liquidação por mês, prazo médio e fila de exceção.
-   */
   function financeResults(
     payments: unknown[] = [],
     settlementLag: unknown[] = [],
@@ -925,20 +906,13 @@ describe('ControlCenterService projections', () => {
         },
       ],
       [{ reason: 'PRECO', total: 5, last90Days: 3 }],
-      // US-8.4: despesas por mês/categoria (centavos inteiros; estorno já somado).
       [],
-      // US-8.5: liquidação recebida por mês, prazo médio e fila de exceção.
       payments,
       settlementLag,
       exceptions,
     ];
   }
 
-  /**
-   * Linhas de `tx.execute` do custo de IA. Vêm já precificadas pelo SQL (LATERAL contra
-   * `model_pricing` com a vigência da data do job) — o custo em USD é o que a query
-   * devolve; a suíte confere a conversão para BRL e o tratamento de modelo sem preço.
-   */
   function aiCostRows() {
     return [
       {
@@ -947,7 +921,7 @@ describe('ControlCenterService projections', () => {
         tokens_input: 1_000_000,
         tokens_output: 100_000,
         priced_jobs: 10,
-        cost_usd: 2.8,
+        cost_brl: 15.12,
       },
       {
         model: 'modelo-sem-preco',
@@ -955,7 +929,7 @@ describe('ControlCenterService projections', () => {
         tokens_input: 500,
         tokens_output: 100,
         priced_jobs: 0,
-        cost_usd: 0,
+        cost_brl: 0,
       },
     ];
   }
@@ -982,36 +956,27 @@ describe('ControlCenterService projections', () => {
     expect(response.data.renewalCalendar).toEqual([
       { month: '2026-09', plan: 'QUARTERLY', subscriptions: 3, amountBrl: 297 },
     ]);
-    // R$99 do único trimestral vencendo em 30 dias sem conversa recente.
     expect(response.data.revenueAtRisk30d.value).toBe(99);
     expect(response.data.subscriptionsAtRisk[0]?.riskSignal).toBe(
       'Sem mensagem recebida há 14 dias',
     );
     expect(response.data.churnByReason).toEqual([{ reason: 'PRECO', total: 5, last90Days: 3 }]);
-    // Trimestral: R$297 contratados ÷ 3 meses = R$99 de MRR, R$1.188 de ARR.
     expect(response.data.mrrByPlan).toEqual([
       { plan: 'MONTHLY', activeSubscriptions: 4, mrrBrl: 156, arrBrl: 1872 },
       { plan: 'QUARTERLY', activeSubscriptions: 3, mrrBrl: 99, arrBrl: 1188 },
     ]);
   });
 
-  it('converte tokens em reais pela tabela de preço e não inventa custo de modelo desconhecido', async () => {
+  it('soma o custo de IA em reais por modelo e não inventa custo de modelo sem preço', async () => {
     withExecute(aiCostRows());
     const { service } = serviceWithSystemResults(...financeResults());
 
     const response = await service.finance();
 
-    // TASK-7.9.4 — conferência com tolerância 0 (`toBe`, não `toBeCloseTo`).
-    // Cálculo manual, fora do código de produção:
-    //   entrada: 1.000.000 tokens ÷ 1000 = 1000 × US$0,002 = US$2,00
-    //   saída:     100.000 tokens ÷ 1000 =  100 × US$0,008 = US$0,80
-    //   US$2,80 × câmbio 5,4 = R$15,12 (exato em double: 15.12)
     const EXPECTED_AI_COST_BRL = 15.12;
     expect(response.data.aiCostByModel[0]?.costBrl).toBe(EXPECTED_AI_COST_BRL);
     expect(response.data.aiCostByModel[1]?.costBrl).toBeNull();
     expect(response.data.aiCost.value).toBe(EXPECTED_AI_COST_BRL);
-    // 7 assinaturas ativas na fixture: R$15,12 ÷ 7 = R$2,16 (2.1599999999999997 em double —
-    // por isso a divisão é reproduzida aqui em vez de um literal arredondado).
     expect(response.data.aiCostPerActiveUser.value).toBe(EXPECTED_AI_COST_BRL / 7);
   });
 
@@ -1028,7 +993,6 @@ describe('ControlCenterService projections', () => {
 
   it('custo por categoria/mês e lucro conferem com o cálculo manual e declaram o regime', async () => {
     const results = financeResults();
-    // Mês corrente na fixture; `expensePerActiveUser`/`profit` usam só este mês.
     const month = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'America/Sao_Paulo',
       year: 'numeric',
@@ -1037,7 +1001,6 @@ describe('ControlCenterService projections', () => {
     results[5] = [
       { month, category: 'INFRA', amountCents: '12000' },
       { month, category: 'IA_LLM', amountCents: '3000' },
-      // Estorno de R$20 sobre a linha de marketing de R$50 → líquido R$30.
       { month, category: 'MARKETING', amountCents: '3000' },
       { month: '2026-01', category: 'INFRA', amountCents: '9900' },
     ];
@@ -1046,7 +1009,6 @@ describe('ControlCenterService projections', () => {
 
     const response = await service.finance();
 
-    // Cálculo manual, fora do código de produção: R$120 + R$30 + R$30 = R$180 no mês.
     expect(response.data.totalExpense.value).toBe(180);
     expect(response.data.costByCategory).toEqual([
       { category: 'INFRA', amountBrl: 219 },
@@ -1055,20 +1017,9 @@ describe('ControlCenterService projections', () => {
     ]);
     expect(response.data.costByMonth.at(-1)).toEqual({ month, amountBrl: 180 });
     expect(response.data.infrastructureCost.value).toBe(219);
-    // R$180 ÷ 7 assinaturas ativas.
     expect(response.data.expensePerActiveUser.value).toBe(180 / 7);
-    // Lucro = MRR contratado R$273 − despesa R$180 = R$93, tolerância 0.
-    // Regime declarado: proxy contratado enquanto NÃO houver liquidação em `payments`.
   });
 
-  /**
-   * TASK-8.9.4 — dupla contagem de gasto de mídia = 0. `ad_spend` é a fonte de verdade do
-   * investimento por canal e a categoria `MARKETING` de `expenses` cobre marketing que não
-   * é mídia direta; as duas nunca descrevem o mesmo real. A regra é uma frase de docstring
-   * até virar teste: se alguém somar `ad_spend` ao custo do Financeiro, cada real de mídia
-   * passa a entrar duas vezes no lucro — número plausível e errado, a pior classe de bug
-   * desta sprint.
-   */
   it('finance() não lê `ad_spend`: gasto de mídia entra uma única vez, pelo Marketing (US-8.6)', async () => {
     withExecute(aiCostRows());
     const { service } = serviceWithSystemResults(...financeResults());
@@ -1086,7 +1037,6 @@ describe('ControlCenterService projections', () => {
       month: '2-digit',
     }).format(new Date());
     const results = financeResults(
-      // R$200 brutos liquidados, R$190 creditados → R$10 de taxa do gateway.
       [{ month, grossCents: '20000', netCents: '19000', settlements: 4, failures: 1 }],
       [{ days: '2.5' }],
       [],
@@ -1097,14 +1047,12 @@ describe('ControlCenterService projections', () => {
 
     const response = await service.finance();
 
-    // As duas séries convivem, nomeadas e separadas — e nunca são somadas.
     expect(response.data.contractedMrr.value).toBe(273);
     expect(response.data.receivedRevenue.value).toBe(200);
     expect(response.data.receivedRevenueByMonth).toEqual([
       { month, grossBrl: 200, netBrl: 190, settlements: 4 },
     ]);
 
-    // Taxa do gateway = bruto − líquido, exibida e também somada em Custos.
     expect(response.data.gatewayFee.value).toBe(10);
     expect(response.data.gatewayFeePercent.value).toBe(5);
     expect(response.data.costByCategory).toContainEqual({
@@ -1112,9 +1060,6 @@ describe('ControlCenterService projections', () => {
       amountBrl: 10,
     });
 
-    // Cálculo manual: recebido R$200 − (despesa R$120 + taxa R$10) = R$70, tolerância 0.
-
-    // 1 falha em 5 tentativas = 20% de inadimplência no período.
     expect(response.data.delinquencyRate.value).toBe(20);
     expect(response.data.averageSettlementDays.value).toBe(2.5);
   });
@@ -1150,7 +1095,6 @@ describe('ControlCenterService projections', () => {
         receivedAt: occurredAt.toISOString(),
       },
     ]);
-    // Sem titular por construção: se houvesse, não seria exceção.
     expect(JSON.stringify(response.data.paymentExceptions)).not.toMatch(/userId|email|phone/);
   });
 
@@ -1171,19 +1115,12 @@ describe('ControlCenterService projections', () => {
 
     const response = await service.students({ ...ACTOR, role: 'SUPPORT' });
 
-    // US-7.4 acrescenta só o risco comercial de cancelamento à projeção.
     expect(response.data.students).toEqual([
       { ...student, enrolledAt: enrolledAt.toISOString(), churnRisk: { score: 0, signals: [] } },
     ]);
-    // US-7.1: o filtro é no servidor. Quem tem só `students.read` recebe um payload sem
-    // anamnese, PAR-Q, dor ou check-in — não é a UI que esconde.
-    // Asserção sobre a projeção do aluno, não sobre o envelope: desde a US-8.1 as
-    // definições das métricas agregadas mencionam "check-in" em texto legível.
     expect(JSON.stringify(response.data.students)).not.toMatch(
       /parq|anamnes|checkin|conversation|pain/i,
     );
-    // A2: a LISTAGEM passa pela RLS no contexto do ator. `runAsSystem` só aparece nos
-    // agregados da base (North Star e adesão declarada), que não são projeção de aluno.
     expect(db.runAsUser).toHaveBeenCalled();
     expect(db.runAsUser).toHaveBeenCalledWith(ACTOR.userId, 'SUPPORT', expect.any(Function));
   });
@@ -1206,54 +1143,59 @@ describe('ControlCenterService projections', () => {
     );
   });
 
-  it('não inventa latência zero quando nenhum job possui amostra', async () => {
+  it('não inventa latência zero quando nenhuma chamada possui amostra', async () => {
+    withExecute([{ delivered: 0, within_sla: 0 }]);
     const { service } = serviceWithSystemResults(
-      [{ total: 0, completed: 0, failed: 0, dlq: 0, samples: 0, p50: null, p95: null, p99: null }],
+      [
+        {
+          total: 0,
+          completed: 0,
+          failed: 0,
+          primaryRoute: 0,
+          samples: 0,
+          p50: null,
+          p95: null,
+          p99: null,
+        },
+      ],
       [],
       [],
       [{ samples: 0, p50: null, p95: null, p99: null, withinSla: 0 }],
       [],
-      [{ total: 12 }],
     );
 
     const response = await service.system();
 
     expect(response.data.aiLatency.p95).toMatchObject({ value: null, status: 'UNAVAILABLE' });
     expect(response.data.whatsappLatency.p95).toMatchObject({ value: null, status: 'UNAVAILABLE' });
-    // Sem amostra o semáforo é UNKNOWN — nunca verde por ausência de erro.
     expect(response.data.slos.every((slo) => slo.status === 'UNKNOWN')).toBe(true);
   });
 
   it('publica percentis reais e o orçamento de erro consumido por SLO', async () => {
-    // Dia relativo a "hoje" (nunca um literal fixo): `fillDays` só mantém os últimos
-    // INSIGHT_WINDOW_DAYS (30) dias a partir de `Date.now()` — uma data fixa sairia da
-    // janela com a passagem do tempo e este teste ficaria vermelho sem nenhuma mudança
-    // de código (achado 2026-09-11).
     const yesterday = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'America/Sao_Paulo',
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
     }).format(new Date(Date.now() - 86_400_000));
+    withExecute([{ delivered: 100, within_sla: 97 }]);
     const { service } = serviceWithSystemResults(
       [
         {
           total: 100,
           completed: 98,
           failed: 2,
-          dlq: 0,
+          primaryRoute: 96,
           samples: 100,
           p50: '1200',
           p95: '4800.5',
           p99: '9000',
-          protocolsDelivered: 100,
-          protocolsWithinSla: 97,
         },
       ],
       [
         {
-          model: 'gpt-4.1',
-          jobType: 'AI_RESPONSE',
+          model: 'deepseek-v4-pro',
+          jobType: 'conversation.answer_question',
           samples: 100,
           p50: '1200',
           p95: '4800',
@@ -1263,68 +1205,50 @@ describe('ControlCenterService projections', () => {
       [{ day: yesterday, total: '4800.5' }],
       [{ samples: 50, p50: '9000', p95: '25000', p99: '31000', withinSla: 49 }],
       [],
-      [{ total: 12 }],
     );
 
     const response = await service.system();
 
     expect(response.data.aiLatency.p95).toMatchObject({ value: 4800.5, status: 'AVAILABLE' });
-    expect(response.data.aiLatencyByModel[0]).toMatchObject({ model: 'gpt-4.1', p95: 4800 });
-    // Série diária é de inteiros: o percentil fracionário é arredondado.
+    expect(response.data.aiLatencyByModel[0]).toMatchObject({
+      model: 'deepseek-v4-pro',
+      p95: 4800,
+    });
     expect(response.data.aiLatencyP95Daily.some((point) => point.value === 4801)).toBe(true);
 
-    const delivery = response.data.slos.find((slo) => slo.key === 'PROTOCOL_DELIVERY');
-    // 97% contra meta de 95%: sobra 5% de orçamento, 3% gasto = 60% consumido.
+    const delivery = response.data.slos.find((slo) => slo.key === 'PLAN_DELIVERY');
     expect(delivery).toMatchObject({
       currentPercent: 97,
       errorBudgetConsumedPercent: 60,
       status: 'GREEN',
     });
-    const success = response.data.slos.find((slo) => slo.key === 'AI_JOB_SUCCESS');
-    // 98% contra meta de 99%: orçamento de 1% com 2% gasto = 200% (estourado).
+    const success = response.data.slos.find((slo) => slo.key === 'MODEL_SUCCESS');
     expect(success).toMatchObject({ errorBudgetConsumedPercent: 200, status: 'RED' });
+    expect(response.data.slos.find((slo) => slo.key === 'MODEL_PRIMARY_ROUTE')).toMatchObject({
+      currentPercent: 96,
+    });
     expect(response.data.slos.length).toBeGreaterThanOrEqual(3);
     expect(response.data.slos.length).toBeLessThanOrEqual(5);
   });
 
   it('não exibe indicador ausente como zero: nomeia dependência e sprint', async () => {
+    withExecute([{ delivered: 0, within_sla: 0 }]);
     const { service } = serviceWithSystemResults(
-      [{ total: 0, completed: 0, failed: 0, dlq: 0, samples: 0 }],
+      [{ total: 0, completed: 0, failed: 0, primaryRoute: 0, samples: 0 }],
       [],
       [],
       [{ samples: 0, withinSla: 0 }],
       [],
-      [{ total: 0 }],
     );
 
     const response = await service.system();
 
-    // US-8.8: custo de infra/WhatsApp saiu da lista (virou número na US-8.4) e o
-    // histórico de incidentes foi reapontado para a Sprint 9.
     expect(response.data.pendingCapabilities).toHaveLength(2);
     expect(response.data.pendingCapabilities.map((item) => item.plannedFor)).toEqual([
       'Sprint 9',
-      'Fase 6 — Infraestrutura',
+      'Fase 6: Infraestrutura',
     ]);
     expect(JSON.stringify(response.data.pendingCapabilities)).not.toMatch(/Sprint 8/);
-    // TASK-7.5.1: nenhum indicador desta tela é atribuído a OpenTelemetry.
     expect(response.meta.dataQuality.join(' ')).not.toMatch(/latência de IA é um proxy/i);
-  });
-
-  it('uso do RAG fica indisponível quando o Redis não responde, nunca zero', async () => {
-    const { service } = serviceWithSystemResults(
-      [{ total: 0, completed: 0, failed: 0, dlq: 0, samples: 0 }],
-      [],
-      [],
-      [{ samples: 0, withinSla: 0 }],
-      [],
-      [{ total: 7 }],
-    );
-    Reflect.set(service, 'redis', { mget: vi.fn().mockRejectedValue(new Error('down')) });
-
-    const response = await service.system();
-
-    expect(response.data.ragQueries).toMatchObject({ value: null, status: 'UNAVAILABLE' });
-    expect(response.data.ragCorpusChunks).toMatchObject({ value: 7, status: 'AVAILABLE' });
   });
 });

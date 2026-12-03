@@ -1,8 +1,3 @@
-/**
- * Contrato `*_FILE` de `docs/SECURITY.md` §2 — normativo. Cada teste aqui corresponde a uma
- * regra numerada do documento; se um deles cair, o ambiente local e a migração para
- * Vault (Fase B) quebram junto.
- */
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -30,7 +25,6 @@ describe('resolveFileSecrets', () => {
 
     expect(env.DATABASE_PASSWORD).toBe('do-arquivo');
     expect(warnings).toHaveLength(1);
-    // O aviso cita o nome, nunca o valor (§2.1.9).
     expect(warnings[0]?.message).not.toContain('do-arquivo');
     expect(warnings[0]?.message).not.toContain('da-env');
   });

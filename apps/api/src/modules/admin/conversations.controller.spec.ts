@@ -23,7 +23,6 @@ function contextFor(user: AuthenticatedUser, handler: keyof ConversationsControl
 describe('ConversationsController', () => {
   const guard = new CapabilitiesGuard(new Reflector());
 
-  // Conteúdo de conversa é dado de saúde: STUDENTS_READ sozinho (suporte) não basta.
   it.each(['list', 'messages', 'photo', 'stream', 'markRead'] as const)(
     '%s: nega SUPPORT (sem leitura de saúde)',
     (h) => {
@@ -43,7 +42,6 @@ describe('ConversationsController', () => {
     expect(() => guard.canActivate(contextFor(actor(role), 'list'))).toThrow(ForbiddenException);
   });
 
-  // Escrever para o aluno (pausar o Coach, enviar mensagem) é capability própria.
   it.each(['setAiAttendance', 'sendMessage'] as const)(
     '%s: aceita ADMIN e PROFESSIONAL; nega SUPPORT, MARKETING e FINANCE',
     (h) => {

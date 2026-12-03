@@ -1,6 +1,3 @@
-/**
- * Unit — `AuthController` (US-1.4): fluxo HTTP e opções do cookie de refresh.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthController } from './auth.controller';
@@ -18,7 +15,6 @@ let auth: {
 let res: { cookie: ReturnType<typeof vi.fn>; clearCookie: ReturnType<typeof vi.fn> };
 let controller: AuthController;
 
-/** Request mínimo: o controller só lê `ip`, `get('user-agent')` e `cookies`. */
 const REQ = { ip: '203.0.113.7', get: () => 'vitest', cookies: {} };
 const META = { ip: '203.0.113.7', userAgent: 'vitest' };
 
@@ -40,7 +36,7 @@ beforeEach(() => {
     enableMfa: vi.fn(),
   };
   res = { cookie: vi.fn(), clearCookie: vi.fn() };
-  controller = new AuthController(auth as never, config as never);
+  controller = new AuthController(auth as never, config as never, {} as never);
 });
 
 describe('POST /auth/login', () => {
@@ -63,7 +59,6 @@ describe('POST /auth/login', () => {
     expect(res.cookie).toHaveBeenCalledWith(
       'movivo_refresh',
       'sess.secret',
-      // Secure=false em dev (supertest usa http); vira true em produção.
       expect.objectContaining({
         httpOnly: true,
         sameSite: 'strict',

@@ -18,7 +18,6 @@ function maskPhone(value: string): string {
   return `(${digits.slice(0, 2)}) ${local.length <= 5 ? local : `${local.slice(0, 5)}-${local.slice(5)}`}`;
 }
 
-/** A resposta é sempre a mesma, exista ou não assinatura: a página nunca revela quem é cliente. */
 function Sent() {
   return (
     <p className={styles.sent} role="status">
@@ -28,7 +27,6 @@ function Sent() {
   );
 }
 
-/** Página pública `/conta`: pede um link novo de gerenciamento pelo celular cadastrado. */
 export function AccessLinkForm() {
   const [status, setStatus] = React.useState<Status>('IDLE');
 
@@ -78,7 +76,6 @@ export function AccessLinkForm() {
   );
 }
 
-/** Link curto vencido: um toque reenvia um link novo ao WhatsApp do dono. */
 export function RenewLinkButton({ code }: { code: string }) {
   const [status, setStatus] = React.useState<Status>('IDLE');
 

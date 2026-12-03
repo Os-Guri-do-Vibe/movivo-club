@@ -1,7 +1,6 @@
 import { checkServerIdentity, type ConnectionOptions } from 'node:tls';
 import type { RawEnv } from '../config/resolve-file-secrets';
 
-/** TLS verificado; sem `require`/`prefer` (postgres.js desliga validação nesses modos). */
 export function postgresTls(
   host: string,
   enabled: boolean,
@@ -15,12 +14,10 @@ export function postgresTls(
   return {
     rejectUnauthorized: true,
     ca,
-    // postgres.js reutiliza socket e não fornece host para IP; conferir o destino real.
     checkServerIdentity: (_hostname, certificate) => checkServerIdentity(host, certificate),
   };
 }
 
-/** Scripts de manutenção usam loadEnv sem schema completo da API. Não ignorar flags inválidas. */
 export function migrationPostgresTls(
   env: RawEnv,
   host: string | undefined,

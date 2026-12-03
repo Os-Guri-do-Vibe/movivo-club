@@ -1,15 +1,3 @@
-/**
- * Testes do `ThemeToggle` (US-0.8, Mariana).
- *
- * Recado de Felipe (US-0.5): o botão nasce `disabled` e neutro até montar, para evitar
- * divergência de hidratação — então a asserção real precisa acontecer **depois** do
- * `mounted`. Aqui esperamos o botão ficar habilitado (pós-`useEffect`) antes de checar
- * nome acessível e alternância de tema.
- *
- * O que se prova:
- *  - antes/depois da montagem o botão sempre tem nome acessível (nunca um ícone mudo);
- *  - após montar, alternar o tema troca o rótulo da AÇÃO e o estado `aria-pressed`.
- */
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -28,7 +16,6 @@ function renderToggle() {
 describe('ThemeToggle', () => {
   it('após montar fica habilitado e expõe o rótulo da ação de ativar o tema escuro', async () => {
     renderToggle();
-    // matchMedia mock = sistema claro → o próximo passo é "Ativar tema escuro".
     const button = await screen.findByRole('button', { name: 'Ativar tema escuro' });
     await waitFor(() => expect(button).toBeEnabled());
     expect(button).toHaveAttribute('aria-pressed', 'false');

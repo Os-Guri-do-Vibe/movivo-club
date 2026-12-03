@@ -1,4 +1,3 @@
-/** FAQ determinístico versionado. A linha mais recente de cada `faq_key` é o estado atual. */
 import { index, integer, pgEnum, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
 
 import { eventTimestamp, primaryKeyColumn } from './_shared';
@@ -17,9 +16,7 @@ export const faqEntries = pgTable(
     version: integer('version').notNull(),
     status: faqEntryStatusEnum('status').notNull().default('PUBLISHED'),
     changeNote: text('change_note').notNull(),
-    createdBy: uuid('created_by')
-      .notNull()
-      .references(() => staff.id, { onDelete: 'restrict' }),
+    createdBy: uuid('created_by').references(() => staff.id, { onDelete: 'restrict' }),
     createdAt: eventTimestamp('created_at').notNull().defaultNow(),
   },
   (table) => [

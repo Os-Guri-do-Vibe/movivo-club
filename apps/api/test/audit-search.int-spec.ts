@@ -1,5 +1,4 @@
 import { migrationPostgresTls } from '../src/core/database/postgres-tls';
-/** Busca real e paginada sobre a trilha append-only, incluindo auditoria da própria leitura. */
 import { randomUUID } from 'node:crypto';
 
 import { eq } from 'drizzle-orm';
@@ -29,9 +28,7 @@ const client = postgres({
   max: 3,
   prepare: false,
   idle_timeout: 5,
-  onnotice: () => {
-    /* Notices não entram no log do teste. */
-  },
+  onnotice: () => {},
 });
 const tenant = new TenantDatabase(drizzle(client) as unknown as DrizzleClient);
 const audit = new AuditService();

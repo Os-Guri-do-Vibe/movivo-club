@@ -26,10 +26,6 @@ function nextMonths(currentMonth: string): [string, string, string] {
   }) as [string, string, string];
 }
 
-/**
- * ponytail: media de tres meses e o modelo explicavel que o volume atual sustenta; quando
- * houver ao menos 12 meses, evoluir por decisao do CFO para sazonalidade/tendencia versionada.
- */
 export function buildFinancialProjection(
   costByMonth: readonly CostMonth[],
   revenueByMonth: readonly RevenueMonth[],

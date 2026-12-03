@@ -1,12 +1,3 @@
-/**
- * Plano escolhido pelo visitante nesta visita à landing (o `LandingRuntime` o esquece
- * quando a landing é desmontada — por exemplo, ao seguir para a anamnese).
- *
- * Store mínimo (sem provider): o seletor de planos grava, os CTAs genéricos leem. Com
- * plano escolhido, "Começar 7 dias grátis" vai direto para a anamnese com ele; sem
- * escolha, rola até os planos. Nada é persistido — a fonte de verdade do plano continua
- * sendo o parâmetro `plano` que a anamnese já recebe.
- */
 import { useSyncExternalStore } from 'react';
 
 import type { SubscriptionPlanId } from '@movivo/shared';
@@ -31,7 +22,6 @@ function subscribe(listener: Listener): () => void {
   return () => listeners.delete(listener);
 }
 
-/** No servidor não existe escolha: o HTML inicial sempre aponta para os planos. */
 function getServerSnapshot(): null {
   return null;
 }

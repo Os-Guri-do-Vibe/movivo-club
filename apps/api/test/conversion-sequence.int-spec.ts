@@ -1,11 +1,4 @@
 import { migrationPostgresTls } from '../src/core/database/postgres-tls';
-/**
- * Integração — ConversionSequenceWorker (US-4.3) contra o stack Docker (Redis + Postgres).
- * Pré-requisito: `pnpm run infra:up`.
- *
- * Prova, com I/O real: `trial-start` cria a assinatura TRIALING; um touchpoint em trial envia
- * (uma vez — idempotência via guard Redis); e quem já converteu (ACTIVE) para de receber.
- */
 import 'reflect-metadata';
 
 import { readFileSync } from 'node:fs';
@@ -27,8 +20,6 @@ import { SubscriptionService } from '../src/modules/subscription/subscription.se
 
 const { env } = loadEnv();
 const apiRoot = process.cwd();
-// Superuser só para limpar `user_status_transitions` (append-only): movivo_app não
-// tem UPDATE/DELETE/ALTER TABLE nela por desenho (US-8.3).
 const adminClient = postgres({
   host: env.MIGRATION_DATABASE_HOST ?? 'localhost',
   ssl: migrationPostgresTls(env, env.MIGRATION_DATABASE_HOST ?? 'localhost'),
@@ -67,7 +58,6 @@ async function createUser(): Promise<string> {
 
 const jobOf = (name: string, data: unknown) => ({ name, data }) as unknown as Job<never>;
 
-/** Força o fim do trial no passado (sob contexto de sistema). */
 async function expireTrial(userId: string): Promise<void> {
   await db.runAsSystem(async (tx) => {
     await tx
@@ -158,19 +148,17 @@ describe('Plano persistido + win-back (US-4.4)', () => {
     expect((await worker.process(jobOf('touchpoint', { userId, key: 'winback' }))).status).toBe(
       'SENT',
     );
-    // Idempotência: mesmo touchpoint não reenvia.
     expect((await worker.process(jobOf('touchpoint', { userId, key: 'winback' }))).status).toBe(
       'ALREADY_SENT',
     );
 
-    // Motivo declarado registrado em cancelReason (insumo de retenção).
     await subs.recordWinbackReason(userId, 'achei o preço alto');
     expect((await subs.getForUser(userId))?.cancelReason).toBe('achei o preço alto');
   });
 
   it('win-back não dispara se o trial ainda está vigente', async () => {
     const userId = await createUser();
-    await subs.startTrial(userId); // trialEndsAt no futuro
+    await subs.startTrial(userId);
     expect((await worker.process(jobOf('touchpoint', { userId, key: 'winback' }))).status).toBe(
       'TRIAL_NOT_ENDED',
     );

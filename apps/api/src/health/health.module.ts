@@ -1,9 +1,3 @@
-/**
- * `HealthModule` — TASK-0.3.6.
- *
- * Depende apenas do CORE (`DatabaseHealthService`, `RedisHealthService`, ambos providers
- * globais). Não conhece nenhum módulo de domínio — por isso não pode participar de ciclo.
- */
 import { Module } from '@nestjs/common';
 import { TerminusModule } from '@nestjs/terminus';
 

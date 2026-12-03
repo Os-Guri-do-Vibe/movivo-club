@@ -1,24 +1,6 @@
-/**
- * Allowlist estrita de propriedades nas bordas da API (OWASP API3:2023 — BOPLA /
- * Mass Assignment).
- *
- * Por que isto existe: os controllers recebem `@Body() body: unknown` e validam com Zod, então o
- * `ValidationPipe` global (`whitelist`/`forbidNonWhitelisted`, `main.ts`) **não age** — sem
- * classe de DTO não há metadado para ele inspecionar. E o `z.object()` padrão do Zod só
- * *descarta* campo desconhecido em silêncio: o cliente que manda `role: "ADMIN"` recebe 200 e
- * nunca descobre que o campo foi ignorado, o que esconde sondagem e deixa a defesa depender de
- * ninguém jamais espalhar o corpo cru (`{ ...body }`) numa escrita.
- *
- * Aqui a regra vira **rejeição**: qualquer chave fora do schema, em qualquer nível de
- * aninhamento, devolve 400 (`unrecognized_keys`). A verificação é uma travessia só de leitura
- * do schema contra o valor — não reconstrói nem altera o schema, então a semântica de
- * validação existente não muda; só passa a recusar o que antes era descartado. Schema novo
- * herda a proteção sem precisar lembrar de `.strict()`.
- */
 import { ZodError, type ZodType } from 'zod';
 import type { $ZodIssue } from 'zod/v4/core';
 
-/** Estrutura interna do Zod 4 que a travessia precisa ler (`schema._zod.def`). */
 interface ZodDef {
   type: string;
   shape?: Record<string, ZodType>;
@@ -39,17 +21,8 @@ interface ZodDef {
 
 type Path = readonly (string | number)[];
 
-/** Profundidade máxima da travessia — corpo JSON legítimo nunca chega perto disso. */
 const MAX_DEPTH = 32;
 
-/**
- * Wrappers que apenas embrulham outro schema sem mudar o formato do valor.
- *
- * `catch` fica de fora de propósito: `.catch(fallback)` é a declaração explícita de "este
- * campo nunca invalida a request" (ex.: `attributionInputSchema` — atribuição de marketing
- * vinda do `sessionStorage` não pode impedir o cadastro). Rejeitar chave extra ali
- * contradiria o contrato; o saneamento desse campo é feito por quem o consome.
- */
 const TRANSPARENT_WRAPPERS: ReadonlySet<string> = new Set([
   'optional',
   'nullable',
@@ -72,10 +45,6 @@ function join(path: Path, key: string | number): Path {
   return [...path, key];
 }
 
-/**
- * Caminhos de todas as chaves que `value` carrega e `schema` não declara.
- * Vazio significa "nada além do contrato" — não significa que o valor é válido.
- */
 export function findUnknownKeys(schema: ZodType, value: unknown): Path[] {
   return walk(schema, value, [], 0);
 }
@@ -126,7 +95,6 @@ function walkObject(def: ZodDef, value: unknown, path: Path, depth: number): Pat
     if (known) {
       unknown.push(...walk(known, child, join(path, key), depth + 1));
     } else if (catchall && defOf(catchall).type !== 'never') {
-      // `.catchall(schema)` / `.passthrough()` declaram aceitar o resto de forma explícita.
       unknown.push(...walk(catchall, child, join(path, key), depth + 1));
     } else {
       unknown.push(join(path, key));
@@ -145,16 +113,12 @@ function walkTuple(def: ZodDef, value: readonly unknown[], path: Path, depth: nu
 
 function walkPipe(def: ZodDef, value: unknown, path: Path, depth: number): Path[] {
   if (!def.in || !def.out) return [];
-  // `z.preprocess(fn, schema)` é `pipe(transform, schema)`: o schema da entrada é opaco, então
-  // o contrato verificável é o do lado de saída.
   const entry = defOf(def.in).type === 'transform' ? def.out : def.in;
   return walk(entry, value, path, depth + 1);
 }
 
 function walkUnion(def: ZodDef, value: unknown, path: Path, depth: number): Path[] {
   const options = def.options ?? [];
-  // Só opções que de fato aceitam o valor contam — senão `z.string() | z.object()` daria
-  // "nada desconhecido" pelo ramo de string e esconderia a chave extra do ramo de objeto.
   const matching = options.filter((option) => option.safeParse(value).success);
   if (matching.length === 0) return [];
   const candidates = matching.map((option) => walk(option, value, path, depth + 1));
@@ -163,13 +127,11 @@ function walkUnion(def: ZodDef, value: unknown, path: Path, depth: number): Path
 
 function walkIntersection(def: ZodDef, value: unknown, path: Path, depth: number): Path[] {
   if (!def.left || !def.right) return [];
-  // Uma chave é conhecida se QUALQUER lado a declara; desconhecida só se nenhum declara.
   const left = walk(def.left, value, path, depth + 1).map((p) => p.join('\u0000'));
   const right = new Set(walk(def.right, value, path, depth + 1).map((p) => p.join('\u0000')));
   return left.filter((key) => right.has(key)).map((key) => key.split('\u0000'));
 }
 
-/** Agrupa por objeto-pai: um issue `unrecognized_keys` por nível, como o próprio Zod emite. */
 function toIssues(unknown: readonly Path[]): $ZodIssue[] {
   const byParent = new Map<string, { path: Path; keys: string[] }>();
   for (const full of unknown) {
@@ -188,12 +150,6 @@ function toIssues(unknown: readonly Path[]): $ZodIssue[] {
   }));
 }
 
-/**
- * Caminhos de strings (valor ou chave) com byte nulo (`\u0000`). O Postgres não armazena esse
- * caractere em `text` nem em `jsonb` ("unsupported Unicode escape sequence"): sem esta checagem
- * ele atravessa o Zod e vira 500 na gravação. Não é injeção — é robustez —, mas barrar na borda
- * devolve 400 e evita que um corpo hostil derrube a escrita (e os retries) de um worker.
- */
 export function findNullBytes(value: unknown, path: Path = [], depth = 0): Path[] {
   if (depth > MAX_DEPTH) return [];
   if (typeof value === 'string') return value.includes('\u0000') ? [path] : [];
@@ -212,12 +168,6 @@ export function findNullBytes(value: unknown, path: Path = [], depth = 0): Path[
 export type StrictParseResult<T> =
   { success: true; data: T } | { success: false; error: ZodError<unknown> };
 
-/**
- * `schema.safeParse(data)` que também **rejeita** chave desconhecida em qualquer nível e texto
- * com byte nulo (`findNullBytes`).
- * Troca direta de `safeParse` — mantém o formato do resultado para o chamador seguir
- * tratando o erro como já fazia.
- */
 export function strictSafeParse<T>(schema: ZodType<T>, data: unknown): StrictParseResult<T> {
   const unknownKeys = findUnknownKeys(schema, data);
   const nullBytes = findNullBytes(data);
@@ -238,11 +188,6 @@ export function strictSafeParse<T>(schema: ZodType<T>, data: unknown): StrictPar
   return { success: false, error: new ZodError(issues) };
 }
 
-/**
- * Valida o corpo de uma request e lança `ZodError` quando inválido ou quando traz propriedade
- * fora da allowlist. O `ZodExceptionFilter` global (`CoreModule`) converte em 400 com mensagem
- * genérica — sem nome de campo nem valor na resposta, para não dar mapa da API a quem sonda.
- */
 export function parseBody<T>(schema: ZodType<T>, body: unknown): T {
   const result = strictSafeParse(schema, body);
   if (!result.success) throw result.error;

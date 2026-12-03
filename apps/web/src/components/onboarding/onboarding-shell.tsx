@@ -2,7 +2,6 @@ import Image from 'next/image';
 
 import { LEGAL_LINKS } from '@/lib/landing/site';
 
-/** Casca clara do onboarding: faixa petróleo com a marca, coluna de 640px e crédito Icons8. */
 export function OnboardingShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="onboarding-light flex min-h-dvh w-full flex-col overflow-x-hidden bg-white text-foreground">

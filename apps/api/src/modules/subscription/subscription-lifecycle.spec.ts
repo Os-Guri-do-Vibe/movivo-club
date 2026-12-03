@@ -1,7 +1,3 @@
-/**
- * Derivação do marco de ciclo de vida (US-8.3). É a única lógica não trivial da US fora do
- * banco: errar aqui não quebra nada tecnicamente e desalinha a coorte do CFO em silêncio.
- */
 import { describe, expect, it } from 'vitest';
 
 import { lifecycleMarkerFor } from './subscription-lifecycle';
@@ -38,7 +34,6 @@ describe('lifecycleMarkerFor (US-8.3)', () => {
   it('escrita sem mudança real de estado não emite marco (patch idempotente)', () => {
     expect(lifecycleMarkerFor('PAUSED', 'PAUSED')).toBeNull();
     expect(lifecycleMarkerFor('CANCELED', 'CANCELED')).toBeNull();
-    // TRIALING só é entrada quando não havia estado anterior.
     expect(lifecycleMarkerFor('CANCELED', 'TRIALING')).toBeNull();
   });
 });

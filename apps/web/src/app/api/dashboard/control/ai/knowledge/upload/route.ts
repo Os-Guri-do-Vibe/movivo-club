@@ -9,11 +9,6 @@ import {
   forwardBackendJson,
 } from '../../../../_lib/bff';
 
-/**
- * Upload de artigo científico (multipart). Mesmo teto da API (`MAX_KNOWLEDGE_DOCUMENT_BYTES`):
- * serve só para recusar cedo, antes de bufferizar o corpo inteiro. O limite de verdade
- * (configurável) e a validação de formato continuam na API.
- */
 const MAX_MULTIPART_BYTES = MAX_KNOWLEDGE_DOCUMENT_BYTES + 64 * 1024;
 const TOO_LARGE = 'O arquivo excede o tamanho máximo permitido.';
 const OPTIONAL_FIELDS = ['title', 'author', 'sourceUrl'] as const;
@@ -63,7 +58,6 @@ export async function POST(request: NextRequest) {
       if (typeof value === 'string' && value.trim() !== '') outgoing.set(field, value);
     }
 
-    // Sem `Content-Type` manual: o `fetch` monta o boundary do multipart sozinho.
     const response = await authenticatedBackendFetch('/control-center/ai/knowledge/upload', {
       method: 'POST',
       body: outgoing,

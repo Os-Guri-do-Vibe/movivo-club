@@ -1,7 +1,48 @@
 import {
-  agentConfigHistoryResponseSchema,
+  studentEvolutionSchema,
+  type StudentEvolution,
+  tacoCatalogResponseSchema,
+  tacoFoodsResponseSchema,
+  type TacoFoodInput,
+  type ImportTacoInput,
+  type TacoCatalogResponse,
+  type TacoFoodsResponse,
+  agentCostsSchema,
+  agentsOverviewSchema,
+  exceptionActionResponseSchema,
+  exceptionDecisionsResponseSchema,
+  exceptionDetailSchema,
+  exceptionExamFileSchema,
+  exceptionListResponseSchema,
+  anamnesisAnswersViewSchema,
+  swapOptionsResponseSchema,
+  type SwapOptions,
+  exceptionsSummarySchema,
+  type AnamnesisAnswersView,
+  type ExceptionScope,
+  type ExceptionsSummary,
+  type AgentCosts,
+  type AgentsOverview,
+  type ExceptionDecision,
+  type ExceptionDetail,
+  type ExceptionListItem,
+  agentProfileResponseSchema,
+  agentProfilesOverviewSchema,
+  agentProfileTestResponseSchema,
+  type AgentProfileKey,
+  type AgentProfileUpdate,
+  protocolAdjustmentResponseSchema,
+  protocolRegenerationResponseSchema,
+  manualProtocolResponseSchema,
+  modalityProtocolResponseSchema,
+  type ManualProtocolRequest,
+  type ModalityProtocolRequest,
+  protocolReviewSchema,
+  type EditProtocolRequest,
+  type ProtocolReview,
+  type ModelTierName,
+  type SaveTierRoutesRequest,
   auditSearchResponseSchema,
-  agentPersonaResponseSchema,
   configSimulationResponseSchema,
   exerciseCatalogResponseSchema,
   type ExerciseCatalogResponse,
@@ -9,30 +50,19 @@ import {
   type PublishExerciseCatalogEntryInput,
   type RetireExerciseCatalogEntryInput,
   faqEntriesResponseSchema,
-  forbiddenTopicsResponseSchema,
-  inviolableRulesResponseSchema,
-  type CreateForbiddenTopicInput,
-  type ForbiddenTopicActionInput,
-  type ForbiddenTopicsResponse,
   l1GuardrailsResponseSchema,
-  type AgentConfigHistoryResponse,
   type AuditSearchQuery,
   type AuditSearchResponse,
-  type BiologicalSex,
-  type AgentPersonaResponse,
   type ConfigSimulationResponse,
   type FaqEntriesResponse,
-  type InviolableRulesResponse,
   type L1GuardrailsResponse,
   knowledgeDocumentsResponseSchema,
   knowledgeDocumentContentResponseSchema,
   type KnowledgeDocumentContentResponse,
   type KnowledgeDocumentsResponse,
   type ReviewKnowledgeDocumentInput,
-  type PublishAgentConfigInput,
   type PublishFaqEntryInput,
   type PublishL1GuardrailInput,
-  type RollbackAgentConfigInput,
   type RollbackFaqEntryInput,
   type RetireFaqEntryInput,
   type RetireL1GuardrailInput,
@@ -41,7 +71,13 @@ import {
   controlCenterComplianceResponseSchema,
   controlCenterFinanceResponseSchema,
   controlCenterMarketingResponseSchema,
+  controlCenterMarketingInsightsResponseSchema,
+  controlCenterWebAnalyticsResponseSchema,
+  type ControlCenterMarketingInsightsResponse,
+  type ControlCenterWebAnalyticsResponse,
+  type MarketingPeriodDays,
   controlCenterOverviewResponseSchema,
+  overviewDigestResponseSchema,
   controlCenterStudentDetailResponseSchema,
   controlCenterStudentsResponseSchema,
   controlCenterConversationsResponseSchema,
@@ -61,6 +97,7 @@ import {
   type ControlCenterFinanceResponse,
   type ControlCenterMarketingResponse,
   type ControlCenterOverviewResponse,
+  type OverviewDigestResponse,
   type ControlCenterStudentDetailResponse,
   type ControlCenterStudentsResponse,
   type ControlCenterSystemResponse,
@@ -73,7 +110,23 @@ import {
   controlCenterScriptRunResponseSchema,
   type ControlCenterScriptsResponse,
   type ControlCenterScriptRunResponse,
+  resultDashboardResponseSchema,
+  revenueDashboardResponseSchema,
+  type ResultDashboardResponse,
+  type RevenueDashboardResponse,
+  fuelingProtocolViewSchema,
+  fuelingTrialViewSchema,
+  raceAssessmentSchema,
+  raceDetailsSchema,
+  raceViewSchema,
+  type FuelingProtocol,
+  type FuelingProtocolView,
+  type FuelingTrialView,
+  type RaceAssessment,
+  type RaceDetails,
+  type RaceView,
 } from '@movivo/shared';
+import { looksPortuguese } from './api-message';
 
 interface Parser<T> {
   parse(value: unknown): T;
@@ -129,36 +182,11 @@ export interface KnowledgeDocumentsViewResponse extends Omit<KnowledgeDocumentsR
   };
 }
 
-export type MethodologyStatus =
-  'DRAFT' | 'IN_REVIEW' | 'APPROVED' | 'PUBLISHED' | 'REJECTED' | 'ARCHIVED';
-
-export interface MethodologyVersionView {
-  id: string;
-  version: number | string;
-  status: MethodologyStatus;
-  content: string;
-  sha256: string | null;
-  changeNote: string | null;
-  createdBy: string | null;
-  reviewedBy: string | null;
-  createdAt: string;
-  reviewedAt: string | null;
-  publishedAt: string | null;
-  statusChangedAt: string | null;
-  current: boolean;
-}
-
-export interface MethodologyResponse {
-  data: {
-    versions: MethodologyVersionView[];
-  };
-  meta: KnowledgeDocumentsResponse['meta'];
-}
-
 export class ControlCenterApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly code?: string,
   ) {
     super(message);
   }
@@ -181,20 +209,10 @@ const KNOWLEDGE_STATUSES = new Set<KnowledgeDocumentStatus>([
   'ARCHIVED',
   'PENDING',
 ]);
-const METHODOLOGY_STATUSES = new Set<MethodologyStatus>([
-  'DRAFT',
-  'IN_REVIEW',
-  'APPROVED',
-  'PUBLISHED',
-  'REJECTED',
-  'ARCHIVED',
-]);
-
 function optionalString(value: unknown): string | null {
   return typeof value === 'string' ? value : null;
 }
 
-/** Aceita o contrato legado e a evolução assíncrona sem afrouxar campos essenciais. */
 const knowledgeDocumentsViewResponseSchema: Parser<KnowledgeDocumentsViewResponse> = {
   parse(value) {
     const strict = knowledgeDocumentsResponseSchema.safeParse(value);
@@ -243,61 +261,6 @@ const knowledgeDocumentsViewResponseSchema: Parser<KnowledgeDocumentsViewRespons
   },
 };
 
-const methodologyResponseSchema: Parser<MethodologyResponse> = {
-  parse(value) {
-    if (
-      !isRecord(value) ||
-      !isRecord(value.data) ||
-      !Array.isArray(value.data.versions) ||
-      !isRecord(value.meta)
-    ) {
-      throw new Error('Resposta de metodologia inválida.');
-    }
-    const currentId = optionalString(value.data.currentVersionId);
-    const versions = value.data.versions.map((entry) => {
-      if (
-        !isRecord(entry) ||
-        typeof entry.id !== 'string' ||
-        (typeof (entry.version ?? entry.versionLabel) !== 'number' &&
-          typeof (entry.version ?? entry.versionLabel) !== 'string') ||
-        typeof entry.status !== 'string' ||
-        !METHODOLOGY_STATUSES.has(entry.status as MethodologyStatus) ||
-        typeof entry.content !== 'string' ||
-        typeof (entry.createdAt ?? entry.statusChangedAt) !== 'string'
-      ) {
-        throw new Error('Versão de metodologia inválida.');
-      }
-      const status = entry.status as MethodologyStatus;
-      const statusChangedAt = optionalString(entry.statusChangedAt);
-      return {
-        id: entry.id,
-        version: (entry.version ?? entry.versionLabel) as number | string,
-        status,
-        content: entry.content,
-        sha256: optionalString(entry.sha256 ?? entry.contentHash ?? entry.contentSha256),
-        changeNote: optionalString(entry.changeNote),
-        createdBy: optionalString(entry.createdBy ?? entry.createdByName),
-        reviewedBy: optionalString(entry.reviewedBy ?? entry.reviewedByName ?? entry.lastActor),
-        createdAt: (entry.createdAt ?? entry.statusChangedAt) as string,
-        reviewedAt:
-          optionalString(entry.reviewedAt) ??
-          (status === 'APPROVED' || status === 'REJECTED' ? statusChangedAt : null),
-        publishedAt:
-          optionalString(entry.publishedAt) ?? (status === 'PUBLISHED' ? statusChangedAt : null),
-        statusChangedAt,
-        current:
-          entry.current === true ||
-          entry.isCurrent === true ||
-          (currentId !== null && entry.id === currentId),
-      };
-    });
-    return {
-      data: { versions },
-      meta: value.meta as unknown as MethodologyResponse['meta'],
-    };
-  },
-};
-
 async function request<T>(path: string, schema: Parser<T>, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`/api/dashboard/control/${path}`, {
     credentials: 'same-origin',
@@ -307,7 +270,7 @@ async function request<T>(path: string, schema: Parser<T>, signal?: AbortSignal)
   const value = (await response.json().catch(() => null)) as unknown;
   if (!response.ok) {
     const message =
-      isRecord(value) && typeof value.message === 'string'
+      isRecord(value) && typeof value.message === 'string' && looksPortuguese(value.message)
         ? value.message
         : response.status === 403
           ? 'Seu papel não pode acessar este setor.'
@@ -340,8 +303,34 @@ export function getOverview(signal?: AbortSignal): Promise<ControlCenterOverview
   return request('overview', controlCenterOverviewResponseSchema, signal);
 }
 
+export function getOverviewDigest(signal?: AbortSignal): Promise<OverviewDigestResponse> {
+  return request('overview/digest', overviewDigestResponseSchema, signal);
+}
+
 export function getMarketing(signal?: AbortSignal): Promise<ControlCenterMarketingResponse> {
   return request('marketing', controlCenterMarketingResponseSchema, signal);
+}
+
+export function getWebAnalytics(
+  days: MarketingPeriodDays,
+  { refresh = false, signal }: { refresh?: boolean; signal?: AbortSignal } = {},
+): Promise<ControlCenterWebAnalyticsResponse> {
+  return request(
+    `marketing/web?days=${days}${refresh ? '&refresh=1' : ''}`,
+    controlCenterWebAnalyticsResponseSchema,
+    signal,
+  );
+}
+
+export function getMarketingInsights(
+  days: MarketingPeriodDays,
+  signal?: AbortSignal,
+): Promise<ControlCenterMarketingInsightsResponse> {
+  return request(
+    `marketing/insights?days=${days}`,
+    controlCenterMarketingInsightsResponseSchema,
+    signal,
+  );
 }
 
 export function getCampaigns(signal?: AbortSignal): Promise<ControlCenterCampaignsResponse> {
@@ -369,7 +358,6 @@ export function getConversations(
   return request('conversations', controlCenterConversationsResponseSchema, signal);
 }
 
-/** Uma página do histórico; `before` (ISO) pede as mensagens anteriores a esse instante. */
 export function getConversationMessages(
   studentId: string,
   before?: string,
@@ -383,7 +371,6 @@ export function getConversationMessages(
   );
 }
 
-/** Só o que chegou desde `after` (ISO, inclusive) — o que o tempo real usa para atualizar o chat. */
 export function getNewerConversationMessages(
   studentId: string,
   after: string,
@@ -396,13 +383,24 @@ export function getNewerConversationMessages(
   );
 }
 
+export function getConversationMessage(
+  studentId: string,
+  messageId: string,
+  signal?: AbortSignal,
+): Promise<ControlCenterConversationMessagesResponse> {
+  return request(
+    `conversations/${encodeURIComponent(studentId)}/messages?id=${encodeURIComponent(messageId)}`,
+    controlCenterConversationMessagesResponseSchema,
+    signal,
+  );
+}
+
 const CONVERSATION_ACTION_MESSAGES = {
   forbidden: 'Seu papel não pode pausar o atendimento nem escrever para o aluno.',
   fallback: 'Não foi possível concluir a operação.',
   contract: 'A operação devolveu dados fora do contrato esperado.',
 };
 
-/** Pausa (`true`) ou reativa (`false`) o atendimento automático do AI Coach de um aluno. */
 export function setConversationAiPaused(
   studentId: string,
   paused: boolean,
@@ -415,10 +413,6 @@ export function setConversationAiPaused(
   );
 }
 
-/**
- * Marca a conversa como lida até `upTo` (a última mensagem vista; sem ele, "agora"). Devolve
- * a contagem de não lidas DEPOIS da marca — pode ser > 0 se chegou mensagem no meio.
- */
 export function markConversationRead(
   studentId: string,
   upTo?: string,
@@ -431,7 +425,6 @@ export function markConversationRead(
   );
 }
 
-/** Envia ao WhatsApp do aluno uma mensagem escrita à mão (só com o atendimento pausado). */
 export function sendConversationMessage(
   studentId: string,
   text: string,
@@ -450,6 +443,14 @@ export function getSystemSummary(signal?: AbortSignal): Promise<ControlCenterSys
 
 export function getFinanceSummary(signal?: AbortSignal): Promise<ControlCenterFinanceResponse> {
   return request('finance', controlCenterFinanceResponseSchema, signal);
+}
+
+export function getRevenueDashboard(signal?: AbortSignal): Promise<RevenueDashboardResponse> {
+  return request('finance/revenue', revenueDashboardResponseSchema, signal);
+}
+
+export function getResultDashboard(signal?: AbortSignal): Promise<ResultDashboardResponse> {
+  return request('finance/result', resultDashboardResponseSchema, signal);
 }
 
 export function getComplianceSummary(
@@ -472,52 +473,6 @@ export function getAuditEvents(
   return request(`audit?${params.toString()}`, auditSearchResponseSchema, signal);
 }
 
-/* --------------------------------- Pilar IA (US-7.7) --------------------------------- */
-
-/**
- * Leituras do pilar IA. Todas são escopadas a um slot de persona (`targetSex`): existem duas
- * personas publicadas ao mesmo tempo, uma por público, cada uma com histórico e numeração de
- * versão próprios. O slot vai em **query param** porque a API o exige assim — `persona/:sex`
- * colidiria com a rota `persona/history` no roteador do Nest.
- */
-function slotQuery(targetSex: BiologicalSex): string {
-  return `?${new URLSearchParams({ targetSex }).toString()}`;
-}
-
-export function getAgentPersona(
-  targetSex: BiologicalSex,
-  signal?: AbortSignal,
-): Promise<AgentPersonaResponse> {
-  return request(`ai/persona${slotQuery(targetSex)}`, agentPersonaResponseSchema, signal);
-}
-
-export function getAgentConfigHistory(
-  targetSex: BiologicalSex,
-  signal?: AbortSignal,
-): Promise<AgentConfigHistoryResponse> {
-  return request(
-    `ai/persona/history${slotQuery(targetSex)}`,
-    agentConfigHistoryResponseSchema,
-    signal,
-  );
-}
-
-export function getInviolableRules(
-  targetSex: BiologicalSex,
-  signal?: AbortSignal,
-): Promise<InviolableRulesResponse> {
-  return request(
-    `ai/inviolable-rules${slotQuery(targetSex)}`,
-    inviolableRulesResponseSchema,
-    signal,
-  );
-}
-
-/**
- * Mutações do pilar IA. O servidor é a autoridade: a validação client-side existe para dar
- * erro cedo, e a capability `AI_CONFIG_WRITE` é exigida no endpoint — esconder o botão na UI
- * nunca foi o controle de acesso.
- */
 async function mutate<T>(
   path: string,
   body: unknown,
@@ -528,7 +483,6 @@ async function mutate<T>(
     contract: 'A publicação devolveu dados fora do contrato esperado.',
   },
 ): Promise<T> {
-  // Multipart (upload) deixa o `fetch` montar o Content-Type com o boundary.
   const isForm = body instanceof FormData;
   const response = await fetch(`/api/dashboard/control/${path}`, {
     method: 'POST',
@@ -541,7 +495,7 @@ async function mutate<T>(
   const value = (await response.json().catch(() => null)) as unknown;
   if (!response.ok) {
     const message =
-      isRecord(value) && typeof value.message === 'string'
+      isRecord(value) && typeof value.message === 'string' && looksPortuguese(value.message)
         ? value.message
         : response.status === 403
           ? messages.forbidden
@@ -555,16 +509,6 @@ async function mutate<T>(
   } catch {
     throw new ControlCenterApiError(502, messages.contract);
   }
-}
-
-export function publishAgentPersona(input: PublishAgentConfigInput): Promise<AgentPersonaResponse> {
-  return mutate('ai/persona', input, agentPersonaResponseSchema);
-}
-
-export function rollbackAgentPersona(
-  input: RollbackAgentConfigInput,
-): Promise<AgentPersonaResponse> {
-  return mutate('ai/persona/rollback', input, agentPersonaResponseSchema);
 }
 
 export function simulateAgentConfig(
@@ -635,43 +579,6 @@ export function retireL1Guardrail(input: RetireL1GuardrailInput): Promise<L1Guar
   return mutate('ai/guardrails/retire', input, l1GuardrailsResponseSchema);
 }
 
-/* ------------------------- Temas proibidos (workflow auditável) ------------------------- */
-
-/**
- * Temas proibidos são entidade própria, **não** um campo da persona: o contrato
- * (`forbidden-topic.schema.ts`) separa `label` — que vai ao prompt — de `phrases`, que
- * nunca sai do comparador determinístico do servidor. Por isso a publicação também é
- * separada: propor exige `AI_CONFIG_WRITE` e aprovar exige `AI_GUARDRAIL_APPROVE`.
- * `PROFESSIONAL` segue maker-checker; `ADMIN` pode executar todas as transições.
- */
-export function getForbiddenTopics(signal?: AbortSignal): Promise<ForbiddenTopicsResponse> {
-  return request('ai/forbidden-topics', forbiddenTopicsResponseSchema, signal);
-}
-
-export function proposeForbiddenTopic(
-  input: CreateForbiddenTopicInput,
-): Promise<ForbiddenTopicsResponse> {
-  return mutate('ai/forbidden-topics', input, forbiddenTopicsResponseSchema);
-}
-
-export function submitForbiddenTopic(
-  input: ForbiddenTopicActionInput,
-): Promise<ForbiddenTopicsResponse> {
-  return mutate('ai/forbidden-topics/submit', input, forbiddenTopicsResponseSchema);
-}
-
-export function approveForbiddenTopic(
-  input: ForbiddenTopicActionInput,
-): Promise<ForbiddenTopicsResponse> {
-  return mutate('ai/forbidden-topics/approve', input, forbiddenTopicsResponseSchema);
-}
-
-export function retireForbiddenTopic(
-  input: ForbiddenTopicActionInput,
-): Promise<ForbiddenTopicsResponse> {
-  return mutate('ai/forbidden-topics/retire', input, forbiddenTopicsResponseSchema);
-}
-
 export function getKnowledgeDocuments(
   signal?: AbortSignal,
 ): Promise<KnowledgeDocumentsViewResponse> {
@@ -689,7 +596,6 @@ export function getKnowledgeDocumentContent(
   );
 }
 
-/** Upload de um artigo científico (PDF, Word, planilha, CSV, Markdown ou TXT). */
 export function uploadKnowledgeArticle(file: File): Promise<KnowledgeDocumentsViewResponse> {
   const form = new FormData();
   form.set('file', file, file.name);
@@ -700,7 +606,61 @@ export function uploadKnowledgeArticle(file: File): Promise<KnowledgeDocumentsVi
   });
 }
 
-/** Exclui o artigo da base ativa. Sem justificativa. */
+export function getTacoCatalog(signal?: AbortSignal): Promise<TacoCatalogResponse> {
+  return request('ai/taco', tacoCatalogResponseSchema, signal);
+}
+
+export function getTacoFoods(signal?: AbortSignal): Promise<TacoFoodsResponse> {
+  return request('ai/taco/foods', tacoFoodsResponseSchema, signal);
+}
+
+export function importTacoCsv(input: ImportTacoInput): Promise<TacoCatalogResponse> {
+  return mutate('ai/taco/import', input, tacoCatalogResponseSchema, {
+    forbidden: 'Seu papel não pode importar a TACO.',
+    fallback: 'Não foi possível importar a TACO.',
+    contract: 'A resposta da importação veio fora do contrato esperado.',
+  });
+}
+
+const FOOD_MESSAGES = {
+  forbidden: 'Seu papel não pode alterar a base de alimentos.',
+  fallback: 'Não foi possível salvar o alimento.',
+  contract: 'A base de alimentos respondeu fora do contrato esperado.',
+};
+
+export function createTacoFood(input: TacoFoodInput): Promise<TacoFoodsResponse> {
+  return mutate('ai/taco/foods', input, tacoFoodsResponseSchema, FOOD_MESSAGES);
+}
+
+export function deleteTacoFood(id: string): Promise<TacoFoodsResponse> {
+  return mutate(`ai/taco/foods/${id}/retire`, {}, tacoFoodsResponseSchema, {
+    ...FOOD_MESSAGES,
+    fallback: 'Não foi possível excluir o alimento.',
+  });
+}
+
+export async function updateTacoFood(id: string, input: TacoFoodInput): Promise<TacoFoodsResponse> {
+  const response = await fetch(`/api/dashboard/control/ai/taco/foods/${id}`, {
+    method: 'PUT',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  const value = (await response.json().catch(() => null)) as unknown;
+  if (!response.ok) {
+    const message =
+      isRecord(value) && typeof value.message === 'string' && looksPortuguese(value.message)
+        ? value.message
+        : response.status === 403
+          ? FOOD_MESSAGES.forbidden
+          : FOOD_MESSAGES.fallback;
+    throw new ControlCenterApiError(response.status, message);
+  }
+  const parsed = tacoFoodsResponseSchema.safeParse(value);
+  if (!parsed.success) throw new ControlCenterApiError(502, FOOD_MESSAGES.contract);
+  return parsed.data;
+}
+
 export function deleteKnowledgeDocument(id: string): Promise<KnowledgeDocumentsViewResponse> {
   return mutate(
     `ai/knowledge/${encodeURIComponent(id)}/delete`,
@@ -739,78 +699,9 @@ export function archiveKnowledgeDocument(
   );
 }
 
-export function getMethodology(signal?: AbortSignal): Promise<MethodologyResponse> {
-  return request('ai/methodology', methodologyResponseSchema, signal);
-}
-
-export function createMethodologyVersion(input: {
-  content: string;
-  changeNote?: string;
-}): Promise<MethodologyResponse> {
-  return mutate('ai/methodology', input, methodologyResponseSchema, {
-    forbidden: 'Seu papel não pode criar versões da metodologia.',
-    fallback:
-      'Não foi possível salvar a nova versão. Confira se o conteúdo tem ao menos 200 caracteres.',
-    contract: 'A resposta ao salvar a versão veio fora do contrato esperado.',
-  });
-}
-
-export function submitMethodologyVersion(id: string, note: string): Promise<MethodologyResponse> {
-  return mutate(
-    `ai/methodology/${encodeURIComponent(id)}/submit`,
-    { note },
-    methodologyResponseSchema,
-  );
-}
-
-export function reviewMethodologyVersion(
-  id: string,
-  input: { decision: 'APPROVED' | 'REJECTED'; note: string },
-): Promise<MethodologyResponse> {
-  return mutate(
-    `ai/methodology/${encodeURIComponent(id)}/review`,
-    input,
-    methodologyResponseSchema,
-  );
-}
-
-/** A observação é opcional: publicar uma versão não exige justificativa. */
-export function publishMethodologyVersion(id: string, note?: string): Promise<MethodologyResponse> {
-  return mutate(
-    `ai/methodology/${encodeURIComponent(id)}/publish`,
-    note?.trim() ? { note: note.trim() } : {},
-    methodologyResponseSchema,
-    {
-      forbidden: 'Seu papel não pode publicar a metodologia.',
-      fallback: 'Não foi possível publicar esta versão.',
-      contract: 'A resposta ao publicar a versão veio fora do contrato esperado.',
-    },
-  );
-}
-
-export function rollbackMethodologyVersion(
-  id: string,
-  note?: string,
-): Promise<MethodologyResponse> {
-  return mutate(
-    `ai/methodology/${encodeURIComponent(id)}/rollback`,
-    note?.trim() ? { note: note.trim() } : {},
-    methodologyResponseSchema,
-    {
-      forbidden: 'Seu papel não pode restaurar versões da metodologia.',
-      fallback: 'Não foi possível restaurar esta versão.',
-      contract: 'A resposta ao restaurar a versão veio fora do contrato esperado.',
-    },
-  );
-}
-
-/* ------------------------- Sócios & Distribuição (US-8.7) ------------------------- */
-
 export function getPartnerDistribution(signal?: AbortSignal): Promise<PartnerDistributionResponse> {
   return request('partners', partnerDistributionResponseSchema, signal);
 }
-
-/* --------- Sistema → Integração (EvolutionAPI, ferramenta INTERNA de teste) -------- */
 
 export function getIntegration(signal?: AbortSignal): Promise<ControlCenterIntegrationResponse> {
   return request('integration', controlCenterIntegrationResponseSchema, signal);
@@ -822,16 +713,448 @@ export function createWhatsappInstance(
   return mutate('integration/whatsapp/instance', input, controlCenterIntegrationResponseSchema);
 }
 
-/* --------- Sistema → Scripts (catálogo de crons/rotinas e execução manual forçada) -------- */
-
 export function getSystemScripts(signal?: AbortSignal): Promise<ControlCenterScriptsResponse> {
   return request('scripts', controlCenterScriptsResponseSchema, signal);
 }
 
-export function runSystemScript(id: string): Promise<ControlCenterScriptRunResponse> {
-  return mutate(`scripts/${id}/run`, {}, controlCenterScriptRunResponseSchema, {
+export function runSystemScript(
+  id: string,
+  userIds?: readonly string[],
+): Promise<ControlCenterScriptRunResponse> {
+  const body = userIds?.length ? { userIds: [...userIds] } : {};
+  return mutate(`scripts/${id}/run`, body, controlCenterScriptRunResponseSchema, {
     forbidden: 'Seu papel não pode executar scripts do sistema.',
     fallback: 'Não foi possível executar o script.',
     contract: 'A execução devolveu dados fora do contrato esperado.',
   });
+}
+
+export function getExceptions(
+  status?: 'OPEN' | 'IN_REVIEW' | 'RESOLVED',
+  scope?: ExceptionScope,
+  signal?: AbortSignal,
+): Promise<ExceptionListItem[]> {
+  const query = new URLSearchParams();
+  if (status) query.set('status', status);
+  if (scope) query.set('scope', scope);
+  const suffix = query.size > 0 ? `?${query.toString()}` : '';
+  return request(`exceptions${suffix}`, exceptionListResponseSchema, signal);
+}
+
+export function getExceptionsSummary(signal?: AbortSignal): Promise<ExceptionsSummary> {
+  return request('exceptions/summary', exceptionsSummarySchema, signal);
+}
+
+export function markNotificationsRead(): Promise<ExceptionsSummary> {
+  return mutate('exceptions/notifications/read', {}, exceptionsSummarySchema, {
+    forbidden: 'Seu papel não pode marcar as notificações.',
+    fallback: 'Não foi possível marcar as notificações como lidas.',
+    contract: 'O resumo das notificações veio fora do contrato esperado.',
+  });
+}
+
+export function getException(id: string, signal?: AbortSignal): Promise<ExceptionDetail> {
+  return request(`exceptions/${id}`, exceptionDetailSchema, signal);
+}
+
+export function getExceptionDecisions(
+  id: string,
+  signal?: AbortSignal,
+): Promise<ExceptionDecision[]> {
+  return request(`exceptions/${id}/decisions`, exceptionDecisionsResponseSchema, signal);
+}
+
+export function getExceptionAnamnesis(
+  id: string,
+  signal?: AbortSignal,
+): Promise<AnamnesisAnswersView> {
+  return request(`exceptions/${id}/anamnesis`, anamnesisAnswersViewSchema, signal);
+}
+
+export function getSwapOptions(id: string, signal?: AbortSignal): Promise<SwapOptions> {
+  return request(`exceptions/${id}/swap-options`, swapOptionsResponseSchema, signal);
+}
+
+export function substituteExercise(id: string, toExerciseId: string) {
+  return mutate(
+    `exceptions/${id}/substitute`,
+    { toExerciseId },
+    exceptionActionResponseSchema,
+    EXCEPTION_MESSAGES,
+  );
+}
+
+export function getExceptionExamFile(id: string, signal?: AbortSignal) {
+  return request(`exceptions/${id}/exam-file`, exceptionExamFileSchema, signal);
+}
+
+const EXCEPTION_MESSAGES = {
+  forbidden: 'Este caso é de outro domínio profissional.',
+  fallback: 'Não foi possível concluir a ação neste caso.',
+  contract: 'A resposta veio fora do contrato esperado.',
+};
+
+export function claimException(id: string) {
+  return mutate(`exceptions/${id}/claim`, {}, exceptionActionResponseSchema, EXCEPTION_MESSAGES);
+}
+
+export function approveException(id: string, note?: string) {
+  return mutate(
+    `exceptions/${id}/approve`,
+    note ? { note } : {},
+    exceptionActionResponseSchema,
+    EXCEPTION_MESSAGES,
+  );
+}
+
+export function rejectException(id: string, note: string) {
+  return mutate(
+    `exceptions/${id}/reject`,
+    { note },
+    exceptionActionResponseSchema,
+    EXCEPTION_MESSAGES,
+  );
+}
+
+export function resolveException(id: string, note: string) {
+  return mutate(
+    `exceptions/${id}/resolve`,
+    { note },
+    exceptionActionResponseSchema,
+    EXCEPTION_MESSAGES,
+  );
+}
+
+export function getExceptionProtocol(id: string, signal?: AbortSignal): Promise<ProtocolReview> {
+  return request(`exceptions/${id}/protocol`, protocolReviewSchema, signal);
+}
+
+export function requestProtocolAdjustment(id: string, instruction: string) {
+  return mutate(
+    `exceptions/${id}/request-adjustment`,
+    { instruction },
+    protocolAdjustmentResponseSchema,
+    EXCEPTION_MESSAGES,
+  );
+}
+
+export function regenerateProtocol(id: string) {
+  return mutate(
+    `exceptions/${id}/regenerate`,
+    {},
+    protocolRegenerationResponseSchema,
+    EXCEPTION_MESSAGES,
+  );
+}
+
+export function startManualProtocol(studentId: string, input: ManualProtocolRequest) {
+  return mutate(
+    `protocols/${studentId}/manual`,
+    input,
+    manualProtocolResponseSchema,
+    EXCEPTION_MESSAGES,
+  );
+}
+
+export function requestModalityProtocol(studentId: string, input: ModalityProtocolRequest) {
+  return mutate(
+    `protocols/${studentId}/modalities`,
+    input,
+    modalityProtocolResponseSchema,
+    EXCEPTION_MESSAGES,
+  );
+}
+
+export interface ProtocolEditIssue {
+  path: readonly (string | number)[];
+  message: string;
+}
+
+export class ProtocolEditError extends ControlCenterApiError {
+  constructor(
+    status: number,
+    message: string,
+    readonly issues: readonly string[],
+    readonly details: readonly ProtocolEditIssue[] = issues.map((text) => ({
+      path: [],
+      message: text,
+    })),
+  ) {
+    super(status, message);
+  }
+}
+
+function protocolEditIssuesOf(value: unknown): ProtocolEditIssue[] {
+  if (!isRecord(value) || !Array.isArray(value.issues)) return [];
+  return value.issues.flatMap((issue) =>
+    isRecord(issue) && typeof issue.message === 'string'
+      ? [
+          {
+            path: Array.isArray(issue.path)
+              ? issue.path.filter(
+                  (part): part is string | number =>
+                    typeof part === 'string' || typeof part === 'number',
+                )
+              : typeof issue.path === 'string'
+                ? issue.path.split('.').map((part) => (/^\d+$/.test(part) ? Number(part) : part))
+                : [],
+            message: issue.message,
+          },
+        ]
+      : [],
+  );
+}
+
+export async function saveExceptionProtocol(
+  id: string,
+  input: EditProtocolRequest,
+): Promise<ProtocolReview> {
+  const response = await fetch(`/api/dashboard/control/exceptions/${id}/protocol`, {
+    method: 'PUT',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  const value = (await response.json().catch(() => null)) as unknown;
+  if (!response.ok) {
+    const details = protocolEditIssuesOf(value);
+    const message =
+      isRecord(value) && typeof value.message === 'string' && looksPortuguese(value.message)
+        ? value.message
+        : response.status === 403
+          ? EXCEPTION_MESSAGES.forbidden
+          : 'Não foi possível salvar o protocolo.';
+    throw new ProtocolEditError(
+      response.status,
+      message,
+      details.map((issue) => issue.message),
+      details,
+    );
+  }
+  const parsed = protocolReviewSchema.safeParse(value);
+  if (!parsed.success) throw new ControlCenterApiError(502, EXCEPTION_MESSAGES.contract);
+  return parsed.data;
+}
+
+export function getAgents(signal?: AbortSignal): Promise<AgentsOverview> {
+  return request('agents', agentsOverviewSchema, signal);
+}
+
+export function getAgentCosts(days: number, signal?: AbortSignal): Promise<AgentCosts> {
+  return request(`agents/costs?days=${days}`, agentCostsSchema, signal);
+}
+
+const PROFILE_MESSAGES = {
+  forbidden: 'Só contas ADMIN editam as fichas dos agentes.',
+  fallback: 'Não foi possível concluir a ação na ficha.',
+  contract: 'A resposta veio fora do contrato esperado.',
+};
+
+export async function getAgentProfiles(signal?: AbortSignal) {
+  return (await request('agents/profiles', agentProfilesOverviewSchema, signal)).data;
+}
+
+export async function openAgentProfileDraft(agent: AgentProfileKey) {
+  return (
+    await mutate(
+      `agents/profiles/${agent}/drafts`,
+      {},
+      agentProfileResponseSchema,
+      PROFILE_MESSAGES,
+    )
+  ).data;
+}
+
+export async function updateAgentProfile(id: string, input: AgentProfileUpdate) {
+  return (
+    await mutate(
+      `agents/profiles/documents/${id}/update`,
+      input,
+      agentProfileResponseSchema,
+      PROFILE_MESSAGES,
+    )
+  ).data;
+}
+
+export async function testAgentProfile(id: string) {
+  return (
+    await mutate(
+      `agents/profiles/documents/${id}/test`,
+      {},
+      agentProfileTestResponseSchema,
+      PROFILE_MESSAGES,
+    )
+  ).data;
+}
+
+export async function publishAgentProfile(id: string) {
+  return (
+    await mutate(
+      `agents/profiles/documents/${id}/publish`,
+      {},
+      agentProfileResponseSchema,
+      PROFILE_MESSAGES,
+    )
+  ).data;
+}
+
+export function discardAgentProfile(id: string) {
+  return mutate(
+    `agents/profiles/documents/${id}/discard`,
+    {},
+    { parse: (value: unknown) => value },
+    PROFILE_MESSAGES,
+  );
+}
+
+export async function saveTierRoutes(
+  tier: ModelTierName,
+  input: SaveTierRoutesRequest,
+): Promise<AgentsOverview['tiers']> {
+  const response = await fetch(`/api/dashboard/control/agents/tiers/${tier}`, {
+    method: 'PUT',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  const value = (await response.json().catch(() => null)) as unknown;
+  if (!response.ok) {
+    const message =
+      isRecord(value) && typeof value.message === 'string' && looksPortuguese(value.message)
+        ? value.message
+        : response.status === 403
+          ? 'Seu papel não pode trocar o modelo de um nível.'
+          : 'Não foi possível salvar as rotas.';
+    throw new ControlCenterApiError(response.status, message);
+  }
+  const parsed = agentsOverviewSchema.shape.tiers.safeParse(value);
+  if (!parsed.success)
+    throw new ControlCenterApiError(502, 'A resposta veio fora do contrato esperado.');
+  return parsed.data;
+}
+
+export function getActiveProtocol(
+  studentId: string,
+  kind: 'TRAINING' | 'NUTRITION',
+  signal?: AbortSignal,
+): Promise<ProtocolReview> {
+  return request(`protocols/${studentId}/${kind}`, protocolReviewSchema, signal);
+}
+
+export async function amendActiveProtocol(
+  studentId: string,
+  input: EditProtocolRequest,
+): Promise<void> {
+  const response = await fetch(`/api/dashboard/control/protocols/${studentId}/${input.kind}`, {
+    method: 'PUT',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  const value = (await response.json().catch(() => null)) as unknown;
+  if (response.ok) return;
+  const details = protocolEditIssuesOf(value);
+  const message =
+    isRecord(value) && typeof value.message === 'string' && looksPortuguese(value.message)
+      ? value.message
+      : response.status === 403
+        ? EXCEPTION_MESSAGES.forbidden
+        : 'Não foi possível salvar a emenda do protocolo.';
+  throw new ProtocolEditError(
+    response.status,
+    message,
+    details.map((issue) => issue.message),
+    details,
+  );
+}
+
+export function getStudentRaces(studentId: string, signal?: AbortSignal): Promise<RaceView[]> {
+  return request(`races/students/${encodeURIComponent(studentId)}`, raceViewSchema.array(), signal);
+}
+
+export interface RaceFuelingCaseView {
+  protocol: FuelingProtocolView;
+  race: RaceDetails | null;
+  assessment: RaceAssessment | null;
+  trials: FuelingTrialView[];
+}
+
+const raceFuelingCaseSchema: Parser<RaceFuelingCaseView> = {
+  parse(value) {
+    if (!isRecord(value) || !Array.isArray(value.trials)) {
+      throw new Error('Resposta do protocolo de prova inválida.');
+    }
+    return {
+      protocol: fuelingProtocolViewSchema.parse(value.protocol),
+      race: value.race == null ? null : raceDetailsSchema.parse(value.race),
+      assessment: value.assessment == null ? null : raceAssessmentSchema.parse(value.assessment),
+      trials: value.trials.map((trial) => fuelingTrialViewSchema.parse(trial)),
+    };
+  },
+};
+
+export function getRaceFuelingByCase(
+  caseId: string,
+  signal?: AbortSignal,
+): Promise<RaceFuelingCaseView> {
+  return request(
+    `races/fueling/by-case/${encodeURIComponent(caseId)}`,
+    raceFuelingCaseSchema,
+    signal,
+  );
+}
+
+const RACE_FUELING_MESSAGES = {
+  forbidden: 'Só o nutricionista (CRN) revisa o protocolo de prova.',
+  fallback: 'Não foi possível concluir a ação no protocolo de prova.',
+  contract: 'A resposta veio fora do contrato esperado.',
+};
+
+export async function saveRaceFueling(
+  protocolId: string,
+  protocol: FuelingProtocol,
+): Promise<FuelingProtocolView> {
+  const response = await fetch(
+    `/api/dashboard/control/races/fueling/${encodeURIComponent(protocolId)}`,
+    {
+      method: 'PUT',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ protocol }),
+    },
+  );
+  const value = (await response.json().catch(() => null)) as unknown;
+  if (!response.ok) {
+    const message =
+      isRecord(value) && typeof value.message === 'string' && looksPortuguese(value.message)
+        ? value.message
+        : response.status === 403
+          ? RACE_FUELING_MESSAGES.forbidden
+          : 'Não foi possível salvar o protocolo de prova.';
+    throw new ControlCenterApiError(response.status, message);
+  }
+  const parsed = fuelingProtocolViewSchema.safeParse(value);
+  if (!parsed.success) throw new ControlCenterApiError(502, RACE_FUELING_MESSAGES.contract);
+  return parsed.data;
+}
+
+export function regenerateRaceFueling(
+  protocolId: string,
+  instruction: string,
+): Promise<{ status: 'QUEUED' }> {
+  return mutate(
+    `races/fueling/${encodeURIComponent(protocolId)}/regenerate`,
+    { instruction },
+    {
+      parse(value: unknown) {
+        if (isRecord(value) && value.status === 'QUEUED') return { status: 'QUEUED' as const };
+        throw new Error('Resposta inválida.');
+      },
+    },
+    RACE_FUELING_MESSAGES,
+  );
+}
+
+export function getStudentEvolution(id: string, signal?: AbortSignal): Promise<StudentEvolution> {
+  return request(`students/${encodeURIComponent(id)}/evolution`, studentEvolutionSchema, signal);
 }

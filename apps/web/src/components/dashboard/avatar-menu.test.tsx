@@ -19,7 +19,7 @@ describe('AvatarMenu', () => {
     const user = userEvent.setup();
     renderMenu();
 
-    const trigger = screen.getByRole('button', { name: 'Menu da conta — Fundador' });
+    const trigger = screen.getByRole('button', { name: 'Menu da conta, Fundador' });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
 
     await user.click(trigger);
@@ -30,11 +30,9 @@ describe('AvatarMenu', () => {
     expect(within(panel).getByText('Ana Souza')).toBeInTheDocument();
     const accountLink = within(panel).getByRole('link', { name: /Minha conta/ });
     expect(accountLink).toHaveAttribute('href', '/dashboard/conta');
-    // Ícone — sinaliza visualmente que o item é clicável, igual ao alternador de tema.
     expect(accountLink.querySelector('svg')).toBeInTheDocument();
     const themeButton = await screen.findByRole('button', { name: 'Ativar tema escuro' });
     expect(themeButton).toHaveTextContent('Tema: Claro');
-    // Minha conta e Tema compartilham o mesmo padding — nenhum dos dois "menor" que o outro.
     expect(accountLink.className).toContain('py-2.5');
     expect(themeButton.className).toContain('py-2.5');
   });
@@ -43,7 +41,7 @@ describe('AvatarMenu', () => {
     const user = userEvent.setup();
     renderMenu();
 
-    const trigger = screen.getByRole('button', { name: 'Menu da conta — Fundador' });
+    const trigger = screen.getByRole('button', { name: 'Menu da conta, Fundador' });
     const visibleName = within(trigger).getByText('Ana Souza');
     expect(trigger).toContainElement(visibleName);
 
@@ -53,7 +51,7 @@ describe('AvatarMenu', () => {
 
   it('mostra as iniciais do nome quando não há foto de perfil', () => {
     renderMenu('Ana Souza');
-    const trigger = screen.getByRole('button', { name: 'Menu da conta — Fundador' });
+    const trigger = screen.getByRole('button', { name: 'Menu da conta, Fundador' });
     const circle = trigger.querySelector('span[aria-hidden="true"]');
     expect(circle).toHaveTextContent('AN');
     expect(trigger.querySelector('img')).not.toBeInTheDocument();
@@ -61,7 +59,7 @@ describe('AvatarMenu', () => {
 
   it('mostra a foto de perfil quando avatarUrl está presente', () => {
     renderMenu('Ana Souza', 'https://api.test/avatar/abc.jpg');
-    const trigger = screen.getByRole('button', { name: 'Menu da conta — Fundador' });
+    const trigger = screen.getByRole('button', { name: 'Menu da conta, Fundador' });
     const img = trigger.querySelector('img');
     expect(img).toHaveAttribute('src', 'https://api.test/avatar/abc.jpg');
   });
@@ -70,7 +68,7 @@ describe('AvatarMenu', () => {
     const user = userEvent.setup();
     renderMenu(null);
 
-    await user.click(screen.getByRole('button', { name: 'Menu da conta — Fundador' }));
+    await user.click(screen.getByRole('button', { name: 'Menu da conta, Fundador' }));
     const panel = screen.getByLabelText('Menu da conta', { exact: true });
     expect(within(panel).getByText('Sem nome cadastrado')).toBeInTheDocument();
   });
@@ -79,7 +77,7 @@ describe('AvatarMenu', () => {
     const user = userEvent.setup();
     renderMenu();
 
-    const trigger = screen.getByRole('button', { name: 'Menu da conta — Fundador' });
+    const trigger = screen.getByRole('button', { name: 'Menu da conta, Fundador' });
     await user.click(trigger);
     expect(screen.getByLabelText('Menu da conta')).toBeInTheDocument();
 
@@ -99,7 +97,7 @@ describe('AvatarMenu', () => {
       </ThemeProvider>,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Menu da conta — Fundador' }));
+    await user.click(screen.getByRole('button', { name: 'Menu da conta, Fundador' }));
     expect(screen.getByLabelText('Menu da conta')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Fora' }));
@@ -110,7 +108,7 @@ describe('AvatarMenu', () => {
     const user = userEvent.setup();
     renderMenu();
 
-    await user.click(screen.getByRole('button', { name: 'Menu da conta — Fundador' }));
+    await user.click(screen.getByRole('button', { name: 'Menu da conta, Fundador' }));
     const themeButton = await screen.findByRole('button', { name: 'Ativar tema escuro' });
     await user.click(themeButton);
 

@@ -1,19 +1,4 @@
-/**
- * Catálogo do painel "Sistema → Scripts": toda rotina agendada e todo script do repositório.
- *
- * Três famílias:
- *  - `CRON`: varreduras agendadas no BullMQ (`upsertJobScheduler`). O botão enfileira um job
- *    extra na MESMA fila, com `force: true` — o agendamento padrão não é tocado.
- *  - `ROUTINE`: rotinas internas (timer em memória ou acionamento manual) que rodam dentro
- *    do processo da API; o botão executa na hora.
- *  - `TERMINAL`: scripts de linha de comando (precisam de argumento, acesso à VPS/Docker ou
- *    são destrutivos). Ficam listados para o mapa ser completo, mas NÃO executam pelo painel.
- *
- * `system-scripts.catalog.spec.ts` falha se surgir um cron ou script novo fora desta lista.
- */
 import { QUEUE, type QueueName } from '../jobs/jobs.config';
-
-export type ScriptKind = 'CRON' | 'ROUTINE' | 'TERMINAL';
 
 interface ScriptBase {
   id: string;
@@ -21,20 +6,31 @@ interface ScriptBase {
   description: string;
 }
 
-export interface CronScript extends ScriptBase {
+export interface TerminalParam {
+  token: string;
+  label: string;
+  hint?: string;
+  kind: 'STUDENT' | 'ACTOR' | 'UUID' | 'PHONE' | 'EMAIL' | 'TEXT' | 'CHOICE' | 'FLAG';
+  required: boolean;
+  template?: string;
+  options?: readonly string[];
+}
+
+interface Targetable {
+  targetable?: boolean;
+}
+
+export interface CronScript extends ScriptBase, Targetable {
   kind: 'CRON';
-  /** Fila BullMQ do scheduler e o `schedulerId` passado a `upsertJobScheduler`. */
   queue: QueueName;
   schedulerId: string;
-  /** Padrão cron + fuso, como registrado no scheduler (usado pelo teste de deriva). */
   cron: string;
   schedule: string;
   runEffect: string;
-  /** Rótulo de cada campo do retorno do scan, para o resumo da última execução. */
   resultLabels: Readonly<Record<string, string>>;
 }
 
-export interface RoutineScript extends ScriptBase {
+export interface RoutineScript extends ScriptBase, Targetable {
   kind: 'ROUTINE';
   schedule: string | null;
   runEffect: string;
@@ -42,61 +38,160 @@ export interface RoutineScript extends ScriptBase {
 
 export interface TerminalScript extends ScriptBase {
   kind: 'TERMINAL';
-  /** Caminho relativo à raiz do repositório. */
   file: string;
   command: string;
   notRunnableReason: string;
+  params?: readonly TerminalParam[];
 }
 
-export type ScriptDefinition = CronScript | RoutineScript | TerminalScript;
+export interface HostTimerScript extends ScriptBase {
+  kind: 'HOST_TIMER';
+  file: string;
+  schedule: string;
+  command: string;
+}
+
+export type ScriptDefinition = CronScript | RoutineScript | TerminalScript | HostTimerScript;
 
 export const CRON_SCRIPTS: readonly CronScript[] = [
   {
-    id: 'workout-daily-scan',
+    id: 'training-daily-scan',
+    targetable: true,
     kind: 'CRON',
-    name: 'Link diário de treino',
+    name: 'Link do dia (check-in e treino)',
     description:
-      'Envia por WhatsApp o link do treino do dia a cada aluno com protocolo ativo. Quando o último treino previsto ficou sem registro, a mesma mensagem leva uma pergunta curta sobre ele (no máximo 2 por semana, nunca em dias seguidos), em um balão separado. No mesmo horário, abre o alerta para o profissional CREF de quem faltou à 3ª sessão seguida ou a mais de 60% das sessões. A varredura roda a cada minuto e dispara às 04:00 do fuso de cada aluno.',
-    queue: QUEUE.workoutDaily,
-    schedulerId: 'daily-workout-scan',
+      'Envia por WhatsApp o link do dia a cada aluno com plano ativo: a página abre o check-in diário em etapas, o cartão do treino e o registro. Também marca como perdidas as sessões que ficaram para trás. A varredura roda a cada minuto e dispara às 04:00 do fuso de cada aluno.',
+    queue: QUEUE.trainingDaily,
+    schedulerId: 'daily-training-scan',
     cron: '* * * * * (UTC)',
     schedule: 'Todo dia às 04:00 (fuso de cada aluno)',
     runEffect:
-      'Enfileira agora o envio do link de treino de hoje aos alunos elegíveis que ainda não o receberam hoje. Quem já recebeu não recebe de novo. A entrega em si acontece na fila do WhatsApp.',
+      'Fecha agora as sessões vencidas e envia o link de hoje aos alunos elegíveis que ainda não o receberam. Quem já recebeu não recebe de novo.',
     resultLabels: {
       eligible: 'elegíveis',
       sent: 'na fila de envio',
-      asked: 'com a pergunta sobre o treino sem registro',
-      alerted: 'alertas de frequência abertos',
+      missed: 'sessões marcadas como perdidas',
     },
   },
   {
-    id: 'checkin-weekly-scan',
+    id: 'plan-rollover-scan',
+    targetable: true,
     kind: 'CRON',
-    name: 'Check-in semanal',
+    name: 'Agenda de treino sempre à frente',
     description:
-      'Convida o aluno por WhatsApp a responder o check-in da semana, que ajusta o protocolo. A varredura roda a cada minuto e dispara no domingo, no horário do fuso de cada aluno.',
-    queue: QUEUE.checkinWeekly,
-    schedulerId: 'weekly-checkin-scan',
+      'Completa a agenda dos alunos com plano ativo: mantém a semana corrente e a seguinte agendadas (o plano publica só duas semanas) e aplica a semana leve que a fase prevê. A varredura roda a cada minuto e dispara às 03:00 do fuso de cada aluno.',
+    queue: QUEUE.planRollover,
+    schedulerId: 'plan-rollover-scan',
     cron: '* * * * * (UTC)',
-    schedule: 'Domingo às 18:00 (fuso de cada aluno)',
+    schedule: 'Todo dia às 03:00 (fuso de cada aluno)',
     runEffect:
-      'Enfileira agora o convite de check-in aos alunos elegíveis que ainda não têm o check-in desta semana. Quem já foi convidado não recebe outro. A entrega em si acontece na fila do WhatsApp.',
+      'Agenda agora as semanas que ainda não têm sessões para os alunos elegíveis. Semanas já agendadas não mudam.',
+    resultLabels: { eligible: 'elegíveis', scheduled: 'sessões agendadas' },
+  },
+  {
+    id: 'race-scan',
+    kind: 'CRON',
+    name: 'Provas: testes de suplementação, calibração e meta realista',
+    description:
+      'Para quem tem prova-alvo: encaixa os testes de suplementação nos longões, manda o lembrete da véspera, escolhe o treino do teste de calibração, pede o protocolo final da prova e, às segundas, reavalia a meta realista. Para os demais alunos, traz a prova informada na anamnese. Roda a cada 15 minutos no fuso de cada aluno.',
+    queue: QUEUE.raceFueling,
+    schedulerId: 'race-scan',
+    cron: '*/15 * * * * (UTC)',
+    schedule: 'A cada 15 minutos (rotina diária a partir das 05:00 do aluno; lembretes às 18:00)',
+    runEffect:
+      'Roda a varredura agora. Cada aluno recebe a rotina do dia uma vez; lembretes e encaixes já feitos não se repetem.',
+    resultLabels: { students: 'alunos verificados', failed: 'com falha' },
+  },
+  {
+    id: 'specialist-follow-up-scan',
+    targetable: true,
+    kind: 'CRON',
+    name: 'Revisão semanal dos especialistas',
+    description:
+      'No domingo à noite, junto da revisão semanal do progresso, o treinador lê a semana de treino do aluno (adesão, esforço, carga, prontidão e progressão) e ajusta o protocolo quando os dados pedem (19:15); a nutricionista lê a semana alimentar e ajusta o plano (19:30). A persona conversa com o aluno. A varredura roda a cada minuto e dispara no fuso de cada aluno.',
+    queue: QUEUE.studentFollowUp,
+    schedulerId: 'specialist-follow-up-scan',
+    cron: '* * * * * (UTC)',
+    schedule: 'Domingo, treino às 19:15 e nutrição às 19:30 (fuso de cada aluno)',
+    runEffect:
+      'Enfileira agora o acompanhamento de treino e de nutrição dos alunos elegíveis. Quem já foi acompanhado não recebe de novo no mesmo dia.',
+    resultLabels: { eligible: 'elegíveis', scheduled: 'na fila' },
+  },
+  {
+    id: 'meal-routine-scan',
+    kind: 'CRON',
+    name: 'Rotina alimentar no WhatsApp',
+    description:
+      'Lembra o aluno de registrar cada refeição no horário dela, com a primeira opção do cardápio; fecha o dia com o resumo de calorias, macros e água quando tudo foi registrado ou às 23:30; e, se o registro some por dois dias ou mais, a especialista de hábitos puxa conversa às 14:00. A varredura roda a cada minuto e dispara no fuso de cada aluno.',
+    queue: QUEUE.studentFollowUp,
+    schedulerId: 'meal-routine-scan',
+    cron: '* * * * * (UTC)',
+    schedule:
+      'Lembretes 07:30, 10:00, 12:30, 15:30, 19:30 e 21:30; resumo do dia a cada 15 min das 19:00 às 23:30; busca ativa às 14:00 (fuso de cada aluno)',
+    runEffect:
+      'Varre agora os alunos que estão em horário de lembrete, de resumo ou de busca ativa neste minuto. Quem já recebeu a mensagem do dia não recebe de novo.',
+    resultLabels: { eligible: 'elegíveis', queued: 'na fila' },
+  },
+  {
+    id: 'care-scan',
+    targetable: true,
+    kind: 'CRON',
+    name: 'Cuidado diário do aluno',
+    description:
+      'Três rotinas por aluno no relógio local dele. Às 11:00, a escada de silêncio: quem fica 3, 6, 10 e 21 dias sem dar sinal recebe, a cada degrau, um contato com abordagem escolhida pelo especialista de hábitos (a equipe é avisada a partir do 10º dia), e quem está ativo recebe o lembrete do meio da semana do passo combinado. Às 21:00, o estudo da noite: os especialistas leem o dia inteiro do aluno (check-in, relatos do chat, treino, alimentação, peso). Às 23:50, fecha o estudo do dia. No máximo um contato proativo por dia.',
+    queue: QUEUE.studentFollowUp,
+    schedulerId: 'care-scan',
+    cron: '* * * * * (UTC)',
+    schedule:
+      'Todo dia: 11:00 silêncio e combinado, 21:00 estudo da noite, 23:50 fecho do dia (fuso de cada aluno)',
+    runEffect:
+      'Enfileira agora as três rotinas para todos os alunos elegíveis, ignorando o horário. Quem já recebeu contato proativo hoje não recebe de novo.',
+    resultLabels: { eligible: 'elegíveis', scheduled: 'na fila' },
+  },
+  {
+    id: 'cycle-reassessment-scan',
+    targetable: true,
+    kind: 'CRON',
+    name: 'Reavaliação de fim de ciclo',
+    description:
+      'No dia em que o protocolo vence, envia ao aluno o link do formulário de reavaliação (nova avaliação corporal, rotina, objetivos e como foi a fase). Com a resposta, os agentes comparam o começo com o agora e montam o próximo ciclo de treino e alimentação para a Fila do Profissional. A varredura roda a cada minuto e dispara às 16:00 do fuso de cada aluno.',
+    queue: QUEUE.cycleReassessment,
+    schedulerId: 'cycle-reassessment-scan',
+    cron: '* * * * * (UTC)',
+    schedule: 'Todo dia às 16:00 (fuso de cada aluno)',
+    runEffect:
+      'Abre agora a reavaliação dos alunos cujo ciclo venceu e ainda não receberam o link. Quem já recebeu não recebe de novo.',
+    resultLabels: { eligible: 'elegíveis', opened: 'reavaliações abertas', resumed: 'retomadas' },
+  },
+  {
+    id: 'weekly-check-in-scan',
+    targetable: true,
+    kind: 'CRON',
+    name: 'Check-in adaptativo semanal',
+    description:
+      'Abre o check-in da semana (perguntas escolhidas pelos sinais do aluno) e envia o link por WhatsApp. A varredura roda a cada minuto e dispara no domingo, às 15:00 do fuso de cada aluno (o aluno tem a tarde e o começo da noite para responder antes da revisão semanal das 19:00).',
+    queue: QUEUE.checkIn,
+    schedulerId: 'weekly-check-in-scan',
+    cron: '* * * * * (UTC)',
+    schedule: 'Domingo às 15:00 (fuso de cada aluno)',
+    runEffect:
+      'Abre agora o check-in da semana dos alunos elegíveis que ainda não têm um e envia o convite. Quem já recebeu nesta semana não recebe outro.',
     resultLabels: { eligible: 'elegíveis', sent: 'na fila de envio' },
   },
   {
-    id: 'protocol-renewal-scan',
+    id: 'weekly-review-scan',
+    targetable: true,
     kind: 'CRON',
-    name: 'Renovação de mesociclo',
+    name: 'Revisão semanal do progresso',
     description:
-      'Detecta protocolos com mesociclo vencido e envia o convite para o formulário de renovação. Reenvia o convite quando o anterior expirou.',
-    queue: QUEUE.protocolRenewalScan,
-    schedulerId: 'protocol-renewal-scan',
-    cron: '0 9 * * * (America/Sao_Paulo)',
-    schedule: 'Todo dia às 09:00 (Brasília)',
+      'Revisa a semana que fechou de cada aluno: mede adesão, esforço, carga, peso e registro alimentar, e só chama o modelo quando há sinal de atenção. Explicações entram como hipótese; as ações passam pelo motor de políticas. A varredura roda a cada minuto e dispara no domingo, às 19:00 do fuso de cada aluno (a semana de segunda a domingo está fechando).',
+    queue: QUEUE.weeklyReview,
+    schedulerId: 'weekly-review-scan',
+    cron: '* * * * * (UTC)',
+    schedule: 'Domingo às 19:00 (fuso de cada aluno)',
     runEffect:
-      'Varre agora os protocolos vencidos e envia o convite de renovação a quem ainda não tem um convite válido.',
-    resultLabels: { created: 'convites na fila de envio' },
+      'Enfileira agora a revisão da semana anterior de todos os alunos elegíveis que ainda não foram revisados. Quem já foi revisado nesta semana não é revisado de novo.',
+    resultLabels: { eligible: 'elegíveis', queued: 'revisões na fila' },
   },
   {
     id: 'subscription-period-scan',
@@ -112,6 +207,20 @@ export const CRON_SCRIPTS: readonly CronScript[] = [
       'Varre agora as assinaturas com período vencido, encerra o acesso de quem não renovou e envia o aviso de fim de plano.',
     resultLabels: { expired: 'encerradas' },
   },
+  {
+    id: 'outbox-relay-scan',
+    kind: 'CRON',
+    name: 'Publicação de eventos de domínio',
+    description:
+      'Publica na fila os eventos de domínio gravados pelas mudanças de estado (plano publicado, treino registrado, sinal de segurança…), para que os consumidores reajam. Cada mudança já pede publicação imediata; esta varredura recolhe o que ficou para trás.',
+    queue: QUEUE.outboxRelay,
+    schedulerId: 'outbox-relay-scan',
+    cron: 'a cada 10 s',
+    schedule: 'A cada 10 segundos',
+    runEffect:
+      'Publica agora os eventos ainda não publicados. Evento já publicado não sai de novo.',
+    resultLabels: { published: 'eventos publicados' },
+  },
 ];
 
 export const ROUTINE_SCRIPTS: readonly RoutineScript[] = [
@@ -126,118 +235,211 @@ export const ROUTINE_SCRIPTS: readonly RoutineScript[] = [
       'Cria no livro-caixa as despesas recorrentes que ainda não foram lançadas. É idempotente: rodar de novo não duplica lançamento.',
   },
   {
+    id: 'complementary-anamnesis-campaign',
+    targetable: true,
+    kind: 'ROUTINE',
+    name: 'Campanha da anamnese complementar',
+    description:
+      'Convida os alunos ativos que ainda não aceitaram os textos vigentes a revisar o aceite e responder as perguntas novas (plano de treino e de alimentação). Quem revogou o consentimento de saúde e quem já tem um convite válido ficam de fora.',
+    schedule: null,
+    runEffect:
+      'Envia agora, pelo WhatsApp, um link individual para cada aluno elegível. Rodar de novo só alcança quem ainda não recebeu um convite válido.',
+  },
+  {
     id: 'exercise-catalog-refresh',
     kind: 'ROUTINE',
     name: 'Atualização do catálogo de exercícios',
     description:
-      'Recarrega do banco o catálogo de exercícios usado pela geração e pela validação de protocolos.',
+      'Recarrega do banco o catálogo de exercícios usado no planejamento e na validação das sessões.',
     schedule: 'A cada 5 minutos (timer interno da API)',
     runEffect: 'Recarrega agora o catálogo de exercícios em memória. Não envia mensagem a ninguém.',
   },
 ];
 
 const OPERATOR_ONLY =
-  'Exige argumento, acesso à VPS/Docker ou é uma operação pontual — só no terminal.';
-const ARGUMENT_REQUIRED = 'Exige um argumento (telefone, e-mail ou ID) — só no terminal.';
+  'Exige argumento, acesso à VPS/Docker ou é uma operação pontual. Só no terminal.';
+const ARGUMENT_REQUIRED = 'Exige um argumento (telefone, e-mail ou ID). Só no terminal.';
 
 export const TERMINAL_SCRIPTS: readonly TerminalScript[] = [
   {
-    id: 'check-protocol-queue-state',
+    id: 'eval',
     kind: 'TERMINAL',
-    name: 'Estado do protocolo na fila',
+    name: 'Avaliação das tarefas de agente',
     description:
-      'Leitura pontual: mostra status, aprovação e urgência de revisão do protocolo de um aluno.',
-    file: 'apps/api/src/scripts/check-protocol-queue-state.ts',
-    command: 'node --enable-source-maps dist/scripts/check-protocol-queue-state.js <telefone>',
+      'Roda os casos de referência de uma tarefa de agente com o modelo real, grava o resultado em eval_runs e mostra caso a caso o que reprovou. É o teste exigido antes de publicar metodologia, trocar o modelo de um nível ou mudar um prompt.',
+    file: 'apps/api/src/scripts/eval.ts',
+    command: 'pnpm --filter @movivo/api run eval --task <id-da-tarefa>',
     notRunnableReason: ARGUMENT_REQUIRED,
+    params: [
+      {
+        token: '<id-da-tarefa>',
+        label: 'Tarefa',
+        hint: 'Id da tarefa de agente (ex.: planning.training).',
+        kind: 'TEXT',
+        required: true,
+      },
+    ],
   },
   {
-    id: 'diagnose-protocol-fallback',
+    id: 'make-vision-fixtures',
     kind: 'TERMINAL',
-    name: 'Investigar protocolo em fallback',
+    name: 'Gerar imagens sintéticas de avaliação da visão',
     description:
-      'Reexecuta a geração de protocolo de um aluno, sem gravar, para explicar por que caiu no template de fallback.',
-    file: 'apps/api/src/scripts/diagnose-protocol-fallback.ts',
-    command: 'node --enable-source-maps dist/scripts/diagnose-protocol-fallback.js <telefone>',
-    notRunnableReason: ARGUMENT_REQUIRED,
+      'Redesenha as telas sintéticas (prints de relógio e uma tela que não é treino) usadas nos casos de avaliação da leitura de imagem e regrava o arquivo de fixtures. Só é preciso rodar se os valores esperados mudarem.',
+    file: 'apps/api/scripts/make-vision-fixtures.mjs',
+    command: 'node apps/api/scripts/make-vision-fixtures.mjs',
+    notRunnableReason: 'Reescreve um arquivo do repositório. Só no terminal.',
   },
   {
-    id: 'enqueue-protocol-auto-release',
+    id: 'import-taco',
     kind: 'TERMINAL',
-    name: 'Reenfileirar liberação automática',
+    name: 'Importar a tabela TACO',
     description:
-      'Enfileira o job de liberação automática que faltou para um protocolo de revisão opcional.',
-    file: 'apps/api/src/scripts/enqueue-protocol-auto-release.ts',
-    command: 'node --enable-source-maps dist/scripts/enqueue-protocol-auto-release.js <telefone>',
+      'Importa (ou atualiza) a Tabela Brasileira de Composição de Alimentos a partir do CSV exportado da planilha oficial. É a base de cálculo de calorias, macros e micronutrientes dos registros alimentares.',
+    file: 'apps/api/src/scripts/import-taco.ts',
+    command: 'node --enable-source-maps dist/scripts/import-taco.js <arquivo.csv>',
     notRunnableReason: ARGUMENT_REQUIRED,
+    params: [
+      {
+        token: '<arquivo.csv>',
+        label: 'Arquivo CSV',
+        hint: 'Caminho do CSV exportado da planilha oficial.',
+        kind: 'TEXT',
+        required: true,
+      },
+    ],
   },
   {
-    id: 'generate-workout-magic-link',
+    id: 'rag-eval',
+    kind: 'TERMINAL',
+    name: 'Avaliar a busca nos artigos (RAG)',
+    description:
+      'Roda o conjunto de perguntas contra os artigos indexados e mede recall e abstenção em vários pisos de similaridade. Serve para calibrar RAG_MIN_COSINE e decidir se vale ligar RAG_ENABLED. Só vale com o embedding real.',
+    file: 'apps/api/src/scripts/rag-eval.ts',
+    command:
+      'cd /opt/movivo && docker compose exec api node --enable-source-maps dist/scripts/rag-eval.js --sweep 0.2,0.3,0.4,0.5',
+    notRunnableReason: OPERATOR_ONLY,
+  },
+  {
+    id: 'regenerate-plan',
+    kind: 'TERMINAL',
+    name: 'Regerar protocolo num modelo fixado',
+    description:
+      'Encerra um caso de falha de geração (com auditoria) e regera o protocolo do aluno com todos os agentes de planejamento num único modelo, sem reserva de outro fornecedor, opcionalmente com raciocínio (thinking) ligado. O job roda uma vez só, para um timeout não multiplicar o custo.',
+    file: 'apps/api/src/scripts/regenerate-plan.ts',
+    command:
+      'docker compose exec api node --enable-source-maps dist/scripts/regenerate-plan.js --user <aluno> --case <caso> --actor <staff> --vendor DEEPSEEK --model deepseek-v4-pro [--reasoning-effort high]',
+    notRunnableReason: ARGUMENT_REQUIRED,
+    params: [
+      { token: '<aluno>', label: 'Aluno', kind: 'STUDENT', required: true },
+      {
+        token: '<caso>',
+        label: 'Caso da Fila',
+        hint: 'Id do caso de falha (DECISION_FAILURE).',
+        kind: 'UUID',
+        required: true,
+      },
+      {
+        token: '<staff>',
+        label: 'Quem pediu',
+        hint: 'Sua conta, para a auditoria.',
+        kind: 'ACTOR',
+        required: true,
+      },
+      {
+        token: '[--reasoning-effort high]',
+        label: 'Raciocínio (thinking)',
+        kind: 'CHOICE',
+        required: false,
+        template: '--reasoning-effort {}',
+        options: ['low', 'high', 'max'],
+      },
+    ],
+  },
+  {
+    id: 'regenerate-protocol',
+    kind: 'TERMINAL',
+    name: 'Regerar um protocolo da Fila do zero',
+    description:
+      'Faz o mesmo que o botão "Regerar" da Fila para um protocolo de treino ou alimentar em revisão: recusa a proposta atual sem que chegue ao aluno, encerra o caso (com auditoria) e pede ao planejamento que refaça o protocolo do zero. Útil depois de um conserto de dados que muda o que os agentes recebem.',
+    file: 'apps/api/src/scripts/regenerate-protocol.ts',
+    command:
+      'docker compose exec api node --enable-source-maps dist/scripts/regenerate-protocol.js --user <aluno> --case <caso> --actor <staff>',
+    notRunnableReason: ARGUMENT_REQUIRED,
+    params: [
+      { token: '<aluno>', label: 'Aluno', kind: 'STUDENT', required: true },
+      {
+        token: '<caso>',
+        label: 'Caso da Fila',
+        hint: 'Id do caso de revisão.',
+        kind: 'UUID',
+        required: true,
+      },
+      {
+        token: '<staff>',
+        label: 'Quem pediu',
+        hint: 'Sua conta, para a auditoria.',
+        kind: 'ACTOR',
+        required: true,
+      },
+    ],
+  },
+  {
+    id: 'repair-anamnesis-notes',
+    kind: 'TERMINAL',
+    name: 'Consertar as notas de texto livre da anamnese',
+    description:
+      'Regrava, uma por assunto, as notas de texto livre da anamnese (motivação, preferências de treino, alimentos que gosta e que evita) que tinham sido gravadas juntas e cortadas em 500 caracteres, a partir das respostas guardadas. Idempotente; não mostra conteúdo. Depois dele, regere o protocolo dos alunos consertados.',
+    file: 'apps/api/src/scripts/repair-anamnesis-notes.ts',
+    command:
+      'docker compose exec api node --enable-source-maps dist/scripts/repair-anamnesis-notes.js [--user <aluno>] [--dry-run]',
+    notRunnableReason: OPERATOR_ONLY,
+    params: [
+      {
+        token: '[--user <aluno>]',
+        label: 'Só este aluno',
+        hint: 'Vazio: todos os alunos.',
+        kind: 'STUDENT',
+        required: false,
+        template: '--user {}',
+      },
+      {
+        token: '[--dry-run]',
+        label: 'Só simular (não grava)',
+        kind: 'FLAG',
+        required: false,
+        template: '--dry-run',
+      },
+    ],
+  },
+  {
+    id: 'build-default-knowledge',
+    kind: 'TERMINAL',
+    name: 'Gerar os artigos padrão da Base de Conhecimento',
+    description:
+      'Gera o manifesto (hashes e vetores) dos artigos de assets/knowledge/articles/, que o deploy carrega sozinho. Só roda no ambiente de desenvolvimento, com o embedding real, e o resultado vai para o commit. Reaproveita o que não mudou.',
+    file: 'apps/api/src/scripts/build-default-knowledge.ts',
+    command: 'pnpm --filter @movivo/api knowledge:build-defaults',
+    notRunnableReason: OPERATOR_ONLY,
+  },
+  {
+    id: 'generate-training-magic-link',
     kind: 'TERMINAL',
     name: 'Gerar link mágico de treino',
     description:
       'Gera o link de acesso ao treino de um aluno sem esperar o envio diário (teste manual).',
-    file: 'apps/api/src/scripts/generate-workout-magic-link.ts',
-    command: 'pnpm exec tsx src/scripts/generate-workout-magic-link.ts <telefone>',
+    file: 'apps/api/src/scripts/generate-training-magic-link.ts',
+    command: 'pnpm exec tsx src/scripts/generate-training-magic-link.ts <telefone>',
     notRunnableReason: ARGUMENT_REQUIRED,
-  },
-  {
-    id: 'redteam-prompt-injection',
-    kind: 'TERMINAL',
-    name: 'Red team de prompt injection',
-    description:
-      'Ataca o modelo real com casos de injeção de prompt (dados sintéticos) e mede a taxa de aprovação. Consome tokens.',
-    file: 'apps/api/src/scripts/redteam-prompt-injection.ts',
-    command: 'REDTEAM_PROVIDER=openai pnpm exec tsx src/scripts/redteam-prompt-injection.ts',
-    notRunnableReason: 'Consome tokens do provedor e exige chave no ambiente — só no terminal.',
-  },
-  {
-    id: 'eval-agenda',
-    kind: 'TERMINAL',
-    name: 'Avaliação da agenda flexível',
-    description:
-      'Roda 50 frases de aluno (dados sintéticos) pelo leitor de pedidos de agenda e pelo classificador de intenção, com o modelo real, e mede o acerto. Consome tokens.',
-    file: 'apps/api/src/scripts/eval-agenda.ts',
-    command: 'EVAL_PROVIDER=deepseek pnpm exec tsx src/scripts/eval-agenda.ts',
-    notRunnableReason: 'Consome tokens do provedor e exige chave no ambiente — só no terminal.',
-  },
-  {
-    id: 'reenqueue-blocked-parq',
-    kind: 'TERMINAL',
-    name: 'Reenfileirar PAR-Q bloqueado',
-    description:
-      'Migração única: reenfileira a geração de protocolo dos alunos presos no antigo gate de PAR-Q. Aceita --dry-run.',
-    file: 'apps/api/src/scripts/reenqueue-blocked-parq.ts',
-    command: 'pnpm exec tsx src/scripts/reenqueue-blocked-parq.ts --dry-run',
-    notRunnableReason: OPERATOR_ONLY,
-  },
-  {
-    id: 'render-sample-pdf',
-    kind: 'TERMINAL',
-    name: 'PDF de amostra do protocolo',
-    description: 'Gera um PDF de protocolo de exemplo para conferir mudanças visuais.',
-    file: 'apps/api/src/scripts/render-sample-pdf.ts',
-    command: 'pnpm exec tsx src/scripts/render-sample-pdf.ts <saida.pdf>',
-    notRunnableReason: 'Grava um arquivo local — só no terminal.',
-  },
-  {
-    id: 'reprocess-protocol-fallback',
-    kind: 'TERMINAL',
-    name: 'Reprocessar protocolo em fallback',
-    description:
-      'Regera o conteúdo de um protocolo que nasceu como fallback e ainda não foi assinado. Segue pendente de assinatura CREF.',
-    file: 'apps/api/src/scripts/reprocess-protocol-fallback.ts',
-    command: 'node --enable-source-maps dist/scripts/reprocess-protocol-fallback.js <telefone>',
-    notRunnableReason: ARGUMENT_REQUIRED,
-  },
-  {
-    id: 'resend-protocol-delivery',
-    kind: 'TERMINAL',
-    name: 'Reenviar entrega do protocolo',
-    description: 'Reenvia por WhatsApp a entrega do protocolo ativo de um aluno.',
-    file: 'apps/api/src/scripts/resend-protocol-delivery.ts',
-    command: 'pnpm exec tsx src/scripts/resend-protocol-delivery.ts <telefone>',
-    notRunnableReason: ARGUMENT_REQUIRED,
+    params: [
+      {
+        token: '<telefone>',
+        label: 'Telefone do aluno',
+        hint: 'Com DDI e DDD, só números.',
+        kind: 'PHONE',
+        required: true,
+      },
+    ],
   },
   {
     id: 'reset-staff-mfa',
@@ -249,6 +451,7 @@ export const TERMINAL_SCRIPTS: readonly TerminalScript[] = [
     command:
       'cd /opt/movivo && docker compose run --rm migrate node dist/scripts/reset-staff-mfa.js <email>',
     notRunnableReason: 'Recuperação de acesso: por desenho, não existe caminho pela interface.',
+    params: [{ token: '<email>', label: 'E-mail da conta interna', kind: 'EMAIL', required: true }],
   },
   {
     id: 'rotate-health-cipher',
@@ -258,7 +461,16 @@ export const TERMINAL_SCRIPTS: readonly TerminalScript[] = [
       'Decifra e verifica (padrão) ou recifra com a chave ativa (--apply) os campos de saúde. Preservar backup e chaves antigas.',
     file: 'apps/api/src/scripts/rotate-health-cipher.ts',
     command: 'pnpm exec tsx src/scripts/rotate-health-cipher.ts --apply --actor=<uuid>',
-    notRunnableReason: 'Manutenção de chaves de criptografia — só no terminal, com backup.',
+    notRunnableReason: 'Manutenção de chaves de criptografia. Só no terminal, com backup.',
+    params: [
+      {
+        token: '<uuid>',
+        label: 'Quem rodou',
+        hint: 'Sua conta, para a auditoria.',
+        kind: 'ACTOR',
+        required: true,
+      },
+    ],
   },
   {
     id: 'db-migrate',
@@ -279,15 +491,6 @@ export const TERMINAL_SCRIPTS: readonly TerminalScript[] = [
     notRunnableReason: OPERATOR_ONLY,
   },
   {
-    id: 'db-seed-workout-demo',
-    kind: 'TERMINAL',
-    name: 'Seed de treino de demonstração',
-    description: 'Cria um aluno e um treino de demonstração para testar o diário de treino.',
-    file: 'apps/api/src/core/database/seed-workout-demo.ts',
-    command: 'pnpm --filter @movivo/api db:seed:workout',
-    notRunnableReason: 'Cria dados de demonstração — só em ambiente local.',
-  },
-  {
     id: 'db-backfill-transitions',
     kind: 'TERMINAL',
     name: 'Backfill de transições de status',
@@ -296,16 +499,6 @@ export const TERMINAL_SCRIPTS: readonly TerminalScript[] = [
     file: 'apps/api/src/core/database/backfill-status-transitions.ts',
     command: 'pnpm --filter @movivo/api db:backfill-transitions',
     notRunnableReason: OPERATOR_ONLY,
-  },
-  {
-    id: 'build-share-card-assets',
-    kind: 'TERMINAL',
-    name: 'Regerar assets do card de compartilhamento',
-    description:
-      'Regera as máscaras e ilustrações musculares do card de treino quando a biblioteca de origem muda.',
-    file: 'apps/api/scripts/build-share-card-assets.mjs',
-    command: 'node apps/api/scripts/build-share-card-assets.mjs',
-    notRunnableReason: 'Grava arquivos no repositório — só no terminal.',
   },
   {
     id: 'build-web',
@@ -343,6 +536,15 @@ export const TERMINAL_SCRIPTS: readonly TerminalScript[] = [
     file: 'scripts/infra.sh',
     command: 'bash scripts/infra.sh <psql|psql-admin|pools|redis-cli|sentinel|knowledge-status>',
     notRunnableReason: OPERATOR_ONLY,
+    params: [
+      {
+        token: '<psql|psql-admin|pools|redis-cli|sentinel|knowledge-status>',
+        label: 'Comando',
+        kind: 'CHOICE',
+        required: true,
+        options: ['psql', 'psql-admin', 'pools', 'redis-cli', 'sentinel', 'knowledge-status'],
+      },
+    ],
   },
   {
     id: 'provision-security',
@@ -362,7 +564,7 @@ export const TERMINAL_SCRIPTS: readonly TerminalScript[] = [
       'Renova os certificados internos quando entram na janela de 30 dias e recria os serviços afetados.',
     file: 'scripts/renew-security-certificates.sh',
     command: 'APP_DIR=/opt/movivo bash renew-security-certificates.sh',
-    notRunnableReason: 'Recria serviços de produção — só na VPS.',
+    notRunnableReason: 'Recria serviços de produção. Só na VPS.',
   },
   {
     id: 'setup-branch-protection',
@@ -390,7 +592,7 @@ export const TERMINAL_SCRIPTS: readonly TerminalScript[] = [
       'Abre o volume criptografado da VPS após reinício e sobe o Vault e a stack de produção.',
     file: 'scripts/unlock-vps-storage.sh',
     command: 'bash scripts/unlock-vps-storage.sh',
-    notRunnableReason: 'Usa a chave de armazenamento do operador — só na estação do operador.',
+    notRunnableReason: 'Usa a chave de armazenamento do operador. Só na estação do operador.',
   },
   {
     id: 'verify-access-links',
@@ -464,7 +666,267 @@ export const TERMINAL_SCRIPTS: readonly TerminalScript[] = [
     description: 'Sobe o servidor MCP da Hostinger restrito a VPS para uso no Claude Code.',
     file: 'scripts/mcp/hostinger-vps.sh',
     command: 'bash scripts/mcp/hostinger-vps.sh',
-    notRunnableReason: 'Usa o token da Hostinger do operador — só no terminal.',
+    notRunnableReason: 'Usa o token da Hostinger do operador. Só no terminal.',
+  },
+];
+
+const ON_THE_VPS = 'Roda na VPS ou na máquina de um fundador, com acesso SSH. Só no terminal.';
+const CONTAINER_ENTRYPOINTS = [
+  'infra/security/http-tls.sh',
+  'infra/security/pgbouncer-tls.sh',
+  'infra/security/postgres-tls.sh',
+  'infra/security/redis-tls.sh',
+  'infra/security/vault-tls.sh',
+  'infra/nginx/start-safe.sh',
+  'infra/postgres/init/02-roles.sh',
+] as const;
+
+export const INFRA_ENTRYPOINTS: readonly string[] = CONTAINER_ENTRYPOINTS;
+
+export const INFRA_SCRIPTS: readonly TerminalScript[] = [
+  {
+    id: 'vps-deploy',
+    kind: 'TERMINAL',
+    name: 'Deploy de produção',
+    description:
+      'Publica a versão na VPS: configuração, segredos, certificado, imagens, migração, app e teste pelo Cloudflare. Também faz rollback para a versão anterior.',
+    file: 'infra/vps/deploy.sh',
+    command: 'infra/vps/deploy.sh <modo>',
+    notRunnableReason:
+      'O deploy do painel é o de CI/CD & Versões. Este é o caminho manual, do Mac.',
+    params: [
+      {
+        token: '<modo>',
+        label: 'Modo',
+        hint: '--build constrói na VPS; --rollback volta à versão anterior.',
+        kind: 'CHOICE',
+        required: true,
+        options: ['--build', '--rollback'],
+      },
+    ],
+  },
+  {
+    id: 'vps-bootstrap',
+    kind: 'TERMINAL',
+    name: 'Preparar uma VPS nova',
+    description:
+      'Configura do zero uma VPS recém-criada (Ubuntu). Idempotente: rodar de novo só reaplica.',
+    file: 'infra/vps/bootstrap.sh',
+    command: 'sudo bash infra/vps/bootstrap.sh',
+    notRunnableReason: ON_THE_VPS,
+  },
+  {
+    id: 'vps-gen-prod-secrets',
+    kind: 'TERMINAL',
+    name: 'Gerar segredos internos de produção',
+    description:
+      'Cria na própria VPS os segredos internos (banco, Redis, cifras). Os valores nunca saem do servidor.',
+    file: 'infra/vps/gen-prod-secrets.sh',
+    command: 'bash infra/vps/gen-prod-secrets.sh',
+    notRunnableReason: ON_THE_VPS,
+  },
+  {
+    id: 'vps-update-provider-secret',
+    kind: 'TERMINAL',
+    name: 'Trocar chave de fornecedor na VPS',
+    description:
+      'Grava uma chave de fornecedor nos segredos da VPS a partir de um arquivo privado. Prefira Integrações & Chaves; este é o caminho pelo servidor.',
+    file: 'infra/vps/update-provider-secret.sh',
+    command: './infra/vps/update-provider-secret.sh <nome-do-segredo> < arquivo-privado',
+    notRunnableReason: ON_THE_VPS,
+    params: [
+      {
+        token: '<nome-do-segredo>',
+        label: 'Segredo',
+        hint: 'Ex.: openai_api_key.',
+        kind: 'TEXT',
+        required: true,
+      },
+    ],
+  },
+  {
+    id: 'vps-activate-asaas-production',
+    kind: 'TERMINAL',
+    name: 'Ativar a conta Asaas de produção',
+    description:
+      'Troca a conta do Asaas na VPS e desfaz configuração e segredos se a API não subir.',
+    file: 'infra/vps/activate-asaas-production.sh',
+    command: 'bash infra/vps/activate-asaas-production.sh',
+    notRunnableReason: ON_THE_VPS,
+  },
+  {
+    id: 'vps-cloudflare-origin',
+    kind: 'TERMINAL',
+    name: 'Certificado de origem do Cloudflare',
+    description:
+      'Gera a chave na VPS, pede o certificado de origem ao Cloudflare e liga o SSL Full (strict).',
+    file: 'infra/vps/cloudflare-origin.sh',
+    command: 'bash infra/vps/cloudflare-origin.sh',
+    notRunnableReason: ON_THE_VPS,
+  },
+  {
+    id: 'vps-hostinger-firewall',
+    kind: 'TERMINAL',
+    name: 'Firewall da Hostinger',
+    description: 'Reaplica de forma atômica as regras do firewall da VPS na borda da Hostinger.',
+    file: 'infra/vps/hostinger-firewall.sh',
+    command: 'bash infra/vps/hostinger-firewall.sh',
+    notRunnableReason: ON_THE_VPS,
+  },
+  {
+    id: 'vps-deploy-convite',
+    kind: 'TERMINAL',
+    name: 'Publicar a página de convite',
+    description: 'Publica a página de convite em convite.movivo.com.br.',
+    file: 'infra/vps/deploy-convite.sh',
+    command: 'infra/vps/deploy-convite.sh',
+    notRunnableReason: ON_THE_VPS,
+  },
+  {
+    id: 'vps-backup',
+    kind: 'TERMINAL',
+    name: 'Backup cifrado',
+    description:
+      'Faz o backup cifrado do Postgres, da Evolution e dos uploads, com 7 diários e 4 semanais. Roda sozinho às 03:30 pelo timer da VPS.',
+    file: 'infra/vps/backup/movivo-backup.sh',
+    command: 'sudo systemctl start movivo-backup.service',
+    notRunnableReason: ON_THE_VPS,
+  },
+  {
+    id: 'vps-restore-test',
+    kind: 'TERMINAL',
+    name: 'Teste de restauração dos backups',
+    description:
+      'Restaura o backup mais recente num Postgres descartável, confere e destrói. Roda sozinho aos domingos pelo timer da VPS.',
+    file: 'infra/vps/backup/movivo-restore-test.sh',
+    command: 'sudo systemctl start movivo-restore-test.service',
+    notRunnableReason: ON_THE_VPS,
+  },
+  {
+    id: 'vps-pull-offsite',
+    kind: 'TERMINAL',
+    name: 'Cópia dos backups para fora do provedor',
+    description:
+      'Puxa as cópias semanais cifradas da VPS para a máquina de um fundador. As chaves de decifragem não trafegam.',
+    file: 'infra/vps/backup/pull-offsite.sh',
+    command: 'bash infra/vps/backup/pull-offsite.sh',
+    notRunnableReason: ON_THE_VPS,
+  },
+  {
+    id: 'vps-docker-prune',
+    kind: 'TERMINAL',
+    name: 'Limpeza do Docker',
+    description:
+      'Remove cache e imagens sem uso, preservando a versão atual, a anterior (rollback) e volumes. Roda sozinho aos domingos.',
+    file: 'infra/vps/maintenance/movivo-docker-prune.sh',
+    command: 'sudo /opt/movivo/bin/movivo-docker-prune.sh [--dry-run]',
+    notRunnableReason: ON_THE_VPS,
+    params: [
+      {
+        token: '[--dry-run]',
+        label: 'Só simular',
+        kind: 'FLAG',
+        required: false,
+        template: '--dry-run',
+      },
+    ],
+  },
+  {
+    id: 'vps-docker-prune-test',
+    kind: 'TERMINAL',
+    name: 'Autoteste da limpeza do Docker',
+    description: 'Confere a regra que decide quais imagens a limpeza preserva.',
+    file: 'infra/vps/maintenance/movivo-docker-prune.test.sh',
+    command: 'bash infra/vps/maintenance/movivo-docker-prune.test.sh',
+    notRunnableReason: OPERATOR_ONLY,
+  },
+  {
+    id: 'vps-storage-prepare',
+    kind: 'TERMINAL',
+    name: 'Preparar o disco cifrado',
+    description:
+      'Cria o volume cifrado (LUKS) da VPS. Roda uma vez, como root, com a chave pelo SSH.',
+    file: 'infra/vps/storage/prepare-movivo-storage.sh',
+    command: 'sudo bash infra/vps/storage/prepare-movivo-storage.sh',
+    notRunnableReason: ON_THE_VPS,
+  },
+  {
+    id: 'vps-storage-activate',
+    kind: 'TERMINAL',
+    name: 'Migrar dados para o disco cifrado',
+    description:
+      'Janela única de migração dos dados vivos para o volume cifrado. Backup e restauração precisam passar antes.',
+    file: 'infra/vps/storage/activate-movivo-storage.sh',
+    command: 'sudo bash infra/vps/storage/activate-movivo-storage.sh',
+    notRunnableReason: ON_THE_VPS,
+  },
+  {
+    id: 'vps-storage-mount',
+    kind: 'TERMINAL',
+    name: 'Montar o disco cifrado',
+    description:
+      'Monta o volume cifrado já desbloqueado. Sem chave no servidor e sem cair para disco aberto.',
+    file: 'infra/vps/storage/movivo-storage-mount.sh',
+    command: 'sudo systemctl start movivo-storage-mount.service',
+    notRunnableReason: ON_THE_VPS,
+  },
+  {
+    id: 'vps-storage-verify',
+    kind: 'TERMINAL',
+    name: 'Verificar o disco cifrado',
+    description:
+      'Só leitura: confirma que os dados vivos estão no volume cifrado e que o boot falha fechado.',
+    file: 'infra/vps/storage/verify-movivo-storage.sh',
+    command: 'sudo bash infra/vps/storage/verify-movivo-storage.sh',
+    notRunnableReason: ON_THE_VPS,
+  },
+];
+
+export const HOST_TIMERS: readonly HostTimerScript[] = [
+  {
+    id: 'timer-backup',
+    kind: 'HOST_TIMER',
+    name: 'Backup diário',
+    description: 'Backup cifrado do Postgres, da Evolution e dos uploads.',
+    file: 'infra/vps/backup/movivo-backup.timer',
+    schedule: 'Todo dia às 03:30 (Brasília), com até 10 min de folga',
+    command: 'sudo systemctl start movivo-backup.service',
+  },
+  {
+    id: 'timer-restore-test',
+    kind: 'HOST_TIMER',
+    name: 'Teste de restauração',
+    description: 'Restaura os backups mais recentes num banco descartável e confere.',
+    file: 'infra/vps/backup/movivo-restore-test.timer',
+    schedule: 'Domingo às 04:30 (Brasília), com até 10 min de folga',
+    command: 'sudo systemctl start movivo-restore-test.service',
+  },
+  {
+    id: 'timer-certificate-renewal',
+    kind: 'HOST_TIMER',
+    name: 'Renovação dos certificados internos',
+    description: 'Verifica e renova os certificados TLS entre os serviços.',
+    file: 'infra/security/movivo-certificate-renewal.timer',
+    schedule: 'Todo dia às 05:30 (Brasília), com até 10 min de folga',
+    command: 'sudo systemctl start movivo-certificate-renewal.service',
+  },
+  {
+    id: 'timer-docker-prune',
+    kind: 'HOST_TIMER',
+    name: 'Limpeza semanal do Docker',
+    description: 'Remove cache e imagens antigas, preservando a versão atual e a anterior.',
+    file: 'infra/vps/maintenance/movivo-docker-prune.timer',
+    schedule: 'Domingo às 05:30 (Brasília), com até 20 min de folga',
+    command: 'sudo systemctl start movivo-docker-prune.service',
+  },
+  {
+    id: 'timer-vault-unseal',
+    kind: 'HOST_TIMER',
+    name: 'Recuperar o Vault após reinício',
+    description: 'Sobe e destrava o Vault quando a VPS reinicia.',
+    file: 'infra/security/movivo-vault-unseal.timer',
+    schedule: '1 minuto depois de cada reinício da VPS',
+    command: 'sudo systemctl start movivo-vault-unseal.service',
   },
 ];
 
@@ -472,4 +934,6 @@ export const ALL_SCRIPTS: readonly ScriptDefinition[] = [
   ...CRON_SCRIPTS,
   ...ROUTINE_SCRIPTS,
   ...TERMINAL_SCRIPTS,
+  ...INFRA_SCRIPTS,
+  ...HOST_TIMERS,
 ];

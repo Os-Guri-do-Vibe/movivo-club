@@ -43,12 +43,6 @@ import { ConversationEventsService } from '../../core/event-bus/conversation-eve
 import { AuthService } from '../auth/auth.service';
 import { ConversationsService } from './conversations.service';
 
-/**
- * Conteúdo de conversa é dado de saúde: as rotas de leitura exigem `STUDENTS_READ` **e**
- * `STUDENTS_HEALTH_READ` (semântica AND). Sem a segunda, nem a lista é devolvida. As de
- * escrita (pausar o AI Coach e enviar mensagem) exigem também `CONVERSATIONS_WRITE` — o
- * decorator do método SUBSTITUI o da classe, por isso as três são repetidas.
- */
 @ApiTags('Admin · Central de Controle')
 @ApiBearerAuth('access-token')
 @Controller('control-center/conversations')
@@ -87,7 +81,6 @@ export class ConversationsController {
     const remainingMs = (actor.expiresAt ?? 0) * 1000 - Date.now();
     if (remainingMs <= 0) throw new UnauthorizedException('Sessão expirada.');
     return this.events.stream().pipe(
-      // A sessão pode ser revogada com o stream aberto: revalida a cada evento.
       concatMap(async (event) => {
         if ((actor.expiresAt ?? 0) * 1000 <= Date.now()) {
           throw new UnauthorizedException('Sessão expirada.');
@@ -114,6 +107,11 @@ export class ConversationsController {
       'ISO 8601 — só mensagens desde esse instante (inclusive), em ordem cronológica. Usado pelo tempo real.',
   })
   @ApiQuery({ name: 'limit', required: false, description: '1 a 100 (padrão 50).' })
+  @ApiQuery({
+    name: 'id',
+    required: false,
+    description: 'UUID — só esta mensagem (o tempo real encaixa a que entrou atrasada).',
+  })
   @ApiResponse({ status: 200, description: 'Mensagens decifradas do aluno.' })
   @ApiResponse({ status: 404, description: 'Aluno inexistente ou fora do escopo do ator.' })
   messages(
@@ -122,6 +120,7 @@ export class ConversationsController {
     @Query('before') before?: string,
     @Query('limit', new ParseIntPipe({ optional: true })) limit?: number,
     @Query('after') after?: string,
+    @Query('id', new ParseUUIDPipe({ optional: true })) id?: string,
   ) {
     const parseInstant = (value: string | undefined, name: string): Date | undefined => {
       if (value === undefined) return undefined;
@@ -137,6 +136,7 @@ export class ConversationsController {
       parseInstant(before, 'before'),
       limit,
       parseInstant(after, 'after'),
+      id,
     );
   }
 
@@ -208,7 +208,7 @@ export class ConversationsController {
     Capability.CONVERSATIONS_WRITE,
   )
   @ApiOperation({
-    summary: 'Pausa ou reativa o atendimento automático do AI Coach de um aluno',
+    summary: 'Pausa ou reativa o atendimento automático de um aluno',
     description:
       'Pausado, a IA não responde e a mensagem do aluno só é registrada no histórico. Vale até reativar à mão. Idempotente e auditado.',
   })
@@ -235,7 +235,7 @@ export class ConversationsController {
   @ApiOperation({
     summary: 'Envia ao WhatsApp do aluno uma mensagem escrita à mão',
     description:
-      'Só com o atendimento automático do AI Coach pausado e com consentimento de saúde vigente. A mensagem entra no histórico e sai pelo worker de WhatsApp. Auditado (guarda só o tamanho do texto).',
+      'Só com o atendimento automático pausado e com consentimento de saúde vigente. A mensagem entra no histórico e sai pelo worker de WhatsApp. Auditado (guarda só o tamanho do texto).',
   })
   @ApiParam({ name: 'studentId', description: 'UUID do aluno.' })
   @ApiBody({ schema: zodSchemaToOpenApi(controlCenterConversationSendInputSchema) })

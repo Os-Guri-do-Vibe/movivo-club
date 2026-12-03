@@ -11,6 +11,7 @@ import {
   apiSentKey,
   PHONE_CONFIRM_DELAY_MS,
   WhatsappMirrorService,
+  mirrorCreatedAt,
 } from './whatsapp-mirror.service';
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
@@ -174,5 +175,19 @@ describe('apiSentKey', () => {
     const keys = new RedisKeyBuilder('movivo');
     expect(apiSentKey(keys, 'ABC')).toBe(apiSentKey(keys, 'ABC'));
     expect(apiSentKey(keys, 'ABC')).not.toBe(apiSentKey(keys, 'ABD'));
+  });
+});
+
+describe('mirrorCreatedAt', () => {
+  const now = Date.parse('2026-11-28T12:00:00.000Z');
+
+  it('entrega na hora: vale o relógio do servidor (o mesmo das respostas dos agentes)', () => {
+    expect(mirrorCreatedAt(new Date(now - 2_000), now)).toBeUndefined();
+    expect(mirrorCreatedAt(undefined, now)).toBeUndefined();
+  });
+
+  it('entrega atrasada (API fora do ar): a linha leva o horário do WhatsApp', () => {
+    const sentAt = new Date(now - 10 * 60_000);
+    expect(mirrorCreatedAt(sentAt, now)).toBe(sentAt);
   });
 });

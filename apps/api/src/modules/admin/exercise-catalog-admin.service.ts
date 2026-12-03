@@ -20,22 +20,15 @@ import {
 } from '../../core/database/tenant-database.service';
 import { strictSafeParse } from '../../core/validation/strict-input';
 import type { AuthenticatedUser } from '../auth/jwt.strategy';
-import { lowestLevel } from '../protocol/exercise-catalog';
+import { lowestLevel } from '../catalog/exercises/exercise-catalog';
 import {
   ExerciseCatalogProvider,
   levelsOfRow,
-} from '../protocol/exercise-catalog-provider.service';
+} from '../catalog/exercises/exercise-catalog-provider.service';
 import { AuditService } from './audit.service';
 
 const TIMEZONE = 'America/Sao_Paulo' as const;
 
-/**
- * Admin do catálogo de exercícios (achado 2026-09-02) — mesmo molde do `FaqAdminService`:
- * `PUBLISHED`/`RETIRED` diretos (sem estágio de aprovação separado). A garantia de segurança
- * clínica é do `ValidationService`, que lê a mesma base publicada como gabarito — publicar
- * uma entrada aqui não abre exceção nenhuma pra ela: se ficar contraindicada por alguma tag,
- * o validador continua vetando exatamente como faria com qualquer outra entrada do catálogo.
- */
 @Injectable()
 export class ExerciseCatalogAdminService {
   constructor(
@@ -88,7 +81,6 @@ export class ExerciseCatalogAdminService {
       currentKeys.add(row.exerciseKey);
       return {
         ...row,
-        // `levels` nulo = linha escrita pela API anterior (rollback) → deriva de `min_level`.
         levels: levelsOfRow({ levels, minLevel }),
         measurement: row.measurement ?? undefined,
         durationSecondsRange: row.durationSecondsRange ?? undefined,
@@ -105,11 +97,6 @@ export class ExerciseCatalogAdminService {
     });
   }
 
-  /**
-   * Favoritar é idempotente (`ON CONFLICT DO NOTHING` pela chave natural `exercise_key`) —
-   * clicar duas vezes seguidas não é erro, só não duplica linha. Exige que o exercício
-   * exista no catálogo (mesma checagem de `validateSubstitutes`).
-   */
   async favorite(actor: AuthenticatedUser, body: unknown): Promise<ExerciseCatalogResponse> {
     const input = this.parse(favoriteExerciseCatalogEntrySchema, body);
     await this.assertExerciseExists(input.exerciseKey);
@@ -130,9 +117,6 @@ export class ExerciseCatalogAdminService {
         });
       }
     });
-    // Igual a publish/retire: o motor de IA lê `isFavorite` do snapshot em memória do
-    // `ExerciseCatalogProvider` — sem isto, o RT favoritaria e a geração de protocolo só
-    // enxergaria a mudança até 5min depois (timer de `REFRESH_MS`).
     await this.catalog.invalidate();
     return this.list();
   }
@@ -170,7 +154,7 @@ export class ExerciseCatalogAdminService {
     );
     if (!current) throw new NotFoundException('Exercício inexistente.');
     if (current.status === 'RETIRED') {
-      throw new BadRequestException('O exercício está retirado do catálogo.');
+      throw new BadRequestException('O exercício foi excluído do catálogo.');
     }
   }
 
@@ -200,7 +184,7 @@ export class ExerciseCatalogAdminService {
     );
     if (!current) throw new NotFoundException('Exercício inexistente.');
     if (current.status === 'RETIRED') {
-      throw new BadRequestException('O exercício já está retirado.');
+      throw new BadRequestException('O exercício já foi excluído.');
     }
     const candidate: CatalogExerciseCandidate = {
       name: current.name,
@@ -229,12 +213,6 @@ export class ExerciseCatalogAdminService {
     return this.list();
   }
 
-  /**
-   * Substituto tem que ser um exercício conhecido (publicado ou não — evita corrida entre
-   * duas propostas relacionadas) e nunca o próprio exercício. Preferência curada errada é
-   * cosmético; `ValidationService`/`findSafeSubstitute` continuam sendo o veto real, mas um
-   * id inexistente aqui já nasceria morto (a IA nunca o encontraria como substituto).
-   */
   private async validateSubstitutes(exerciseKey: string, substitutes: string[]): Promise<void> {
     if (substitutes.includes(exerciseKey)) {
       throw new BadRequestException('Um exercício não pode ser substituto de si mesmo.');
@@ -278,7 +256,6 @@ export class ExerciseCatalogAdminService {
           equipment: candidate.equipment,
           locations: candidate.locations,
           levels: candidate.levels,
-          // Compatibilidade de rollback (migração 0062 aditiva): a API anterior lê `min_level`.
           minLevel: lowestLevel(candidate.levels),
           contraindicatedFor: candidate.contraindicatedFor,
           substitutes: candidate.substitutes,

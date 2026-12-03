@@ -1,10 +1,3 @@
-/**
- * Unitários do `SubscriptionController` (US-4.6 / TASK-4.6.1-2).
- *
- * Controller fino: prova a fronteira IDOR-safe (token não-UUID → 404 sem tocar o serviço),
- * a validação Zod do checkout, o mapeamento da view (sem assinatura → 404) e que só a
- * `checkoutUrl` volta (nenhum dado de cartão).
- */
 import { NotFoundException } from '@nestjs/common';
 import type { CheckoutSummary, SubscriptionView } from '@movivo/shared';
 import { ZodError } from 'zod';

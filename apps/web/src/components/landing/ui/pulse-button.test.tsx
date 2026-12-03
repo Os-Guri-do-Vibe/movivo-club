@@ -1,7 +1,3 @@
-/**
- * CTAs da landing: preservam o fluxo existente (sem plano → planos; com plano →
- * `/anamnese?plano=ID`) e só disparam `form_started` quando o clique vai à anamnese.
- */
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,38 +17,15 @@ beforeEach(() => track.mockClear());
 afterEach(() => selectPlan(null));
 
 describe('TrialCta', () => {
-  it('sem plano escolhido, leva à escolha de planos', async () => {
+  it('sem período escolhido, vai direto à anamnese com o mensal e marca o início do funil', async () => {
     const user = userEvent.setup();
     render(<TrialCta event="hero_start_trial">Começar 7 dias grátis</TrialCta>);
     const link = screen.getByRole('link', { name: /Começar 7 dias grátis/ });
-    expect(link).toHaveAttribute('href', '#planos');
+    expect(link).toHaveAttribute('href', '/anamnese?plano=MONTHLY');
     expect(link).toHaveAttribute('data-analytics-event', 'hero_start_trial');
     await user.click(link);
-    expect(track).toHaveBeenCalledWith('hero_start_trial', undefined);
-    expect(track).not.toHaveBeenCalledWith('form_started', expect.anything());
-  });
-
-  it('com plano de reserva, vai direto à anamnese e marca o início do funil', async () => {
-    const user = userEvent.setup();
-    render(
-      <TrialCta event="hero_start_trial" fallbackPlan="QUARTERLY">
-        Começar 7 dias grátis
-      </TrialCta>,
-    );
-    const link = screen.getByRole('link', { name: /Começar 7 dias grátis/ });
-    expect(link).toHaveAttribute('href', '/anamnese?plano=QUARTERLY');
-    await user.click(link);
-    expect(track).toHaveBeenCalledWith('form_started', { plan: 'QUARTERLY' });
-  });
-
-  it('a escolha da visita prevalece sobre o plano de reserva', () => {
-    render(
-      <TrialCta event="hero_start_trial" fallbackPlan="QUARTERLY">
-        Começar
-      </TrialCta>,
-    );
-    act(() => selectPlan('ANNUAL'));
-    expect(screen.getByRole('link')).toHaveAttribute('href', '/anamnese?plano=ANNUAL');
+    expect(track).toHaveBeenCalledWith('hero_start_trial', { plan: 'MONTHLY' });
+    expect(track).toHaveBeenCalledWith('form_started', { plan: 'MONTHLY' });
   });
 
   it('com plano fixo, preserva o plano até a anamnese e marca o início do funil', async () => {
@@ -71,9 +44,9 @@ describe('TrialCta', () => {
     expect(track).toHaveBeenCalledWith('form_started', { plan: 'ANNUAL' });
   });
 
-  it('CTAs genéricos passam a usar o plano escolhido na visita', () => {
+  it('CTAs genéricos passam a usar o período escolhido na visita', () => {
     render(<TrialCta event="sticky_mobile_start_trial">Começar</TrialCta>);
-    expect(screen.getByRole('link')).toHaveAttribute('href', '#planos');
+    expect(screen.getByRole('link')).toHaveAttribute('href', '/anamnese?plano=MONTHLY');
     act(() => selectPlan('QUARTERLY'));
     expect(screen.getByRole('link')).toHaveAttribute('href', '/anamnese?plano=QUARTERLY');
   });

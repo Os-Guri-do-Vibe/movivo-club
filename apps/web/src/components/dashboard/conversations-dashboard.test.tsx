@@ -12,6 +12,7 @@ import type * as ControlCenterApi from '@/lib/control-center-api';
 const {
   getConversations,
   getConversationMessages,
+  getConversationMessage,
   getNewerConversationMessages,
   markConversationRead,
   setConversationAiPaused,
@@ -19,6 +20,7 @@ const {
 } = vi.hoisted(() => ({
   getConversations: vi.fn(),
   getConversationMessages: vi.fn(),
+  getConversationMessage: vi.fn(),
   getNewerConversationMessages: vi.fn(),
   markConversationRead: vi.fn(),
   setConversationAiPaused: vi.fn(),
@@ -28,6 +30,7 @@ vi.mock('@/lib/control-center-api', async (importOriginal) => ({
   ...(await importOriginal<typeof ControlCenterApi>()),
   getConversations,
   getConversationMessages,
+  getConversationMessage,
   getNewerConversationMessages,
   markConversationRead,
   setConversationAiPaused,
@@ -83,7 +86,6 @@ const msg = (
   content,
   createdAt,
   messageType,
-  // Sem origem registrada nas linhas de saída (o rótulo cai em "MOVIVO"); o aluno é o aluno.
   origin: direction === 'INBOUND' ? 'STUDENT' : null,
   media: null,
   ...extra,
@@ -107,6 +109,7 @@ beforeEach(() => {
   getConversations.mockReset();
   getConversationMessages.mockReset();
   getNewerConversationMessages.mockReset();
+  getConversationMessage.mockReset();
   markConversationRead.mockReset();
   markConversationRead.mockImplementation(async (studentId: string) => ({
     data: { studentId, unreadCount: 0 },
@@ -123,7 +126,6 @@ describe('ConversationsDashboard', () => {
     const items = within(await screen.findByRole('list', { name: 'Conversas' }));
     expect(items.getByText('Ana Souza')).toBeVisible();
     expect(items.getByText('+55 (11) 99999-0001')).toBeVisible();
-    // Sem nome, o telefone vira o título (e aparece também como subtítulo).
     expect(items.getAllByText('+55 (11) 99999-0002').length).toBeGreaterThan(0);
     expect(screen.getByText('Selecione uma conversa')).toBeInTheDocument();
   });
@@ -179,7 +181,7 @@ describe('ConversationsDashboard', () => {
     getConversationMessages.mockResolvedValue(
       history([
         msg('m1', 'OUTBOUND', 'Boa, Ana!\n---\nHoje é treino de perna.\n---\nBora?', at, 'TEXT', {
-          origin: 'COACH',
+          origin: 'AGENT',
         }),
       ]),
     );
@@ -189,11 +191,10 @@ describe('ConversationsDashboard', () => {
     const first = await within(log).findByText('Boa, Ana!');
     const second = within(log).getByText('Hoje é treino de perna.');
     const third = within(log).getByText('Bora?');
-    // Cada trecho é o seu próprio balão, todos do mesmo remetente (um rótulo só).
     const bubble = (el: HTMLElement) => el.closest('div') as HTMLElement;
     expect(new Set([bubble(first), bubble(second), bubble(third)]).size).toBe(3);
     expect(bubble(first).parentElement).toBe(bubble(third).parentElement);
-    expect(within(log).getAllByText('AI Coach')).toHaveLength(1);
+    expect(within(log).getAllByText('IA')).toHaveLength(1);
     expect(within(log).queryByText(/---/)).toBeNull();
   });
 
@@ -218,7 +219,6 @@ describe('ConversationsDashboard', () => {
     expect(within(log).getByText('antigo').tagName).toBe('S');
     expect(within(log).getByText('3x10').tagName).toBe('CODE');
     expect(within(log).getAllByRole('listitem')).toHaveLength(2);
-    // Os marcadores não aparecem como texto.
     expect(log.textContent).not.toMatch(/[*~`]/);
   });
 
@@ -238,13 +238,35 @@ describe('ConversationsDashboard', () => {
     expect(screen.getByText('*isso*')).toBeInTheDocument();
   });
 
-  it('rotula quem escreveu: aluno, AI Coach, aviso automático e profissional', async () => {
+  it('balão de áudio tem a largura do player: a transcrição quebra dentro dele', async () => {
+    getConversations.mockResolvedValue(list);
+    const long = 'transcrição bem longa '.repeat(30).trim();
+    getConversationMessages.mockResolvedValue(
+      history([
+        msg('m1', 'INBOUND', long, '2026-10-09T15:00:00.000Z', 'AUDIO', {
+          media: { kind: 'AUDIO', status: 'READY', mimeType: 'audio/ogg', seconds: 3 },
+        }),
+        msg('m2', 'OUTBOUND', 'Resposta em texto', '2026-10-09T15:01:00.000Z'),
+      ]),
+    );
+    render(<ConversationsDashboard />);
+    await userEvent.click(await screen.findByRole('button', { name: /Ana Souza/ }));
+    const player = await screen.findByRole('group', { name: /Áudio de/ });
+    const audioBubble = screen.getByText(long).closest('.rounded-2xl') as HTMLElement;
+    expect(audioBubble).toContainElement(player);
+    expect(audioBubble.className).toContain('w-[min(85%,20rem)]');
+    expect(player).toHaveClass('w-full');
+    const textBubble = screen.getByText('Resposta em texto').closest('.rounded-2xl') as HTMLElement;
+    expect(textBubble.className).toContain('max-w-[min(85%,34rem)]');
+  });
+
+  it('rotula quem escreveu: aluno, IA, aviso automático e profissional', async () => {
     getConversations.mockResolvedValue(list);
     const at = '2026-10-09T15:00:00.000Z';
     getConversationMessages.mockResolvedValue(
       history([
         msg('m1', 'INBOUND', 'oi', at),
-        msg('m2', 'OUTBOUND', 'resposta da IA', at, 'TEXT', { origin: 'COACH' }),
+        msg('m2', 'OUTBOUND', 'resposta da IA', at, 'TEXT', { origin: 'AGENT' }),
         msg('m3', 'OUTBOUND', 'lembrete', at, 'TEXT', { origin: 'SYSTEM' }),
         msg('m4', 'OUTBOUND', 'escrevi no celular', at, 'TEXT', { origin: 'PROFESSIONAL' }),
       ]),
@@ -252,7 +274,7 @@ describe('ConversationsDashboard', () => {
     render(<ConversationsDashboard />);
     await userEvent.click(await screen.findByRole('button', { name: /Ana Souza/ }));
     const log = await screen.findByRole('log', { name: 'Mensagens' });
-    expect(await within(log).findByText('AI Coach')).toBeInTheDocument();
+    expect(await within(log).findByText('IA')).toBeInTheDocument();
     expect(within(log).getByText('MOVIVO · aviso automático')).toBeInTheDocument();
     expect(within(log).getByText('Profissional CREF')).toBeInTheDocument();
     expect(within(log).getByText('Ana Souza')).toBeInTheDocument();
@@ -286,9 +308,12 @@ describe('ConversationsDashboard', () => {
         'src',
         `/api/dashboard/conversations/${ANA}/messages/aud1/media`,
       );
-      // Não baixa o arquivo (acesso auditado) antes do play.
       expect(player).toHaveAttribute('preload', 'none');
-      expect(within(log).getByText('Duração 1:05')).toBeInTheDocument();
+      const voice = within(log).getByRole('group', { name: 'Áudio de Ana Souza, 1:05' });
+      expect(within(voice).getByRole('button', { name: 'Reproduzir áudio' })).toBeInTheDocument();
+      expect(within(voice).getByRole('slider', { name: 'Posição no áudio' })).toBeInTheDocument();
+      expect(within(voice).getByText('1:05')).toBeInTheDocument();
+      expect(within(voice).getByRole('button', { name: 'Velocidade 1×' })).toBeInTheDocument();
       expect(within(log).getByText('dor no joelho ao agachar')).toBeInTheDocument();
     });
 
@@ -394,7 +419,7 @@ describe('ConversationsDashboard — atendimento manual', () => {
     await screen.findByRole('log', { name: 'Mensagens' });
   };
 
-  it('a borda do aluno na lista é verde com o AI Coach ativo e vermelha com ele pausado', async () => {
+  it('a borda do aluno na lista é verde com a IA ativo e vermelha com ele pausado', async () => {
     getConversations.mockResolvedValue(list);
     render(<ConversationsDashboard />);
     const ana = await screen.findByRole('button', { name: /Ana Souza/ });
@@ -408,7 +433,7 @@ describe('ConversationsDashboard — atendimento manual', () => {
     expect(bruno).toHaveTextContent('Atendimento automático pausado.');
   });
 
-  it('com o AI Coach ativo: campo desabilitado e botão "Pausar" (vermelho, ícone de pausa)', async () => {
+  it('com a IA ativo: campo desabilitado e botão "Pausar" (vermelho, ícone de pausa)', async () => {
     await openAna();
     const input = screen.getByRole('textbox', { name: /Mensagem para Ana Souza/ });
     expect(input).toBeDisabled();
@@ -416,7 +441,7 @@ describe('ConversationsDashboard — atendimento manual', () => {
     expect(screen.getByRole('button', { name: 'Enviar mensagem' })).toBeDisabled();
 
     const toggle = screen.getByRole('button', {
-      name: 'Pausar o atendimento automático do AI Coach',
+      name: 'Pausar o atendimento automático',
     });
     expect(toggle).toHaveTextContent('Pausar');
     expect(toggle).toHaveClass('bg-red-600');
@@ -424,7 +449,7 @@ describe('ConversationsDashboard — atendimento manual', () => {
     expect(screen.queryByRole('button', { name: /Ativar o atendimento/ })).toBeNull();
   });
 
-  it('com o AI Coach pausado: campo habilitado e botão "Ativar" (verde, ícone de play)', async () => {
+  it('com a IA pausado: campo habilitado e botão "Ativar" (verde, ícone de play)', async () => {
     getConversations.mockResolvedValue(list);
     getConversationMessages.mockResolvedValue(history([]));
     render(<ConversationsDashboard />);
@@ -433,7 +458,7 @@ describe('ConversationsDashboard — atendimento manual', () => {
     const input = await screen.findByRole('textbox', { name: /Mensagem para/ });
     expect(input).toBeEnabled();
     const toggle = screen.getByRole('button', {
-      name: 'Ativar o atendimento automático do AI Coach',
+      name: 'Ativar o atendimento automático',
     });
     expect(toggle).toHaveTextContent('Ativar');
     expect(toggle).toHaveClass('bg-emerald-700');
@@ -448,19 +473,17 @@ describe('ConversationsDashboard — atendimento manual', () => {
     });
     await openAna();
 
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Pausar o atendimento automático do AI Coach' }),
-    );
+    await userEvent.click(screen.getByRole('button', { name: 'Pausar o atendimento automático' }));
 
     expect(setConversationAiPaused).toHaveBeenCalledWith(ANA, true);
     expect(
-      await screen.findByRole('button', { name: 'Ativar o atendimento automático do AI Coach' }),
+      await screen.findByRole('button', { name: 'Ativar o atendimento automático' }),
     ).toHaveClass('bg-emerald-700');
     expect(screen.getByRole('textbox', { name: /Mensagem para Ana Souza/ })).toBeEnabled();
     expect(screen.getByRole('button', { name: /Ana Souza/ })).toHaveClass('border-red-600');
   });
 
-  it('clicar em "Ativar" reativa o AI Coach, trava o campo e volta a borda para verde', async () => {
+  it('clicar em "Ativar" reativa a IA, trava o campo e volta a borda para verde', async () => {
     setConversationAiPaused.mockResolvedValue({
       data: { studentId: ANA, aiPaused: false },
       meta: META,
@@ -473,11 +496,11 @@ describe('ConversationsDashboard — atendimento manual', () => {
     render(<ConversationsDashboard />);
     await userEvent.click(await screen.findByRole('button', { name: /Ana Souza/ }));
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Ativar o atendimento automático do AI Coach' }),
+      await screen.findByRole('button', { name: 'Ativar o atendimento automático' }),
     );
 
     expect(setConversationAiPaused).toHaveBeenCalledWith(ANA, false);
-    await screen.findByRole('button', { name: 'Pausar o atendimento automático do AI Coach' });
+    await screen.findByRole('button', { name: 'Pausar o atendimento automático' });
     expect(screen.getByRole('textbox', { name: /Mensagem para Ana Souza/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: /Ana Souza/ })).toHaveClass('border-emerald-600');
   });
@@ -494,9 +517,7 @@ describe('ConversationsDashboard — atendimento manual', () => {
       meta: META,
     });
     await openAna();
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Pausar o atendimento automático do AI Coach' }),
-    );
+    await userEvent.click(screen.getByRole('button', { name: 'Pausar o atendimento automático' }));
     const input = await screen.findByRole('textbox', { name: /Mensagem para Ana Souza/ });
 
     await userEvent.type(input, '  Oi, Ana! Como foi o treino?{Enter}');
@@ -513,9 +534,7 @@ describe('ConversationsDashboard — atendimento manual', () => {
       meta: META,
     });
     await openAna();
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Pausar o atendimento automático do AI Coach' }),
-    );
+    await userEvent.click(screen.getByRole('button', { name: 'Pausar o atendimento automático' }));
     const input = await screen.findByRole('textbox', { name: /Mensagem para Ana Souza/ });
     await userEvent.type(input, 'linha 1{Shift>}{Enter}{/Shift}linha 2');
     expect(sendConversationMessage).not.toHaveBeenCalled();
@@ -528,9 +547,7 @@ describe('ConversationsDashboard — atendimento manual', () => {
       meta: META,
     });
     await openAna();
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Pausar o atendimento automático do AI Coach' }),
-    );
+    await userEvent.click(screen.getByRole('button', { name: 'Pausar o atendimento automático' }));
     const input = await screen.findByRole('textbox', { name: /Mensagem para Ana Souza/ });
     await userEvent.type(input, '   {Enter}');
     expect(sendConversationMessage).not.toHaveBeenCalled();
@@ -546,9 +563,7 @@ describe('ConversationsDashboard — atendimento manual', () => {
       new ControlCenterApiError(409, 'O aluno não tem consentimento de dados de saúde vigente.'),
     );
     await openAna();
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Pausar o atendimento automático do AI Coach' }),
-    );
+    await userEvent.click(screen.getByRole('button', { name: 'Pausar o atendimento automático' }));
     const input = await screen.findByRole('textbox', { name: /Mensagem para Ana Souza/ });
     await userEvent.type(input, 'Oi{Enter}');
 
@@ -564,16 +579,13 @@ describe('ConversationsDashboard — atendimento manual', () => {
       ),
     );
     await openAna();
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Pausar o atendimento automático do AI Coach' }),
-    );
+    await userEvent.click(screen.getByRole('button', { name: 'Pausar o atendimento automático' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Seu papel não pode');
     expect(screen.getByRole('textbox', { name: /Mensagem para Ana Souza/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: /Ana Souza/ })).toHaveClass('border-emerald-600');
   });
 });
 
-/** EventSource controlável: o teste dispara abertura, erro e eventos do servidor à mão. */
 class FakeEventSource {
   static instances: FakeEventSource[] = [];
   onopen: (() => void) | null = null;
@@ -604,10 +616,6 @@ class FakeEventSource {
     );
   }
 }
-/**
- * O stream abre num efeito que roda DEPOIS da lista renderizar (e, sob carga, depois do
- * `findBy*` que o teste acabou de esperar): quem usa precisa esperar, não assumir.
- */
 const stream = async (): Promise<FakeEventSource> => {
   await waitFor(() => expect(FakeEventSource.instances.length).toBeGreaterThan(0));
   return FakeEventSource.instances.at(-1) as FakeEventSource;
@@ -644,7 +652,6 @@ describe('ConversationsDashboard — tempo real', () => {
     getConversations.mockResolvedValue(list);
     const { unmount } = render(<ConversationsDashboard />);
     await screen.findByRole('list', { name: 'Conversas' });
-    // O stream abre num efeito que roda depois da lista renderizar: espera, não assume.
     await waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
     expect((await stream()).url).toBe('/api/dashboard/conversations/events');
     unmount();
@@ -673,14 +680,13 @@ describe('ConversationsDashboard — tempo real', () => {
 
     expect(await within(log).findByText('Tudo bem?')).toBeVisible();
     expect(getNewerConversationMessages).toHaveBeenCalledWith(ANA, '2026-10-09T15:00:00.000Z');
-    // A mensagem já exibida (m1) não duplica e o histórico não foi recarregado do zero.
     expect(within(log).getAllByText('Oi!')).toHaveLength(1);
     expect(getConversationMessages).toHaveBeenCalledTimes(1);
   });
 
   it('áudio que estava baixando vira player quando o servidor avisa de novo (mesmo id)', async () => {
     const at = '2026-10-10T18:00:00.000Z';
-    const AUDIO_ID = '33333333-3333-4333-8333-333333333333'; // o evento exige UUID
+    const AUDIO_ID = '33333333-3333-4333-8333-333333333333';
     const pending = msg(AUDIO_ID, 'INBOUND', '', at, 'AUDIO', {
       media: { kind: 'AUDIO', status: 'PENDING', mimeType: null, seconds: 8 },
     });
@@ -691,7 +697,7 @@ describe('ConversationsDashboard — tempo real', () => {
     const log = await screen.findByRole('log', { name: 'Mensagens' });
     await within(log).findByText('Carregando áudio…');
 
-    getNewerConversationMessages.mockResolvedValue(
+    getConversationMessage.mockResolvedValue(
       history([
         msg(AUDIO_ID, 'INBOUND', 'transcrito', at, 'AUDIO', {
           media: { kind: 'AUDIO', status: 'READY', mimeType: 'audio/ogg', seconds: 8 },
@@ -703,9 +709,34 @@ describe('ConversationsDashboard — tempo real', () => {
     await waitFor(() => expect(container.querySelector('audio')).not.toBeNull());
     expect(within(log).queryByText('Carregando áudio…')).toBeNull();
     expect(within(log).getByText('transcrito')).toBeVisible();
-    // Releu só aquela mensagem, a partir dela mesma — não recarregou a conversa.
-    expect(getNewerConversationMessages).toHaveBeenCalledWith(ANA, at);
+    expect(getConversationMessage).toHaveBeenCalledWith(ANA, AUDIO_ID);
     expect(getConversationMessages).toHaveBeenCalledTimes(1);
+  });
+
+  it('mensagem digitada no celular entra depois, mas no lugar do horário em que foi enviada', async () => {
+    const PHONE_ID = '44444444-4444-4444-8444-444444444444';
+    const log = await openAna([
+      msg('m1', 'INBOUND', 'Oi!', '2026-10-09T15:00:00.000Z'),
+      msg('m3', 'INBOUND', 'Obrigado!', '2026-10-09T15:02:00.000Z'),
+    ]);
+    getNewerConversationMessages.mockResolvedValue(
+      history([msg('m3', 'INBOUND', 'Obrigado!', '2026-10-09T15:02:00.000Z')]),
+    );
+    getConversationMessage.mockResolvedValue(
+      history([
+        msg(PHONE_ID, 'OUTBOUND', 'Treino ajustado!', '2026-10-09T15:01:00.000Z', 'TEXT', {
+          origin: 'PROFESSIONAL',
+        }),
+      ]),
+    );
+    (await stream()).emit('conversation.message', messageEvent(ANA, { messageId: PHONE_ID }));
+
+    expect(await within(log).findByText('Treino ajustado!')).toBeVisible();
+    expect(getConversationMessage).toHaveBeenCalledWith(ANA, PHONE_ID);
+    const order = within(log)
+      .getAllByText(/^(Oi!|Treino ajustado!|Obrigado!)$/)
+      .map((node) => node.textContent);
+    expect(order).toEqual(['Oi!', 'Treino ajustado!', 'Obrigado!']);
   });
 
   it('o aviso do envio manual desta tela (messageId já carregado) não dispara nova busca', async () => {
@@ -718,9 +749,7 @@ describe('ConversationsDashboard — tempo real', () => {
       meta: META,
     });
     await openAna();
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Pausar o atendimento automático do AI Coach' }),
-    );
+    await userEvent.click(screen.getByRole('button', { name: 'Pausar o atendimento automático' }));
     await userEvent.type(
       await screen.findByRole('textbox', { name: /Mensagem para/ }),
       'Já vou aí{Enter}',
@@ -731,7 +760,6 @@ describe('ConversationsDashboard — tempo real', () => {
       'conversation.message',
       messageEvent(ANA, { direction: 'OUTBOUND', messageId: 'm9' }),
     );
-    // Um aviso sem messageId (outro autor) ainda dispara a busca — o de m9 não.
     expect(getNewerConversationMessages).not.toHaveBeenCalled();
   });
 
@@ -767,7 +795,7 @@ describe('ConversationsDashboard — tempo real', () => {
 
     expect(screen.getByRole('button', { name: /Ana Souza/ })).toHaveClass('border-red-600');
     expect(
-      screen.getByRole('button', { name: 'Ativar o atendimento automático do AI Coach' }),
+      screen.getByRole('button', { name: 'Ativar o atendimento automático' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: /Mensagem para Ana Souza/ })).toBeEnabled();
   });
@@ -783,14 +811,14 @@ describe('ConversationsDashboard — tempo real', () => {
 
   it('ao reconectar, busca o que pode ter chegado durante a queda', async () => {
     await openAna();
-    (await stream()).open(); // 1ª conexão: nada a recuperar
+    (await stream()).open();
     expect(getNewerConversationMessages).not.toHaveBeenCalled();
 
     getNewerConversationMessages.mockResolvedValue(
       history([msg('m3', 'INBOUND', 'enquanto você estava fora', '2026-10-10T19:00:00.000Z')]),
     );
     (await stream()).fail();
-    (await stream()).open(); // reconexão
+    (await stream()).open();
 
     expect(await screen.findByText('enquanto você estava fora')).toBeVisible();
   });
@@ -947,7 +975,7 @@ describe('ConversationsDashboard — mensagens não lidas', () => {
     });
 
     const bruno = screen.getByRole('button', { name: /\+55 \(11\) 99999-0002/ });
-    expect(badge(bruno)).toHaveTextContent('3'); // 1 do servidor + 2 ao vivo
+    expect(badge(bruno)).toHaveTextContent('3');
   });
 
   it('mensagem enviada por nós (OUTBOUND) não conta como não lida', async () => {

@@ -1,16 +1,3 @@
-/**
- * Comparação de textos para a Base de Conhecimento (metodologia versionada).
- *
- * Diff por linha (LCS) com destaque por palavra nas linhas que foram reescritas, e colapso
- * de trechos iguais. Sem dependências: a metodologia é um texto corrido e o que o fundador
- * precisa ver é "o que entrou, o que saiu" — não um patch de código.
- *
- * Custo: prefixo e sufixo idênticos são descartados antes do LCS (o caso comum é uma
- * edição localizada num texto longo). Se o miolo restante ainda for grande demais para a
- * tabela de programação dinâmica, devolve `approximate: true` tratando o miolo como
- * substituído por inteiro — correto, só menos fino.
- */
-
 export type DiffOp = 'equal' | 'add' | 'remove';
 
 export interface DiffSegment {
@@ -21,11 +8,8 @@ export interface DiffSegment {
 export interface DiffLine {
   op: DiffOp;
   text: string;
-  /** Número da linha na versão base (null para linhas adicionadas). */
   oldNumber: number | null;
-  /** Número da linha na versão nova (null para linhas removidas). */
   newNumber: number | null;
-  /** Presente quando a linha foi reescrita: trechos que mudaram dentro dela. */
   segments?: DiffSegment[];
 }
 
@@ -33,16 +17,12 @@ export interface TextDiff {
   lines: DiffLine[];
   added: number;
   removed: number;
-  /** true quando o miolo era grande demais para o LCS e foi tratado como substituição. */
   approximate: boolean;
 }
 
-/** Limite de células da tabela de LCS (≈ 16 MB em Int32Array). */
 const MAX_LCS_CELLS = 4_000_000;
-/** Acima disso a linha não ganha destaque por palavra (texto sem quebras). */
 const MAX_WORD_TOKENS = 1500;
 
-/** Acesso a posição que o algoritmo garante existir (índices sempre dentro dos limites). */
 function at<T>(array: readonly T[], index: number): T {
   return array[index] as T;
 }
@@ -51,7 +31,6 @@ function splitLines(text: string): string[] {
   return text.replace(/\r\n?/g, '\n').split('\n');
 }
 
-/** LCS genérico sobre ids inteiros; devolve as operações na ordem do texto. */
 function lcsOps(a: number[], b: number[]): DiffOp[] {
   const n = a.length;
   const m = b.length;
@@ -105,7 +84,6 @@ function internIds(a: string[], b: string[]): [number[], number[]] {
   return [a.map(toId), b.map(toId)];
 }
 
-/** Destaque por palavra entre duas linhas reescritas. */
 export function diffWords(
   before: string,
   after: string,
@@ -142,7 +120,6 @@ export function diffWords(
   return { before: beforeSegments, after: afterSegments };
 }
 
-/** Liga, em cada bloco "removidas seguidas de adicionadas", a i-ésima de uma à i-ésima da outra. */
 function annotateRewrites(lines: DiffLine[]): void {
   let index = 0;
   while (index < lines.length) {
@@ -160,7 +137,6 @@ function annotateRewrites(lines: DiffLine[]): void {
     for (let k = 0; k < pairs; k++) {
       const words = diffWords(at(removed, k).text, at(added, k).text);
       if (!words) continue;
-      // Linhas sem nada em comum seriam só ruído: melhor o destaque da linha inteira.
       const sharesWords = words.before.some((s) => !s.changed && s.text.trim() !== '');
       if (!sharesWords) continue;
       at(removed, k).segments = words.before;
@@ -234,10 +210,6 @@ export function diffLines(before: string, after: string): TextDiff {
 export type DiffItem =
   { kind: 'line'; line: DiffLine } | { kind: 'gap'; id: string; hidden: DiffLine[] };
 
-/**
- * Colapsa trechos iguais longos, mantendo `context` linhas ao redor de cada mudança.
- * Sem nenhuma mudança, devolve tudo como linhas (quem chama decide o estado vazio).
- */
 export function collapseUnchanged(lines: DiffLine[], context = 3): DiffItem[] {
   const keep = new Array<boolean>(lines.length).fill(false);
   let hasChange = false;
@@ -256,7 +228,6 @@ export function collapseUnchanged(lines: DiffLine[], context = 3): DiffItem[] {
   const items: DiffItem[] = [];
   let hidden: DiffLine[] = [];
   const flush = (position: number) => {
-    // Esconder uma única linha economiza menos espaço do que o botão ocupa.
     if (hidden.length === 1) items.push({ kind: 'line', line: at(hidden, 0) });
     else if (hidden.length > 1) items.push({ kind: 'gap', id: `gap-${position}`, hidden });
     hidden = [];
@@ -271,7 +242,6 @@ export function collapseUnchanged(lines: DiffLine[], context = 3): DiffItem[] {
   return items;
 }
 
-/** Palavras separadas por espaço em branco, para o resumo de tamanho de cada versão. */
 export function countWords(text: string): number {
   const trimmed = text.trim();
   return trimmed === '' ? 0 : trimmed.split(/\s+/).length;

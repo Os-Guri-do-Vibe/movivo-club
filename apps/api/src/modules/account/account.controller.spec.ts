@@ -1,7 +1,3 @@
-/**
- * Unit — `AccountController`: validação Zod do corpo, checagem de tipo/tamanho do
- * upload de avatar antes de tocar o storage e a leitura autenticada.
- */
 import { BadRequestException } from '@nestjs/common';
 import { ZodError } from 'zod';
 import { beforeEach, describe, expect, it, vi } from 'vitest';

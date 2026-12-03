@@ -1,40 +1,17 @@
-/* =============================================================================
- * MOVIVO — Design System "O Pulso" (Kimura, `04-relatorio-kimura.md` §3/§4;
- * nomes de token conforme Sofia, `09-relatorio-sofia.md` §15).
- *
- * Tailwind CSS v4: não existe `tailwind.config.*`. A configuração de tema é este
- * arquivo. Três camadas, nesta ordem:
- *
- *   1. `:root`            tokens BRUTOS da marca — nomes de Sofia, valores de Kimura.
- *                         Não mudam entre temas: #25E27E é Verde Pulso sempre.
- *   2. `:root` / `.dark`  tokens SEMÂNTICOS (shadcn/ui) — o que muda por tema.
- *   3. `@theme inline`    expõe os dois conjuntos como utilitários do Tailwind.
- *
- * Regra cromática inegociável de Kimura, respeitada abaixo:
- *   Verde Pulso e Coral NUNCA são cor de texto pequeno sobre fundo claro — só
- *   preenchimento, ícone grande ou realce. Texto sobre claro é Grafite ou Petróleo.
- * ========================================================================== */
-
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  /* --- 1. Tokens brutos da marca ------------------------------------------ */
-  --petroleo-vivo: #06302a; /* âncora — verde-quase-preto, superfícies escuras   */
-  --verde-pulso: #25e27e; /* assinatura — CTA, progresso, o símbolo Pulso      */
-  --coral-vivo: #ff6a3d; /* calor humano, "puxado", alerta gentil (dose ~10%) */
-  --nevoa: #f4f7f3; /* off-white de viés verde — fundo claro             */
-  --grafite: #14201c; /* texto corrido sobre claro                         */
-  --musgo: #5b6b63; /* texto secundário, legendas, estados desabilitados */
+  --petroleo-vivo: #06302a;
+  --verde-pulso: #25e27e;
+  --coral-vivo: #ff6a3d;
+  --nevoa: #f4f7f3;
+  --grafite: #14201c;
+  --musgo: #5b6b63;
   --branco: #ffffff;
 
-  /*
-   * Degraus derivados. Não são cores novas: são a Névoa e o Petróleo deslocados
-   * para cobrir superfícies elevadas, bordas e realces que a paleta de 7 cores de
-   * Kimura não nomeia, mas que uma UI precisa ter.
-   */
   --nevoa-elevada: #e8eee6;
   --verde-pulso-tenue: #d8f7e6;
   --musgo-tenue: #d5ded2;
@@ -44,7 +21,6 @@
   --petroleo-borda: #37826f;
   --nevoa-suave: #a8bdb2;
 
-  /* --- 2. Tokens semânticos (tema claro) ---------------------------------- */
   --background: var(--nevoa);
   --foreground: var(--grafite);
 
@@ -53,7 +29,6 @@
   --popover: var(--branco);
   --popover-foreground: var(--grafite);
 
-  /* Par proprietário da marca: preenchimento Verde Pulso, texto Petróleo (8,4:1). */
   --primary: var(--verde-pulso);
   --primary-foreground: var(--petroleo-vivo);
 
@@ -61,63 +36,34 @@
   --secondary-foreground: var(--petroleo-vivo);
 
   --muted: var(--nevoa-elevada);
-  --muted-foreground: var(--musgo); /* 4,76:1 sobre --muted */
+  --muted-foreground: var(--musgo);
 
   --accent: var(--verde-pulso-tenue);
   --accent-foreground: var(--petroleo-vivo);
 
-  /*
-   * Coral como "destructive" merece nota: em Kimura/Sofia o Coral é calor humano e
-   * alerta GENTIL ("puxado"), não erro catastrófico. Ele preenche o slot `destructive`
-   * do shadcn porque é a única cor de alerta do sistema — com texto Petróleo (5,06:1),
-   * nunca branco (2,84:1, reprova em AA).
-   */
   --destructive: var(--coral-vivo);
   --destructive-foreground: var(--petroleo-vivo);
 
-  /*
-   * `border` e `input` divergem de propósito. `border` desenha separação decorativa
-   * (sem exigência de contraste); `input` desenha o limite de um controle de
-   * formulário, que precisa de 3:1 contra o fundo (WCAG 2.2 — 1.4.11 Non-text
-   * Contrast). O Musgo tênue tem 1,33:1 e serve ao primeiro caso, não ao segundo.
-   */
   --border: var(--musgo-tenue);
-  --input: var(--musgo-contraste); /* 3,33:1 sobre --background */
+  --input: var(--musgo-contraste);
 
-  /*
-   * Foco: Verde Pulso sobre fundo claro dá 1,59:1 — reprova em 2.4.11/1.4.11. No tema
-   * claro o anel é Petróleo (13,3:1); no escuro volta a ser Verde Pulso (8,4:1).
-   */
   --ring: var(--petroleo-vivo);
 
-  /* Rampa de dataviz de Kimura: Petróleo → Verde Pulso; Coral reservado a picos. */
   --chart-1: var(--verde-pulso);
   --chart-2: #12b269;
   --chart-3: #0a7d52;
   --chart-4: var(--petroleo-vivo);
   --chart-5: var(--coral-vivo);
 
-  /*
-   * Estado "favorito" (estrela do RT no catálogo de exercícios). Não é cor de marca:
-   * é um token de ESTADO, usado só no ícone preenchido. O preenchimento dourado sozinho
-   * dá 1,85:1 sobre o card branco — reprova em 1.4.11 —, então o contorno usa um âmbar
-   * escuro (5,02:1 sobre branco, 4,39:1 sobre o hover `--accent`). No escuro o próprio
-   * dourado já passa (6,46:1 sobre o card Petróleo) e contorno = preenchimento.
-   */
   --favorite: #f5b301;
   --favorite-stroke: #b45309;
 
-  /* Cantos suaves — arquétipo Mentor-acessível de Gabriel, nunca vértice cortante. */
   --radius: 0.75rem;
 }
 
 .dark {
-  /*
-   * O par Petróleo + Verde Pulso é nativamente dark-friendly (Kimura §3): o tema
-   * escuro não é uma inversão mecânica, é a expressão-mãe da marca.
-   */
   --background: var(--petroleo-vivo);
-  --foreground: var(--nevoa); /* 13,3:1 */
+  --foreground: var(--nevoa);
 
   --card: var(--petroleo-elevado);
   --card-foreground: var(--nevoa);
@@ -131,17 +77,17 @@
   --secondary-foreground: var(--nevoa);
 
   --muted: var(--petroleo-superficie);
-  --muted-foreground: var(--nevoa-suave); /* 7,24:1 sobre --background */
+  --muted-foreground: var(--nevoa-suave);
 
   --accent: var(--petroleo-superficie);
-  --accent-foreground: var(--verde-pulso); /* 5,92:1 */
+  --accent-foreground: var(--verde-pulso);
 
   --destructive: var(--coral-vivo);
   --destructive-foreground: var(--petroleo-vivo);
 
   --border: #17564a;
-  --input: var(--petroleo-borda); /* 3,14:1 sobre --background */
-  --ring: var(--verde-pulso); /* 8,4:1 sobre --background */
+  --input: var(--petroleo-borda);
+  --ring: var(--verde-pulso);
 
   --chart-1: var(--verde-pulso);
   --chart-2: #12b269;
@@ -149,19 +95,10 @@
   --chart-4: var(--nevoa-suave);
   --chart-5: var(--coral-vivo);
 
-  --favorite: #f5b301; /* 6,46:1 sobre --card; 5,47:1 sobre o hover --accent */
+  --favorite: #f5b301;
   --favorite-stroke: var(--favorite);
 }
 
-/*
- * Plataforma interna no modo escuro: fundo preto, não Petróleo. O shell do dashboard
- * carrega `.dashboard-theme`; `:has` sobe o escopo até o `<html>` para que dialogs e
- * popovers (portalizados no body) herdem a mesma paleta. Redefinir os tokens BRUTOS
- * recolore de uma vez tudo o que os usa (background, card, sidebar, bordas) sem tocar
- * nos componentes, e só vale em `.dark` — o tema claro e o site público ficam como estão.
- * Verde Pulso e Coral seguem como únicos acentos. Contrastes: `--petroleo-borda` 4,7:1
- * sobre o fundo (campos de formulário, mínimo 3:1); `--nevoa-suave` 8,6:1.
- */
 .dark:has(.dashboard-theme) {
   --petroleo-vivo: #000000;
   --petroleo-elevado: #0d0d0d;
@@ -171,11 +108,6 @@
   --border: #262626;
 }
 
-/*
- * O onboarding é deliberadamente uma experiência só clara. O escopo redefine os
- * tokens semânticos no próprio shell para continuar branco mesmo quando `.dark`
- * estiver no elemento `<html>` por uma preferência salva em outra rota.
- */
 .onboarding-light {
   color-scheme: light;
   --background: var(--branco);
@@ -199,12 +131,6 @@
   --ring: var(--petroleo-vivo);
 }
 
-/*
- * A página do protocolo (`/protocolo/[token]`) também é deliberadamente só clara —
- * mesmo racional do `.onboarding-light` acima, mas com os tokens do tema claro
- * "normal" do app (fundo Névoa, não Branco puro), já que essa tela usa cartões e
- * tabelas que dependem do contraste --card vs. --background.
- */
 .protocolo-light {
   color-scheme: light;
   --background: var(--nevoa);
@@ -228,11 +154,6 @@
   --ring: var(--petroleo-vivo);
 }
 
-/*
- * `/entrar` (login da Plataforma Interna) é deliberadamente só clara — mesmo racional
- * do `.onboarding-light`/`.protocolo-light` acima: a tela nunca deve virar escura por
- * preferência do sistema ou tema salvo em outra rota.
- */
 .login-fixed {
   color-scheme: light;
   --background: var(--nevoa);
@@ -256,9 +177,7 @@
   --ring: var(--petroleo-vivo);
 }
 
-/* --- 3. Exposição para o Tailwind ----------------------------------------- */
 @theme inline {
-  /* Tokens de marca: `bg-petroleo`, `text-musgo`, `ring-verde-pulso`, ... */
   --color-petroleo: var(--petroleo-vivo);
   --color-verde-pulso: var(--verde-pulso);
   --color-coral: var(--coral-vivo);
@@ -266,7 +185,6 @@
   --color-grafite: var(--grafite);
   --color-musgo: var(--musgo);
 
-  /* Tokens semânticos consumidos pelos componentes shadcn/ui. */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -299,16 +217,9 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 
-  /*
-   * Tipografia (Kimura §4): Hanken Grotesk para tudo; mono só em dose cirúrgica
-   * para DADO (carga, séries, semana, nº do CREF). As duas famílias são carregadas
-   * e auto-hospedadas por `next/font` em `src/app/layout.tsx` — zero requisição a
-   * domínio de terceiro em runtime.
-   */
   --font-sans: var(--font-hanken-grotesk), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 
-  /* Escala modular de Kimura/Sofia §15, com entrelinha de corpo entre 1,4 e 1,6. */
   --text-display: 3.5rem;
   --text-display--line-height: 1.05;
   --text-display--letter-spacing: -0.02em;
@@ -338,11 +249,6 @@
     @apply bg-background text-foreground font-sans antialiased;
   }
 
-  /*
-   * WCAG 2.2 — 2.3.3 Animation from Interactions (requisito de Sofia §14). O Pulso
-   * "respira" por padrão; para quem pediu menos movimento ao sistema operacional,
-   * ele fica parado. Vale para toda animação do app, não só para as de hoje.
-   */
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -356,18 +262,15 @@
 }
 
 @layer utilities {
-  /*
-   * Scroll da sidebar (US: categorias expandidas podem passar da altura da tela).
-   * Fininha e na cor de marca — nunca a barra padrão do SO. `scrollbar-width`/
-   * `scrollbar-color` cobrem Firefox; `::-webkit-scrollbar-*` cobre Chrome/Safari/Edge.
-   */
-  .sidebar-scrollbar {
-    scrollbar-width: thin;
-    scrollbar-color: var(--verde-pulso) transparent;
+  @supports not selector(::-webkit-scrollbar) {
+    .sidebar-scrollbar {
+      scrollbar-width: thin;
+      scrollbar-color: var(--verde-pulso) transparent;
+    }
   }
 
   .sidebar-scrollbar::-webkit-scrollbar {
-    width: 4px;
+    width: 3px;
   }
 
   .sidebar-scrollbar::-webkit-scrollbar-track {
@@ -376,6 +279,105 @@
 
   .sidebar-scrollbar::-webkit-scrollbar-thumb {
     background-color: var(--verde-pulso);
+    border-radius: 0;
+  }
+
+  .sidebar-scrollbar::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+}
+
+@layer components {
+  .onboarding-range {
+    --range-track: var(--musgo-tenue);
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    height: 2.75rem;
+    background: transparent;
+    cursor: pointer;
+    touch-action: pan-y;
+  }
+
+  .onboarding-range:focus {
+    outline: none;
+  }
+
+  .onboarding-range::-webkit-slider-runnable-track {
+    height: 0.375rem;
     border-radius: 9999px;
+    background: linear-gradient(
+      to right,
+      var(--verde-pulso) 0 var(--range-fill, 50%),
+      var(--range-track) var(--range-fill, 50%) 100%
+    );
+  }
+
+  .onboarding-range::-moz-range-track {
+    height: 0.375rem;
+    border-radius: 9999px;
+    background: var(--range-track);
+  }
+
+  .onboarding-range::-moz-range-progress {
+    height: 0.375rem;
+    border-radius: 9999px;
+    background: var(--verde-pulso);
+  }
+
+  .onboarding-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 1.75rem;
+    height: 1.75rem;
+    margin-top: -0.6875rem;
+    border-radius: 9999px;
+    border: 2px solid var(--petroleo-vivo);
+    background: var(--branco);
+    box-shadow: 0 2px 6px rgb(6 48 42 / 0.18);
+    transition: box-shadow 150ms ease-out;
+  }
+
+  .onboarding-range::-moz-range-thumb {
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 9999px;
+    border: 2px solid var(--petroleo-vivo);
+    background: var(--branco);
+    box-shadow: 0 2px 6px rgb(6 48 42 / 0.18);
+    transition: box-shadow 150ms ease-out;
+  }
+
+  .onboarding-range:focus-visible::-webkit-slider-thumb {
+    box-shadow:
+      0 0 0 2px var(--branco),
+      0 0 0 4px var(--petroleo-vivo);
+  }
+
+  .onboarding-range:focus-visible::-moz-range-thumb {
+    box-shadow:
+      0 0 0 2px var(--branco),
+      0 0 0 4px var(--petroleo-vivo);
+  }
+
+  .onboarding-range:active::-webkit-slider-thumb {
+    box-shadow:
+      0 0 0 6px rgb(37 226 126 / 0.3),
+      0 2px 6px rgb(6 48 42 / 0.18);
+  }
+
+  .onboarding-range:active::-moz-range-thumb {
+    box-shadow:
+      0 0 0 6px rgb(37 226 126 / 0.3),
+      0 2px 6px rgb(6 48 42 / 0.18);
+  }
+}
+
+@keyframes notifications-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
   }
 }

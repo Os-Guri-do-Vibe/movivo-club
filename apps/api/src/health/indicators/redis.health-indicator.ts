@@ -1,8 +1,3 @@
-/**
- * Indicador de saúde do Redis para o Terminus — `PING` no master descoberto pelo
- * Sentinel. O campo `master` prova que a descoberta ocorreu; `sentinels` documenta
- * de quem a resposta veio. Nenhuma senha é exposta.
- */
 import { Injectable } from '@nestjs/common';
 import { HealthIndicatorService, type HealthIndicatorResult } from '@nestjs/terminus';
 

@@ -1,13 +1,3 @@
-/**
- * Testes do resolvedor de configuração pública do frontend (US-0.8, Mariana).
- *
- * `env.ts` lê `process.env.NEXT_PUBLIC_*` no momento em que o módulo é avaliado, então
- * cada caso reescreve o env com `vi.stubEnv`, invalida o cache de módulos e reimporta.
- *
- * O caso mais importante é de SEGURANÇA: a *project key* do PostHog (`phc_`) é pública,
- * mas uma *Personal API Key* (`phx_`) é secreta e JAMAIS pode ir para o bundle do
- * cliente. `resolvePostHogKey` descarta qualquer chave que não comece com `phc_`.
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 async function importEnv() {

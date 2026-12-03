@@ -106,11 +106,3 @@ auditConfig:
   # para o resto. REVISITAR e remover assim que o braces publicar a correção. Datado: 2026-10-03.
   ignoreGhsas:
     - GHSA-vfj7-8cjw-p6xm
-minimumReleaseAgeExclude:
-  - '@turbo/darwin-64@2.10.6'
-  - '@turbo/darwin-arm64@2.10.6'
-  - '@turbo/linux-64@2.10.6'
-  - '@turbo/linux-arm64@2.10.6'
-  - '@turbo/windows-64@2.10.6'
-  - '@turbo/windows-arm64@2.10.6'
-  - turbo@2.10.6

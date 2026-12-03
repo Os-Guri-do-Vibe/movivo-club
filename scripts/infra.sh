@@ -1,15 +1,13 @@
 #!/usr/bin/env bash
 # =============================================================================
-# MOVIVO — Atalhos interativos do ambiente local (equivalente multiplataforma
-# dos alvos do Makefile que precisam ler um secret).
+# MOVIVO — Atalhos interativos do ambiente local que precisam ler um secret.
 # =============================================================================
 # Dono: Henrique Matsuda (Platform/SRE) · US-0.2 / TASK-0.2.4
 #
 # Uso:  bash scripts/infra.sh <comando>
 #       (ou `pnpm run infra:psql`, `infra:pools`, `infra:redis`, ...)
 #
-# Existe porque `make` não está disponível por padrão no Windows, mas todos
-# estes comandos precisam injetar uma senha lida de `secrets/desenvolvimento/` — algo que não
+# Existe porque estes comandos precisam injetar uma senha lida de `secrets/desenvolvimento/` — algo que não
 # cabe num campo "scripts" do package.json de forma portável.
 #
 # A senha é passada por variável de ambiente do `docker compose exec` (processo

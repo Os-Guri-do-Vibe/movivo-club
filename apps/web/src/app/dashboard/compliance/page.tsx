@@ -1,4 +1,4 @@
-import { ComplianceDashboard } from '@/components/dashboard/compliance-dashboard';
+import { ComplianceDashboard } from '@/components/dashboard/system/compliance-dashboard';
 
 import { requireDashboardCapability } from '../_lib/session';
 

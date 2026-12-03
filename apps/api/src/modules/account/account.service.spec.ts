@@ -1,16 +1,8 @@
-/**
- * Unit — `AccountService`: leitura/edição da própria conta interna (tela "Minha
- * Conta"). Banco, senha e storage de avatar são mockados; o foco é RLS por `runAsUser`
- * (nunca `runAsSystem` — isto é autoatendimento, não gestão de terceiro), e-mail
- * permanecer intocável, e o mapeamento de conflito de telefone (Postgres 23505) para
- * `ConflictException`.
- */
 import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AccountService } from './account.service';
 
-/** Chain builder thenable que imita o query builder do Drizzle e resolve para `result`. */
 function q<T>(result: T) {
   const b: Record<string, unknown> = {};
   for (const m of ['from', 'where', 'limit', 'set', 'for']) {
@@ -21,7 +13,6 @@ function q<T>(result: T) {
   return b as never;
 }
 
-/** Mesma forma, mas rejeita — simula erro de constraint do Postgres. */
 function qReject(error: unknown) {
   const b: Record<string, unknown> = {};
   for (const m of ['from', 'where', 'limit', 'set', 'for']) {
@@ -115,8 +106,6 @@ describe('updateProfile', () => {
   });
 
   it('propaga conflito de telefone duplicado como ConflictException (DrizzleQueryError embrulhado)', async () => {
-    // Drizzle 0.45.2 embrulha o erro do driver: o código real vira `error.cause.code`,
-    // não `error.code` — ver o comentário de `isUniqueViolation`.
     tx.update.mockReturnValueOnce(qReject({ message: 'Failed query', cause: { code: '23505' } }));
 
     await expect(
@@ -168,7 +157,6 @@ describe('changePassword', () => {
         newPassword: 'senha-nova-123',
       }),
     ).rejects.toBeInstanceOf(UnauthorizedException);
-    // Senha atual errada não troca nada: nada a auditar como "senha alterada".
     expect(trail.record).not.toHaveBeenCalled();
   });
 });

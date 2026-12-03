@@ -1,16 +1,3 @@
-/**
- * Contratos REST de autenticação (US-1.4 — Sato §9 / ADR-006).
- *
- *  - `POST /auth/login`   — Argon2id, emite access + refresh (cookie httpOnly). Rate
- *                           limit 10/min por IP (`ThrottlerGuard`, brute force — Rafael §1218).
- *  - `POST /auth/refresh` — rotation + detecção de reuse. Lê o cookie httpOnly.
- *  - `POST /auth/logout`  — denylist do `jti` + revogação da sessão (exige access válido).
- *  - `GET  /auth/me`      — sanidade autenticada (qualquer papel).
- *  - `GET  /auth/admin/ping` — sanidade RBAC: só `PROFESSIONAL`/`ADMIN` (barra `USER`).
- *
- * O refresh vive em cookie `httpOnly + Secure + SameSite=Strict`: inacessível a JS
- * (defesa contra XSS) e não enviado cross-site (defesa contra CSRF no fluxo de refresh).
- */
 import {
   Body,
   Controller,
@@ -33,10 +20,9 @@ import {
 } from '@nestjs/swagger';
 import {
   loginSchema,
-  mfaEnableSchema,
   mfaSetupResponseSchema,
   mfaSetupSchema,
-  mfaVerifySchema,
+  mfaChallengeCodeSchema,
 } from '@movivo/shared';
 import type { Request, Response } from 'express';
 
@@ -49,9 +35,9 @@ import { JwtAuthGuard } from './jwt-auth.guard';
 import { CurrentUser, Roles } from './roles.decorator';
 import { RolesGuard } from './roles.guard';
 import type { AuthenticatedUser } from './jwt.strategy';
+import { StepUpService } from './step-up.service';
 import { capabilitiesForRole } from './capabilities';
 
-/** Nome do cookie do refresh. Escopo de path restrito a `/auth` — não vaza em outras rotas. */
 const REFRESH_COOKIE = 'movivo_refresh';
 
 @ApiTags('Auth')
@@ -60,10 +46,10 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly config: AppConfigService,
+    private readonly stepUp: StepUpService,
   ) {}
 
   @Post('login')
-  // Override por rota (10/min por IP) sobre o throttler global — ver AuthModule.
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @UseGuards(ThrottlerGuard)
   @HttpCode(HttpStatus.OK)
@@ -93,7 +79,6 @@ export class AuthController {
   ) {
     const input = parseBody(loginSchema, body ?? {});
     const result = await this.auth.login(input, accessMetaFrom(req));
-    // Senha certa + 2º fator pendente: devolve só o desafio (sem cookie, sem access token).
     if (isMfaChallenge(result)) return result;
     this.setRefreshCookie(res, result.refreshCookie, result.refreshExpiresAt);
     return { accessToken: result.accessToken, user: result.user };
@@ -110,7 +95,7 @@ export class AuthController {
       'autenticador (ou um código de recuperação). Cada código TOTP vale uma única vez. 5 ' +
       'erros destroem o desafio; 10 erros em 15 min travam a conta para novos códigos (429).',
   })
-  @ApiBody({ schema: zodSchemaToOpenApi(mfaVerifySchema) })
+  @ApiBody({ schema: zodSchemaToOpenApi(mfaChallengeCodeSchema) })
   @ApiResponse({ status: 200, description: 'Sessão emitida (access no corpo, refresh no cookie).' })
   @ApiResponse({ status: 401, description: 'Código inválido ou desafio expirado.' })
   @ApiResponse({ status: 429, description: 'Conta travada por excesso de tentativas.' })
@@ -119,7 +104,7 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const input = parseBody(mfaVerifySchema, body ?? {});
+    const input = parseBody(mfaChallengeCodeSchema, body ?? {});
     const result = await this.auth.completeMfaLogin(
       input.challengeToken,
       input.code,
@@ -158,7 +143,7 @@ export class AuthController {
       'Valida o 1º código do app, ativa o MFA, emite a sessão e devolve os códigos de ' +
       'recuperação — **a única vez em que aparecem em claro**.',
   })
-  @ApiBody({ schema: zodSchemaToOpenApi(mfaEnableSchema) })
+  @ApiBody({ schema: zodSchemaToOpenApi(mfaChallengeCodeSchema) })
   @ApiResponse({ status: 200, description: 'MFA ativo; sessão emitida + `recoveryCodes`.' })
   @ApiResponse({ status: 401, description: 'Código inválido ou desafio expirado.' })
   @ApiResponse({ status: 429, description: 'Conta travada por excesso de tentativas.' })
@@ -167,7 +152,7 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const input = parseBody(mfaEnableSchema, body ?? {});
+    const input = parseBody(mfaChallengeCodeSchema, body ?? {});
     const result = await this.auth.enableMfa(input.challengeToken, input.code, accessMetaFrom(req));
     this.setRefreshCookie(res, result.refreshCookie, result.refreshExpiresAt);
     return {
@@ -238,6 +223,26 @@ export class AuthController {
     res.clearCookie(REFRESH_COOKIE, this.cookieOptions(0));
   }
 
+  @Post('step-up')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @UseGuards(JwtAuthGuard, ThrottlerGuard)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Reconfirma senha e código do autenticador antes de uma ação crítica',
+    description:
+      'Devolve um token de 5 minutos, válido só para esta sessão. O BFF guarda em cookie httpOnly e o repassa no cabeçalho `x-step-up-token`.',
+  })
+  @ApiResponse({ status: 200, description: 'Reconfirmação aceita.' })
+  @ApiResponse({ status: 401, description: 'Senha ou código incorretos.' })
+  @ApiResponse({ status: 429, description: 'Muitas tentativas.' })
+  stepUpConfirm(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Body() body: unknown,
+    @Req() req: Request,
+  ) {
+    return this.stepUp.elevate(actor, body, accessMetaFrom(req));
+  }
+
   @Get('me')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('access-token')
@@ -291,7 +296,6 @@ export class AuthController {
   private cookieOptions(maxAgeMs: number) {
     return {
       httpOnly: true,
-      // `Secure` só fora de dev: em teste/local o cookie viaja por http (supertest).
       secure: this.config.isProduction,
       sameSite: 'strict' as const,
       path: '/api/v1/auth',

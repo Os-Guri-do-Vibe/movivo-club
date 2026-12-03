@@ -61,7 +61,11 @@ function row(over: Partial<SubscriptionRow> = {}): SubscriptionRow {
   } as SubscriptionRow;
 }
 
-function make(current: SubscriptionRow | null, gatewayName: PaymentGateway['name'] = 'MOCK') {
+function make(
+  current: SubscriptionRow | null,
+  gatewayName: PaymentGateway['name'] = 'MOCK',
+  coupons?: unknown,
+) {
   const patch = vi.fn(
     (_userId: string, _id: string, _values: Partial<SubscriptionRow>, _transition?: unknown) =>
       Promise.resolve(),
@@ -121,6 +125,7 @@ function make(current: SubscriptionRow | null, gatewayName: PaymentGateway['name
           expiresAt: new Date(Date.now() + 365 * 86400000),
         })),
       } as never,
+      coupons as never,
     ),
     createShortLink,
     patch,
@@ -228,7 +233,6 @@ describe('SubscriptionService.applyGatewayEvent (US-4.1)', () => {
         priceCents: 22770,
         externalSubscriptionId: 'sub_1',
       }),
-      // US-8.3: o repositório emite a transição de ciclo de vida; o ator vem daqui.
       { actor: 'SYSTEM', reason: 'CHECKOUT_CONFIRMED' },
     );
   });
@@ -271,7 +275,6 @@ describe('SubscriptionService.applyGatewayEvent (US-4.1)', () => {
   });
 
   it('cancelamento de contrato substituído não derruba o contrato novo', async () => {
-    // Pix regenerado: a linha já aponta para `pay_new`; o Asaas avisa da autorização antiga.
     const { svc, patch } = make(
       row({ status: 'PENDING_PAYMENT', paymentMethod: 'PIX', externalPaymentId: 'pay_new' }),
     );
@@ -535,6 +538,46 @@ describe('SubscriptionService checkout transparente / getAccess (US-4.2)', () =>
       's1',
       expect.objectContaining({ status: 'PENDING_PAYMENT', paymentMethod: 'PIX' }),
     );
+  });
+
+  it('cupom desativado depois de aplicado: não cobra, avisa e mostra o valor novo', async () => {
+    const coupons = {
+      dropIfUnavailable: vi.fn(async () => 'MARIA15'),
+      consumePriceChanged: vi.fn(async () => true),
+      repriceAfterPlanSwitch: vi.fn(),
+    };
+    const { svc, startPayment, evalLock } = make(row(), 'MOCK', coupons);
+    await expect(
+      svc.startCheckoutPayment(
+        USER,
+        { method: 'PIX', payer: PAYER, acceptTerms: true },
+        '127.0.0.1',
+      ),
+    ).rejects.toMatchObject({
+      response: {
+        code: 'COUPON_UNAVAILABLE',
+        message:
+          'O cupom MARIA15 não está mais disponível. O valor foi atualizado; confira e continue.',
+      },
+    });
+    expect(startPayment).not.toHaveBeenCalled();
+    expect(evalLock).toHaveBeenCalled();
+  });
+
+  it('cupom ainda válido segue para a cobrança normalmente', async () => {
+    const coupons = {
+      dropIfUnavailable: vi.fn(async () => null),
+      consumePriceChanged: vi.fn(async () => false),
+      repriceAfterPlanSwitch: vi.fn(),
+    };
+    const { svc, startPayment } = make(row(), 'MOCK', coupons);
+    await svc.startCheckoutPayment(
+      USER,
+      { method: 'PIX', payer: PAYER, acceptTerms: true },
+      '127.0.0.1',
+    );
+    expect(coupons.dropIfUnavailable).toHaveBeenCalledWith(USER);
+    expect(startPayment).toHaveBeenCalled();
   });
 
   it('oferece Pix e cartão hospedado (Asaas), nunca Pix Automático', async () => {
@@ -905,8 +948,6 @@ describe('SubscriptionService checkout transparente / getAccess (US-4.2)', () =>
       '127.0.0.1',
     );
     expect(cancelContract).toHaveBeenCalledWith({ paymentId: 'pay_old' });
-    // Desvincula ANTES de cancelar: o `PAYMENT_DELETED`/`..._CANCELLED` que o cancelamento
-    // dispara já encontra a linha sem o ID antigo e não derruba o contrato novo.
     const detach = patch.mock.calls.findIndex(([, , values]) => values.externalPaymentId === null);
     expect(detach).toBeGreaterThanOrEqual(0);
     expect(patch.mock.invocationCallOrder[detach]).toBeLessThan(
@@ -932,7 +973,6 @@ describe('SubscriptionService checkout transparente / getAccess (US-4.2)', () =>
       '127.0.0.1',
     );
     expect(cancelContract).toHaveBeenCalledWith({ paymentId: 'pay_pix' });
-    // Referência nova: o parcelamento nunca reencontra a cobrança Pix antiga.
     expect(startPayment).toHaveBeenCalledWith(
       expect.objectContaining({ method: 'CARD', idempotencyKey: 's1:1' }),
     );
@@ -1058,7 +1098,6 @@ describe('SubscriptionService.cancel/pause (US-4.1)', () => {
         status: 'ACTIVE',
         plan: 'ANNUAL',
         paymentMethod: 'CARD',
-        // Após a ativação o id do parcelamento também ocupa `externalSubscriptionId`.
         externalSubscriptionId: 'ins_1',
         externalInstallmentId: 'ins_1',
         currentPeriodEnd: new Date(Date.now() + 200 * DAY_MS),

@@ -1,16 +1,10 @@
-/**
- * Fixtures das projeções do Control Center (PR #67).
- *
- * Os objetos são deliberadamente válidos contra `control-center.schema.ts`, para que o
- * mesmo dado sirva ao teste de contrato (`control-center-api.test.ts`) e ao teste de
- * renderização dos setores. Métricas com `status: 'UNAVAILABLE'` e `value: null` existem
- * aqui porque "sem amostra" é um estado de produto — nunca deve virar zero inventado.
- */
 import type {
   ControlCenterComplianceResponse,
   ControlCenterFinanceResponse,
   ControlCenterIntegrationResponse,
   ControlCenterMarketingResponse,
+  ControlCenterMarketingInsightsResponse,
+  ControlCenterWebAnalyticsResponse,
   ControlCenterMetric,
   ControlCenterOverviewResponse,
   ControlCenterStudentDetailResponse,
@@ -37,31 +31,22 @@ export function metric(overrides: Partial<ControlCenterMetric> = {}): ControlCen
   };
 }
 
-/** Métrica sem fonte de dado: valor nulo e status explicitamente indisponível. */
 export const unavailableMetric = metric({
   value: null,
   status: 'UNAVAILABLE',
   definition: 'Ainda não há fonte auditável para este número.',
 });
 
-/** Grade 7x24 completa: só a segunda-feira às 8h concentra eventos, o resto é baixo. */
 const heatmapCells: ControlCenterMarketingResponse['data']['signupSeasonality'] = Array.from(
   { length: 7 },
   (_, dayOfWeek) =>
     Array.from({ length: 24 }, (_, hour) => ({
       dayOfWeek,
       hour,
-      // Célula publicável é 0 ou >= 10 (k-anonimato): o backend já suprime as de 1 a 9.
       value: dayOfWeek === 1 && hour === 8 ? 40 : ((dayOfWeek + hour) % 5) * 10,
     })),
 ).flat();
 
-/**
- * Visão Geral (US-7.8): 5 linhas-resumo, uma por pilar. Cada `headline`/`details`
- * reaproveita o formato de métrica dos próprios pilares — é o mesmo contrato. O desenho
- * segue o recorte "mais importante e essencial" por pilar (North Star, MRR, cadastros,
- * bloqueio da IA e pior SLO como âncoras), com `signals` para o que não é número.
- */
 export const overviewResponse: ControlCenterOverviewResponse = {
   data: {
     pillars: [
@@ -160,7 +145,6 @@ export const systemResponse: ControlCenterSystemResponse = {
     redisLatency: metric({ value: 3, unit: 'MILLISECONDS' }),
     aiJobs: metric({ value: 120 }),
     aiFailures: metric({ value: 2 }),
-    aiDlq: metric({ value: 0 }),
     aiLatency: {
       samples: 120,
       p50: metric({ value: 1200, unit: 'MILLISECONDS' }),
@@ -184,13 +168,10 @@ export const systemResponse: ControlCenterSystemResponse = {
       { date: '2026-08-11', value: 24000 },
       { date: '2026-08-12', value: 25000 },
     ],
-    ragQueries: metric({ value: 340 }),
-    ragUsefulRetrievalRate: metric({ value: 62.5, unit: 'PERCENT' }),
-    ragCorpusChunks: metric({ value: 48 }),
     slos: [
       {
-        key: 'PROTOCOL_DELIVERY',
-        title: 'Protocolo entregue em até 2 horas',
+        key: 'PLAN_DELIVERY',
+        title: 'Plano entregue em até 2 horas',
         objective: 'De cada 100 protocolos gerados, ao menos 95 ficam prontos em até 2 horas.',
         explanation: 'Mede o tempo entre o pedido do protocolo e a conclusão da geração.',
         targetPercent: 95,
@@ -321,7 +302,6 @@ export const financeResponse: ControlCenterFinanceResponse = {
         costBrl: 2.02,
       },
     ],
-    // US-8.4 — despesa lançada, custo por categoria/mês e resultado do período.
     totalExpense: metric({ value: 180, unit: 'BRL' }),
     expensePerActiveUser: metric({ value: 4.29, unit: 'BRL' }),
     costByCategory: [
@@ -372,8 +352,6 @@ export const financeResponse: ControlCenterFinanceResponse = {
       whatsappUnitsTotal: 284,
       unpricedAiJobs: 0,
     },
-    // US-8.5 — receita RECEBIDA. Série separada da contratada (`renewalCalendar`) de
-    // propósito: são grandezas diferentes e a tela nunca as soma.
     receivedRevenueByMonth: [
       { month: '2026-07', grossBrl: 1400, netBrl: 1344, settlements: 36 },
       { month: '2026-08', grossBrl: 1500, netBrl: 1440, settlements: 39 },
@@ -426,7 +404,7 @@ export const marketingResponse: ControlCenterMarketingResponse = {
     funnel: {
       formStarted: metric({ value: 310 }),
       formSubmitted: metric({ value: 188 }),
-      protocolActive: metric({ value: 96 }),
+      planActive: metric({ value: 96 }),
       subscriptionActive: unavailableMetric,
     },
     trialConversion: {
@@ -518,15 +496,110 @@ export const marketingResponse: ControlCenterMarketingResponse = {
     mediaInvestmentBrl: 1200,
     attributionNotCaptured: 6,
     segments: [
-      { dimension: 'PRIMARY_GOAL', value: 'Hipertrofia', count: 34 },
-      { dimension: 'TRAINING_LOCATION', value: 'Casa', count: 21 },
-      { dimension: 'AGE_BAND', value: '25-34', count: 41 },
+      { dimension: 'PRIMARY_GOAL', value: 'HYPERTROPHY', label: 'Hipertrofia', count: 34 },
+      { dimension: 'TRAINING_LOCATION', value: 'HOME', label: 'Em casa', count: 21 },
+      { dimension: 'AGE_BAND', value: '25-34', label: '25 a 34 anos', count: 41 },
     ],
     signupSeasonality: heatmapCells,
     suppressedSegments: 3,
     minimumSegmentSize: 10,
   },
   meta: { ...controlCenterMeta, dataQuality: [] },
+};
+
+export const webAnalyticsResponse: ControlCenterWebAnalyticsResponse = {
+  data: {
+    status: 'OK',
+    reason: null,
+    periodDays: 30,
+    fetchedAt: '2026-11-28T12:00:00.000Z',
+    kpis: {
+      visitors: { current: 1200, previous: 1000 },
+      pageviews: { current: 4000, previous: 4400 },
+      sessions: { current: 1500, previous: 1300 },
+      bounceRate: { current: 0.4, previous: 0.45 },
+      avgSessionSeconds: { current: 74, previous: 60 },
+      pagesPerSession: { current: 2.7, previous: 2.5 },
+    },
+    daily: [
+      { date: '2026-11-27', visitors: 40, pageviews: 120 },
+      { date: '2026-11-28', visitors: 55, pageviews: 150 },
+    ],
+    breakdowns: {
+      pages: [{ value: '/', visitors: 1000, views: 2500 }],
+      entryPages: [{ value: '/', visitors: 900, views: 900 }],
+      referrers: [
+        { value: '$direct', visitors: 600, views: 900 },
+        { value: 'www.instagram.com', visitors: 300, views: 500 },
+      ],
+      utmSources: [{ value: 'instagram', visitors: 250, views: 400 }],
+      utmMediums: [],
+      utmCampaigns: [
+        { value: 'lancamento_agosto', visitors: 180, views: 260 },
+        { value: 'so_no_posthog', visitors: 40, views: 50 },
+      ],
+      countries: [{ value: 'Brazil', visitors: 1150, views: 3900 }],
+      regions: [{ value: 'São Paulo', visitors: 700, views: 2000 }],
+      devices: [{ value: 'Mobile', visitors: 900, views: 2800 }],
+      browsers: [{ value: 'Chrome', visitors: 800, views: 2500 }],
+      operatingSystems: [{ value: 'Android', visitors: 600, views: 1800 }],
+    },
+    landing: {
+      landingVisitors: 1000,
+      sections: [
+        { key: 'hero', label: 'Abertura', visitors: 1000, total: 1100 },
+        { key: 'pricing', label: 'Preços', visitors: 420, total: 500 },
+      ],
+      ctaClicks: [{ key: 'hero_start_trial', label: 'Abertura (topo)', visitors: 150, total: 190 }],
+      planSelections: [{ key: 'ANNUAL', label: 'Anual', visitors: 40, total: 50 }],
+      faqOpens: [{ key: 'aplicativo', label: 'Aplicativo', visitors: 30, total: 35 }],
+      formStarted: { current: 180, previous: 150 },
+      ctaVisitors: { current: 300, previous: 200 },
+      instagramClicks: 14,
+    },
+    experiments: [
+      {
+        id: 1,
+        name: 'Preço anual em destaque',
+        featureFlagKey: 'annual-first',
+        status: 'RUNNING',
+        startDate: '2026-11-01T00:00:00Z',
+        endDate: null,
+      },
+    ],
+  },
+  meta: { ...controlCenterMeta, dataQuality: ['Fonte: PostHog.'] },
+};
+
+const countMetric = (value: number | null) =>
+  value === null ? unavailableMetric : metric({ value });
+
+export const marketingInsightsResponse: ControlCenterMarketingInsightsResponse = {
+  data: {
+    periodDays: 30,
+    funnel: {
+      started: { current: countMetric(250), previous: countMetric(200) },
+      submitted: { current: countMetric(140), previous: countMetric(120) },
+      trialStarted: { current: countMetric(120), previous: countMetric(100) },
+      paid: { current: countMetric(null), previous: countMetric(30) },
+    },
+    pace: [
+      { date: '2026-11-27', started: 12, submitted: null },
+      { date: '2026-11-28', started: 15, submitted: 10 },
+    ],
+    medianMinutesToSubmit: metric({ value: 18.5, unit: 'MINUTES' }),
+    medianDaysToPaid: unavailableMetric,
+    referrers: [{ host: 'instagram.com', count: 40 }],
+    suppressedReferrers: 2,
+    planMix: [
+      { plan: 'MONTHLY', label: 'Mensal', selected: 200, contracted: 90 },
+      { plan: 'QUARTERLY', label: 'Trimestral', selected: 0, contracted: 0 },
+      { plan: 'SEMIANNUAL', label: 'Semestral', selected: 0, contracted: 0 },
+      { plan: 'ANNUAL', label: 'Anual', selected: 50, contracted: null },
+    ],
+    minimumSegmentSize: 10,
+  },
+  meta: { ...controlCenterMeta, dataQuality: ['Coorte do período.'] },
 };
 
 export const studentsResponse: ControlCenterStudentsResponse = {
@@ -540,7 +613,7 @@ export const studentsResponse: ControlCenterStudentsResponse = {
         status: 'ACTIVE',
         subscriptionStatus: 'TRIALING',
         subscriptionPlan: 'MONTHLY',
-        protocolStatus: 'ACTIVE',
+        planStatus: 'ACTIVE',
         enrolledAt: '2026-08-01T09:00:00.000Z',
         churnRisk: {
           score: 2,
@@ -558,7 +631,7 @@ export const studentsResponse: ControlCenterStudentsResponse = {
         status: 'PENDING',
         subscriptionStatus: null,
         subscriptionPlan: null,
-        protocolStatus: null,
+        planStatus: null,
         enrolledAt: null,
         churnRisk: { score: 0, signals: [] },
       },
@@ -570,9 +643,9 @@ export const studentsResponse: ControlCenterStudentsResponse = {
       reportingRate: metric({ value: 72.5, unit: 'PERCENT' }),
       cohortSize: 40,
       bySource: [
-        { source: 'WHATSAPP_QUICK_REPLY', completions: 210 },
-        { source: 'CHECKIN', completions: 46 },
-        { source: 'CONVERSATION', completions: 0 },
+        { source: 'LINK', completions: 210 },
+        { source: 'FIT_FILE', completions: 46 },
+        { source: 'WHATSAPP_SCREENSHOT', completions: 0 },
       ],
     },
     declaredAdherenceRate: metric({ value: 81.3, unit: 'PERCENT' }),
@@ -590,9 +663,8 @@ export const studentDetailResponse: ControlCenterStudentDetailResponse = {
       status: 'ACTIVE',
       subscriptionStatus: 'TRIALING',
       subscriptionPlan: 'MONTHLY',
-      protocolStatus: 'ACTIVE',
+      planStatus: 'ACTIVE',
       enrolledAt: '2026-08-01T09:00:00.000Z',
-      requiresProfessionalReview: false,
       anamnesisStatus: 'SUBMITTED',
       acquisition: {
         channel: 'instagram',
@@ -612,35 +684,19 @@ export const studentDetailResponse: ControlCenterStudentDetailResponse = {
           },
         ],
       },
-      currentProtocol: {
-        id: '33333333-3333-4333-8333-333333333333',
-        version: 2,
-        currentWeek: 3,
-        totalWeeks: 8,
-        signedAt: '2026-08-01T12:00:00.000Z',
+      plan: {
+        training: { version: 2, publishedAt: '2026-08-01T12:00:00.000Z' },
+        nutrition: { version: 1, publishedAt: '2026-08-01T12:00:00.000Z' },
+        strategy: 'Hipertrofia com consistência',
+        goal: 'HYPERTROPHY',
+        modalities: ['STRENGTH'],
       },
-      routine: {
-        primaryGoal: 'GAIN_MUSCLE',
-        trainingStatus: 'REGULAR',
-        experience: 'INTERMEDIATE',
-        daysPerWeek: 4,
-        preferredDays: ['WED', 'MON'],
-        sessionDuration: 'M45_TO_60',
-        location: 'FULL_GYM',
-        preferredPeriod: 'MORNING',
-      },
-      workoutHistory: {
-        status: 'UNAVAILABLE',
-        reason: 'A execução dos treinos ainda não é registrada pelo produto.',
-      },
-      // Timeline com as 6 origens fora de ordem de origem, mas já ordenada por tempo:
-      // é exatamente o que o backend entrega.
       timeline: [
         {
           at: '2026-08-10T13:00:00.000Z',
-          kind: 'HANDOFF',
-          code: 'HANDOFF_OPENED',
-          params: { level: 'ALERT', reason: 'VALIDATOR_FLAG' },
+          kind: 'EXCEPTION',
+          code: 'EXCEPTION_OPENED',
+          params: { kind: 'SAFETY', summary: 'Sinal de segurança: SEVERE_PAIN (URGENT).' },
         },
         {
           at: '2026-08-09T15:00:00.000Z',
@@ -652,26 +708,13 @@ export const studentDetailResponse: ControlCenterStudentDetailResponse = {
           at: '2026-08-08T11:00:00.000Z',
           kind: 'CHECKIN',
           code: 'CHECKIN_ANSWERED',
-          params: {
-            week: 3,
-            sleepQuality: 'OTIMA',
-            mood: 'MUITO_FELIZ',
-            nutritionScore: '9/10',
-            adherenceScore: '9/10',
-            durationFit: 'MAIS_LONGOS',
-          },
-        },
-        {
-          at: '2026-08-05T11:00:00.000Z',
-          kind: 'CHECKIN',
-          code: 'CHECKIN_SENT',
-          params: { week: 3 },
+          params: {},
         },
         {
           at: '2026-08-02T12:00:00.000Z',
-          kind: 'PROTOCOL',
-          code: 'PROTOCOL_VERSION_GENERATED',
-          params: { version: 2, reason: 'ajuste pós check-in', model: 'gpt-4.1' },
+          kind: 'PLAN',
+          code: 'PLAN_PUBLISHED',
+          params: { version: 2 },
         },
         {
           at: '2026-07-20T09:00:00.000Z',
@@ -687,46 +730,70 @@ export const studentDetailResponse: ControlCenterStudentDetailResponse = {
         },
       ],
       adherence: {
-        checkinsSent: 4,
-        checkinsResponded: 3,
-        responseRate: metric({ value: 75, unit: 'PERCENT', status: 'PROXY' }),
+        windowDays: 28,
+        planned: 10,
+        done: 7,
+        rate: metric({ value: 70, unit: 'PERCENT' }),
       },
+      checkins: {
+        sent: 4,
+        answered: 3,
+        responseRate: metric({ value: 75, unit: 'PERCENT' }),
+      },
+      executions: [
+        {
+          id: '55555555-5555-4555-8555-555555555555',
+          performedOn: '2026-08-08',
+          modality: 'STRENGTH',
+          status: 'COMPLETED',
+          rpe: 7,
+          durationMinutes: 45,
+        },
+      ],
+      exceptions: [
+        {
+          id: '66666666-6666-4666-8666-666666666666',
+          kind: 'SAFETY',
+          priority: 'HIGH',
+          domain: 'TRAINING',
+          summary: 'Sinal de segurança: SEVERE_PAIN (URGENT).',
+          createdAt: '2026-08-10T13:00:00.000Z',
+        },
+      ],
+      decisions: [
+        {
+          action: 'ADJUST_WEEKLY_VOLUME',
+          verdict: 'EXECUTE',
+          decidedBy: 'POLICY_ENGINE',
+          createdAt: '2026-08-09T10:00:00.000Z',
+        },
+      ],
       aiQuality: {
         blockedRate: metric({ value: 5, unit: 'PERCENT' }),
         blocked: 1,
         validated: 20,
-        occurrences: [
-          {
-            at: '2026-08-07T10:00:00.000Z',
-            content: 'Resposta bloqueada para [nome], contato [telefone].',
-          },
-        ],
       },
       health: {
         parqState: 'LIBERADO',
-        painReports: [
-          { at: '2026-08-08T11:00:00.000Z', week: 3, text: 'desconforto leve no ombro' },
-        ],
-        evolution: [
-          {
-            week: 2,
-            at: '2026-08-01T11:00:00.000Z',
-            sleepQuality: 'BOA',
-            mood: 'FELIZ',
-            nutritionScore: '7/10',
-            adherenceScore: '6/10',
-            durationFit: 'ADEQUADA',
-          },
-          {
-            week: 3,
-            at: '2026-08-08T11:00:00.000Z',
-            sleepQuality: 'OTIMA',
-            mood: 'MUITO_FELIZ',
-            nutritionScore: '9/10',
-            adherenceScore: '9/10',
-            durationFit: 'MAIS_LONGOS',
-          },
-        ],
+        painReports: [{ at: '2026-08-08T11:00:00.000Z', text: 'KNEE: 4/10' }],
+      },
+      followUp: {
+        weekStart: '2026-08-03',
+        status: 'ATTENTION',
+        summary: 'Adesão caiu nas duas últimas semanas.',
+        recovery: null,
+        habits: {
+          status: 'ATTENTION',
+          findings: [
+            {
+              kind: 'falta_de_tempo',
+              statement: 'Pode ser que a rotina nova esteja apertando os treinos da semana.',
+              basedOn: ['barrier'],
+            },
+          ],
+          strengths: ['Manteve o registro da alimentação.'],
+          focus: 'Priorizar a sessão-chave em dias corridos.',
+        },
       },
     },
   },
@@ -754,38 +821,148 @@ export const complianceResponse: ControlCenterComplianceResponse = {
   meta: { ...controlCenterMeta, dataQuality: [...controlCenterMeta.dataQuality] },
 };
 
-/**
- * Cap table fechado (10.000 bps) com lucro apurado. As ressalvas vêm da constante do
- * contrato, não de texto solto: é assim que a rota real responde.
- */
+const RODRIGO_ID = '33333333-3333-4333-8333-333333333333';
+const PEDRO_ID = '44444444-4444-4444-8444-444444444444';
+
 export const partnerDistributionResponse: PartnerDistributionResponse = {
   data: {
-    period: '2026-08',
+    period: '2026-11',
+    today: '2026-11-29',
     partners: [
       {
-        id: '33333333-3333-4333-8333-333333333333',
+        id: '55555555-5555-4555-8555-555555555555',
+        personId: RODRIGO_ID,
         name: 'Rodrigo',
         shareBasisPoints: 6000,
-        validFrom: '2026-01-01',
+        validFrom: '2026-09-01',
         validTo: null,
         notes: null,
       },
       {
-        id: '44444444-4444-4444-8444-444444444444',
+        id: '66666666-6666-4666-8666-666666666666',
+        personId: PEDRO_ID,
         name: 'Pedro',
         shareBasisPoints: 4000,
-        validFrom: '2026-01-01',
+        validFrom: '2026-09-01',
         validTo: null,
         notes: null,
       },
     ],
     totalBasisPoints: 10_000,
+    currentValidFrom: '2026-09-01',
+    people: [
+      {
+        id: RODRIGO_ID,
+        name: 'Rodrigo',
+        role: 'Produto e tecnologia',
+        email: 'rodrigo@movivo.test',
+        phone: null,
+        documentLast4: '8901',
+        joinedOn: '2026-07-22',
+        vestingStart: '2025-11-29',
+        vestingCliffMonths: 12,
+        vestingTotalMonths: 48,
+        notes: null,
+        shareBasisPoints: 6000,
+        vesting: {
+          start: '2025-11-29',
+          cliffMonths: 12,
+          totalMonths: 48,
+          cliffDate: '2026-11-29',
+          fullDate: '2029-11-29',
+          vestedPercent: 25,
+          vestedBasisPoints: 1500,
+          status: 'VESTING',
+        },
+      },
+      {
+        id: PEDRO_ID,
+        name: 'Pedro',
+        role: null,
+        email: null,
+        phone: null,
+        documentLast4: null,
+        joinedOn: '2026-07-22',
+        vestingStart: null,
+        vestingCliffMonths: null,
+        vestingTotalMonths: null,
+        notes: null,
+        shareBasisPoints: 4000,
+        vesting: null,
+      },
+      {
+        id: '77777777-7777-4777-8777-777777777777',
+        name: 'Joaquim',
+        role: null,
+        email: null,
+        phone: null,
+        documentLast4: null,
+        joinedOn: '2026-07-22',
+        vestingStart: null,
+        vestingCliffMonths: null,
+        vestingTotalMonths: null,
+        notes: null,
+        shareBasisPoints: 0,
+        vesting: null,
+      },
+    ],
+    history: [
+      {
+        validFrom: '2026-09-01',
+        validTo: null,
+        reason: 'Saída do Joaquim',
+        createdByName: 'Rodrigo',
+        createdAt: '2026-09-01T12:00:00.000Z',
+        partners: [
+          { personId: RODRIGO_ID, name: 'Rodrigo', shareBasisPoints: 6000 },
+          { personId: PEDRO_ID, name: 'Pedro', shareBasisPoints: 4000 },
+        ],
+      },
+      {
+        validFrom: '2026-07-22',
+        validTo: '2026-09-01',
+        reason: 'Composição dos sócios fundadores',
+        createdByName: null,
+        createdAt: '2026-07-22T12:00:00.000Z',
+        partners: [
+          { personId: RODRIGO_ID, name: 'Rodrigo', shareBasisPoints: 4000 },
+          { personId: PEDRO_ID, name: 'Pedro', shareBasisPoints: 3000 },
+          {
+            personId: '77777777-7777-4777-8777-777777777777',
+            name: 'Joaquim',
+            shareBasisPoints: 3000,
+          },
+        ],
+      },
+    ],
+    documents: [
+      {
+        id: '88888888-8888-4888-8888-888888888888',
+        title: 'Certidão negativa federal',
+        category: 'CERTIDOES',
+        description: null,
+        fileName: 'certidao.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: 204_800,
+        documentDate: '2026-11-01',
+        expiresOn: '2026-12-10',
+        personId: null,
+        personName: null,
+        uploadedByName: 'Rodrigo',
+        createdAt: '2026-11-01T12:00:00.000Z',
+      },
+    ],
+    results: {
+      lastMonth: { label: 'outubro de 2026', resultCents: 1_000_000 },
+      currentMonth: { label: 'novembro de 2026 (até hoje)', resultCents: 200_000 },
+      yearToDate: { label: '2026 até agora', resultCents: -50_000 },
+      last12Months: { label: 'últimos 12 meses', resultCents: -50_000 },
+    },
     caveats: [...PARTNER_DISTRIBUTION_CAVEATS],
   },
   meta: { ...controlCenterMeta, dataQuality: [...controlCenterMeta.dataQuality] },
 };
 
-/** Um documento em quarentena, ainda não indexado — o estado padrão do corpus. */
 export const knowledgeDocumentsResponse: KnowledgeDocumentsResponse = {
   data: {
     documents: [
@@ -822,6 +999,7 @@ export const knowledgeDocumentsResponse: KnowledgeDocumentsResponse = {
       maxBytes: 524_288,
       quarantineDays: 30,
       approvedOriginalDays: 365,
+      retrievalEnabled: false,
     },
   },
   meta: { ...controlCenterMeta, dataQuality: [...controlCenterMeta.dataQuality] },

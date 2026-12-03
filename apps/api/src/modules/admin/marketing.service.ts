@@ -1,15 +1,3 @@
-/**
- * Escrita de investimento em mídia do Control Center (US-8.6 / TASK-8.6.1).
- *
- * Mesmo molde de `FinanceService`: `create` e `reverse`, **sem `update`**. Corrigir um
- * lançamento é gravar o estorno e depois o lançamento certo — `ad_spend` é o numerador do
- * CAC, e um valor que muda em silêncio invalida a decisão de anúncio já tomada sobre o
- * número antigo. O banco reforça (`buildAdSpendImmutabilitySql`): a role de runtime não
- * tem UPDATE nem DELETE em `ad_spend`.
- *
- * Toda escrita chama `AuditService.append` **na mesma transação** — auditoria que falha
- * derruba o lançamento junto.
- */
 import {
   BadRequestException,
   ConflictException,
@@ -27,7 +15,6 @@ import type { AuthenticatedUser } from '../auth/jwt.strategy';
 import { AuditService } from './audit.service';
 
 const TIMEZONE = 'America/Sao_Paulo' as const;
-/** Teto do extrato exibido no painel. Mais que isso é caso de exportação, não de tela. */
 const LEDGER_LIMIT = 200;
 
 @Injectable()
@@ -37,7 +24,6 @@ export class MarketingService {
     private readonly audit: AuditService,
   ) {}
 
-  /** Extrato de investimento, mais recente primeiro. Estornos aparecem como linha própria. */
   async adSpendLedger() {
     const rows = await this.db.runAsSystem((tx) =>
       tx
@@ -91,10 +77,6 @@ export class MarketingService {
     return this.envelope({ adSpend: { ...row, createdAt: row.createdAt.toISOString() } });
   }
 
-  /**
-   * Estorno: linha nova de sinal contrário apontando para a original, que permanece
-   * intacta. É isso que torna o histórico de CAC conferível mês a mês.
-   */
   async reverseAdSpend(actor: AuthenticatedUser, adSpendId: string, body: unknown) {
     const input = this.parse(reverseAdSpendSchema, body);
     const row = await this.db.runAsSystem(async (tx) => {
@@ -114,7 +96,7 @@ export class MarketingService {
         .insert(adSpend)
         .values({
           channel: original.channel,
-          campaign: `Estorno de "${original.campaign}" — ${input.reason}`,
+          campaign: `Estorno de "${original.campaign}": ${input.reason}`,
           spentOn: original.spentOn,
           amountCents: -original.amountCents,
           reversesAdSpendId: original.id,

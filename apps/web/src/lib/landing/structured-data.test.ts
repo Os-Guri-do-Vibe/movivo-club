@@ -1,4 +1,3 @@
-/** Dados estruturados e FAQ: sem inventar fatos, coerentes com a vitrine e com a página. */
 import { describe, expect, it } from 'vitest';
 
 import { buildFaq } from './faq';

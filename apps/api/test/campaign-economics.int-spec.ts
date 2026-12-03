@@ -1,5 +1,4 @@
 import { migrationPostgresTls } from '../src/core/database/postgres-tls';
-/** Agregacao real por utm_campaign: k-anonimato e formulas com tolerancia zero. */
 import 'reflect-metadata';
 
 import { randomUUID } from 'node:crypto';

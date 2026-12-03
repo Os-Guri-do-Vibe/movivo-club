@@ -37,7 +37,6 @@ it('logout envia apenas refresh mesmo sem access e só limpa após confirmação
     expect.stringMatching(/auth\/logout\/refresh$/),
     expect.objectContaining({
       method: 'POST',
-      // IP/UA reais do visitante: sem eles a API grava o IP do container web.
       headers: {
         Cookie: 'movivo_refresh=opaque.refresh',
         'X-Forwarded-For': '203.0.113.7',

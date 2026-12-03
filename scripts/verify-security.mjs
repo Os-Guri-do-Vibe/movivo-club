@@ -1,8 +1,4 @@
 #!/usr/bin/env node
-/**
- * Smoke sem alterar dados/RT: docker compose exec -T api node --input-type=module < scripts/verify-security.mjs
- * Executa no cwd da imagem API (/app/apps/api). Só emite nomes de checks e contagens.
- */
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { request as httpsRequest } from 'node:https';
@@ -138,7 +134,7 @@ await check('postgres_pool_runtime_tls', async () => {
   const client = createPostgresClient(cfg);
   try {
     const [row] = await client`SELECT ssl, version FROM pg_stat_ssl WHERE pid = pg_backend_pid()`;
-    assert.equal(row?.ssl, true); // prova o hop PgBouncer -> PostgreSQL
+    assert.equal(row?.ssl, true);
     assert(['TLSv1.2', 'TLSv1.3'].includes(row.version));
     return { backendTls: row.version };
   } finally {
@@ -266,7 +262,7 @@ await check('vault_api_token_has_no_key_admin_access', async () => {
       headers: { 'X-Vault-Token': cfg.healthCipher.vaultToken },
     },
   );
-  assert.equal(response.status, 403); // GET somente leitura; nunca tentar rotate/admin write
+  assert.equal(response.status, 403);
 });
 await check('vault_api_token_is_periodic', async () => {
   const response = await https(`${cfg.healthCipher.vaultAddr}/v1/auth/token/lookup-self`, {
@@ -308,7 +304,6 @@ await check('api_https_and_bff_web_to_api', async () => {
   const api = await https('https://api:3443/api/v1/health');
   assert.equal(api.status, 200);
   assert(api.authorized);
-  // Arquivo inexistente: só GET; o BFF precisa chegar à API para obter esse 404.
   const bff = await https(
     'https://web:3444/api/dashboard/account/avatar/00000000-0000-4000-8000-000000000000.png',
   );

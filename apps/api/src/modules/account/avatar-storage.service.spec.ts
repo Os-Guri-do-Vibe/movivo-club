@@ -1,10 +1,3 @@
-/**
- * Unit — `AvatarStorageService`: grava/lê/apaga arquivo real num diretório temporário
- * (mesmo padrão de `resolve-file-secrets.spec.ts`) — é I/O de disco puro, sem sentido
- * mockar `fs`. O que se prova: nome de arquivo sempre um UUID novo (nunca o `userId`),
- * leitura/escrita recusa tipo não suportado, e `read`/`delete` são fail-closed contra
- * nome de arquivo fora do formato esperado (defesa contra path traversal).
- */
 import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

@@ -21,7 +21,6 @@ export async function POST(request: NextRequest) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(parsed.data),
     });
-    // 204 não carrega corpo — `forwardBackendJson` espera JSON e não serve pra ele.
     if (response.status === 204) {
       await clearSession();
       return new NextResponse(null, { status: 204, headers: DASHBOARD_PRIVATE_HEADERS });

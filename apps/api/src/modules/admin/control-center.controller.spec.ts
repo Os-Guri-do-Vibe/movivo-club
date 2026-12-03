@@ -41,11 +41,6 @@ describe('ControlCenterController', () => {
     expect(students).toHaveBeenCalledWith(professional);
   });
 
-  /**
-   * US-7.4: a ficha passou a abrir com `students.read` — o corte de dado de saúde é no
-   * serviço, que decide o que embarca no payload. Nenhuma das duas rotas exige
-   * `students.health.read` na porta.
-   */
   it('não usa a capability de saúde como porta da lista nem da ficha (US-7.4)', () => {
     const read = (method: 'students' | 'student') =>
       Reflect.getMetadata(

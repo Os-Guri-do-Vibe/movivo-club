@@ -1,17 +1,4 @@
 import { migrationPostgresTls } from '../src/core/database/postgres-tls';
-/**
- * Teste de integração da fundação de segurança (US-1.1 / valida TASK-1.1.1..1.1.4).
- *
- * Exerce I/O real contra o stack Docker, **como a aplicação** (role `movivo_app` via
- * PgBouncer 5433, `prepare:false`), e prova:
- *   (a) RLS `FORCE` + `SET LOCAL`: `runAsUser(A)` nunca lê linha de B;
- *   (b) fail-closed: sem contexto de tenant, nenhuma linha é retornada;
- *   (c) fase anônima da anamnese isolada por token (IDOR — Sato §8.1) e, uma vez
- *       vinculada, protegida por RLS por `user_id`;
- *   (d) round-trip de cifra `pgcrypto`: `SELECT` bruto do dado retorna ciphertext.
- *
- * Pré-requisito: `pnpm run infra:up` + `db:migrate` (aplica a RLS via runner).
- */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -30,11 +17,9 @@ import { type DrizzleClient } from '../src/core/database/database.module';
 const { env } = loadEnv();
 const apiRoot = process.cwd();
 
-// Prefixo único desta execução: isola os dados do teste e permite teardown limpo.
 const RUN = Date.now().toString().slice(-8);
 const phone = (n: number) => `+5555${RUN}${n}`;
 
-// --- Cliente de APLICAÇÃO: exatamente o caminho de runtime (movivo_app @ 5433) ---
 const appClient = postgres({
   host: env.DATABASE_HOST ?? 'localhost',
   ssl: migrationPostgresTls(env, env.DATABASE_HOST ?? 'localhost'),
@@ -44,11 +29,9 @@ const appClient = postgres({
   database: env.DATABASE_NAME ?? 'movivo',
 
   max: 3,
-  prepare: false, // PgBouncer transaction mode
+  prepare: false,
   idle_timeout: 5,
-  onnotice: () => {
-    /* notices podem conter valores — nunca vão para o log do teste. */
-  },
+  onnotice: () => {},
 });
 const db = drizzle(appClient) as unknown as DrizzleClient;
 const tenant = new TenantDatabase(db);
@@ -61,7 +44,6 @@ const cipher = new HealthCipherService(db, {
     ).trimEnd(),
 } as never);
 
-// --- Cliente ADMIN (superusuário, BYPASSRLS) apenas para teardown do teste ---
 const adminPort = Number(env.MIGRATION_DATABASE_PORT ?? process.env.HOST_POSTGRES_PORT ?? 15432);
 const adminClient = postgres({
   host: env.MIGRATION_DATABASE_HOST ?? 'localhost',
@@ -76,9 +58,7 @@ const adminClient = postgres({
 
   max: 1,
   idle_timeout: 5,
-  onnotice: () => {
-    /* notices podem conter valores — nunca vão para o log do teste. */
-  },
+  onnotice: () => {},
 });
 
 let userA = '';
@@ -86,7 +66,6 @@ let userB = '';
 let professionalId = '';
 
 beforeAll(async () => {
-  // Criação de usuários no contexto de SISTEMA (bootstrap sem titular — TASK-1.1.4).
   userA = await tenant.runAsSystem(async (tx) => {
     const rows = (await tx.execute(
       sql`INSERT INTO users (phone_number, name, email)
@@ -102,8 +81,6 @@ beforeAll(async () => {
     return rows[0].id;
   });
 
-  // Fixture pelo superusuario: o runtime nao possui INSERT direto em consents;
-  // producao grava apenas pela funcao estreita record_session_consent.
   await adminClient`
     INSERT INTO consents (user_id, consent_type, version, accepted)
     VALUES
@@ -111,25 +88,18 @@ beforeAll(async () => {
       (${userB}::uuid, 'HEALTH_DATA', ${CONSENT_TEXTS.HEALTH_DATA.version}, true)
   `;
   const [professional] = await adminClient<{ id: string }[]>`
-    INSERT INTO staff (phone_number, email, name, role, password_hash, cref_number, cref_region, cref_active)
+    INSERT INTO staff (phone_number, email, name, role, password_hash, council_number, council_region, council_active)
     VALUES (${phone(3)}, ${`cref-sprint5-${RUN}@movivo.test`}, 'CREF (teste Sprint 5)', 'PROFESSIONAL', 'x',
             '900001', 'SP', true)
     RETURNING id
   `;
   professionalId = professional.id;
-  await adminClient`
-    INSERT INTO professional_assignments (professional_id, user_id)
-    VALUES (${professionalId}::uuid, ${userA}::uuid)
-  `;
 }, 60_000);
 
 afterAll(async () => {
   try {
-    // Superusuário bypassa RLS (inclusive o append-only por RLS de consents) só p/ limpar.
     await adminClient.unsafe(
-      `DELETE FROM professional_assignments
-         WHERE professional_id = '${professionalId}' OR user_id IN ('${userA}','${userB}');
-       DELETE FROM consents WHERE user_id IN ('${userA}','${userB}');
+      `DELETE FROM consents WHERE user_id IN ('${userA}','${userB}');
        -- \`audit_logs\` é append-only por trigger (imutável até para o superusuário). O titular
        -- que ficou com trilha de revogação é preservado — apagá-lo destruiria a prova.
        DELETE FROM users WHERE id IN ('${userA}','${userB}')
@@ -144,11 +114,7 @@ afterAll(async () => {
 });
 
 describe('RLS FORCE + SET LOCAL — isolamento entre titulares', () => {
-  // Achado 2026-08-19 (decisão do fundador): a fila de revisão é do CARGO, não da
-  // pessoa — qualquer CREF ativo vê qualquer titular com consentimento de saúde
-  // vigente, sem depender de `professional_assignments`. `userB` NÃO está atribuído
-  // a `professionalId` (só `userA` está, no setup acima) e mesmo assim aparece.
-  it('PROFESSIONAL enxerga qualquer titular com consentimento ativo, atribuído ou não', async () => {
+  it('PROFESSIONAL enxerga qualquer titular com consentimento ativo', async () => {
     const rows = await tenant.runAsUser(professionalId, 'PROFESSIONAL', async (tx) => {
       return (await tx.execute(
         sql`SELECT id FROM users WHERE id IN (${userA}, ${userB}) ORDER BY id`,
@@ -184,10 +150,10 @@ describe('RLS FORCE + SET LOCAL — isolamento entre titulares', () => {
         await tx`SELECT set_config('app.current_role', 'ADMIN', true)`;
         const adminVisible = await tx`SELECT id FROM users WHERE id = ${userA}::uuid`;
         expect(adminVisible).toHaveLength(1);
-        const [adminProtocols] = await tx<{ count: number }[]>`
-          SELECT count(*)::int AS count FROM protocols
+        const [adminPlans] = await tx<{ count: number }[]>`
+          SELECT count(*)::int AS count FROM training_plans
         `;
-        expect(adminProtocols?.count).toBeGreaterThanOrEqual(0);
+        expect(adminPlans?.count).toBeGreaterThanOrEqual(0);
         throw rollback;
       }),
     ).rejects.toBe(rollback);
@@ -197,8 +163,6 @@ describe('RLS FORCE + SET LOCAL — isolamento entre titulares', () => {
     const rollback = new Error('rollback esperado');
     await expect(
       appClient.begin(async (tx) => {
-        // Um agente de suporte é um `staff` com role SUPPORT — criado aqui e desfeito
-        // no rollback, sem sujar o banco compartilhado da suíte.
         await tx`SELECT set_config('app.current_role', 'SYSTEM', true)`;
         await tx`SELECT set_config('app.current_user_id', '', true)`;
         const [agent] = await tx<{ id: string }[]>`
@@ -210,24 +174,19 @@ describe('RLS FORCE + SET LOCAL — isolamento entre titulares', () => {
         await tx`SELECT set_config('app.current_role', 'SUPPORT', true)`;
         await tx`SELECT set_config('app.current_user_id', ${agent.id}, true)`;
 
-        // Vê o titular final (users.role = 'USER')…
         const visible = await tx`SELECT id FROM users WHERE id IN (${userA}, ${userB})`;
         expect(visible).toHaveLength(2);
-        // …e NÃO vê o profissional CREF (papel de staff, não é titular final).
         const staff = await tx`SELECT id FROM users WHERE id = ${professionalId}::uuid`;
         expect(staff).toHaveLength(0);
-        // Nenhum dado de saúde: sem policy para SUPPORT nessas tabelas, fail-closed.
         expect(await tx`SELECT id FROM anamnesis_sessions`).toHaveLength(0);
-        expect(await tx`SELECT id FROM protocols`).toHaveLength(0);
+        expect(await tx`SELECT id FROM training_plans`).toHaveLength(0);
         expect(await tx`SELECT id FROM consents`).toHaveLength(0);
 
-        // A3: consegue registrar a própria trilha de acesso em massa…
         await tx`
           INSERT INTO audit_logs (actor_id, user_id, action, entity_type, entity_id, changes, row_hash)
           VALUES (${agent.id}::uuid, ${agent.id}::uuid, 'SUPPORT_CUSTOMER_LIST_VIEWED',
                   'support_customer_list', ${agent.id}::uuid, '{"recordCount":2}'::jsonb, repeat('0', 64))
         `;
-        // …mas não consegue forjar um evento atribuído a outro titular.
         await expect(
           tx`
             INSERT INTO audit_logs (actor_id, user_id, action, entity_type, entity_id, changes, row_hash)
@@ -300,18 +259,15 @@ describe('Autorização do banco — deny by default e CREF ativo', () => {
 
   it.each([
     'SELECT public.link_session_consents_to_user($1::uuid, $2::uuid)',
-    'SELECT public.assign_unique_active_professional($2::uuid)',
     'SELECT public.publish_knowledge_document($1::uuid)',
     'SELECT public.purge_expired_knowledge_blobs()',
     'SELECT public.revoke_health_data_consent($2::uuid)',
     "SELECT public.revoke_non_health_consent($2::uuid, 'MARKETING'::public.consent_type)",
-    'SELECT public.assigned_active_professional($2::uuid)',
     "SELECT public.record_session_consent($1::uuid, 'HEALTH_DATA'::public.consent_type, 'invalid', true, NULL, NULL)",
   ])('função privilegiada nega contexto sem papel: %s', async (query) => {
     await expect(
       appClient.begin(async (tx) => {
         await tx`SELECT set_config('app.current_role', '', true), set_config('app.current_user_id', ${userA}, true), set_config('app.current_anamnesis_session_id', ${userB}, true)`;
-        // Preenche por bind apenas os parâmetros presentes na instrução.
         const parameters = query.includes('$2')
           ? [userB, userA]
           : query.includes('$1')
@@ -326,8 +282,8 @@ describe('Autorização do banco — deny by default e CREF ativo', () => {
     ).rejects.toMatchObject({ code: '42501' });
   });
 
-  it('CREF inativo não lê alunos nem protocolos, mesmo com consentimento vigente', async () => {
-    await adminClient`UPDATE staff SET cref_active = false WHERE id = ${professionalId}::uuid`;
+  it('profissional inativo não lê alunos, mesmo com consentimento vigente', async () => {
+    await adminClient`UPDATE staff SET council_active = false WHERE id = ${professionalId}::uuid`;
     try {
       const rows = await tenant.runAsUser(professionalId, 'PROFESSIONAL', async (tx) =>
         tx.execute(sql`SELECT id FROM users WHERE id IN (${userA}, ${userB})`),
@@ -338,15 +294,12 @@ describe('Autorização do banco — deny by default e CREF ativo', () => {
       )) as unknown as Array<{ permitted: boolean }>;
       expect(result.permitted).toBe(false);
     } finally {
-      await adminClient`UPDATE staff SET cref_active = true WHERE id = ${professionalId}::uuid`;
+      await adminClient`UPDATE staff SET council_active = true WHERE id = ${professionalId}::uuid`;
     }
   });
 });
 
 describe('movivo_app não pode burlar a RLS (TASK-1.8.2b — atributos da role)', () => {
-  // Estes asserts FALHAM o pipeline se alguém conceder BYPASSRLS a movivo_app ou
-  // torná-la dona das tabelas — as duas formas de anular a RLS FORCE sem tocar em
-  // política nenhuma. São a prova de que o isolamento não depende só das policies.
   it('todas as tabelas de titular têm ENABLE/FORCE e ownership fora do runtime', async () => {
     const rows = await appClient<
       { name: string; enabled: boolean; forced: boolean; owner: string }[]
@@ -468,7 +421,6 @@ describe('Anamnese anônima — token-scoped e IDOR (TASK-1.1.4 / Sato §8.1)', 
   });
 
   it('sessão vinculada a um titular fica sob RLS: B não a vê, A vê', async () => {
-    // Submit: vincula a sessão A ao usuário A (contexto de sistema).
     await tenant.runAsSystem(async (tx) => {
       await tx.execute(
         sql`UPDATE anamnesis_sessions SET user_id = ${userA}, status = 'SUBMITTED' WHERE token = ${tokenA}`,
@@ -496,7 +448,6 @@ describe('Cifra pgcrypto do dado de saúde (TASK-1.1.3)', () => {
     const plaintext = JSON.stringify({ parq_dor_toracica: true, medicacao: 'exemplo' });
     const ciphertext = await cipher.encryptHealth(plaintext);
     expect(Buffer.isBuffer(ciphertext)).toBe(true);
-    // O ciphertext não contém o plaintext em claro.
     expect(ciphertext.toString('utf8')).not.toContain('medicacao');
     const decrypted = await cipher.decryptHealth(ciphertext);
     expect(decrypted).toBe(plaintext);

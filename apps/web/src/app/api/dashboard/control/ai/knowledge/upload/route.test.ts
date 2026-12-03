@@ -44,9 +44,6 @@ describe('POST /api/dashboard/control/ai/knowledge/upload', () => {
     expect(sent.get('title')).toBe('Meu estudo');
     expect(sent.has('author')).toBe(false);
     expect(sent.has('role')).toBe(false);
-    // O nome do arquivo (extensão) é o que a API valida; o jsdom perde o nome no parse do
-    // multipart, então aqui só confirmamos que o arquivo segue junto. No Node real o nome é
-    // preservado (conferido à mão).
     expect(sent.get('file')).toBeInstanceOf(Blob);
   });
 

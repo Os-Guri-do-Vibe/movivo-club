@@ -1,7 +1,7 @@
 'use client';
 
-import type { ChurnRisk, ControlCenterStudentSummary } from '@movivo/shared';
-import { AlertTriangle, Search, UsersRound } from 'lucide-react';
+import type { ControlCenterStudentSummary } from '@movivo/shared';
+import { Search, UsersRound } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -40,7 +40,7 @@ import {
   SectorHeader,
   useControlCenterResource,
 } from './control-center-ui';
-import { formatPhone } from './protocol-anamnesis-answers';
+import { formatPhone } from '@/lib/phone-mask';
 
 const PAGE_SIZE = 50;
 
@@ -52,12 +52,6 @@ function visibleValue(value: string | null): string {
   return value?.trim() || 'Não informado';
 }
 
-/**
- * Plano por período (`07-relatorio-eduardo.md`): mensal/trimestral/semestral/anual —
- * sem tiering de features. `subscriptionPlan` é o plano CONTRATADO; durante o trial
- * (`subscriptionStatus === 'TRIALING'`) o rótulo é "Teste" independente do plano —
- * ninguém foi cobrado ainda, mostrar "Mensal" nessa hora seria enganoso.
- */
 const PLAN_LABELS: Record<string, string> = {
   MONTHLY: 'Mensal',
   QUARTERLY: 'Trimestral',
@@ -89,11 +83,6 @@ function planLabel(student: ControlCenterStudentSummary): string {
   return 'Não informado';
 }
 
-/**
- * "Ativo"/"Desativado" é do PLANO DE ASSINATURA (achado 2026-08-19, a pedido do
- * fundador) — não confundir com `users.status` (cadastro). Trial em andamento conta
- * como ativo: o aluno tem acesso à plataforma nesse período.
- */
 function isSubscriptionActive(student: ControlCenterStudentSummary): boolean {
   return student.subscriptionStatus === 'ACTIVE' || student.subscriptionStatus === 'TRIALING';
 }
@@ -110,50 +99,13 @@ function formatEnrolledAt(value: string | null): string {
     : new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' }).format(date);
 }
 
-/**
- * `YYYY-MM-DD` (valor cru do `<input type="date">`) → `DD/MM/AAAA`, sem passar por
- * `Date`: `new Date('2026-08-01')` é meia-noite UTC e viraria 31/07 em São Paulo.
- */
 function formatDay(value: string): string {
   const [year, month, day] = value.split('-');
   return `${day}/${month}/${year}`;
 }
 
-/**
- * Risco **comercial** de cancelamento com os sinais nomeados (US-7.4, TASK-7.4.5).
- * Um número sozinho não gera ação; os sinais que dispararam, sim. Não é leitura sobre
- * a saúde da pessoa.
- */
-export function ChurnRiskSignals({ risk }: { risk: ChurnRisk }) {
-  if (risk.score === 0) {
-    return (
-      <p className="mt-4 text-xs text-muted-foreground">
-        Sem sinal de risco de cancelamento no momento.
-      </p>
-    );
-  }
-  return (
-    <div className="mt-4">
-      <p className="text-label font-semibold">Risco de cancelamento: {risk.score} de 3 sinais</p>
-      <ul className="mt-2 space-y-1">
-        {risk.signals.map((signal) => (
-          <li key={signal.code} className="flex items-start gap-2 text-xs text-muted-foreground">
-            <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-            {signal.label}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 type SortKey = 'name' | 'status' | 'plan' | 'phone' | 'email' | 'enrolledAt';
 
-/**
- * Ordem das colunas (a pedido do fundador, 2026-08-19): o NOME abre a linha — é a
- * âncora de identificação e o único destino clicável. Status e plano vêm logo em
- * seguida por serem o que se filtra; contato e data fecham.
- */
 const SORT_COLUMNS: ReadonlyArray<{ key: SortKey; label: string }> = [
   { key: 'name', label: 'Nome' },
   { key: 'status', label: 'Status' },
@@ -176,25 +128,13 @@ function sortValue(student: ControlCenterStudentSummary, key: SortKey): string {
     case 'email':
       return visibleValue(student.email);
     case 'enrolledAt':
-      // ISO 8601 ordena igual a data real; ausente vira '' — sempre a mais antiga.
       return student.enrolledAt ?? '';
   }
 }
 
-/**
- * Base de alunos — tela única (US-7.1, TASK-7.1.4). O antigo "Suporte" é esta mesma
- * tela sob `SUPPORT_READ`/`STUDENTS_READ`: sem campo de saúde. O backend já não envia
- * dado de saúde nesta projeção nem na ficha de quem não tem a capacidade.
- *
- * Faixa de filtros com chips do que está aplicado (achado 2026-08-19, spec de Sofia)
- * + tabela ordenável por qualquer coluna — busca livre, status, plano e período
- * combinam entre si (E lógico).
- */
 export function StudentsDashboard() {
   const load = useCallback((signal?: AbortSignal) => getStudents(signal), []);
-  const { data, error, forbidden, loading, refresh } = useControlCenterResource(load);
-  // `form` é o rascunho editado nos campos; `applied` só muda ao clicar "Buscar" (ou
-  // "Limpar filtro"/remover um chip, que sincronizam os dois) — padrão do AuditDashboard.
+  const { data, error, forbidden, loading, refresh, updatedAt } = useControlCenterResource(load);
   const [form, setForm] = useState<StudentFilters>(EMPTY_FILTERS);
   const [applied, setApplied] = useState<StudentFilters>(EMPTY_FILTERS);
   const [sort, setSort] = useState<{ key: SortKey; direction: SortDirection }>({
@@ -221,11 +161,6 @@ export function StudentsDashboard() {
     setApplied(EMPTY_FILTERS);
   }
 
-  /**
-   * Remover um chip age no rascunho E no aplicado de uma vez: o chip representa o que
-   * já está valendo, então tirá-lo tem que mudar a lista na hora — pedir "Buscar"
-   * depois de clicar no × seria contraintuitivo.
-   */
   function removeFilter(patch: Partial<StudentFilters>) {
     setForm((current) => ({ ...current, ...patch }));
     setApplied((current) => ({ ...current, ...patch }));
@@ -238,15 +173,11 @@ export function StudentsDashboard() {
       if (applied.status && statusLabel(student) !== applied.status) return false;
       if (applied.plan && planLabel(student) !== applied.plan) return false;
       if (applied.enrolledFrom || applied.enrolledTo) {
-        // Sem data de inscrição não casa com nenhum filtro de período — não dá pra
-        // afirmar que caiu dentro (nem fora) de um período que não se conhece.
         if (!student.enrolledAt) return false;
         const enrolledDay = student.enrolledAt.slice(0, 10);
         if (applied.enrolledFrom && applied.enrolledTo) {
           if (enrolledDay < applied.enrolledFrom || enrolledDay > applied.enrolledTo) return false;
         } else if (applied.enrolledFrom) {
-          // Só "De" preenchido = data específica (achado 2026-08-19, a pedido do
-          // fundador) — não um intervalo aberto "a partir dessa data".
           if (enrolledDay !== applied.enrolledFrom) return false;
         } else if (applied.enrolledTo) {
           if (enrolledDay !== applied.enrolledTo) return false;
@@ -263,7 +194,6 @@ export function StudentsDashboard() {
     );
   }, [data, applied, sort]);
 
-  /** Um chip por filtro APLICADO — o período conta como um filtro só. */
   const chips: FilterChip[] = (() => {
     const active: FilterChip[] = [];
     const query = applied.query.trim();
@@ -306,8 +236,6 @@ export function StudentsDashboard() {
     return active;
   })();
 
-  // Nova busca ou ordenação volta pra página 1 — senão o aluno fica "perdido" numa
-  // página que pode nem existir mais no recorte atual.
   useEffect(() => {
     setPage(1);
   }, [applied, sort]);
@@ -334,6 +262,7 @@ export function StudentsDashboard() {
       <SectorHeader
         title="Base de Alunos"
         icon={UsersRound}
+        updatedAt={updatedAt}
         refreshing={loading}
         onRefresh={() => void refresh()}
       />
@@ -359,17 +288,6 @@ export function StudentsDashboard() {
             chips={chips}
             actions={
               <>
-                {/*
-                 * Sempre renderizado, mesmo sem filtro aplicado (a pedido do fundador):
-                 * um botão que aparece e some é um botão que não se aprende a procurar.
-                 * Sem filtro, clicar é um no-op — `clearFilters` já lida com isso.
-                 */}
-                {/*
-                 * `CONTROL_H` nos dois: `size="sm"` nasce com `h-9` (36px) e ficava mais
-                 * baixo que os campos ao lado, que usam 44/40px. `cn` (tailwind-merge)
-                 * mantém a altura passada por último e preserva o resto do `size="sm"`
-                 * (padding, gap, arredondamento) intocado.
-                 */}
                 <Button
                   type="button"
                   variant="outline"
@@ -386,21 +304,6 @@ export function StudentsDashboard() {
               </>
             }
           >
-            {/*
-             * Busca em linha própria, largura total (a pedido do fundador, 2026-08-19,
-             * terceira rodada de ajuste de largura): dividir a faixa com Status/Plano/
-             * Período sempre deixava a busca espremida na sobra (só 201px a 1280px, já
-             * que os outros três campos têm piso fixo — abaixo dele o `<select>` de
-             * status corta "Desativado" e o de plano corta "Trimestral"). Só alargar o
-             * teto (`max-w`) não resolvia: a 1280–1440px a busca nunca CHEGAVA a bater
-             * no teto, então subir o teto não mudava nada visível nessas larguras — o
-             * gargalo real era o espaço da linha, não o limite de crescimento.
-             *
-             * `lg:w-full` ocupa a linha inteira e força os outros campos (Status, Plano,
-             * Período) e os botões para a segunda linha via `flex-wrap` do `FilterBar` —
-             * eles cabem confortavelmente ali (fixos, ~730px de 918px úteis a 1280px),
-             * sem disputar espaço com a busca.
-             */}
             <FilterField label="Buscar" className="lg:w-full">
               <span className={cn(FIELD_BOX, CONTROL_H)}>
                 <Search aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
@@ -451,21 +354,6 @@ export function StudentsDashboard() {
               </FilterSelect>
             </FilterField>
 
-            {/*
-             * Um único campo para os dois extremos: é UM filtro, não dois.
-             *
-             * Sem ícone decorativo à esquerda (ao contrário da busca): cada `input[type=date]`
-             * já desenha o próprio calendário nativo, e um terceiro ícone só roubava os ~24px
-             * que os dois campos precisam para mostrar `DD/MM/AAAA` inteiro — abaixo de ~95px
-             * de largura útil o Chrome corta o primeiro dígito do dia.
-             *
-             * `lg:w-100` = 400px (a pedido do fundador, 2026-08-19, segunda rodada de
-             * alargamento: 232px → 288px → 400px). Medido, não estimado: a 1280px com a
-             * navegação aberta havia 157px de sobra entre a borda direita do campo e o
-             * grupo de botões (que fica fixo à direita via `ml-auto`); os 112px a mais
-             * consomem a maior parte dela e ainda deixam ~45px de folga antes de forçar
-             * uma terceira linha. Cada data sobe de 123px para 179px de largura útil.
-             */}
             <FilterFieldset legend="Período de inscrição" className="lg:w-100">
               <span className={cn(FIELD_BOX, CONTROL_H)}>
                 <input
@@ -524,13 +412,6 @@ export function StudentsDashboard() {
                         </Link>
                       </td>
                       <td className={TD}>
-                        {/*
-                         * `attention` (coral) em vez de `neutral` (a pedido do fundador,
-                         * 2026-08-20): "Desativado" precisa se destacar na varredura da
-                         * lista. Diverge do racional original do `StatusBadge` (coral
-                         * reservado a alerta real, tipo SLA/PAR-Q bloqueado) — decisão
-                         * deliberada só para esta coluna, não uma correção do componente.
-                         */}
                         <StatusBadge
                           tone={isSubscriptionActive(student) ? 'positive' : 'attention'}
                         >
@@ -542,11 +423,6 @@ export function StudentsDashboard() {
                         {formatPhone(student.phoneNumber)}
                       </td>
                       <td className={TD}>{visibleValue(student.email)}</td>
-                      {/*
-                       * `text-left` sobrepõe o `text-right` padrão de `TD_NUM` (a pedido
-                       * do fundador, 2026-08-20) — só nesta coluna; `TD_NUM` continua
-                       * alinhado à direita por padrão para futuras colunas numéricas.
-                       */}
                       <td className={cn(TD_NUM, 'text-left')}>
                         {formatEnrolledAt(student.enrolledAt)}
                       </td>

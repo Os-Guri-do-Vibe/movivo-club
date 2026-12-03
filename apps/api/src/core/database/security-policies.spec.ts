@@ -1,11 +1,3 @@
-/**
- * Testes de `buildRlsPoliciesSql` (US-1.1 / TASK-1.1.2).
- *
- * Unitários sobre o SQL gerado: garantem que toda tabela de titular recebe
- * ENABLE **e** FORCE, que as políticas usam os GUCs corretos, que `consents`
- * é append-only (sem policy de DELETE) e que a anamnese cobre a fase anônima.
- * A aplicação real do SQL é provada pelo teste de migração/isolamento (int-spec).
- */
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -33,48 +25,72 @@ describe('buildKnowledgeDocumentsSecuritySql', () => {
 
   it('aceita revisão aprovada por ADMIN ou profissional CREF ativo', () => {
     expect(sql).toContain("reviewer.role = 'ADMIN'");
-    expect(sql).toContain("reviewer.role = 'PROFESSIONAL' AND reviewer.cref_active = true");
+    expect(sql).toContain("reviewer.role = 'PROFESSIONAL' AND reviewer.council_active = true");
   });
 });
 
 describe('buildRlsPoliciesSql', () => {
   const sql = buildRlsPoliciesSql();
 
-  it('cobre exatamente as tabelas de titular (Sprint 1 + ai_jobs/protocols da US-2.x)', () => {
+  it('cobre exatamente as tabelas de titular', () => {
     expect(RLS_TENANT_TABLES).toEqual([
       'users',
-      // Conta da Plataforma Interna (login, dashboard) — não é dado de titular.
       'staff',
       'consents',
       'anamnesis_sessions',
+      'anamnesis_session_photos',
       'auth_sessions',
-      'dashboard_notification_reads',
-      'ai_jobs',
-      'protocols',
-      'protocol_versions',
-      // Renovação de protocolo por fim de mesociclo — formulário de transição.
-      'protocol_renewal_sessions',
-      // Achado 2026-09-02 — proposta de substituição de exercício via IA, em staging.
-      'protocol_substitution_requests',
-      'coaching_sessions',
-      'handoff_alerts',
       'subscriptions',
       'conversations',
-      'checkins',
-      'reengagement_nudges',
-      'conversation_followups',
       'audit_logs',
-      'workout_completions',
-      'workout_sessions',
-      'workout_schedule_adjustments',
-      'workout_set_entries',
-      'workout_access_tokens',
       'access_link_tokens',
-      'workout_insights',
+      'training_access_tokens',
       'user_status_transitions',
-      // US-8.5 — liquidacao recebida do gateway, dado financeiro do titular.
       'payments',
-      'professional_assignments',
+      'student_profiles',
+      'student_health_records',
+      'student_goals',
+      'goal_milestones',
+      'goal_tasks',
+      'student_constraints',
+      'student_preferences',
+      'student_observations',
+      'student_state_snapshots',
+      'training_plans',
+      'plan_sessions',
+      'scheduled_sessions',
+      'session_executions',
+      'execution_sets',
+      'execution_metrics',
+      'nutrition_plans',
+      'food_logs',
+      'daily_check_ins',
+      'student_memories',
+      'student_reports',
+      'student_day_digests',
+      'session_snapshots',
+      'student_commitments',
+      'agent_outreaches',
+      'message_quality_reviews',
+      'cycle_reassessments',
+      'cycle_reassessment_photos',
+      'body_measurements',
+      'body_photos',
+      'body_assessments',
+      'check_ins',
+      'weekly_reviews',
+      'medical_exams',
+      'wearable_connections',
+      'student_races',
+      'race_fueling_protocols',
+      'fueling_trials',
+      'coaching_proposals',
+      'coaching_decisions',
+      'decision_executions',
+      'safety_events',
+      'exception_cases',
+      'domain_events',
+      'model_runs',
     ]);
   });
 
@@ -86,9 +102,6 @@ describe('buildRlsPoliciesSql', () => {
   });
 
   it('lê os GUCs sempre via nullif — vazio conta como ausente (fix de pooling)', () => {
-    // Sob PgBouncer, um GUC customizado reverte para '' (não NULL) no backend
-    // reusado; sem nullif, `IS NULL` daria falso e a fase anônima esconderia a
-    // própria linha. As leituras cruas (sem nullif) não podem mais existir.
     expect(sql).toContain("nullif(current_setting('app.current_user_id', true), '')");
     expect(sql).toContain("nullif(current_setting('app.current_role', true), '')");
     expect(sql).not.toMatch(/[^(]current_setting\('app\.current_user_id', true\)(?!, '')/);
@@ -108,19 +121,16 @@ describe('buildRlsPoliciesSql', () => {
 
   it('escrita de registros filhos exige o mesmo titular do recurso-pai', () => {
     for (const [table, parent, column] of [
-      ['protocols', 'anamnesis_sessions', 'anamnesis_session_id'],
-      ['protocols', 'protocol_renewal_sessions', 'renewal_session_id'],
-      ['protocol_renewal_sessions', 'protocols', 'previous_protocol_id'],
       ['payments', 'subscriptions', 'subscription_id'],
-      ['conversations', 'protocols', 'protocol_id'],
-      ['protocol_versions', 'protocols', 'protocol_id'],
-      ['protocol_substitution_requests', 'protocols', 'protocol_id'],
-      ['checkins', 'protocols', 'protocol_id'],
-      ['workout_completions', 'protocols', 'protocol_id'],
-      ['workout_sessions', 'protocols', 'protocol_id'],
-      ['workout_schedule_adjustments', 'protocols', 'protocol_id'],
-      ['workout_set_entries', 'workout_sessions', 'workout_session_id'],
-      ['workout_access_tokens', 'workout_sessions', 'workout_session_id'],
+      ['goal_milestones', 'student_goals', 'goal_id'],
+      ['goal_tasks', 'student_goals', 'goal_id'],
+      ['plan_sessions', 'training_plans', 'plan_id'],
+      ['scheduled_sessions', 'training_plans', 'plan_id'],
+      ['scheduled_sessions', 'plan_sessions', 'plan_session_id'],
+      ['execution_sets', 'session_executions', 'execution_id'],
+      ['execution_metrics', 'session_executions', 'execution_id'],
+      ['coaching_decisions', 'coaching_proposals', 'proposal_id'],
+      ['decision_executions', 'coaching_decisions', 'decision_id'],
     ]) {
       for (const operation of ['insert', 'update']) {
         const policy = sql
@@ -135,7 +145,6 @@ describe('buildRlsPoliciesSql', () => {
 
   it('consents é append-only: NÃO gera policy de DELETE', () => {
     expect(sql).not.toContain('CREATE POLICY "consents_rls_delete"');
-    // as demais tabelas têm DELETE (sistema/admin).
     expect(sql).toContain('CREATE POLICY "auth_sessions_rls_delete"');
     const consentSelect = sql
       .split(';')
@@ -150,26 +159,18 @@ describe('buildRlsPoliciesSql', () => {
       .split(';')
       .find((statement) => statement.includes('CREATE POLICY "users_rls_select"'));
     expect(usersSelect).toContain('public.has_active_health_consent("users"."id")');
-    const protocolsUpdate = sql
+    const plansUpdate = sql
       .split(';')
-      .find((statement) => statement.includes('CREATE POLICY "protocols_rls_update"'));
-    expect(protocolsUpdate).toContain('public.has_active_health_consent("protocols"."user_id")');
+      .find((statement) => statement.includes('CREATE POLICY "training_plans_rls_update"'));
+    expect(plansUpdate).toContain('public.has_active_health_consent("training_plans"."user_id")');
   });
 
-  // Achado 2026-08-19 (decisão do fundador): a fila de revisão é do CARGO, não da
-  // pessoa — qualquer profissional CREF ativo acessa todo titular com consentimento
-  // de saúde vigente, sem depender de `professional_assignments` (que permanece só
-  // como atribuição nominal, ex.: `protocols.professionalId`).
-  it('acesso profissional não depende mais de professional_assignments específico', () => {
-    const protocolsSelect = sql
+  it('acesso profissional depende só do papel e do consentimento de saúde', () => {
+    const plansSelect = sql
       .split(';')
-      .find((statement) => statement.includes('CREATE POLICY "protocols_rls_select"'));
-    const protocolsUpdate = sql
-      .split(';')
-      .find((statement) => statement.includes('CREATE POLICY "protocols_rls_update"'));
-    expect(protocolsSelect).toContain("= 'PROFESSIONAL' AND public.has_active_health_consent");
-    expect(protocolsSelect).not.toContain('professional_assignments');
-    expect(protocolsUpdate).not.toContain('professional_assignments');
+      .find((statement) => statement.includes('CREATE POLICY "training_plans_rls_select"'));
+    expect(plansSelect).toContain("= 'PROFESSIONAL' AND public.has_active_health_consent");
+    expect(sql).not.toContain('professional_assignments');
   });
 
   it('lookup anônimo exige token e consentimentos exigem sessão conhecida', () => {
@@ -187,10 +188,6 @@ describe('buildRlsPoliciesSql', () => {
   });
 
   it('admin só grava auditoria em nome do próprio ator autenticado', () => {
-    // A policy generica do loop de TenantTable cria um "audit_logs_rls_insert"
-    // permissivo primeiro; o DROP + CREATE explicito mais abaixo (linha 266-267 de
-    // security-policies.ts) o substitui em runtime. `findLast` pega a versao que
-    // efetivamente vale apos a execucao sequencial do `sql.unsafe`.
     const policy = sql
       .split(';')
       .findLast((statement) => statement.includes('CREATE POLICY "audit_logs_rls_insert"'));

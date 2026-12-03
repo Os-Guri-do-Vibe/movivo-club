@@ -1,17 +1,3 @@
-/**
- * Espelho da aba "Conversas" — grava CADA mensagem 1:1 do WhatsApp, antes e fora do pipeline
- * da IA.
- *
- * Por que existe: o histórico nasceu como subproduto do Coach (ele persiste o turno que
- * respondeu). Tudo que o pipeline não responde — consentimento ausente, assinatura, botão do
- * treino, orçamento estourado, áudio que falhou, imagem — nunca chegava ao painel, e o que o
- * profissional digitava direto no celular era descartado como "eco". Aqui toda mensagem vira
- * uma linha (`mirror = true`), idempotente pelo id do WhatsApp (`whatsapp_msg_id` UNIQUE).
- *
- * O que NÃO muda: a IA continua lendo o turno que ela mesma persiste. As linhas-espelho ficam
- * fora da transcrição do Coach (menos a mensagem do profissional) e o turno agregado da IA
- * sai do painel (`hidden_in_panel`) para a mesma fala não aparecer duas vezes.
- */
 import { Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
@@ -26,23 +12,24 @@ import { QUEUE } from '../jobs/jobs.config';
 import { QueueManager } from '../jobs/queue-manager.service';
 import type { MirrorCapture } from './inbound/inbound-message';
 
-/**
- * A mensagem digitada no celular só é confirmada depois deste atraso: o eco de um envio da
- * própria API chega pelo webhook junto com a resposta do envio, e o id só é registrado quando
- * essa resposta volta. O atraso cobre a corrida com folga.
- */
 export const PHONE_CONFIRM_DELAY_MS = 15_000;
+
+export const LATE_DELIVERY_MS = 5_000;
+
+export function mirrorCreatedAt(sentAt: Date | undefined, now = Date.now()): Date | undefined {
+  if (!sentAt) return undefined;
+  const lag = now - sentAt.getTime();
+  return lag > LATE_DELIVERY_MS ? sentAt : undefined;
+}
 
 export interface WhatsappMirrorJob {
   readonly conversationId: string;
   readonly userId: string;
   readonly messageId: string;
   readonly fromMe: boolean;
-  /** Ausente em mensagem de texto digitada no celular (só precisa ser confirmada). */
   readonly mediaKey?: string;
 }
 
-/** Chave Redis do "esta API enviou esta mensagem" — `messageId` hasheado vira segmento válido. */
 export function apiSentKey(keys: RedisKeyBuilder, messageId: string): string {
   return keys.global('wa-api-sent', createHash('sha256').update(messageId).digest('hex'));
 }
@@ -59,21 +46,17 @@ export class WhatsappMirrorService {
     this.logger.setContext(WhatsappMirrorService.name);
   }
 
-  /**
-   * Registra a mensagem. Nunca lança: o espelho é observabilidade e não pode derrubar o
-   * atendimento (o pipeline da IA roda a seguir, com ou sem ele).
-   */
   async capture(event: MirrorCapture): Promise<void> {
     try {
       const [owner] = await this.db.runAsSystem((tx) =>
         tx.select({ id: users.id }).from(users).where(eq(users.phoneNumber, event.phone)).limit(1),
       );
-      // Remetente desconhecido: sem titular não há onde gravar (`conversations.user_id` é NOT NULL).
       if (!owner) return;
       const userId = owner.id;
 
       const isMedia = event.kind !== 'TEXT';
       const content = await this.cipher.encryptText(event.text);
+      const createdAt = mirrorCreatedAt(event.sentAt);
       const [row] = await this.db.runAsUser(userId, 'USER', (tx) =>
         tx
           .insert(conversations)
@@ -86,15 +69,14 @@ export class WhatsappMirrorService {
             content,
             whatsappMsgId: event.messageId,
             mirror: true,
-            // Do celular: só aparece depois de confirmada como não sendo eco da API.
             hiddenInPanel: event.fromMe,
             mediaStatus: isMedia ? 'PENDING' : null,
             mediaSeconds: event.seconds ?? null,
+            ...(createdAt ? { createdAt } : {}),
           })
           .onConflictDoNothing({ target: conversations.whatsappMsgId })
           .returning({ id: conversations.id }),
       );
-      // Reentrega do mesmo evento (reconexão do Baileys): já registrada.
       if (!row) return;
 
       if (event.fromMe || isMedia) {
@@ -120,7 +102,6 @@ export class WhatsappMirrorService {
     }
   }
 
-  /** Guarda a transcrição do áudio na linha-espelho (o painel mostra junto do player). */
   async attachTranscript(userId: string, messageId: string, transcript: string): Promise<void> {
     try {
       const content = await this.cipher.encryptText(transcript);

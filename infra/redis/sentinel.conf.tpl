@@ -34,8 +34,7 @@ dir /tmp
 # Sentinel recusa o `monitor` por hostname; sem `announce-hostnames yes` ele
 # devolveria ao cliente o IP interno da bridge, inútil para uma API rodando no
 # host. Com ambos, o cliente recebe `redis-master:6379`.
-# → Quem roda a API NO HOST precisa mapear esse nome; ver README §PgBouncer/Redis
-#   (ioredis: opção `natMap`).
+# → Quem roda a API NO HOST precisa mapear esse nome (ioredis: opção `natMap`).
 sentinel resolve-hostnames yes
 sentinel announce-hostnames yes
 

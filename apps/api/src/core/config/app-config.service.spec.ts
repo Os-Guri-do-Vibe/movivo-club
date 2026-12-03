@@ -1,14 +1,3 @@
-/**
- * Testes de `AppConfigService` (US-0.8, Mariana).
- *
- * A service é a única porta de leitura da configuração validada. É lógica pura (sem I/O):
- * mapeia o `AppConfig` já validado por Zod para os agrupamentos que o resto do app
- * consome. O que se prova aqui:
- *  - os getters refletem fielmente o config injetado;
- *  - `database.prepare` é **sempre** `false` (PgBouncer transaction mode, ARQUITETURA §12.3);
- *  - `redis.sentinelPassword` cai para a senha do Redis quando ausente;
- *  - `redactedSnapshot()` nunca deixa um segredo escapar (docs/SECURITY.md §2.1.10).
- */
 import { describe, expect, it } from 'vitest';
 
 import { AppConfigService, parseDurationSeconds } from './app-config.service';
@@ -70,8 +59,6 @@ describe('AppConfigService', () => {
   });
 
   it('database.prepare é sempre false — regra do PgBouncer transaction mode', () => {
-    // Mesmo que alguém force `true` no config (o Zod já recusa isso), a service
-    // não pode propagar prepared statements para o driver.
     const service = new AppConfigService(
       makeConfig({ DATABASE_PREPARE: true } as Partial<AppConfig>),
     );
@@ -124,7 +111,6 @@ describe('AppConfigService', () => {
     );
     expect(withPrev.jwt.previousPublicKey).toEqual({ keyId: 'movivo-old-kid', key: 'old-public' });
 
-    // Só a chave, sem o kid → ignorada (não dá para mapear por kid).
     const onlyKey = new AppConfigService(
       makeConfig({ JWT_PUBLIC_KEY_PREVIOUS: 'old-public' } as Partial<AppConfig>),
     );
@@ -154,14 +140,11 @@ describe('AppConfigService', () => {
 
   it('redactedSnapshot mascara TODA chave sensível e preserva as demais', () => {
     const snapshot = new AppConfigService(makeConfig()).redactedSnapshot();
-    // Segredos mascarados.
     expect(snapshot.DATABASE_PASSWORD).toBe('[REDACTED]');
     expect(snapshot.REDIS_PASSWORD).toBe('[REDACTED]');
     expect(snapshot.DEV_PROFESSIONAL_PASSWORD).toBe('[REDACTED]');
-    // Metadados operacionais preservados.
     expect(snapshot.DATABASE_HOST).toBe('localhost');
     expect(snapshot.API_PORT).toBe(3001);
-    // Nenhum valor de segredo em claro sobrou no snapshot serializado.
     expect(JSON.stringify(snapshot)).not.toContain('super-secret-app');
     expect(JSON.stringify(snapshot)).not.toContain('super-secret-redis');
     expect(JSON.stringify(snapshot)).not.toContain('super-secret-dev-professional');

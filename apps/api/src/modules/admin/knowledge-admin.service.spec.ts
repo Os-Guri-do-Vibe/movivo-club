@@ -58,7 +58,6 @@ const CONTENT =
 
 const PDF_BYTES = Buffer.from('%PDF-1.7\n' + 'conteúdo '.repeat(20));
 
-/** Arquivo como o multer entrega ao controller. */
 function articleFile(
   overrides: Partial<{ originalname: string; mimetype: string; buffer: Buffer }> = {},
 ) {
@@ -109,13 +108,6 @@ function listRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
-/**
- * `executes` é consumido em ordem pelas chamadas a `tx.execute` dentro de uma única
- * invocação de serviço; o item que sobrar repete via `mockImplementation` (fallback
- * `documents`). Métodos que mutam terminam chamando `this.list(actor)`, que abre um
- * novo `runAsUser` reaproveitando o mesmo `tx` mockado e soma mais uma chamada de
- * `execute` (a query de listagem) ao final da sequência.
- */
 function knowledgeWith(
   options: {
     executes?: unknown[][];
@@ -127,7 +119,6 @@ function knowledgeWith(
   const inserted: unknown[] = [];
   const execute = vi.fn();
   for (const rows of executes) execute.mockImplementationOnce(async () => rows);
-  // Fallback: a purga devolve vazio e a listagem devolve os documentos.
   execute.mockImplementation(async () => documents);
   const tx = {
     execute,
@@ -154,6 +145,7 @@ function knowledgeWith(
     knowledge: {
       uploadMaxBytes: 10 * 1024 * 1024,
     },
+    rag: { enabled: false },
   };
   const service = new KnowledgeAdminService(
     db,
@@ -183,7 +175,11 @@ describe('KnowledgeAdminService.list', () => {
       blobAvailable: true,
       chunkCount: 0,
     });
-    expect(response.data.policy).toMatchObject({ quarantineDays: 30, approvedOriginalDays: 365 });
+    expect(response.data.policy).toMatchObject({
+      quarantineDays: 30,
+      approvedOriginalDays: 365,
+      retrievalEnabled: false,
+    });
     expect(audit.append).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ action: 'knowledge.list' }),
@@ -223,7 +219,6 @@ describe('KnowledgeAdminService.list', () => {
 describe('KnowledgeAdminService.upload', () => {
   it('salva o artigo científico com título do arquivo, sha256 do original e enfileira o processamento', async () => {
     const { service, inserted, audit, queues } = knowledgeWith({
-      // duplicidade por sha256, lock, max(version), blob, evento QUARANTINED, list().
       executes: [[], [], [{ version: 0 }], [], [], [listRow()]],
     });
 
@@ -305,7 +300,6 @@ describe('KnowledgeAdminService.upload', () => {
 
   it('reenviar um artigo excluído o reativa sem reprocessar', async () => {
     const { service, inserted, audit, queues } = knowledgeWith({
-      // duplicidade (ARCHIVED), lock, evento PUBLISHED, list().
       executes: [
         [{ id: DOCUMENT_ID, status: 'ARCHIVED' }],
         [],
@@ -339,25 +333,31 @@ describe('KnowledgeAdminService.upload', () => {
 describe('KnowledgeAdminService.remove', () => {
   it('exclui de verdade pela função de purga e audita sem conteúdo', async () => {
     const { service, audit, execute } = knowledgeWith({
-      // lock, estado atual, delete_knowledge_document, list().
       executes: [
         [],
         [{ status: 'PUBLISHED', stage: 'PUBLISHED', error_code: null }],
+        [{ sha256: 'a'.repeat(64), logical_key: 'volume-semanal' }],
         [{ chunks: 12 }],
         [],
       ],
     });
     await service.remove(ACTOR, DOCUMENT_ID);
 
-    const purge = JSON.stringify(execute.mock.calls[2]);
+    const purge = JSON.stringify(execute.mock.calls[3]);
     expect(purge).toContain('delete_knowledge_document');
     expect(audit.append).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
         action: 'knowledge.delete',
-        changes: { previousStatus: 'PUBLISHED', chunksRemoved: 12 },
+        changes: {
+          previousStatus: 'PUBLISHED',
+          chunksRemoved: 12,
+          sha256: 'a'.repeat(64),
+          logicalKey: 'volume-semanal',
+        },
       }),
     );
+    expect(JSON.stringify(audit.append.mock.calls)).not.toContain('"title"');
   });
 
   it('também exclui documento arquivado ou com falha', async () => {
@@ -365,6 +365,7 @@ describe('KnowledgeAdminService.remove', () => {
       executes: [
         [],
         [{ status: 'ARCHIVED', stage: 'DELETED', error_code: null }],
+        [{ sha256: 'b'.repeat(64), logical_key: 'antigo' }],
         [{ chunks: 0 }],
         [],
       ],
@@ -423,10 +424,6 @@ const READY_STATE = [{ status: 'READY_FOR_REVIEW', stage: 'REVIEW', error_code: 
 const EXTRACTION_OK = [{ ok: 1 }];
 
 describe('KnowledgeAdminService.review', () => {
-  // Sequência de `tx.execute` para ADMIN: lock,
-  // currentKnowledgeState, checagem de extração canônica, appendKnowledgeEvent —
-  // a publicação de fato (embeddings + `publish_knowledge_document`) roda depois,
-  // de forma assíncrona, no `KnowledgeProcessingWorker.index()`.
   it('aprovação registra o parecer e enfileira a indexação', async () => {
     const { service, inserted, audit, queues } = knowledgeWith({
       executes: [

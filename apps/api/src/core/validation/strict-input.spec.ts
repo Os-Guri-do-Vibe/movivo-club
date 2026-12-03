@@ -180,7 +180,7 @@ describe('findNullBytes / rejeição de byte nulo', () => {
     expect(findNullBytes({ a: 'ok', b: 1, c: null, d: [true] })).toEqual([]);
     let deep: Record<string, unknown> = { s: '\u0000' };
     for (let i = 0; i < 100; i += 1) deep = { n: deep };
-    expect(findNullBytes(deep)).toEqual([]); // além da profundidade máxima: ignorado, não explode
+    expect(findNullBytes(deep)).toEqual([]);
   });
 
   it('strictSafeParse recusa o corpo (400 via ZodError) mesmo quando o schema aceitaria', () => {

@@ -15,6 +15,7 @@ import {
   Pencil,
   RefreshCw,
   Send,
+  Trash2,
   XCircle,
 } from 'lucide-react';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -29,9 +30,9 @@ import {
   simulateAgentConfig,
 } from '@/lib/control-center-api';
 
-import { FieldError } from './ai-persona-fields';
 import { ConfirmAction } from './confirm-action';
 import { ResourceState, SectorHeader, useControlCenterResource } from './control-center-ui';
+import { FieldError } from './fields';
 
 const INPUT_CLASS =
   'mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-body focus-visible:ring-[3px] focus-visible:ring-verde-pulso focus-visible:outline-none';
@@ -174,10 +175,9 @@ export function AiFaqDashboard({
       ) : (
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h2 className="text-h2 font-bold">FAQ</h2>
+            <h2 className="text-h3 font-semibold">FAQ</h2>
             <p className="mt-2 max-w-3xl text-label text-muted-foreground">
-              Respostas publicadas para o AI Coach, com simulador obrigatório antes de qualquer
-              alteração.
+              Respostas publicadas para a IA, com simulador obrigatório antes de qualquer alteração.
             </p>
           </div>
           <Button variant="outline" onClick={() => void refresh()} disabled={loading}>
@@ -211,13 +211,13 @@ export function AiFaqDashboard({
         className="mt-6 rounded-xl border border-border bg-card p-5"
         aria-labelledby="faq-list-title"
       >
-        <h2 id="faq-list-title" className="text-h2 font-bold">
+        <h2 id="faq-list-title" className="text-h3 font-semibold">
           Respostas vigentes
         </h2>
         {active.length === 0 ? (
           <p className="mt-2 text-label text-muted-foreground">Nenhuma resposta publicada.</p>
         ) : (
-          <ul className="mt-4 grid gap-3 lg:grid-cols-2">
+          <ul className="mt-4 grid gap-3 @3xl:grid-cols-2">
             {active.map((entry) => (
               <li key={entry.faqKey} className="rounded-lg border border-border p-4">
                 <p className="font-semibold">{entry.canonicalQuestion}</p>
@@ -232,21 +232,26 @@ export function AiFaqDashboard({
                       Editar
                     </Button>
                     <ConfirmAction
-                      triggerLabel="Retirar"
-                      triggerSize="sm"
+                      triggerLabel="Excluir"
                       destructive
                       disabled={saving}
-                      title={`Retirar “${entry.canonicalQuestion}”?`}
+                      renderTrigger={(open) => (
+                        <Button size="sm" variant="destructive" disabled={saving} onClick={open}>
+                          <Trash2 aria-hidden="true" />
+                          Excluir
+                        </Button>
+                      )}
+                      title={`Excluir “${entry.canonicalQuestion}”?`}
                       description="A resposta deixa de ser usada imediatamente após a nova versão ser registrada. O histórico permanece disponível."
-                      confirmLabel="Confirmar retirada"
+                      confirmLabel="Confirmar exclusão"
                       onConfirm={() =>
                         runMutation(
                           () =>
                             retireFaqEntry({
                               faqKey: entry.faqKey,
-                              changeNote: 'Retirada pelo painel de FAQ',
+                              changeNote: 'Excluída pelo painel de FAQ',
                             }),
-                          'Resposta retirada. O histórico foi preservado.',
+                          'Resposta excluída. O histórico foi preservado.',
                         )
                       }
                     />
@@ -264,7 +269,7 @@ export function AiFaqDashboard({
           className="mt-6 rounded-xl border border-border bg-card p-5"
           aria-labelledby="faq-editor-title"
         >
-          <h2 id="faq-editor-title" className="text-h2 font-bold">
+          <h2 id="faq-editor-title" className="text-h3 font-semibold">
             {faqKey ? 'Editar resposta' : 'Nova resposta'}
           </h2>
           <div className="mt-4 grid gap-4">
@@ -327,7 +332,7 @@ export function AiFaqDashboard({
 
           <div className="mt-5 rounded-lg border border-border bg-secondary p-4">
             <h3 className="font-semibold">Simulador obrigatório</h3>
-            <ol className="mt-3 grid gap-2 sm:grid-cols-2">
+            <ol className="mt-3 grid gap-2 @lg:grid-cols-2">
               {(
                 simulation?.checks ?? [
                   { id: 'SCHEMA', title: 'Contrato e proteção contra instruções' },
@@ -393,7 +398,7 @@ export function AiFaqDashboard({
         className="mt-6 rounded-xl border border-border bg-card p-5"
         aria-labelledby="faq-history-title"
       >
-        <h2 id="faq-history-title" className="flex items-center gap-2 text-h2 font-bold">
+        <h2 id="faq-history-title" className="flex items-center gap-2 text-h3 font-semibold">
           <History aria-hidden="true" className="size-5" />
           Histórico imutável
         </h2>
@@ -414,7 +419,7 @@ export function AiFaqDashboard({
                     {entry.current ? ' · atual' : ''} · {entry.canonicalQuestion}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {dateLabel(entry.createdAt)} · {entry.createdBy ?? 'autor removido'} ·{' '}
+                    {dateLabel(entry.createdAt)} · {entry.createdBy ?? 'padrão do sistema'} ·{' '}
                     {entry.changeNote}
                   </p>
                 </div>

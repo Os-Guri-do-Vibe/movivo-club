@@ -9,7 +9,6 @@ type TrackedLinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & {
   event: LandingEvent;
 };
 
-/** Link comum que só acrescenta a medição do clique. Para o rodapé, que é Server Component. */
 export function TrackedLink({ event, onClick, ...props }: TrackedLinkProps) {
   return (
     <a

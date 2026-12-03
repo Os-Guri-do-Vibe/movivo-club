@@ -1,41 +1,46 @@
 'use client';
 
 import {
-  Activity,
   Bell,
   Bot,
   Brain,
   Cable,
   Calculator,
+  CalendarDays,
   ChevronDown,
   CircleGauge,
-  Inbox,
   ClipboardCheck,
+  ClipboardList,
   Dumbbell,
   FlaskConical,
+  Globe,
   Handshake,
   Landmark,
+  Layers,
   LockKeyhole,
   Megaphone,
   Menu,
   MessageCircle,
   PanelLeftClose,
   PanelLeftOpen,
+  Rocket,
+  Search,
   ScrollText,
   ServerCog,
   Settings,
+  Smartphone,
   Target,
   Terminal,
+  TicketPercent,
+  type LucideIcon,
   UsersRound,
   X,
-  type LucideIcon,
 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { ThemeToggle } from '@/components/theme-toggle';
 import {
   hasAllCapabilities,
   type DashboardCapability,
@@ -43,21 +48,19 @@ import {
 } from '@/lib/control-center-access';
 import { cn } from '@/lib/utils';
 
-import { AlertsBell } from './alerts-bell';
-import { NotificationsProvider, useNotifications } from './notifications-provider';
+import { CommandPalette, usePaletteShortcut, type PaletteItem } from './command-palette';
+import { ExceptionsSummaryProvider, useExceptionsSummary } from './exceptions-summary';
+import { NotificationsBell } from './notifications-bell';
 import { AvatarMenu } from './avatar-menu';
 import { LogoutButton } from './logout-button';
 
 export interface DashboardNavigationItem {
   label: string;
   icon: LucideIcon;
-  /** Ausente quando a tela ainda não existe — o item vira roadmap, não link. */
   href?: string;
   capabilities?: readonly DashboardCapability[];
-  /** Quando a tela chega. Exibido no lugar do link; o fundador vê o roadmap dentro do produto. */
   soon?: string;
-  /** Mostra a contagem de não lidas do sino ao lado do rótulo. */
-  badge?: 'notifications';
+  badge?: 'queue' | 'alerts';
 }
 
 export interface DashboardNavigationPillar {
@@ -65,14 +68,6 @@ export interface DashboardNavigationPillar {
   items: readonly DashboardNavigationItem[];
 }
 
-/**
- * Menu de 5 pilares de decisão + Visão Geral na raiz (US-7.1). Os pilares espelham a
- * pergunta que o fundador faz ao entrar ("quanto entra?", "esse aluno vai cancelar?",
- * "a IA está falando certo?"), não o organograma de quem executa.
- *
- * "Ficha do aluno" não é item de menu: depende de um id e é aberta a partir da Base de
- * alunos (`/dashboard/alunos/[id]`).
- */
 const PILLARS: readonly DashboardNavigationPillar[] = [
   {
     label: null,
@@ -82,15 +77,6 @@ const PILLARS: readonly DashboardNavigationPillar[] = [
         label: 'Visão Geral',
         icon: CircleGauge,
         capabilities: ['control_center.overview.read'],
-      },
-      {
-        // Registro completo das notificações do sino (lidas e não lidas). O popover do sino
-        // mostra só as não lidas; ao ler, o item passa a existir apenas aqui.
-        href: '/dashboard/notificacoes',
-        label: 'Notificações',
-        icon: Inbox,
-        badge: 'notifications',
-        capabilities: ['control_center.students.read', 'control_center.students.health.read'],
       },
     ],
   },
@@ -104,26 +90,24 @@ const PILLARS: readonly DashboardNavigationPillar[] = [
         capabilities: ['control_center.students.read'],
       },
       {
-        // Espelho somente-leitura do WhatsApp da MOVIVO. O corpo das mensagens é dado de
-        // saúde — mesma exigência da Fila do Profissional (`students.health.read`).
         href: '/dashboard/conversas',
         label: 'Conversas',
         icon: MessageCircle,
         capabilities: ['control_center.students.read', 'control_center.students.health.read'],
       },
       {
-        // Ex-"Educação Física". Revisão, assinatura, handoff SAFETY e PAR-Q bloqueado
-        // são leitura de saúde — por isso exige também `students.health.read`.
-        href: '/dashboard/educacao-fisica',
+        href: '/dashboard/fila',
         label: 'Fila do Profissional',
         icon: ClipboardCheck,
-        capabilities: ['control_center.students.read', 'control_center.students.health.read'],
+        badge: 'queue',
+        capabilities: ['control_center.exceptions.read'],
       },
       {
         href: '/dashboard/alertas',
         label: 'Alertas',
         icon: Bell,
-        capabilities: ['control_center.students.read', 'control_center.students.health.read'],
+        badge: 'alerts',
+        capabilities: ['control_center.exceptions.read'],
       },
     ],
   },
@@ -131,12 +115,15 @@ const PILLARS: readonly DashboardNavigationPillar[] = [
     label: 'IA',
     items: [
       {
-        // Achado 2026-09-02: base de exercícios que a IA pode prescrever. Vem antes de
-        // "Base de Conhecimento" porque é o vocabulário concreto do protocolo (o que pode
-        // ser prescrito), enquanto a Base de Conhecimento é o raciocínio por trás dele.
         href: '/dashboard/ia/exercicios',
         label: 'Exercícios',
         icon: Dumbbell,
+        capabilities: ['control_center.ai.config.read'],
+      },
+      {
+        href: '/dashboard/ia/metodologia',
+        label: 'Metodologia',
+        icon: ClipboardList,
         capabilities: ['control_center.ai.config.read'],
       },
       {
@@ -146,13 +133,10 @@ const PILLARS: readonly DashboardNavigationPillar[] = [
         capabilities: ['control_center.ai.config.read'],
       },
       {
-        // Persona e Regras invioláveis viraram etapas de um único painel — cada etapa
-        // continua publicando e auditando sua própria configuração, só a navegação foi
-        // unificada. FAQ mora em Base de Conhecimento (achado 2026-09-04).
-        href: '/dashboard/ia/agente',
-        label: 'Agente',
+        href: '/dashboard/ia/agentes',
+        label: 'Agentes',
         icon: Bot,
-        capabilities: ['control_center.ai.config.read'],
+        capabilities: ['control_center.agents.read'],
       },
     ],
   },
@@ -160,18 +144,19 @@ const PILLARS: readonly DashboardNavigationPillar[] = [
     label: 'Marketing',
     items: [
       {
-        // US-8.8: aquisição por canal, CAC, ROAS e LTV/CAC viraram número na US-8.6 e
-        // saem na mesma tela do funil de conversão — os dois itens viraram um só, com
-        // link, no lugar de um item de roadmap ao lado de outro já entregue.
+        href: '/dashboard/trafego',
+        label: 'Tráfego do site',
+        icon: Globe,
+        capabilities: ['control_center.marketing.read'],
+      },
+      {
         href: '/dashboard/analytics',
         label: 'Aquisição & Canais',
         icon: Megaphone,
         capabilities: ['control_center.marketing.read'],
       },
       {
-        // "Público agregado" (segments por objetivo/local/período/faixa etária) já
-        // existe desde a Sprint 7 na mesma tela de Aquisição & Canais.
-        href: '/dashboard/analytics#publico-agregado',
+        href: '/dashboard/perfil-clientes',
         label: 'Perfil de Clientes',
         icon: Target,
         capabilities: ['control_center.marketing.read'],
@@ -182,15 +167,30 @@ const PILLARS: readonly DashboardNavigationPillar[] = [
         icon: FlaskConical,
         capabilities: ['control_center.marketing.read'],
       },
+      {
+        href: '/dashboard/calendario',
+        label: 'Calendário editorial',
+        icon: CalendarDays,
+        capabilities: ['control_center.marketing.read'],
+      },
+      {
+        href: '/dashboard/cupons',
+        label: 'Cupons de desconto',
+        icon: TicketPercent,
+        capabilities: ['control_center.marketing.read'],
+      },
+      {
+        href: '/dashboard/influenciadores',
+        label: 'Influenciadores',
+        icon: Smartphone,
+        capabilities: ['control_center.marketing.read'],
+      },
     ],
   },
   {
     label: 'Financeiro',
     items: [
       {
-        // Achado 2026-08-19, a pedido do fundador: "Coortes & Retenção" (US-8.3,
-        // entryCohorts/trialConversion) deixou de ser um item de nav à parte — já
-        // renderiza nesta mesma tela (`#coortes`), então virou navegação duplicada.
         href: '/dashboard/financeiro',
         label: 'Receita & Assinaturas',
         icon: Landmark,
@@ -203,8 +203,6 @@ const PILLARS: readonly DashboardNavigationPillar[] = [
         capabilities: ['control_center.finance.read'],
       },
       {
-        // Cap table e distribuição não são do setor financeiro: exigem
-        // `partners.read`, exclusiva do ADMIN. Quem é FINANCE não vê o item.
         href: '/dashboard/socios',
         label: 'Sócios',
         icon: Handshake,
@@ -222,12 +220,16 @@ const PILLARS: readonly DashboardNavigationPillar[] = [
         capabilities: ['control_center.system.read'],
       },
       {
-        // A tela de operações inclui replay de conversa do aluno, então continua sob
-        // `students.read` até a US-7.5 separar a visão puramente de fila/job.
-        href: '/dashboard/operacoes',
+        href: '/dashboard/sistema/filas',
         label: 'Filas & Jobs',
-        icon: Activity,
-        capabilities: ['control_center.students.read'],
+        icon: Layers,
+        capabilities: ['control_center.system.read'],
+      },
+      {
+        href: '/dashboard/sistema/cicd',
+        label: 'CI/CD & Versões',
+        icon: Rocket,
+        capabilities: ['control_center.system.read'],
       },
       {
         href: '/dashboard/compliance',
@@ -242,18 +244,12 @@ const PILLARS: readonly DashboardNavigationPillar[] = [
         capabilities: ['control_center.audit.read'],
       },
       {
-        // Ferramenta INTERNA de teste do fluxo de WhatsApp via EvolutionAPI (QR Code) —
-        // não é o canal de produção dos usuários finais. Reusa `system.read` (mesma
-        // capability da "Saúde & Disponibilidade", ao lado): é literalmente uma operação
-        // de sistema, não uma capacidade própria.
         href: '/dashboard/sistema/integracao',
-        label: 'Integração',
+        label: 'Integrações & Chaves',
         icon: Cable,
         capabilities: ['control_center.system.read'],
       },
       {
-        // Execução manual forçada de crons e rotinas: ação operacional, por isso exige
-        // `system.operate` (a leitura sozinha não basta, ao contrário de "Integração").
         href: '/dashboard/sistema/scripts',
         label: 'Scripts',
         icon: Terminal,
@@ -263,7 +259,7 @@ const PILLARS: readonly DashboardNavigationPillar[] = [
         href: '/dashboard/administracao',
         label: 'Administração',
         icon: Settings,
-        capabilities: ['control_center.admin.destructive.request'],
+        capabilities: ['control_center.staff.manage'],
       },
     ],
   },
@@ -284,7 +280,6 @@ export function navigationFor(
   return NAVIGATION.filter((item) => isAllowed(item, capabilities));
 }
 
-/** Pilar sem nenhum item autorizado não renderiza nem o próprio título. */
 export function navigationGroupsFor(capabilities: readonly DashboardCapability[]) {
   return PILLARS.map((pillar) => ({
     label: pillar.label,
@@ -292,12 +287,59 @@ export function navigationGroupsFor(capabilities: readonly DashboardCapability[]
   })).filter((pillar) => pillar.items.length > 0);
 }
 
+export function paletteItemsFor(capabilities: readonly DashboardCapability[]): PaletteItem[] {
+  return navigationGroupsFor(capabilities).flatMap((group) =>
+    group.items.flatMap((item) =>
+      item.href
+        ? [{ href: item.href, label: item.label, group: group.label ?? 'Geral', icon: item.icon }]
+        : [],
+    ),
+  );
+}
+
+function useShortcutLabel(): string {
+  const [label, setLabel] = useState('⌘ K');
+  useEffect(() => {
+    const platform =
+      (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData
+        ?.platform ?? navigator.platform;
+    if (!/mac|iphone|ipad/i.test(platform)) setLabel('Ctrl K');
+  }, []);
+  return label;
+}
+
+function SidebarSearch({ collapsed, onSearch }: { collapsed: boolean; onSearch: () => void }) {
+  const shortcut = useShortcutLabel();
+  return (
+    <button
+      type="button"
+      onClick={onSearch}
+      aria-label={collapsed ? 'Buscar tela' : undefined}
+      aria-keyshortcuts="Meta+K Control+K"
+      title={collapsed ? `Buscar tela (${shortcut})` : undefined}
+      className={cn(
+        'flex h-10 w-full items-center gap-2.5 rounded-xl border border-[var(--petroleo-borda)]/60 bg-[var(--petroleo-superficie)]/60 px-3 text-label text-[var(--nevoa-suave)] transition-colors hover:bg-[var(--petroleo-superficie)] hover:text-nevoa focus-visible:ring-[3px] focus-visible:ring-verde-pulso focus-visible:outline-none',
+        collapsed && 'justify-center px-0',
+      )}
+    >
+      <Search aria-hidden="true" className="size-4 shrink-0" />
+      {collapsed ? null : (
+        <>
+          <span className="flex-1 text-left">Buscar…</span>
+          <kbd className="rounded-md border border-[var(--petroleo-borda)] px-1.5 py-0.5 font-mono text-[0.625rem] text-[var(--nevoa-suave)]">
+            {shortcut}
+          </kbd>
+        </>
+      )}
+    </button>
+  );
+}
+
 function isCurrent(pathname: string, href: string): boolean {
   return href === '/dashboard' ? pathname === href : pathname.startsWith(href);
 }
 
 function activeItemFor(pathname: string): DashboardNavigationItem | undefined {
-  // O item mais específico vence: /dashboard/operacoes antes de /dashboard.
   return NAVIGATION.filter(
     (item): item is DashboardNavigationItem & { href: string } => item.href !== undefined,
   )
@@ -305,7 +347,6 @@ function activeItemFor(pathname: string): DashboardNavigationItem | undefined {
     .find((item) => isCurrent(pathname, item.href));
 }
 
-/** Rótulo do pilar (grupo com nome) que contém a rota atual, para abrir a categoria certa. */
 function activeGroupFor(pathname: string): string | null {
   const active = activeItemFor(pathname);
   if (!active) return null;
@@ -323,10 +364,8 @@ function DashboardNavigation({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  const { unread } = useNotifications();
+  const { queue, alerts } = useExceptionsSummary();
   const activeGroup = activeGroupFor(pathname);
-  // Só a categoria da rota atual começa aberta — evita que a barra precise de
-  // scroll com os 5 pilares + Visão Geral abertos ao mesmo tempo.
   const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(
     () => new Set(activeGroup ? [activeGroup] : []),
   );
@@ -377,7 +416,6 @@ function DashboardNavigation({
               <ul className={cn('grid gap-1.5', groupLabel && !collapsed && 'mt-1')}>
                 {group.items.map(({ href, label, icon: Icon, soon, badge }) => {
                   if (!href) {
-                    // Roadmap: item presente, sem link e sem controle desabilitado.
                     return (
                       <li key={label}>
                         <div
@@ -400,11 +438,12 @@ function DashboardNavigation({
                       </li>
                     );
                   }
-                  const current = isCurrent(pathname, href);
-                  const unreadCount = badge === 'notifications' ? unread : 0;
+                  const current = activeItemFor(pathname)?.href === href;
+                  const unreadCount =
+                    badge === 'queue' ? queue.open : badge === 'alerts' ? alerts.open : 0;
                   const accessibleLabel =
                     unreadCount > 0
-                      ? `${label}, ${unreadCount} não lida${unreadCount === 1 ? '' : 's'}`
+                      ? `${label}, ${unreadCount} caso${unreadCount === 1 ? '' : 's'}`
                       : label;
                   return (
                     <li key={href}>
@@ -414,12 +453,10 @@ function DashboardNavigation({
                         aria-label={accessibleLabel}
                         title={
                           collapsed && unreadCount > 0
-                            ? `${label} · ${unreadCount} não lida${unreadCount === 1 ? '' : 's'}`
+                            ? `${label} · ${unreadCount} caso${unreadCount === 1 ? '' : 's'}`
                             : undefined
                         }
                         onClick={() => {
-                          // Ao clicar no setor atual, o App Router pode manter um fragmento
-                          // residual da URL anterior. Um setor sem # sempre volta à rota canônica.
                           if (
                             typeof window !== 'undefined' &&
                             !href.includes('#') &&
@@ -441,7 +478,6 @@ function DashboardNavigation({
                         <span className="relative shrink-0">
                           <Icon aria-hidden="true" className="size-5" />
                           {collapsed && unreadCount > 0 ? (
-                            // Menu recolhido: o ponto é o sinal (presença, não cor).
                             <span
                               aria-hidden="true"
                               className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-nevoa ring-2 ring-petroleo"
@@ -450,7 +486,6 @@ function DashboardNavigation({
                         </span>
                         <span className={collapsed ? 'sr-only' : undefined}>{label}</span>
                         {unreadCount > 0 && !collapsed ? (
-                          // Neutra de propósito: o vermelho fica para o sino e para segurança.
                           <span
                             aria-hidden="true"
                             className="ml-auto rounded-full border border-[var(--petroleo-borda)] px-2 py-0.5 text-[0.625rem] font-semibold tabular-nums text-nevoa"
@@ -458,7 +493,6 @@ function DashboardNavigation({
                             {unreadCount > 99 ? '99+' : unreadCount}
                           </span>
                         ) : soon && !collapsed ? (
-                          // Tela existe, mas só explica o que virá — o roadmap continua visível.
                           <span className="ml-auto rounded-full border border-[var(--petroleo-borda)] px-2 py-0.5 text-[0.625rem] font-semibold whitespace-nowrap">
                             Em breve · {soon}
                           </span>
@@ -497,11 +531,13 @@ function SidebarBody({
   collapsed,
   onToggleCollapse,
   onNavigate,
+  onSearch,
 }: {
   capabilities: readonly DashboardCapability[];
   collapsed: boolean;
   onToggleCollapse?: () => void;
   onNavigate?: () => void;
+  onSearch: () => void;
 }) {
   return (
     <>
@@ -523,6 +559,9 @@ function SidebarBody({
             className="h-auto w-36"
           />
         )}
+      </div>
+      <div className={cn('shrink-0 px-3 pt-4', collapsed && 'px-2')}>
+        <SidebarSearch collapsed={collapsed} onSearch={onSearch} />
       </div>
       <nav
         aria-label="Setores do Control Center"
@@ -567,18 +606,14 @@ function useCollapsedSidebar() {
   useEffect(() => {
     try {
       setCollapsed(window.localStorage.getItem(COLLAPSE_KEY) === '1');
-    } catch {
-      // Armazenamento indisponível (modo privativo): a barra fica expandida.
-    }
+    } catch {}
   }, []);
 
   const toggle = useCallback(() => {
     setCollapsed((previous) => {
       try {
         window.localStorage.setItem(COLLAPSE_KEY, previous ? '0' : '1');
-      } catch {
-        // Sem persistência: o estado ainda vale para esta sessão.
-      }
+      } catch {}
       return !previous;
     });
   }, []);
@@ -590,10 +625,12 @@ function MobileDrawer({
   capabilities,
   open,
   onClose,
+  onSearch,
 }: {
   capabilities: readonly DashboardCapability[];
   open: boolean;
   onClose: () => void;
+  onSearch: () => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
 
@@ -652,7 +689,15 @@ function MobileDrawer({
             <X aria-hidden="true" className="size-5" />
           </button>
         </div>
-        <SidebarBody capabilities={capabilities} collapsed={false} onNavigate={onClose} />
+        <SidebarBody
+          capabilities={capabilities}
+          collapsed={false}
+          onNavigate={onClose}
+          onSearch={() => {
+            onClose();
+            onSearch();
+          }}
+        />
       </div>
     </div>
   );
@@ -677,33 +722,27 @@ export function DashboardShell({
   const menuButton = useRef<HTMLButtonElement>(null);
   const active = activeItemFor(pathname);
   const ActiveIcon = active?.icon;
-  // Conversas é um "WhatsApp dentro da plataforma": a tela ocupa exatamente a altura da janela e
-  // só a lista e as mensagens rolam. Sem isto a página ganha uma barra de rolagem externa, sem
-  // nada abaixo do chat.
   const fixedViewport = pathname === '/dashboard/conversas';
 
   const closeDrawer = useCallback(() => {
     setDrawerOpen(false);
     menuButton.current?.focus();
   }, []);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const openPalette = useCallback(() => setPaletteOpen(true), []);
+  usePaletteShortcut(openPalette);
+  const paletteItems = useMemo(() => paletteItemsFor(capabilities), [capabilities]);
 
   useEffect(() => {
     setDrawerOpen(false);
   }, [pathname]);
 
-  const hasNotifications = hasAllCapabilities(
-    capabilities,
-    'control_center.students.read',
-    'control_center.students.health.read',
-  );
+  const hasExceptions = hasAllCapabilities(capabilities, 'control_center.exceptions.read');
 
   const shell = (
     <div
       className={cn(
         'dashboard-theme bg-background',
-        // `relative` é o que prende o `sr-only` (position: absolute) de cada conversa da lista:
-        // sem um ancestral posicionado ele se ancora na página, escapa do overflow-hidden e
-        // estica o documento até o fim da lista — a barra de rolagem externa sem nada abaixo.
         fixedViewport ? 'relative flex h-dvh flex-col overflow-hidden' : 'min-h-dvh',
       )}
     >
@@ -726,9 +765,15 @@ export function DashboardShell({
           <Menu aria-hidden="true" className="size-5" />
         </button>
         <PulsoMark className="h-8 w-auto" />
-        <ThemeToggle />
+        <span aria-hidden="true" className="size-11" />
       </div>
-      <MobileDrawer capabilities={capabilities} open={drawerOpen} onClose={closeDrawer} />
+      <MobileDrawer
+        capabilities={capabilities}
+        open={drawerOpen}
+        onClose={closeDrawer}
+        onSearch={openPalette}
+      />
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} items={paletteItems} />
 
       <aside
         className={cn(
@@ -736,7 +781,12 @@ export function DashboardShell({
           collapsed ? 'md:w-18' : 'md:w-68',
         )}
       >
-        <SidebarBody capabilities={capabilities} collapsed={collapsed} onToggleCollapse={toggle} />
+        <SidebarBody
+          capabilities={capabilities}
+          collapsed={collapsed}
+          onToggleCollapse={toggle}
+          onSearch={openPalette}
+        />
       </aside>
 
       <div
@@ -756,7 +806,7 @@ export function DashboardShell({
             </p>
           </div>
           <div className="flex items-center gap-3">
-            {hasNotifications ? <AlertsBell /> : null}
+            {hasExceptions ? <NotificationsBell /> : null}
             <AvatarMenu role={role} name={name} avatarUrl={avatarUrl} />
             <LogoutButton />
           </div>
@@ -765,7 +815,6 @@ export function DashboardShell({
           id="conteudo-dashboard"
           className={cn(
             'min-w-0 flex-1 px-4 sm:px-6 lg:px-8',
-            // Altura fixa: o filho (o chat) preenche o que sobra; nada rola aqui.
             fixedViewport ? 'flex min-h-0 flex-col overflow-y-auto py-4' : 'py-6',
           )}
         >
@@ -774,5 +823,5 @@ export function DashboardShell({
       </div>
     </div>
   );
-  return hasNotifications ? <NotificationsProvider>{shell}</NotificationsProvider> : shell;
+  return hasExceptions ? <ExceptionsSummaryProvider>{shell}</ExceptionsSummaryProvider> : shell;
 }

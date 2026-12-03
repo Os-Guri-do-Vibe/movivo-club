@@ -1,10 +1,3 @@
-/**
- * Dados estruturados (schema.org/JSON-LD) da landing, num único `@graph`.
- *
- * Só fatos que a página já mostra: organização, site, a própria página, o serviço com os
- * planos (derivados do mesmo catálogo da vitrine) e o FAQ (a mesma lista da seção visível).
- * Sem avaliações, sem notas, sem credenciais individuais.
- */
 import { SOCIAL } from './site';
 import { buildFaq, type FaqItem } from './faq';
 import { LANDING_PLANS, billingCadence, type LandingPlan } from './pricing';

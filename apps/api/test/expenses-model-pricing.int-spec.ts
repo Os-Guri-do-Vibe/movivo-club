@@ -1,19 +1,4 @@
 import { migrationPostgresTls } from '../src/core/database/postgres-tls';
-/**
- * Teste de integração da US-8.4 contra Postgres real. Prova as duas garantias que só
- * existem no banco e que nenhum mock consegue demonstrar:
- *
- *  (a) **`expenses` é append-only** — a role de runtime (`movivo_app`) não consegue
- *      UPDATE nem DELETE (erro 42501, checado antes do trigger), e a role de migração
- *      (`movivo_migrator`, que mantém o grant) esbarra no trigger (55000). Mesmo padrão
- *      e mesma divisão de barreiras de `agent-config-immutability.int-spec.ts`.
- *
- *  (b) **preço de modelo é por vigência** — o custo de um job usa o preço vigente na
- *      DATA DO JOB. Registrar um preço novo hoje **não** pode alterar o custo apurado de
- *      um job de mês passado (gate mensurável da TASK-8.4.3).
- *
- * Pré-requisito: `pnpm run infra:up` + `db:migrate`.
- */
 import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
@@ -36,9 +21,7 @@ const appClient = postgres({
   max: 2,
   prepare: false,
   idle_timeout: 5,
-  onnotice: () => {
-    /* notices podem conter valores — nunca vão para o log do teste. */
-  },
+  onnotice: () => {},
 });
 
 const migratorClient = postgres({
@@ -52,9 +35,7 @@ const migratorClient = postgres({
   max: 1,
   prepare: false,
   idle_timeout: 5,
-  onnotice: () => {
-    /* notices podem conter valores — nunca vão para o log do teste. */
-  },
+  onnotice: () => {},
 });
 
 const app = drizzle(appClient);
@@ -76,7 +57,6 @@ beforeAll(async () => {
   if (!row) throw new Error('Falha ao inserir a despesa de teste.');
   expenseId = row.id;
 
-  // Duas vigências do mesmo modelo: dobra de preço a partir de 01/08/2026.
   await migratorClient`
     INSERT INTO public.model_pricing
       (model, input_price_per_1k_cents, output_price_per_1k_cents, currency, valid_from, valid_to)
@@ -87,15 +67,12 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  // `expenses` é append-only por construção — a linha de teste fica, como em audit_logs.
   await migratorClient`DELETE FROM public.model_pricing WHERE model = ${TEST_MODEL}`;
   await Promise.all([appClient.end(), migratorClient.end()]);
 });
 
 describe('expenses append-only (US-8.4)', () => {
   it('a role de runtime não consegue alterar nem apagar uma despesa', async () => {
-    // drizzle-orm 0.45 embrulha o erro do driver em `DrizzleQueryError`; o SQLSTATE
-    // do Postgres vive em `.cause.code`, não no topo do erro lançado.
     await expect(
       app.execute(sql`UPDATE public.expenses SET amount_cents = 1 WHERE id = ${expenseId}::uuid`),
     ).rejects.toMatchObject({ cause: { code: '42501' } });
@@ -131,7 +108,6 @@ describe('expenses append-only (US-8.4)', () => {
 });
 
 describe('model_pricing por vigência (US-8.4 / TASK-8.4.3)', () => {
-  /** Mesma expressão do LATERAL de `control-center.service.ts`, exercida isoladamente. */
   const priceAt = async (day: string) => {
     const rows = await migratorClient<{ input_price_per_1k_cents: string }[]>`
       SELECT mp.input_price_per_1k_cents

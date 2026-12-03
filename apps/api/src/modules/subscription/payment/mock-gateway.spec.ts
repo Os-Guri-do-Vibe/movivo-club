@@ -55,14 +55,14 @@ describe('MockGateway (US-4.1)', () => {
     const sig = g.sign(body, ts);
 
     expect(g.parseWebhookEvent(body, sig, ts)?.type).toBe('REFUNDED');
-    expect(g.parseWebhookEvent(body, 'deadbeef', ts)).toBeNull(); // forjada
-    expect(g.parseWebhookEvent(body, undefined, ts)).toBeNull(); // ausente
+    expect(g.parseWebhookEvent(body, 'deadbeef', ts)).toBeNull();
+    expect(g.parseWebhookEvent(body, undefined, ts)).toBeNull();
   });
 
   it('rejeita timestamp fora da janela de tolerância', () => {
     const g = new MockGateway(logger);
     const body = Buffer.from(JSON.stringify({ type: 'REFUNDED', userId: 'u1' }));
-    const staleTs = String(Math.floor(Date.now() / 1000) - 3600); // 1h atrás
+    const staleTs = String(Math.floor(Date.now() / 1000) - 3600);
     expect(g.parseWebhookEvent(body, g.sign(body, staleTs), staleTs)).toBeNull();
   });
 

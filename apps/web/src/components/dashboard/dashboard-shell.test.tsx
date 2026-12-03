@@ -2,8 +2,11 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const route = vi.hoisted(() => ({ pathname: '/dashboard/analytics' }));
-vi.mock('next/navigation', () => ({ usePathname: () => route.pathname }));
+const route = vi.hoisted(() => ({ pathname: '/dashboard/analytics', push: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  usePathname: () => route.pathname,
+  useRouter: () => ({ push: route.push }),
+}));
 vi.mock('./logout-button', () => ({ LogoutButton: () => <button>Sair</button> }));
 
 import { DashboardShell, navigationFor, navigationGroupsFor } from './dashboard-shell';
@@ -21,15 +24,22 @@ const ADMIN_CAPABILITIES = [
   'control_center.compliance.read',
   'control_center.audit.read',
   'control_center.admin.destructive.request',
+  'control_center.staff.manage',
+  'control_center.exceptions.read',
+  'control_center.agents.read',
 ] as const;
 
 describe('DashboardShell', () => {
   it('mostra somente os setores autorizados para marketing', () => {
     const items = navigationFor(['control_center.marketing.read']);
     expect(items.map((item) => item.label)).toEqual([
+      'Tráfego do site',
       'Aquisição & Canais',
       'Perfil de Clientes',
       'Campanhas & Experimentos',
+      'Calendário editorial',
+      'Cupons de desconto',
+      'Influenciadores',
     ]);
   });
 
@@ -44,17 +54,13 @@ describe('DashboardShell', () => {
         <p>Conteúdo</p>
       </DashboardShell>,
     );
-    // Categoria começa recolhida (a rota atual do mock é de Marketing, não Financeiro).
     for (const toggle of screen.getAllByRole('button', { name: 'Financeiro' })) {
       await userEvent.click(toggle);
     }
     expect(screen.getAllByRole('link', { name: 'Receita & Assinaturas' })).not.toHaveLength(0);
     expect(screen.queryByRole('link', { name: 'Base de Alunos' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Aquisição & Canais' })).not.toBeInTheDocument();
-    // US-8.7: cap table é exclusivo do ADMIN — FINANCE não alcança nem o item.
     expect(screen.queryByRole('link', { name: 'Sócios & Distribuição' })).not.toBeInTheDocument();
-    // Ausência, não desabilitação (TASK-7.9.1): dentro do menu o rótulo não existe
-    // em elemento nenhum — nem link, nem botão inerte, nem texto cinza.
     for (const nav of screen.getAllByRole('navigation')) {
       expect(within(nav).queryByText('Base de Alunos')).not.toBeInTheDocument();
       expect(within(nav).queryByText('Aquisição & Canais')).not.toBeInTheDocument();
@@ -88,7 +94,14 @@ describe('DashboardShell', () => {
 
   it('admin recebe todos os setores autorizados, incluindo alertas', () => {
     expect(navigationFor(ADMIN_CAPABILITIES).map((item) => item.label)).toEqual(
-      expect.arrayContaining(['Visão Geral', 'Base de Alunos', 'Alertas', 'Administração']),
+      expect.arrayContaining([
+        'Visão Geral',
+        'Base de Alunos',
+        'Fila do Profissional',
+        'Alertas',
+        'Agentes',
+        'Administração',
+      ]),
     );
   });
 
@@ -101,8 +114,6 @@ describe('DashboardShell', () => {
 
   it('agrupa o menu e omite grupos cujos itens foram todos filtrados pelo RBAC', () => {
     const admin = navigationGroupsFor(ADMIN_CAPABILITIES);
-    // Ordem das categorias (a pedido do fundador, 2026-08-20): Visão Geral (null) →
-    // Alunos → IA → Marketing → Financeiro → Sistema.
     expect(admin.map((group) => group.label)).toEqual([
       null,
       'Alunos',
@@ -116,27 +127,17 @@ describe('DashboardShell', () => {
     expect(marketing).toHaveLength(1);
     expect(marketing[0]?.label).toBe('Marketing');
     expect(marketing[0]?.items.map((item) => item.label)).toEqual([
+      'Tráfego do site',
       'Aquisição & Canais',
       'Perfil de Clientes',
       'Campanhas & Experimentos',
+      'Calendário editorial',
+      'Cupons de desconto',
+      'Influenciadores',
     ]);
   });
 
-  it('coloca Notificações logo abaixo de Visão Geral, só com leitura de saúde', () => {
-    const principal = navigationGroupsFor(ADMIN_CAPABILITIES)[0];
-    expect(principal?.label).toBeNull();
-    expect(principal?.items.map((item) => item.label)).toEqual(['Visão Geral', 'Notificações']);
-    expect(principal?.items[1]).toMatchObject({
-      href: '/dashboard/notificacoes',
-      badge: 'notifications',
-    });
-    // Mesmas capabilities do sino: leitura de alunos E de saúde.
-    expect(navigationFor(['control_center.students.read']).map((item) => item.label)).not.toContain(
-      'Notificações',
-    );
-  });
-
-  it('coloca Conversas, Fila e Alertas na área de alunos, só com leitura de saúde', () => {
+  it('coloca Conversas, a Fila do Profissional e os Alertas na área de alunos', () => {
     const alunos = navigationGroupsFor(ADMIN_CAPABILITIES).find(
       (group) => group.label === 'Alunos',
     );
@@ -146,13 +147,20 @@ describe('DashboardShell', () => {
       'Fila do Profissional',
       'Alertas',
     ]);
-    // Suporte lê a base de alunos, mas não o conteúdo das conversas (dado de saúde).
-    expect(navigationFor(['control_center.students.read']).map((item) => item.label)).not.toContain(
-      'Conversas',
+    expect(alunos?.items[2]).toMatchObject({ href: '/dashboard/fila', badge: 'queue' });
+    expect(alunos?.items[3]).toMatchObject({ href: '/dashboard/alertas', badge: 'alerts' });
+    const suporte = navigationFor(['control_center.students.read']).map((item) => item.label);
+    expect(suporte).not.toContain('Conversas');
+    expect(suporte).not.toContain('Fila do Profissional');
+  });
+
+  it('Agentes exige a capability própria', () => {
+    expect(navigationFor(['control_center.agents.read']).map((item) => item.label)).toContain(
+      'Agentes',
     );
-    expect(navigationFor(['control_center.students.read']).map((item) => item.label)).not.toContain(
-      'Alertas',
-    );
+    expect(
+      navigationFor(['control_center.ai.config.read']).map((item) => item.label),
+    ).not.toContain('Agentes');
   });
 
   describe('altura da tela', () => {
@@ -160,7 +168,6 @@ describe('DashboardShell', () => {
       route.pathname = '/dashboard/analytics';
     });
 
-    // Sem leitura de saúde não há provider de notificações (que abre um EventSource).
     const shell = () =>
       render(
         <DashboardShell
@@ -247,5 +254,48 @@ describe('DashboardShell', () => {
     expect(window.localStorage.getItem('movivo.sidebar.collapsed')).toBe('1');
     await userEvent.click(screen.getByRole('button', { name: 'Expandir menu lateral' }));
     expect(window.localStorage.getItem('movivo.sidebar.collapsed')).toBe('0');
+  });
+
+  it('busca de telas: Ctrl+K abre, filtra sem acento e Enter abre a tela', async () => {
+    const user = userEvent.setup();
+    route.push.mockReset();
+    render(
+      <DashboardShell
+        role="ADMIN"
+        capabilities={ADMIN_CAPABILITIES}
+        name="Rodrigo"
+        avatarUrl={null}
+      >
+        <p>conteúdo</p>
+      </DashboardShell>,
+    );
+    await user.keyboard('{Control>}k{/Control}');
+    const input = await screen.findByRole('combobox', { name: 'Buscar tela' });
+    await user.type(input, 'calendario');
+    const options = screen.getAllByRole('option');
+    expect(options.map((option) => option.textContent)).toEqual(['Calendário editorial']);
+    await user.keyboard('{Enter}');
+    expect(route.push).toHaveBeenCalledWith('/dashboard/calendario');
+    expect(screen.queryByRole('combobox', { name: 'Buscar tela' })).toBeNull();
+  });
+
+  it('busca de telas só lista o que o papel pode abrir', async () => {
+    const user = userEvent.setup();
+    render(
+      <DashboardShell
+        role="FINANCE"
+        capabilities={['control_center.finance.read']}
+        name="Ana Souza"
+        avatarUrl={null}
+      >
+        <p>conteúdo</p>
+      </DashboardShell>,
+    );
+    await user.click(screen.getByRole('button', { name: /Buscar/ }));
+    await screen.findByRole('combobox', { name: 'Buscar tela' });
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Receita & Assinaturas',
+      'Resultado & Projeção',
+    ]);
   });
 });

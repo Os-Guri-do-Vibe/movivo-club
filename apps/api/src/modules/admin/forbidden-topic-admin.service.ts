@@ -17,7 +17,7 @@ import { desc, eq, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { z } from 'zod';
 
-import { ForbiddenTopicsService } from '../../core/agent-config/forbidden-topics.service';
+import { ForbiddenTopicsService } from '../../core/attendance-rules/forbidden-topics.service';
 import { aiForbiddenTopics, staff } from '../../core/database/schema';
 import {
   TenantDatabase,
@@ -26,7 +26,7 @@ import {
 import { strictSafeParse } from '../../core/validation/strict-input';
 import type { AuthenticatedUser } from '../auth/jwt.strategy';
 import { AuditService } from './audit.service';
-import { simulateForbiddenTopicConfig } from './config-simulator';
+import { simulateForbiddenTopicConfig } from './config-gate';
 
 const TIMEZONE = 'America/Sao_Paulo' as const;
 
@@ -83,15 +83,6 @@ export class ForbiddenTopicAdminService {
     });
   }
 
-  /**
-   * Decisão do fundador (2026-09-04): criar um tema proibido já o ATIVA — sem o passo de
-   * aprovação por um segundo CREF que existia antes (propose DRAFT → submit
-   * PENDING_APPROVAL → approve). `submit`/`approve` continuam existindo (não removidos)
-   * para qualquer tema legado que já esteja parado nesses estados, mas nenhum tema novo
-   * passa por eles. `assertCapacity` — antes chamada só dentro de `approve()` — entra
-   * aqui, porque agora é ESTE o único gate de orçamento antes de algo virar ativo.
-   * `approvedBy: null` de propósito: ninguém aprovou, o tema simplesmente nasceu ativo.
-   */
   async propose(actor: AuthenticatedUser, body: unknown): Promise<ForbiddenTopicsResponse> {
     const input = this.parse(createForbiddenTopicSchema, body);
     const simulation = simulateForbiddenTopicConfig(input);
@@ -259,7 +250,7 @@ export class ForbiddenTopicAdminService {
     if (actor.role === 'ADMIN') return;
     const rows = (await tx.execute(sql`
       SELECT id FROM staff
-      WHERE id = ${actor.userId}::uuid AND role = 'PROFESSIONAL' AND cref_active = true
+      WHERE id = ${actor.userId}::uuid AND role = 'PROFESSIONAL' AND council_active = true
       LIMIT 1
     `)) as unknown as Array<{ id: string }>;
     if (!rows.length) throw new ConflictException('A ação exige Responsável Técnico CREF ativo.');

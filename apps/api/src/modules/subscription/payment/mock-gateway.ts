@@ -1,12 +1,3 @@
-/**
- * Adaptador MOCK do gateway (US-4.1) — implementa a MESMA interface dos provedores reais, sem
- * rede/sem conta. É o que roda em dev/CI (gateway real é bloqueador de lançamento, não de dev).
- *
- * Emite os eventos de webhook simulados do ciclo de vida (checkout confirmado, pagamento falho,
- * cancelamento, reembolso) via `emit()`, para o `SubscriptionService`/testes exercitarem a
- * máquina de estados sem um provedor real. `parseWebhookEvent` aceita um corpo JSON já no
- * formato normalizado (sem assinatura — dev).
- */
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { PinoLogger } from 'nestjs-pino';
 
@@ -19,16 +10,9 @@ import {
   type StartPaymentInput,
 } from './payment-gateway.types';
 
-/**
- * Segredo de webhook do MOCK — **dev-only** (o mock nunca roda em produção; o adaptador real é
- * Asaas e permanece travado no Sandbox até liberação explícita
- * com o secret real). Permite ao teste gerar assinatura válida via `sign()` e exercitar
- * forjado/replay. ponytail: fixo de propósito; não é credencial de produção.
- */
 export const MOCK_WEBHOOK_SECRET = 'mock-webhook-secret-dev';
 const TOLERANCE_SECONDS = 300;
 
-/** HMAC-SHA256 hex sobre `${timestamp}.${rawBody}` (estilo Asaas — o mock imita o real). */
 function mockSignature(timestamp: string, rawBody: Buffer): string {
   return createHmac('sha256', MOCK_WEBHOOK_SECRET)
     .update(Buffer.concat([Buffer.from(`${timestamp}.`, 'utf8'), rawBody]))
@@ -44,7 +28,7 @@ export class MockGateway implements PaymentGateway {
   }
 
   hasCredentials(): boolean {
-    return true; // o mock está sempre "configurado"
+    return true;
   }
 
   startPayment(input: StartPaymentInput): Promise<PaymentStartResult> {
@@ -69,11 +53,6 @@ export class MockGateway implements PaymentGateway {
     });
   }
 
-  /**
-   * Verifica a assinatura HMAC (+ janela de 300s) e parseia o corpo bruto no `GatewayEvent`
-   * normalizado. Assinatura ausente/errada/expirada → `null` (o webhook responde 401).
-   * O corpo é o mesmo formato que `emit()` produz, serializado em JSON.
-   */
   parseWebhookEvent(
     rawBody: Buffer,
     signature: string | undefined,
@@ -99,7 +78,6 @@ export class MockGateway implements PaymentGateway {
     }
   }
 
-  /** Helper de teste/dev: assina um corpo bruto no formato que `parseWebhookEvent` espera. */
   sign(rawBody: Buffer, timestamp: string): string {
     return mockSignature(timestamp, rawBody);
   }
@@ -117,14 +95,18 @@ export class MockGateway implements PaymentGateway {
     return Promise.resolve();
   }
 
+  updateRecurringValue(externalSubscriptionId: string, valueCents: number): Promise<void> {
+    this.logger.info(
+      { event: 'mock_recurring_value_updated', externalSubscriptionId, valueCents },
+      'mock_recurring_value_updated',
+    );
+    return Promise.resolve();
+  }
+
   getSubscription(externalSubscriptionId: string): Promise<GatewaySubscription | null> {
     return Promise.resolve({ externalSubscriptionId, status: 'active' });
   }
 
-  /**
-   * Simula um evento de webhook do provedor (dev/CI). Retorna o `GatewayEvent` normalizado que
-   * o webhook real entregaria — o `SubscriptionService.applyGatewayEvent` o aplica.
-   */
   emit(
     type: GatewayEventType,
     params: {

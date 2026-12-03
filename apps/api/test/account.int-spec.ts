@@ -1,23 +1,4 @@
 import { migrationPostgresTls } from '../src/core/database/postgres-tls';
-/**
- * Integração — ACCOUNT (tela "Minha Conta"): sobe o `AppModule` REAL contra o stack
- * Docker (Postgres via PgBouncer, Redis) e prova, por I/O de verdade — não mock —, o
- * que a RLS de `staff` (self-service) e o storage de avatar em disco precisam garantir:
- *
- *   · GET/PATCH /account/profile só enxerga e só grava a PRÓPRIA linha (RLS `self`);
- *   · e-mail nunca muda, mesmo enviado no corpo (não existe no schema Zod do endpoint);
- *   · telefone duplicado vira 409, formato fora de E.164 vira 400 (Zod, antes do banco);
- *   · POST /account/password exige a senha atual — sem ela, nada muda;
- *   · POST /account/avatar grava no disco e devolve uma URL; GET nessa URL exige
- *     Authorization e um nome de arquivo forjado dá 404 para a conta autenticada.
- *
- * `/auth/login` tem throttle de 10/min por IP (compartilhado, em memória, com
- * `auth.int-spec.ts` — mesmo fork único da suíte de integração). Por isso este arquivo
- * faz login UMA vez por conta em `beforeAll` e reusa o access token; só chama
- * `/auth/login` de novo onde o próprio comportamento testado exige (troca de senha).
- *
- * Pré-requisito: `pnpm run infra:up` + `db:migrate` + `gen-local-secrets.sh` (chaves RS256).
- */
 import 'reflect-metadata';
 
 import { readFileSync } from 'node:fs';
@@ -68,9 +49,7 @@ const adminClient = postgres({
 
   max: 1,
   idle_timeout: 5,
-  onnotice: () => {
-    /* notices do Postgres podem conter valores — nunca vão para o log do teste. */
-  },
+  onnotice: () => {},
 });
 
 function base() {
@@ -208,7 +187,6 @@ describe('POST /account/password', () => {
       .send({ currentPassword: 'senha-errada', newPassword: 'Nova-Senha-Forte-123' });
     expect(res.status).toBe(401);
 
-    // A senha antiga continua válida — a troca não teve efeito nenhum.
     expect((await login(emailB)).status).toBe(200);
   });
 

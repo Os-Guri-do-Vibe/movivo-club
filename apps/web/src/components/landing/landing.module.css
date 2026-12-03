@@ -1,13 +1,4 @@
-/* =============================================================================
- * MOVIVO — landing pública: tokens, tipografia, grid e primitivas de layout.
- *
- * Tudo é escopado em `.root` (a landing), nunca em `:root`: painel, onboarding e
- * protocolo continuam com o design system "O Pulso" de `globals.css`. As seções
- * consomem apenas estes tokens — nenhuma cor, fonte ou espaçamento solto.
- * ========================================================================== */
-
 .root {
-  /* --- Paleta oficial ----------------------------------------------------- */
   --color-petroleo: #06302a;
   --color-pulso: #25e27e;
   --color-coral: #ff6a3d;
@@ -16,7 +7,6 @@
   --color-musgo: #5b6b63;
   --color-white: #ffffff;
 
-  /* --- Derivados ---------------------------------------------------------- */
   --color-bg-deep: #03110e;
   --color-bg-dark: #071713;
   --color-bg-light: #f4f7f3;
@@ -39,13 +29,12 @@
   --color-pulso-32: rgba(37, 226, 126, 0.32);
   --color-pulso-64: rgba(37, 226, 126, 0.64);
 
-  /* --- Tipografia ---------------------------------------------------------- */
   --font-brand: var(--font-satoshi), 'Helvetica Neue', Arial, sans-serif;
   --font-display: var(--font-cabinet), 'Cabinet Grotesk', 'Helvetica Neue', Arial, sans-serif;
   --font-body: var(--font-satoshi), 'Satoshi', 'Helvetica Neue', Arial, system-ui, sans-serif;
 
-  /* Hero: 52–64px no mobile (15vw), 72–140px do tablet em diante (8vw). */
   --text-hero: clamp(3.25rem, 15vw, 4rem);
+  --text-poster: clamp(3rem, 1rem + 8.6vw, 10.5rem);
   --text-h2: clamp(2.35rem, 1.2rem + 4.4vw, 5rem);
   --text-h3: clamp(1.75rem, 1.2rem + 2.6vw, 3rem);
   --text-lead: clamp(1.125rem, 0.95rem + 0.6vw, 1.375rem);
@@ -53,7 +42,6 @@
   --text-small: 0.875rem;
   --text-eyebrow: clamp(0.7rem, 0.66rem + 0.14vw, 0.78rem);
 
-  /* --- Grid e espaçamento (base 4px) -------------------------------------- */
   --container-max: 1440px;
   --content-max: 1280px;
   --gutter: clamp(20px, 4vw, 72px);
@@ -76,7 +64,6 @@
   --section-pad-compact: clamp(64px, 7vw, 112px);
   --nav-height: 68px;
 
-  /* --- Raios, bordas, sombras -------------------------------------------- */
   --radius-xs: 8px;
   --radius-sm: 12px;
   --radius-md: 18px;
@@ -88,13 +75,11 @@
   --shadow-premium: 0 24px 80px rgba(0, 0, 0, 0.14);
   --glow-pulso: 0 0 0 1px var(--color-pulso-32), 0 12px 40px -12px var(--color-pulso-64);
 
-  /* --- Curvas (equivalentes CSS das curvas GSAP) ------------------------- */
-  --ease-ui: cubic-bezier(0.33, 1, 0.68, 1); /* power2.out */
-  --ease-editorial: cubic-bezier(0.25, 1, 0.5, 1); /* power3.out */
-  --ease-cinematic: cubic-bezier(0.83, 0, 0.17, 1); /* power4.inOut */
-  --ease-organic: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --dur-press: 160ms;
+  --dur-state: 220ms;
 
-  /* --- Camadas ------------------------------------------------------------ */
   --z-background: 0;
   --z-media: 10;
   --z-overlay: 20;
@@ -103,10 +88,8 @@
   --z-navbar: 50;
   --z-mobile-cta: 60;
   --z-menu: 70;
-  --z-cursor: 80;
   --z-preloader: 90;
 
-  /* Anel de foco por tema: Verde Pulso no escuro, Petróleo no claro (contraste 3:1+). */
   --focus-ring: var(--color-pulso);
 
   position: relative;
@@ -164,7 +147,6 @@
   color: var(--color-bg-dark);
 }
 
-/* --- Temas de seção ------------------------------------------------------ */
 .themeDeep {
   background: var(--color-bg-deep);
   color: var(--color-text-primary-dark);
@@ -201,7 +183,6 @@
   --focus-ring: var(--color-petroleo);
 }
 
-/* --- Layout ------------------------------------------------------------- */
 .container {
   width: 100%;
   max-width: calc(var(--content-max) + 2 * var(--gutter));
@@ -244,37 +225,31 @@
   padding-block: var(--section-pad-compact);
 }
 
-/* --- Tipografia ---------------------------------------------------------- */
 .eyebrow {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: var(--space-3);
   font-family: var(--font-body);
   font-size: var(--text-eyebrow);
   font-weight: 700;
   line-height: 1.2;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
+  color: var(--color-text-secondary-dark);
 }
 
 .eyebrow::before {
   content: '';
-  width: 6px;
-  height: 6px;
+  width: 18px;
+  height: 2px;
   flex: none;
-  border-radius: 50%;
-  background: var(--color-pulso);
-  box-shadow: 0 0 0 4px var(--color-pulso-16);
+  border-radius: 1px;
+  background: var(--color-coral);
 }
 
 .themeLight .eyebrow,
 .themeWhite .eyebrow {
   color: var(--color-petroleo);
-}
-
-.themeLight .eyebrow::before,
-.themeWhite .eyebrow::before {
-  box-shadow: 0 0 0 4px rgba(6, 48, 42, 0.1);
 }
 
 .h2 {
@@ -284,6 +259,15 @@
   font-weight: 700;
   line-height: 0.95;
   letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+.poster {
+  font-family: var(--font-display);
+  font-size: var(--text-poster);
+  font-weight: 800;
+  line-height: 0.88;
+  letter-spacing: -0.045em;
   text-wrap: balance;
 }
 
@@ -319,18 +303,56 @@
   color: var(--color-text-secondary-light);
 }
 
-/* Máscara de linha para o reveal de títulos (o texto continua semântico). */
 .line {
   display: block;
   overflow: hidden;
-  /* Folga para descendentes/acentos não serem cortados pela máscara. */
-  padding-block: 0.06em 0.1em;
-  margin-block: -0.06em -0.1em;
+  padding-block: 0.12em 0.2em;
+  margin-block: -0.12em -0.2em;
 }
 
 .lineInner {
   display: block;
-  will-change: transform;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .root [data-reveal-lines][data-reveal-pending] .lineInner {
+    transform: translateY(105%);
+  }
+
+  .root [data-reveal-lines] .lineInner {
+    transition: transform 900ms var(--ease-out);
+    transition-delay: calc(var(--l, 0) * 90ms);
+  }
+
+  .root [data-reveal-lines][data-revealed] .lineInner {
+    transform: none;
+  }
+
+  .root [data-reveal-media][data-reveal-pending] {
+    clip-path: inset(0 0 100% 0);
+  }
+
+  .root [data-reveal-media][data-reveal-pending] img {
+    transform: scale(1.08);
+  }
+
+  .root [data-reveal-media] {
+    transition: clip-path 1100ms var(--ease-out);
+    transition-delay: calc(var(--d, 0) * 1ms);
+  }
+
+  .root [data-reveal-media] img {
+    transition: transform 1400ms var(--ease-out);
+    transition-delay: calc(var(--d, 0) * 1ms);
+  }
+
+  .root [data-reveal-media][data-revealed] {
+    clip-path: inset(0 0 0 0);
+  }
+
+  .root [data-reveal-media][data-revealed] img {
+    transform: none;
+  }
 }
 
 .srOnly {
@@ -357,14 +379,13 @@
   font-weight: 700;
   text-decoration: none;
   transform: translateY(-160%);
-  transition: transform 200ms var(--ease-ui);
+  transition: transform 200ms var(--ease-out);
 }
 
 .skipLink:focus-visible {
   transform: translateY(0);
 }
 
-/* Grão fotográfico discreto (SVG procedural, sem arquivo). */
 .grain {
   position: absolute;
   inset: 0;

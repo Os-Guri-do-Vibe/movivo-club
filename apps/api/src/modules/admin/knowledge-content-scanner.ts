@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 
-import { detectInjection } from '../protocol/validation/prompt-injection';
+import { detectInjection } from '../../core/validation/prompt-injection';
 
 const MARKUP_OR_SCRIPT = /<\/?(?:script|iframe|object|embed)\b|javascript:/i;
 
@@ -8,14 +8,6 @@ function reject(code: string, message: string): never {
   throw new BadRequestException({ code, message });
 }
 
-/**
- * Varredura do texto já extraído de um artigo científico, antes de ele entrar no RAG.
- *
- * Artigos citam e-mails de autores, telefones de instituições e tabelas numéricas que casam
- * com padrões de dado pessoal; por isso a checagem de PII dos documentos internos não vale
- * aqui. O que continua barrado é o que ataca o RAG: conteúdo ativo e instruções dirigidas
- * ao agente (prompt injection indireta).
- */
 export function scanArticleText(content: string): void {
   if (content.trim().length < 50) {
     reject('CONTENT_TOO_SHORT', 'O documento precisa ter ao menos 50 caracteres de texto.');

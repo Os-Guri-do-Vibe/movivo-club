@@ -1,17 +1,4 @@
 // @ts-check
-/**
- * ESLint flat config compartilhado do monorepo MOVIVO (US-0.1 / TASK-0.1.3).
- *
- * Camadas:
- *  1. ignores globais
- *  2. base JS/TS (vale para todos os workspaces)
- *  3. preset apps/api      — TypeScript + Node/NestJS
- *  4. preset apps/web      — TypeScript + React 19 / Next.js 15
- *  5. preset packages/shared — código isomórfico (sem globals de plataforma)
- *  6. eslint-config-prettier (SEMPRE por último: desliga regras de formatação)
- *
- * Formatação é responsabilidade exclusiva do Prettier — o ESLint não formata.
- */
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import prettierConfig from 'eslint-config-prettier';
@@ -30,10 +17,8 @@ export default tseslint.config(
       '**/.turbo/**',
       '**/coverage/**',
       '**/*.tsbuildinfo',
-      // Arquivo de tipos gerado pelo Next.js a cada build — não é código do projeto.
       '**/next-env.d.ts',
       'docs/**',
-      'sprint/**',
     ],
   },
 
@@ -56,10 +41,10 @@ export default tseslint.config(
         'error',
         { prefer: 'type-imports', fixStyle: 'inline-type-imports' },
       ],
-      // Regras inegociáveis do ARQUITETURA.md §12: tipagem forte, sem escapes silenciosos.
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-non-null-assertion': 'error',
       eqeqeq: ['error', 'smart'],
+      'no-empty': ['error', { allowEmptyCatch: true }],
       'no-console': ['warn', { allow: ['warn', 'error'] }],
     },
   },
@@ -83,34 +68,21 @@ export default tseslint.config(
       parserOptions: { sourceType: 'module' },
     },
     rules: {
-      // NestJS depende de decorators e de classes com construtor de injeção vazio.
       '@typescript-eslint/no-extraneous-class': 'off',
       '@typescript-eslint/no-empty-function': ['error', { allow: ['constructors'] }],
-      /*
-       * `consistent-type-imports` é DESLIGADO aqui de propósito, e isso não é
-       * preguiça: a injeção de dependência do NestJS resolve o provider pelo tipo do
-       * parâmetro do construtor, lido em RUNTIME via `emitDecoratorMetadata`. Trocar
-       * `import { Foo }` por `import type { Foo }` apaga o import na emissão, a
-       * metadata vira `Object` e o Nest passa a lançar "Nest can't resolve
-       * dependencies" — um erro de execução que o compilador não pega. O ganho da
-       * regra (imports levemente mais enxutos) não paga esse risco.
-       * Onde o tipo é comprovadamente só tipo, o código usa `import type` à mão.
-       */
       '@typescript-eslint/consistent-type-imports': 'off',
     },
   },
 
   {
-    /*
-     * Scripts de linha de comando do banco (`db:migrate`, `db:seed`).
-     *
-     * `no-console` é desligado aqui porque nestes arquivos o stdout **é** a
-     * interface com o operador: quem roda uma migração precisa ver, no terminal,
-     * qual host foi alvo, quais extensões foram garantidas e se o modelo de
-     * permissões passou. Mandá-los para o logger estruturado da aplicação seria
-     * pior — o pino é montado pelo ciclo de vida do Nest, que não existe num
-     * script `tsx` avulso.
-     */
+    name: 'movivo/api-integration-tests',
+    files: ['apps/api/test/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-empty-function': 'off',
+    },
+  },
+
+  {
     name: 'movivo/db-cli-scripts',
     files: ['apps/api/src/core/database/{migrate,seed}.ts'],
     rules: {
@@ -137,7 +109,6 @@ export default tseslint.config(
       'react-hooks/exhaustive-deps': 'warn',
       ...nextPlugin.configs.recommended.rules,
       ...nextPlugin.configs['core-web-vitals'].rules,
-      // Projeto usa exclusivamente App Router (US-0.5) — não existe diretório `pages/`.
       '@next/next/no-html-link-for-pages': 'off',
     },
   },
@@ -146,7 +117,6 @@ export default tseslint.config(
     name: 'movivo/packages-shared',
     files: ['packages/shared/**/*.ts'],
     rules: {
-      // packages/shared é isomórfico: nunca pode depender de APIs de Node ou do browser.
       'no-restricted-imports': [
         'error',
         {

@@ -40,12 +40,10 @@ apps/api/uploads
 **/test-results
 **/playwright-report
 
-# Git, docs e ferramental que a imagem não usa
+# Git e ferramental que a imagem não usa
 .git
 .github
 .claude
-docs
-sprint
 infra/vps
 VIDEOS-TUTORIAL
 **/*.md
@@ -53,4 +51,7 @@ VIDEOS-TUTORIAL
 # Únicos documentos jurídicos lidos pelo web (apps/web/src/lib/legal-documents.ts).
 !apps/web/content/legal/termos-de-uso.md
 !apps/web/content/legal/politica-de-privacidade.md
+# Artigos padrão da Base de Conhecimento: o migrate os lê no deploy (default-articles.ts). Sem esta
+# exceção a imagem sai sem eles e o migrate falha.
+!apps/api/assets/knowledge/articles/*.md
 .DS_Store

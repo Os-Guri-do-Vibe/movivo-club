@@ -1,11 +1,3 @@
-/**
- * Testes de `TenantDatabase` (US-1.1 / TASK-1.1.1).
- *
- * Unitários: provam, sem banco, que o contexto de tenant é emitido como
- * `set_config(..., is_local := true)` — o equivalente parametrizável de `SET LOCAL`,
- * revertido no COMMIT (Sato §4.4) — **dentro** da transação, e que entradas inválidas
- * falham cedo. O isolamento ponta a ponta (A não lê B) é provado no int-spec.
- */
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { type SQL } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
@@ -20,10 +12,6 @@ interface Captured {
   readonly params: readonly unknown[];
 }
 
-/**
- * `db` falso: `transaction(cb)` roda o callback com um `tx` que captura cada SQL
- * executado, renderizado pelo dialeto real do Postgres (prova o texto + os binds).
- */
 function makeFakeDb(): { db: DrizzleClient; captured: Captured[] } {
   const captured: Captured[] = [];
   const tx = {
@@ -54,18 +42,14 @@ describe('TenantDatabase', () => {
     });
 
     expect(result).toBe('resultado');
-    // Uma única ida ao banco para o contexto inteiro (antes: 2 statements).
     expect(captured).toHaveLength(1);
     const [c0] = captured;
 
-    // set_config com is_local = true (nunca SET de sessão): o `true` é o 3º argumento
-    // (LOCAL) de cada chamada; os valores de tenant vão como bind param.
     expect(c0?.text).toContain('app.current_user_id');
     expect(c0?.text).toContain('app.current_role');
-    expect(c0?.text.match(/,\s*true\)/g)).toHaveLength(2); // is_local = true nos dois
+    expect(c0?.text.match(/,\s*true\)/g)).toHaveLength(2);
     expect(c0?.params).toEqual([USER_A, 'PROFESSIONAL']);
 
-    // Nunca um SET/SET SESSION cru — só set_config parametrizado.
     for (const c of captured) expect(c.text).not.toMatch(/^\s*set\s+/i);
   });
 

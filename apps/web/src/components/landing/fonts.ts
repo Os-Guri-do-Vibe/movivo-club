@@ -1,14 +1,5 @@
 import localFont from 'next/font/local';
 
-/*
- * Tipografia da landing pública. Declarada aqui (e não no layout raiz) para que só a
- * landing baixe estas famílias — painel, onboarding e protocolo seguem com a
- * tipografia do app. Tudo auto-hospedado pelo `next/font`: zero requisição a terceiros
- * em runtime e métricas de fallback ajustadas (CLS controlado).
- *
- * Cabinet Grotesk e Satoshi: WOFF2 oficiais da Indian Type Foundry (Fontshare, licença
- * ITF Free Font License) — ver `ASSET_MANIFEST.md`.
- */
 export const cabinetGrotesk = localFont({
   src: [
     { path: './fonts/CabinetGrotesk-700.woff2', weight: '700', style: 'normal' },

@@ -25,6 +25,7 @@ import type { AuthenticatedUser } from '../auth/jwt.strategy';
 import { QUEUE } from '../jobs/jobs.config';
 import { QueueManager } from '../jobs/queue-manager.service';
 import { AuditService } from './audit.service';
+import { logicalKeyFor } from '../../core/knowledge/logical-key';
 import {
   appendKnowledgeEvent,
   currentKnowledgeState,
@@ -41,7 +42,6 @@ import {
 const QUARANTINE_DAYS = 30;
 const APPROVED_ORIGINAL_DAYS = 365;
 
-/** Categoria e tópico são fixos: a aba Documentos recebe apenas artigos científicos. */
 const ARTICLE_CATEGORY = 'SCIENTIFIC_EVIDENCE';
 const ARTICLE_TOPIC = 'evidência científica';
 
@@ -88,18 +88,6 @@ interface KnowledgeListRow {
   chunk_count: number;
 }
 
-function logicalKeyFor(title: string): string {
-  const key = title
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 120);
-  return key || `documento-${createHash('sha256').update(title).digest('hex').slice(0, 12)}`;
-}
-
-/** "Revisao_do_estudo-2024.pdf" → "Revisao do estudo 2024" (o usuário não precisa nomear nada). */
 export function titleFromFilename(filename: string): string {
   const base = filename
     .replace(/\.[^.]+$/, '')
@@ -110,7 +98,6 @@ export function titleFromFilename(filename: string): string {
   return title.length >= 3 ? title : 'Artigo científico';
 }
 
-/** Nome vindo do multipart chega em latin1; recupera o UTF-8 original quando for o caso. */
 function decodeFilename(raw: string): string {
   const decoded = Buffer.from(raw, 'latin1').toString('utf8');
   return decoded.includes('\uFFFD') ? raw : decoded;
@@ -197,7 +184,6 @@ export class KnowledgeAdminService {
         retainedUntil: row.retained_until ? new Date(row.retained_until).toISOString() : null,
         blobAvailable: row.blob_available,
         chunkCount: Number(row.chunk_count),
-        // Compatibilidade progressiva do dashboard durante a transição do contrato.
         processingStage: row.stage,
         processingError: row.error_code,
         statusUpdatedAt: new Date(row.status_updated_at).toISOString(),
@@ -208,6 +194,7 @@ export class KnowledgeAdminService {
         maxBytes: this.config.knowledge.uploadMaxBytes,
         quarantineDays: QUARANTINE_DAYS,
         approvedOriginalDays: APPROVED_ORIGINAL_DAYS,
+        retrievalEnabled: this.config.rag.enabled,
       },
     });
   }
@@ -268,7 +255,6 @@ export class KnowledgeAdminService {
         `)) as unknown as Array<{ id: string; status: string }>;
         const existing = duplicate[0];
         if (existing) {
-          // Artigo arquivado (fluxo antigo): reenviar o mesmo arquivo o reativa, trechos e vetores já existem.
           if (existing.status === 'ARCHIVED') {
             await lockKnowledgeDocument(tx, existing.id);
             await appendKnowledgeEvent(tx, {
@@ -367,11 +353,6 @@ export class KnowledgeAdminService {
     return this.list(actor);
   }
 
-  /**
-   * Exclui o artigo DE VERDADE: documento, original, texto extraído, trechos e vetores saem
-   * do banco (função `delete_knowledge_document`, a única porta de purga do histórico
-   * imutável). Só a trilha de auditoria permanece, sem título nem conteúdo.
-   */
   async remove(actor: AuthenticatedUser, id: string): Promise<KnowledgeDocumentsResponse> {
     const documentId = z.uuid().safeParse(id);
     if (!documentId.success) throw new BadRequestException('Identificador inválido.');
@@ -379,6 +360,9 @@ export class KnowledgeAdminService {
       await lockKnowledgeDocument(tx, id);
       const state = await currentKnowledgeState(tx, id);
       if (!state) throw new NotFoundException('Documento inexistente.');
+      const identity = (await tx.execute(sql`
+        SELECT sha256, logical_key FROM knowledge_documents WHERE id = ${id}::uuid
+      `)) as unknown as Array<{ sha256: string; logical_key: string }>;
       const purged = (await tx.execute(
         sql`SELECT public.delete_knowledge_document(${id}::uuid) AS chunks`,
       )) as unknown as Array<{ chunks: number }>;
@@ -388,7 +372,12 @@ export class KnowledgeAdminService {
         action: 'knowledge.delete',
         entityType: 'knowledge_document',
         entityId: id,
-        changes: { previousStatus: state.status, chunksRemoved: Number(purged[0]?.chunks ?? 0) },
+        changes: {
+          previousStatus: state.status,
+          chunksRemoved: Number(purged[0]?.chunks ?? 0),
+          sha256: identity[0]?.sha256 ?? null,
+          logicalKey: identity[0]?.logical_key ?? null,
+        },
       });
     });
     return this.list(actor);
@@ -411,7 +400,6 @@ export class KnowledgeAdminService {
       }>;
       const row = rows[0];
       if (!row) throw new NotFoundException('Documento inexistente.');
-      // O original só é legível como texto quando é texto; PDF/Word/planilha dependem da extração.
       const content =
         row.content ?? (row.mime_type.startsWith('text/') ? row.payload?.toString('utf8') : null);
       if (!content) throw new NotFoundException('O conteúdo não está mais disponível.');
@@ -525,8 +513,6 @@ export class KnowledgeAdminService {
     id: string,
     body: unknown,
   ): Promise<KnowledgeDocumentsResponse> {
-    // O `documentId` vem só do path: o corpo é validado sem ele, então `documentId` no
-    // JSON é rejeitado em vez de ser sobrescrito em silêncio (mass assignment / IDOR).
     const bodyParsed = strictSafeParse(
       knowledgeDocumentActionSchema.omit({ documentId: true }),
       body ?? {},
@@ -576,7 +562,7 @@ export class KnowledgeAdminService {
     if (actor.role === 'ADMIN') return;
     const rows = (await tx.execute(sql`
       SELECT 1 FROM staff
-      WHERE id = ${actor.userId}::uuid AND role = 'PROFESSIONAL' AND cref_active = true
+      WHERE id = ${actor.userId}::uuid AND role = 'PROFESSIONAL' AND council_active = true
     `)) as unknown as unknown[];
     if (!rows.length) throw new ConflictException('A ação exige profissional CREF ativo.');
   }

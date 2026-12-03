@@ -1,16 +1,3 @@
-/**
- * `AudioTranscriptionCascade` — cascata de fornecedores de STT (ADR-009, decisão
- * revisada 2026-09-14 a pedido do fundador): tenta cada perna CONFIGURADA em ordem e só
- * passa pra próxima se a anterior lançar. `OPENAI` é a perna primária (produção); `GROQ`
- * é o fallback automático, tanto em produção quanto local — não é mais uma troca manual
- * de fornecedor (`AUDIO_TRANSCRIPTION_PROVIDER` foi removida), os dois participam sempre
- * que tiverem chave + aprovação de HEALTH próprias.
- *
- * Mesmo espírito do `LLMRouter` (ADR-005-R2), sem a mesma complexidade: nada de circuit
- * breaker/retry por perna — o volume e a criticidade de STT não justificam, e quem chama
- * (`WhatsappInboundService.resolveAudioText`) já tem um fallback de UX pronto (avisa o
- * aluno pra escrever) se a cascata inteira falhar.
- */
 import type { PinoLogger } from 'nestjs-pino';
 
 import type { AudioTranscriptionInput, AudioTranscriptionPort } from './audio-transcription.port';

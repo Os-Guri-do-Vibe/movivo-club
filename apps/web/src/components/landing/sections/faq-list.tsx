@@ -5,11 +5,6 @@ import { trackLandingEvent } from '@/lib/landing/analytics';
 
 import styles from './faq.module.css';
 
-/**
- * Lista de perguntas em `<details>` nativo: teclado, leitor de tela e "buscar na página"
- * funcionam sem JavaScript, e o texto das respostas fica no HTML para buscadores e IAs.
- * O cliente só mede a abertura de cada pergunta.
- */
 export function FaqList({ items }: { items: readonly FaqItem[] }) {
   return (
     <div className={styles.list}>

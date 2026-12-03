@@ -9,7 +9,6 @@ vi.mock('../_lib/bff', async () => {
 
 import { GET } from './route';
 
-// Atrás do Nginx o Next monta a URL com o host interno; o redirect não pode herdá-lo.
 const internal = (query: string) =>
   new NextRequest(`https://localhost:3000/api/dashboard/session${query}`);
 

@@ -1,8 +1,3 @@
-/**
- * Entrada do onboarding: a URL fica só `/anamnese` e o token não passa pelo cliente.
- * CTA com plano abre cadastro novo; sem plano, o F5 retoma a sessão do cookie (BFF);
- * sessão inexistente ou expirada recomeça; falha de rede não descarta o progresso.
- */
 import { render, screen } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

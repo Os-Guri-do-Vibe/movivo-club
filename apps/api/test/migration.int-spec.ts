@@ -1,23 +1,9 @@
 import { migrationPostgresTls } from '../src/core/database/postgres-tls';
-/**
- * Teste-semente (b) — migração num Postgres LIMPO (US-0.8 / TASK-0.8.3, valida US-0.4).
- *
- * Não basta checar que as 9 tabelas existem no banco de dev (que já foi migrado ao vivo):
- * isso não provaria que `0000_init` aplica-se do zero. Este teste cria um banco
- * **descartável** dentro do Postgres do Compose, aplica a migração versionada nele com a
- * role `movivo_migrator` e só então confere todas as tabelas de domínio. Ao final, derruba o banco.
- *
- * Extensões (`vector`, `uuid-ossp`, `pgcrypto`) são criadas pelo superusuário — `pgvector`
- * não é uma extensão "trusted", então `movivo_migrator` não poderia criá-la sozinha; no
- * fluxo real quem as instala é o init do container (infra/postgres/init/01-extensions.sql).
- * Aqui reproduzimos essa pré-condição antes de migrar.
- *
- * Pré-requisito: `pnpm run infra:up`.
- */
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+import { CONSENT_TEXTS } from '@movivo/shared';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import postgres from 'postgres';
@@ -29,88 +15,115 @@ import {
   buildProfessionalAccessSql,
 } from '../src/core/database/security-policies';
 
-/**
- * As 9 tabelas-base do schema lógico de Lucas (§9, US-0.4) + `auth_sessions`,
- * adicionada na US-1.1/TASK-1.1.5 (schema de refresh token para o AUTH).
- */
 const EXPECTED_TABLES = [
   'users',
+  'staff',
+  'anamnesis_session_photos',
   'anamnesis_sessions',
   'consents',
-  'protocols',
-  'protocol_versions',
-  'conversations',
-  'checkins',
-  'subscriptions',
-  'ai_jobs',
   'auth_sessions',
-  // Sprint 3 (US-3.2): memória de longo prazo da conversa.
-  'coaching_sessions',
-  // Sprint 3 (US-3.3): corpus curado do RAG (global, read-only).
-  'knowledge_base',
-  // Sprint 3 (US-3.4): exemplos rotulados do kNN de intenção (global, read-only).
-  'intent_examples',
-  // Sprint 3 (US-3.6): alertas/handoff ao painel CREF (dado de titular).
-  'handoff_alerts',
-  // Sprint 5: escopo profissional explicito, auditoria e reengajamento duravel.
-  'professional_assignments',
   'audit_logs',
-  'reengagement_nudges',
-  // Sprint 7 (US-7.6): persona do agente, append-only.
-  'agent_config',
-  // Sprint 8: treino concluido (US-8.1), historico de estado (US-8.3), despesa e
-  // preco de modelo versionado (US-8.4), pagamento liquidado (US-8.5), investimento
-  // por canal (US-8.6) e cap table (US-8.7).
-  'workout_completions',
   'user_status_transitions',
+  'access_link_tokens',
+  'training_access_tokens',
+  'short_links',
+  'conversations',
+  'subscriptions',
+  'payments',
   'expenses',
   'model_pricing',
-  'payments',
   'ad_spend',
+  'influencers',
+  'influencer_coupons',
+  'coupon_redemptions',
+  'influencer_contracts',
+  'influencer_payouts',
+  'influencer_emails',
   'partners',
-  // Sprint 9: configuracao segura da IA e pipeline de curadoria do RAG.
   'faq_entries',
   'ai_guardrail_rules',
+  'ai_forbidden_topics',
+  'knowledge_base',
   'knowledge_documents',
   'knowledge_document_blobs',
   'knowledge_document_reviews',
-  // Sprint 10: temas proibidos append-only, versionamento de metodologia CREF e o
-  // pipeline completo de ingestao/staging/embeddings da Base de Conhecimento.
-  'ai_forbidden_topics',
   'knowledge_document_events',
   'knowledge_document_extractions',
   'knowledge_staged_chunks',
   'knowledge_chunk_embeddings',
-  'methodology_versions',
-  'methodology_events',
-  // Achado 2026-09-02/03: substituição de exercício via IA (fila de revisão) e o
-  // catálogo de exercícios agora servido do banco (`ExerciseCatalogProvider`), não
-  // mais só do array estático em `exercise-catalog.ts`.
-  'protocol_substitution_requests',
   'exercise_catalog_entries',
-  // Achado 2026-09-26: favoritos do RT CREF, global e separado do versionamento acima.
   'exercise_catalog_favorites',
-  // Acompanhamento diario: acesso publico revogavel, sessoes, series e insights.
-  'workout_access_tokens',
-  'access_link_tokens',
-  'workout_insights',
-  'workout_sessions',
-  'workout_set_entries',
-  // Agenda flexível: ajustes de agenda pedidos pelo aluno ao Coach (só inserção).
-  'workout_schedule_adjustments',
-  // Renovação de mesociclo: formulário de troca de protocolo por fim de ciclo.
-  'protocol_renewal_sessions',
-  // Alias curto e público para links longos enviados por WhatsApp.
-  'short_links',
-  // Separação da Plataforma Interna (staff) da tabela do titular final (users).
-  'staff',
-  // Estado "lido" das notificações do sino do dashboard, por conta de staff.
-  'dashboard_notification_reads',
-  // Pergunta do Coach que espera resposta (treino sem registro): pendência de 72h, sem texto livre.
-  'conversation_followups',
+  'student_profiles',
+  'student_health_records',
+  'student_goals',
+  'goal_milestones',
+  'goal_tasks',
+  'student_constraints',
+  'student_preferences',
+  'student_observations',
+  'student_state_snapshots',
+  'training_plans',
+  'plan_sessions',
+  'scheduled_sessions',
+  'session_executions',
+  'execution_sets',
+  'execution_metrics',
+  'nutrition_plans',
+  'food_items',
+  'food_logs',
+  'daily_check_ins',
+  'student_reports',
+  'student_day_digests',
+  'session_snapshots',
+  'student_commitments',
+  'agent_outreaches',
+  'message_quality_reviews',
+  'student_memories',
+  'cycle_reassessments',
+  'cycle_reassessment_photos',
+  'body_measurements',
+  'body_photos',
+  'body_assessments',
+  'check_ins',
+  'weekly_reviews',
+  'medical_exams',
+  'wearable_connections',
+  'student_races',
+  'race_fueling_protocols',
+  'fueling_trials',
+  'coaching_proposals',
+  'coaching_decisions',
+  'decision_executions',
+  'safety_events',
+  'exception_cases',
+  'domain_events',
+  'domain_event_receipts',
+  'model_tiers',
+  'model_runs',
+  'eval_runs',
+  'methodology_documents',
+  'agent_profiles',
+  'legacy_protocols_archive',
+  'legacy_protocol_versions_archive',
+  'legacy_protocol_renewal_sessions_archive',
+  'legacy_protocol_substitution_requests_archive',
+  'legacy_checkins_archive',
+  'legacy_handoff_alerts_archive',
+  'legacy_conversation_followups_archive',
+  'legacy_coaching_sessions_archive',
+  'legacy_workout_sessions_archive',
+  'legacy_workout_set_entries_archive',
+  'legacy_workout_completions_archive',
+  'legacy_workout_insights_archive',
+  'legacy_workout_schedule_adjustments_archive',
+  'legacy_professional_assignments_archive',
+  'legacy_agent_config_archive',
+  'legacy_methodology_versions_archive',
+  'legacy_methodology_events_archive',
+  'legacy_conversation_protocol_links_archive',
 ] as const;
 
-const REQUIRED_EXTENSIONS = ['vector', 'uuid-ossp', 'pgcrypto'] as const;
+const REQUIRED_EXTENSIONS = ['vector', 'uuid-ossp', 'pgcrypto', 'unaccent'] as const;
 
 const apiRoot = process.cwd();
 const { env } = loadEnv();
@@ -119,14 +132,8 @@ const host = env.MIGRATION_DATABASE_HOST ?? env.DATABASE_HOST ?? 'localhost';
 const port = Number(env.MIGRATION_DATABASE_PORT ?? process.env.HOST_POSTGRES_PORT ?? 15432);
 const migratorUser = env.MIGRATION_DATABASE_USER ?? 'movivo_migrator';
 const migratorPassword = env.MIGRATION_DATABASE_PASSWORD;
-// Role de runtime (NÃO-dona). Os builders REVOGAM INSERT/UPDATE em consents/audit_logs do
-// appRole; passar o migrador (dono das funções SECURITY DEFINER) revogaria dele mesmo e
-// quebraria as próprias funções. Em produção o appRole é `movivo_app` — espelhamos isso.
 const appRole = env.DATABASE_USER ?? 'movivo_app';
 
-// O superusuário instala extensões não-trusted e cria/derruba o banco descartável.
-// Senha lida direto do Docker Secret (fora do schema de env da aplicação). Strip de BOM
-// (U+FEFF) protege contra um secret editado à mão no Windows.
 const superUser = 'postgres';
 const superPassword = readFileSync(
   resolve(apiRoot, '..', '..', 'secrets', 'desenvolvimento', 'postgres_superuser_password'),
@@ -146,9 +153,7 @@ function connect(database: string, user: string, password: string | undefined) {
 
     max: 1,
     idle_timeout: 5,
-    onnotice: () => {
-      /* notices do Postgres podem conter valores — nunca vão para o log do teste. */
-    },
+    onnotice: () => {},
   });
 }
 
@@ -160,7 +165,6 @@ beforeAll(async () => {
     await admin.end({ timeout: 5 });
   }
 
-  // Prepara o banco limpo: extensões + posse do schema para o migrador (espelha o init).
   const setup = connect(throwawayDb, superUser, superPassword);
   try {
     for (const ext of REQUIRED_EXTENSIONS) {
@@ -177,7 +181,6 @@ beforeAll(async () => {
 afterAll(async () => {
   const admin = connect('postgres', superUser, superPassword);
   try {
-    // Encerra conexões remanescentes antes do DROP.
     await admin.unsafe(
       `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '${throwawayDb}' AND pid <> pg_backend_pid()`,
     );
@@ -204,26 +207,13 @@ describe('migração versionada num Postgres limpo', () => {
       for (const table of EXPECTED_TABLES) {
         expect(present, `tabela ausente: ${table}`).toContain(table);
       }
-      // Nenhuma tabela-base a mais no schema de domínio (o bookkeeping do drizzle
-      // vive no schema `drizzle`, não em `public`).
       expect(present).toHaveLength(EXPECTED_TABLES.length);
     } finally {
       await client.end({ timeout: 5 });
     }
   });
 
-  // Removido (separação staff/users): este teste reexecutava a SQL BRUTA e histórica da
-  // migração 0015_calm_sage.sql — que hardcoda `users."role" = 'PROFESSIONAL'` e
-  // `users."cref_active"` — para provar, isoladamente, o backfill que ela fazia na época.
-  // A migração 0059 (separação da Plataforma Interna) remove `cref_number`/`cref_region`/
-  // `cref_active`/`password_hash` de `users` para sempre (viram exclusivos de `staff`).
-  // Não há como "consertar" o teste sem reescrever uma migração histórica já aplicada em
-  // produção — e reescrevê-la quebraria o hash que o `drizzle-orm` usa para saber quais
-  // migrações já rodaram. O comportamento ATUAL de atribuição/reatribuição de profissional
-  // (não mais uma migração pontual de dado legado) continua coberto pelo teste seguinte,
-  // que exercita `assign_unique_active_professional` ao vivo contra `staff`.
-
-  it('preserva ciclos revogado e reaceito e reativa o vinculo CREF explicitamente', async () => {
+  it('preserva os ciclos de consentimento revogado e reaceito', async () => {
     const client = connect(throwawayDb, migratorUser, migratorPassword);
     const holder = '70000000-0000-4000-8000-000000000001';
     const professional = '70000000-0000-4000-8000-000000000002';
@@ -236,17 +226,13 @@ describe('migração versionada num Postgres limpo', () => {
         VALUES (${holder}::uuid, '+5555700000001', 'migration-holder-70@example.invalid', 'USER')
       `;
       await client`
-        INSERT INTO staff (id, phone_number, email, role, password_hash, cref_number, cref_region, cref_active)
+        INSERT INTO staff (id, phone_number, email, role, password_hash, council_number, council_region, council_active)
         VALUES (${professional}::uuid, '+5555700000002', 'migration-professional-70@movivo.test',
                 'PROFESSIONAL', 'x', '700001', 'SP', true)
       `;
       await client`
-        INSERT INTO professional_assignments (professional_id, user_id)
-        VALUES (${professional}::uuid, ${holder}::uuid)
-      `;
-      await client`
         INSERT INTO consents (user_id, consent_type, version, cycle, accepted)
-        VALUES (${holder}::uuid, 'HEALTH_DATA', 'consent-health-2026-08-v3', 1, true)
+        VALUES (${holder}::uuid, 'HEALTH_DATA', ${CONSENT_TEXTS.HEALTH_DATA.version}, 1, true)
       `;
 
       await client.begin(async (tx) => {
@@ -254,13 +240,6 @@ describe('migração versionada num Postgres limpo', () => {
         await tx`SELECT set_config('app.current_user_id', ${holder}, true)`;
         await tx`SELECT public.revoke_health_data_consent(${holder}::uuid)`;
       });
-
-      const [revokedAssignment] = await client<{ active: boolean; revokedAt: Date | null }[]>`
-        SELECT active, revoked_at AS "revokedAt" FROM professional_assignments
-        WHERE professional_id = ${professional}::uuid AND user_id = ${holder}::uuid
-      `;
-      expect(revokedAssignment).toMatchObject({ active: false });
-      expect(revokedAssignment?.revokedAt).toBeInstanceOf(Date);
 
       await client`
         INSERT INTO anamnesis_sessions (id, token, status, expires_at)
@@ -271,13 +250,12 @@ describe('migração versionada num Postgres limpo', () => {
         await tx`SELECT set_config('app.current_anamnesis_session_id', ${session}, true)`;
         await tx`SELECT public.record_session_consent(
           ${session}::uuid, 'HEALTH_DATA'::consent_type,
-          'consent-health-2026-08-v3', true, '203.0.113.10'::inet, 'migration-int-spec'
+          ${CONSENT_TEXTS.HEALTH_DATA.version}, true, '203.0.113.10'::inet, 'migration-int-spec'
         )`;
       });
       await client.begin(async (tx) => {
         await tx`SELECT set_config('app.current_role', 'SYSTEM', true)`;
         await tx`SELECT public.link_session_consents_to_user(${session}::uuid, ${holder}::uuid)`;
-        await tx`SELECT public.assign_unique_active_professional(${holder}::uuid)`;
       });
 
       const consentCycles = await client<
@@ -285,19 +263,13 @@ describe('migração versionada num Postgres limpo', () => {
       >`
         SELECT cycle, revoked_at AS "revokedAt", accepted FROM consents
         WHERE user_id = ${holder}::uuid AND consent_type = 'HEALTH_DATA'
-          AND version = 'consent-health-2026-08-v3'
+          AND version = ${CONSENT_TEXTS.HEALTH_DATA.version}
         ORDER BY cycle
       `;
       expect(consentCycles).toHaveLength(2);
       expect(consentCycles[0]).toMatchObject({ cycle: 1, accepted: true });
       expect(consentCycles[0]?.revokedAt).toBeInstanceOf(Date);
       expect(consentCycles[1]).toMatchObject({ cycle: 2, accepted: true, revokedAt: null });
-
-      const [reactivatedAssignment] = await client<{ active: boolean; revokedAt: Date | null }[]>`
-        SELECT active, revoked_at AS "revokedAt" FROM professional_assignments
-        WHERE professional_id = ${professional}::uuid AND user_id = ${holder}::uuid
-      `;
-      expect(reactivatedAssignment).toEqual({ active: true, revokedAt: null });
 
       const [audit] = await client<{ action: string; changes: Record<string, unknown> }[]>`
         SELECT action, changes FROM audit_logs
@@ -314,12 +286,6 @@ describe('migração versionada num Postgres limpo', () => {
   });
 });
 
-/**
- * Migração 0062 (2026-09-29, `levels` substitui `min_level` como seleção múltipla): aditiva,
- * com backfill no próprio .sql. Aplica as migrações ATÉ a 0061 num banco descartável próprio,
- * grava linhas no formato antigo (só `min_level`), aplica o resto e confere o mapeamento —
- * que preserva exatamente o comportamento anterior ("a partir de X").
- */
 describe('migração 0062 — backfill de exercise_catalog_entries.levels', () => {
   const levelsDb = `${throwawayDb}_levels`;
   let partialFolder = '';
@@ -342,7 +308,6 @@ describe('migração 0062 — backfill de exercise_catalog_entries.levels', () =
     } finally {
       await setup.end({ timeout: 5 });
     }
-    // Pasta de migrações truncada: mesmo conteúdo, journal só até a 0061.
     partialFolder = mkdtempSync(join(tmpdir(), 'movivo-mig-0061-'));
     cpSync(resolve(apiRoot, 'drizzle'), partialFolder, { recursive: true });
     const journalPath = join(partialFolder, 'meta', '_journal.json');
@@ -408,8 +373,6 @@ describe('migração 0062 — backfill de exercise_catalog_entries.levels', () =
         },
       ]);
 
-      // Aditiva: `levels` nullable (API anterior pós-rollback grava sem ele) e `min_level`
-      // continua NOT NULL.
       const columns = await client<{ column_name: string; is_nullable: string }[]>`
         SELECT column_name, is_nullable FROM information_schema.columns
         WHERE table_name = 'exercise_catalog_entries'

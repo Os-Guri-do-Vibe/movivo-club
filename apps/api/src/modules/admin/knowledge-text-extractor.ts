@@ -1,18 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
 
-/**
- * Extração de texto dos artigos científicos enviados à Base de Conhecimento.
- *
- * O que entra no RAG é só texto: o arquivo original fica guardado, mas nada dele é executado
- * ou renderizado. Formatos aceitos: PDF, Word (.docx), planilha (.xlsx/.csv), Markdown e TXT.
- *
- * Defesas deste módulo (o parser roda no worker, fora do request):
- *  - extensão, MIME e assinatura binária (magic bytes) precisam concordar;
- *  - OOXML (docx/xlsx) é um zip: o diretório central é lido ANTES de descompactar para barrar
- *    zip bomb (soma dos tamanhos descompactados, número de entradas e razão de compressão);
- *  - PDF tem teto de páginas; o texto extraído tem teto de caracteres.
- */
-
 export type ArticleFormat = 'pdf' | 'docx' | 'xlsx' | 'csv' | 'txt' | 'md';
 
 interface ArticleFormatSpec {
@@ -21,7 +8,6 @@ interface ArticleFormatSpec {
   label: string;
 }
 
-/** Extensão → formato aceito. É a única fonte da allowlist de upload. */
 export const ARTICLE_FORMATS: ReadonlyMap<string, ArticleFormatSpec> = new Map([
   ['.pdf', { format: 'pdf', mimeType: 'application/pdf', label: 'PDF' }],
   [
@@ -49,7 +35,6 @@ export const ARTICLE_MIME_TYPES: readonly string[] = [
   ...new Set([...ARTICLE_FORMATS.values()].map((spec) => spec.mimeType)),
 ];
 
-/** Navegadores e SOs informam MIME divergente para o mesmo arquivo; aceitamos os sinônimos reais. */
 const MIME_ALIASES: Record<string, readonly string[]> = {
   'text/csv': ['application/csv', 'application/vnd.ms-excel', 'text/plain'],
   'text/markdown': ['text/x-markdown', 'text/plain'],
@@ -76,12 +61,10 @@ export function articleFormatOf(filename: string): ArticleFormatSpec | null {
   return ARTICLE_FORMATS.get(extensionOf(filename)) ?? null;
 }
 
-/** O MIME informado pelo navegador precisa ser o do formato ou um sinônimo conhecido. */
 export function mimeMatchesFormat(spec: ArticleFormatSpec, mimeType: string): boolean {
   const informed = mimeType.toLowerCase().split(';')[0]?.trim() ?? '';
   if (informed === spec.mimeType) return true;
   if (MIME_ALIASES[spec.mimeType]?.includes(informed)) return true;
-  // Alguns SOs não conhecem a extensão e mandam o tipo genérico; a assinatura decide.
   return informed === 'application/octet-stream' || informed === '';
 }
 
@@ -90,14 +73,12 @@ const ZIP_MAGIC = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
 
 export function hasValidSignature(buffer: Buffer, format: ArticleFormat): boolean {
   if (format === 'pdf') {
-    // A especificação tolera lixo nos primeiros 1024 bytes antes do cabeçalho.
     return buffer.subarray(0, 1024).includes(PDF_MAGIC);
   }
   if (format === 'docx' || format === 'xlsx') return buffer.subarray(0, 4).equals(ZIP_MAGIC);
   return !buffer.subarray(0, 8192).includes(0);
 }
 
-/** Lê o diretório central do zip (sem descompactar nada) e recusa arquivos suspeitos. */
 export function assertSafeZip(buffer: Buffer): void {
   const minimum = 22;
   let eocd = -1;
@@ -143,10 +124,6 @@ export function assertSafeZip(buffer: Buffer): void {
   }
 }
 
-/**
- * Limpa o que sobra de extração: controles, hifenização de fim de linha (comum em PDF),
- * espaços repetidos. Mantém parágrafos (linha em branco) e tabulação.
- */
 export function normalizeExtractedText(raw: string): string {
   return (
     raw
@@ -167,7 +144,6 @@ export function normalizeExtractedText(raw: string): string {
 
 function plainText(buffer: Buffer): string {
   const text = new TextDecoder('utf-8', { fatal: false }).decode(buffer);
-  // BOM de arquivos salvos pelo Windows/Excel.
   return text.replace(/^\ufeff/, '');
 }
 

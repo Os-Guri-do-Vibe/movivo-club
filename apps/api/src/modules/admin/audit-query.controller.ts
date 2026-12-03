@@ -1,6 +1,10 @@
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { auditSearchResponseSchema, ControlCenterCapability as Capability } from '@movivo/shared';
+import {
+  auditOverviewResponseSchema,
+  auditSearchResponseSchema,
+  ControlCenterCapability as Capability,
+} from '@movivo/shared';
 
 import { zodSchemaToOpenApi } from '../../core/swagger/zod-openapi.util';
 import { RequireCapabilities } from '../auth/capabilities.decorator';
@@ -16,6 +20,22 @@ import { AuditQueryService } from './audit-query.service';
 @UseGuards(JwtAuthGuard, CapabilitiesGuard)
 export class AuditQueryController {
   constructor(private readonly auditQuery: AuditQueryService) {}
+
+  @Get('overview')
+  @RequireCapabilities(Capability.AUDIT_READ)
+  @ApiOperation({
+    summary: 'Resumo da trilha de auditoria',
+    description:
+      'Volume, atores, ações mais comuns, falhas de autenticação e a verificação da cadeia de hashes das linhas mais recentes.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Resumo da auditoria.',
+    schema: zodSchemaToOpenApi(auditOverviewResponseSchema),
+  })
+  overview() {
+    return this.auditQuery.overview();
+  }
 
   @Get()
   @RequireCapabilities(Capability.AUDIT_READ)

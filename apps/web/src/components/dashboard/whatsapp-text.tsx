@@ -1,18 +1,5 @@
 import { createElement, type ReactNode } from 'react';
 
-/**
- * Renderiza o texto de uma mensagem com a MESMA formatação do WhatsApp, para o painel mostrar
- * o que o aluno vê no celular: *negrito*, _itálico_, ~riscado~, `mono`, ```bloco```, listas
- * ("- item", "* item", "1. item"), citação ("> texto") e links.
- *
- * Gera elementos React (nunca HTML em string): o texto do aluno é conteúdo não confiável e
- * nenhum caractere dele vira marcação além dos marcadores acima. Só links http/https viram `<a>`.
- *
- * Regras de marcador, como no WhatsApp: o de abertura não pode vir colado numa letra/número
- * (`snake_case_nome` não vira itálico), o conteúdo não começa nem termina em espaço, o de
- * fechamento não pode ser seguido de letra/número, e a formatação não atravessa quebra de linha.
- */
-
 const TAGS = { '*': 'strong', _: 'em', '~': 's', '`': 'code' } as const;
 type Marker = keyof typeof TAGS;
 
@@ -21,10 +8,8 @@ const isWord = (char: string) => /[\p{L}\p{N}]/u.test(char);
 const isSpace = (char: string) => /\s/.test(char);
 
 const URL_AT_START = /^https?:\/\/[^\s<>]+/i;
-/** Pontuação que costuma encerrar a frase, não o link. */
 const URL_TRAILING = /[.,;:!?)\]}'"]+$/;
 
-/** Posição do marcador que fecha o aberto em `open`, ou -1 se não houver um válido. */
 function findClose(text: string, open: number, marker: Marker): number {
   const first = text[open + 1] ?? '';
   if (!first || isSpace(first) || first === marker) return -1;
@@ -138,11 +123,9 @@ function parseBlocks(text: string): Block[] {
     from = match.index + match[0].length;
   }
   blocks.push(...parseLines(text.slice(from)));
-  // Linha vazia sozinha (antes/depois de um bloco) não é conteúdo.
   return blocks.filter((b) => b.kind !== 'text' || b.lines.some((line) => line.trim()));
 }
 
-/** Uma linha por vez: a formatação do WhatsApp não atravessa quebra de linha. */
 function inlineLines(lines: string[], key: string): ReactNode[] {
   return lines.flatMap((line, index) => [
     ...(index > 0 ? ['\n'] : []),
@@ -150,10 +133,6 @@ function inlineLines(lines: string[], key: string): ReactNode[] {
   ]);
 }
 
-/**
- * Blocos de texto formatado. Devolve um fragmento (os blocos entram direto no balão), com o
- * texto comum em `<p>` e `whitespace-pre-wrap` para preservar as quebras de linha.
- */
 export function WhatsappText({ text }: { text: string }) {
   return (
     <>

@@ -14,7 +14,6 @@ export interface AuditEvent {
 @Injectable()
 export class AuditService {
   async append(tx: TenantTransaction, event: AuditEvent): Promise<void> {
-    // O trigger BEFORE INSERT substitui o placeholder pelo hash encadeado real.
     await tx.insert(auditLogs).values({ ...event, rowHash: '0'.repeat(64) });
   }
 }

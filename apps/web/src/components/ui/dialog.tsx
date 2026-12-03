@@ -6,17 +6,8 @@ import { X } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 
-/**
- * Modal do design system "O Pulso" (shadcn/ui, estilo new-york, wrapping Radix Dialog).
- * Radix cuida de focus trap, `Escape`/clique-fora pra fechar e `aria-modal` — o que uma
- * implementação só-CSS não dá de graça.
- */
 function Dialog(props: React.ComponentProps<typeof DialogPrimitive.Root>) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
-}
-
-function DialogTrigger(props: React.ComponentProps<typeof DialogPrimitive.Trigger>) {
-  return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />;
 }
 
 function DialogPortal(props: React.ComponentProps<typeof DialogPrimitive.Portal>) {
@@ -109,5 +100,4 @@ export {
   DialogOverlay,
   DialogPortal,
   DialogTitle,
-  DialogTrigger,
 };

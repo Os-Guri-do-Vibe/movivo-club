@@ -25,7 +25,7 @@
 #
 # Estes valores são DESCARTÁVEIS e válidos apenas para a sua máquina. Nunca
 # reutilize um secret local em staging/produção. Após `--force`, recrie os
-# volumes do Postgres (`make reset`) — a senha das roles já criadas não muda
+# volumes do Postgres (`pnpm run infra:reset`) — a senha das roles já criadas não muda
 # sozinha.
 # =============================================================================
 set -euo pipefail

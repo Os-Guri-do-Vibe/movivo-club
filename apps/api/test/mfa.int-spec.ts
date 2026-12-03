@@ -1,13 +1,4 @@
 import { migrationPostgresTls } from '../src/core/database/postgres-tls';
-/**
- * MFA (TOTP) das contas internas, ponta a ponta contra Postgres + Redis reais, com a
- * exigência ligada (`AUTH_MFA_REQUIRED=true`, como em produção).
- *
- * Propriedades de segurança provadas aqui: senha sozinha NÃO dá sessão; o desafio é de uso
- * único; o mesmo código TOTP não autentica duas vezes (replay); código de recuperação vale
- * uma vez; erros queimam o desafio e travam a conta; trocar a senha invalida desafios; o
- * segredo nunca fica em claro no banco; tudo cai na trilha imutável.
- */
 import 'reflect-metadata';
 
 import { readFileSync } from 'node:fs';
@@ -61,11 +52,6 @@ const adminClient = postgres({
 });
 
 const http = () => request(app.getHttpServer());
-/**
- * Cada request sai de um IP "novo" (como visitantes distintos atrás do Nginx, com `trust proxy`):
- * o rate limit de 10/min por IP do login/MFA é uma proteção real e não pode mascarar o que
- * estes testes medem — a trava por CONTA é a que importa aqui.
- */
 let ipSeq = 0;
 const nextIp = () => `10.${(ipSeq >> 16) & 255}.${(ipSeq >> 8) & 255}.${ipSeq++ & 255 || 1}`;
 const post = (path: string) =>
@@ -213,7 +199,6 @@ describe('inscrição obrigatória (instalação exige MFA)', () => {
 
   it('o desafio de inscrição é de uso único', async () => {
     const token = await challenge('setup').catch(() => '');
-    // Conta já inscrita: o login agora exige `verify`, nunca `setup`.
     expect(token).toBe('');
     const res = await login();
     expect(res.body.mfa.step).toBe('verify');
@@ -228,7 +213,6 @@ describe('login com MFA ativo', () => {
   });
 
   it('REPLAY: o código usado na inscrição não autentica de novo', async () => {
-    // O código exato do último passo aceito (o da inscrição), qualquer que seja o relógio agora.
     const lastStep = Number((await row()).mfa_last_step);
     const used = hotp(base32Decode(secret), lastStep);
     const res = await verify(await challenge('verify'), used);
@@ -262,7 +246,6 @@ describe('login com MFA ativo', () => {
     expect((await row()).mfa_recovery_hashes).toHaveLength(9);
     const again = await verify(await challenge('verify'), code);
     expect(again.status).toBe(401);
-    // aceita sem hífen e em minúsculas, mas outro código só uma vez também
     const other = (recoveryCodes[1] as string).replace('-', '').toLowerCase();
     expect((await verify(await challenge('verify'), other)).status).toBe(200);
     await clearThrottles();
@@ -303,11 +286,11 @@ describe('login com MFA ativo', () => {
     expect(
       (await post('/auth/mfa/verify').send({ challengeToken: 'a'.repeat(64), code: '123456' }))
         .status,
-    ).toBe(401); // hex válido, mas nunca emitido
+    ).toBe(401);
     expect(
       (await post('/auth/mfa/verify').send({ challengeToken: 'x'.repeat(64), code: '123456' }))
         .status,
-    ).toBe(400); // fora do formato
+    ).toBe(400);
     expect(
       (
         await post('/auth/mfa/verify').send({

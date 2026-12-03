@@ -8,14 +8,6 @@ export type MotionSetup = (
   api: GsapApi & { root: HTMLElement; conditions: MotionConditions },
 ) => void | (() => void);
 
-/**
- * Executa um setup de GSAP escopado em `ref`, dentro de um `gsap.matchMedia()`.
- *
- * - O setup roda de novo quando preferência de movimento ou breakpoint mudam, e tudo o
- *   que ele criou (tweens, ScrollTriggers) é revertido antes — sem vazamento.
- * - Desmontar o componente reverte tudo (inline styles voltam ao estado do HTML).
- * - O setup mais recente é sempre o usado; ele não precisa ser estável.
- */
 export function useGsap(ref: RefObject<HTMLElement | null>, setup: MotionSetup): void {
   const setupRef = useRef(setup);
 

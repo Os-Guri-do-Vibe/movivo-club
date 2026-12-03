@@ -1,22 +1,3 @@
-/**
- * `AuthService` — login, refresh rotation e logout (US-1.4 / TASK-1.4.2 — Sato §9.1 / ADR-006).
- *
- * Invariantes de segurança que este serviço protege:
- *  - **Nunca o refresh em claro no banco**: persiste-se SHA-256 (`TokenService`). O
- *    cookie carrega `<sessionId>.<segredo>`; o lookup é por `sessionId` (PK) e o
- *    segredo é comparado em tempo constante contra o hash.
- *  - **Rotation**: todo refresh bem-sucedido invalida a linha anterior e emite um par
- *    novo na mesma `family_id`, preservando o prazo absoluto do primeiro par.
- *  - **Detecção de reuse**: reapresentar um refresh já rotacionado (revogado) invalida
- *    **toda a família** — indício de roubo (Sato §9.1). Os `jti` da família vão para a
- *    denylist para matar os access tokens ainda vivos.
- *  - **Logout**: coloca o `jti` do access na denylist Redis (TTL = janela do access) e
- *    revoga toda a família transacionalmente no banco, autoridade para access/refresh.
- *
- * Toda operação em `auth_sessions`/`staff` roda em `runAsSystem`: o login acontece antes
- * de existir contexto de sessão, e a RLS libera essas linhas via `app.current_role='SYSTEM'`
- * (contexto privilegiado e bem delimitado — ver `TenantDatabase`).
- */
 import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { LoginInput } from '@movivo/shared';
@@ -32,12 +13,8 @@ import { PasswordService } from './password.service';
 import { TokenDenylistService } from './token-denylist.service';
 import { TokenService } from './token.service';
 
-// Duas requisições já enviadas pelo mesmo navegador podem trazer o cookie anterior
-// após uma rotação. Nenhuma recebe credencial nova; replay fora desta janela continua
-// revogando a família. Vale também entre instâncias do BFF.
 const CONCURRENT_REFRESH_WINDOW_MS = 30_000;
 
-/** Senha correta, mas falta o 2º fator: nenhuma sessão é emitida, só um desafio de uso único. */
 export interface MfaChallenge {
   mfa: { step: 'verify' | 'setup'; challengeToken: string };
 }
@@ -48,7 +25,6 @@ export function isMfaChallenge(result: LoginResult | MfaChallenge): result is Mf
 
 export interface LoginResult {
   accessToken: string;
-  /** Valor opaco do cookie httpOnly de refresh: `<sessionId>.<segredo>`. */
   refreshCookie: string;
   refreshExpiresAt: Date;
   user: { id: string; role: TenantRole };
@@ -69,7 +45,6 @@ export class AuthService {
     this.logger.setContext(AuthService.name);
   }
 
-  /** Autentica uma conta interna por e-mail + senha (Argon2id) e emite o par de tokens. */
   async login(input: LoginInput, meta: AccessMeta = {}): Promise<LoginResult | MfaChallenge> {
     const user = await this.db.runAsSystem(async (tx) => {
       const [row] = await tx
@@ -78,6 +53,7 @@ export class AuthService {
           role: staff.role,
           passwordHash: staff.passwordHash,
           mfaEnabledAt: staff.mfaEnabledAt,
+          status: staff.status,
         })
         .from(staff)
         .where(eq(staff.email, input.email))
@@ -85,17 +61,12 @@ export class AuthService {
       return row;
     });
 
-    // Verifica sempre (contra o dummy quando não há conta) para não vazar timing.
     const ok = await this.passwords.verify(user?.passwordHash ?? null, input.password);
-    if (!user || !ok) {
-      // Só conta existente tem `staff.id` para ser o ator da trilha (e-mail desconhecido
-      // fica de fora, por design — ver `AuthAuditService`).
+    if (!user || !ok || user.status !== 'ACTIVE') {
       if (user) await this.trail.recordFailedLogin(user.id, meta);
       throw new UnauthorizedException('Credenciais inválidas.');
     }
 
-    // Senha correta NÃO basta quando há (ou é exigido) um 2º fator: sem sessão até resolver o
-    // desafio. Nada é auditado como login ainda — o `AUTH_LOGIN` sai quando a sessão sai.
     const mode: MfaMode | null = this.mfa.modeFor(user);
     if (mode) {
       const challengeToken = await this.mfa.createChallenge(user.id, mode, user.passwordHash);
@@ -108,7 +79,6 @@ export class AuthService {
     return { ...result, user: { id: user.id, role: user.role } };
   }
 
-  /** Passo 2 do login com MFA já ativo: código do app (ou de recuperação) → sessão. */
   async completeMfaLogin(
     challengeToken: string,
     code: string,
@@ -117,12 +87,10 @@ export class AuthService {
     return this.sessionFromMfa(await this.mfa.verifyLogin(challengeToken, code, meta), meta);
   }
 
-  /** Inscrição: gera o segredo e a URI do QR para a conta que acabou de passar na senha. */
   async startMfaSetup(challengeToken: string) {
     return this.mfa.beginSetup(challengeToken);
   }
 
-  /** Confirma a inscrição, ativa o MFA e emite a sessão + os códigos de recuperação (uma vez). */
   async enableMfa(
     challengeToken: string,
     code: string,
@@ -150,10 +118,6 @@ export class AuthService {
     return { ...result, user: { id: identity.userId, role: identity.role } };
   }
 
-  /**
-   * Rotaciona o refresh: valida o atual, invalida-o e emite um par novo. Reuse de um
-   * refresh já revogado invalida a família inteira.
-   */
   async refresh(cookieValue: string | undefined, meta: AccessMeta = {}): Promise<LoginResult> {
     const parsed = this.parseRefreshCookie(cookieValue);
     if (!parsed) throw new UnauthorizedException('Refresh token ausente ou malformado.');
@@ -178,7 +142,6 @@ export class AuthService {
         throw new UnauthorizedException('Refresh token inválido.');
       }
       await this.lockFamily(tx, lookup.familyId);
-      // Ordem de locks igual à troca de senha: staff antes de auth_sessions.
       const [user] = await tx
         .select({ role: staff.role })
         .from(staff)
@@ -186,8 +149,6 @@ export class AuthService {
         .for('update')
         .limit(1);
       if (!user) throw new UnauthorizedException('Usuário da sessão não encontrado.');
-      // O lock torna consumo+substituição uma única operação. Sem ele, dois refreshes
-      // concorrentes poderiam validar a mesma linha viva e emitir dois descendentes.
       const [session] = await tx
         .select()
         .from(authSessions)
@@ -195,7 +156,6 @@ export class AuthService {
         .for('update')
         .limit(1);
 
-      // Não existe, ou o segredo não bate o hash (comparação em tempo constante).
       if (
         !session ||
         !this.tokens.safeEqualHash(
@@ -206,8 +166,6 @@ export class AuthService {
         throw new UnauthorizedException('Refresh token inválido.');
       }
 
-      // REUSE: com a linha travada, invalida inclusive qualquer descendente que uma
-      // rotação concorrente tenha criado antes de liberar o lock.
       if (session.revokedAt !== null) {
         const revokedAgo = Date.now() - session.revokedAt.getTime();
         if (revokedAgo >= 0 && revokedAgo <= CONCURRENT_REFRESH_WINDOW_MS) {
@@ -290,9 +248,7 @@ export class AuthService {
         },
         'refresh reuse — família invalidada',
       );
-      throw new UnauthorizedException(
-        'Refresh token reutilizado — sessão encerrada por segurança.',
-      );
+      throw new UnauthorizedException('Acesso reutilizado. Sessão encerrada por segurança.');
     }
 
     await this.denylist.revoke(rotation.oldJti, denyUntil);
@@ -305,7 +261,6 @@ export class AuthService {
     };
   }
 
-  /** Nome e avatar da conta autenticada, para exibição em UI (ex: cabeçalho do dashboard). */
   async getProfile(userId: string): Promise<{ name: string | null; avatarPath: string | null }> {
     const [row] = await this.db.runAsSystem((tx) =>
       tx
@@ -317,7 +272,6 @@ export class AuthService {
     return { name: row?.name ?? null, avatarPath: row?.avatarPath ?? null };
   }
 
-  /** O banco é a autoridade: Redis perdido/limpo não ressuscita uma sessão. */
   async assertActiveSession(userId: string, role: TenantRole, jti: string): Promise<void> {
     if (role === 'USER') throw new UnauthorizedException('Conta interna inválida.');
     const [session] = await this.db.runAsSystem((tx) =>
@@ -332,6 +286,7 @@ export class AuthService {
             isNull(authSessions.revokedAt),
             gt(authSessions.expiresAt, new Date()),
             eq(staff.role, role),
+            eq(staff.status, 'ACTIVE'),
           ),
         )
         .limit(1),
@@ -339,7 +294,6 @@ export class AuthService {
     if (!session) throw new UnauthorizedException('Sessão inválida ou revogada.');
   }
 
-  /** Mantém o contrato Bearer e encerra toda a família, inclusive rotação concorrente. */
   async logout(
     userId: string,
     _role: TenantRole,
@@ -361,7 +315,6 @@ export class AuthService {
     this.logger.info({ event: 'auth_logout', userId }, 'logout');
   }
 
-  /** Logout pelo refresh funciona mesmo quando o access expirou; nunca emite outro token. */
   async logoutRefresh(cookieValue: string | undefined, meta: AccessMeta = {}): Promise<void> {
     const parsed = this.parseRefreshCookie(cookieValue);
     if (!parsed) throw new UnauthorizedException('Refresh token ausente ou malformado.');
@@ -390,7 +343,6 @@ export class AuthService {
   }
 
   private async lockFamily(tx: TenantTransaction, familyId: string): Promise<void> {
-    // Todas as gerações usam o mesmo lock transacional: logout/reuse não deixam descendentes vivos.
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${familyId}, 0))`);
   }
 
@@ -402,9 +354,6 @@ export class AuthService {
       .returning({ jti: authSessions.jti });
   }
 
-  // --- helpers -------------------------------------------------------------
-
-  /** Cria uma nova linha de sessão (na `familyId` dada) e emite access + cookie de refresh. */
   private async issueSession(
     userId: string,
     role: TenantRole,
@@ -442,12 +391,10 @@ export class AuthService {
     };
   }
 
-  /** Epoch (s) até quando um `jti` fica na denylist: cobre a janela máxima do access. */
   private accessDenyUntil(): number {
     return Math.floor(Date.now() / 1000) + parseDurationSeconds(this.config.jwt.accessTtl);
   }
 
-  /** Extrai `{sessionId, secret}` do cookie `<uuid>.<hex>`. */
   private parseRefreshCookie(
     value: string | undefined,
   ): { sessionId: string; secret: string } | null {

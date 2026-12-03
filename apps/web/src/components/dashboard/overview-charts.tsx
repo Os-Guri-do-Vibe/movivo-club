@@ -1,15 +1,5 @@
 'use client';
 
-/**
- * Gráficos da Visão Geral do Control Center.
- *
- * A série diária usa o Line Chart oficial do shadcn/ui (Recharts sob
- * `ChartContainer`); mapa de calor 7x24 e distribuição por status continuam em CSS
- * grid nativo, que resolve as duas formas sem custo de bundle. Regras de dataviz
- * aplicadas: uma série = uma cor (`chart-1`, verde da marca), rampa sequencial de
- * UMA matiz no mapa de calor, malha em hairline recessivo e valor exato sempre
- * alcançável fora da cor (título nativo + texto para leitor de tela).
- */
 import type { ControlCenterHeatmapCell, ControlCenterTimeSeriesPoint } from '@movivo/shared';
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts';
 
@@ -23,7 +13,6 @@ import { cn } from '@/lib/utils';
 
 const number = new Intl.NumberFormat('pt-BR');
 
-/** `YYYY-MM-DD` já vem no fuso da operação; formatar por corte evita reinterpretar em UTC. */
 function shortDate(date: string): string {
   return `${date.slice(8, 10)}/${date.slice(5, 7)}`;
 }
@@ -53,7 +42,6 @@ function ChartCard({
         </div>
         {headline ? <p className="font-mono text-h2 font-bold">{headline}</p> : null}
       </div>
-      {/* Em tela estreita o desenho não encolhe: rola, e a área rolável é focável por teclado. */}
       <div
         className="mt-5 overflow-x-auto"
         role="region"
@@ -75,7 +63,6 @@ export function DailySeriesChart({
   title: string;
   description: string;
   points: readonly ControlCenterTimeSeriesPoint[];
-  /** Substantivo no plural usado no tooltip de cada dia: "novos alunos", "mensagens". */
   unit: string;
 }) {
   const first = points[0];
@@ -129,7 +116,6 @@ export function DailySeriesChart({
           />
         </LineChart>
       </ChartContainer>
-      {/* Valor exato de cada dia sem depender do desenho: leitor de tela e tooltip. */}
       <ul className="mt-3 flex gap-px">
         {points.map((point) => (
           <li
@@ -147,11 +133,6 @@ export function DailySeriesChart({
 
 const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'] as const;
 
-/**
- * Rampa sequencial de uma matiz só (verde da marca), clara→escura no tema claro e
- * escura→clara no escuro, para que "perto de zero" sempre recue em direção à
- * superfície do card. O degrau 0 é a superfície neutra: ausência, não intensidade.
- */
 const HEAT_STEPS = [
   'bg-secondary',
   'bg-[#d8f7e6] dark:bg-[#0d5445]',
@@ -163,12 +144,11 @@ const HEAT_STEPS = [
 
 export function ActivityHeatmap({
   cells,
-  title = 'Mensagens do AI Coach por dia e hora',
+  title = 'Mensagens da IA por dia e hora',
   description = 'Quando a operação conversa. Concentração de mensagens enviadas nas últimas semanas, no fuso de São Paulo.',
   unitLabel = 'mensagens',
 }: {
   cells: readonly ControlCenterHeatmapCell[];
-  /** O mesmo componente serve ao heatmap de mensagens e ao de cadastros (US-7.3). */
   title?: string;
   description?: string;
   unitLabel?: string;

@@ -1,39 +1,18 @@
-/**
- * `AdminModule` — módulo ADMIN / CREF do C4 nível 3 (`ARQUITETURA.md` §4).
- *
- * Regras que valem para quem mexer aqui:
- *  - Dashboard de operações do profissional CREF: fila de exceções, assinatura de protocolos, flags de risco.
- *  - Acesso restrito por RBAC e **toda** ação é registrada em `audit_logs` append-only (Alexandre/Sato) — inclusive leitura de dado de saúde de um titular.
- *  - Acesso administrativo a dado de saúde é o cenário de maior risco de IDOR do produto: autorização por titular, sempre, nunca só por papel.
- *
- * # Fronteira do módulo (regra §12.5 — sem imports circulares)
- * Este módulo pode depender do **CORE** (config, banco, Redis, logger) por DI, já que
- * todos os providers do CORE são globais. Exceção deliberada já em uso (`ProtocolModule`,
- * pra assinatura/edição de protocolo pelo profissional CREF): o ADMIN é um módulo de
- * operação/gestão que legitimamente aciona ações de outros domínios, então importa
- * `WhatsappModule` também — só pra reusar `EVOLUTION_TRANSPORT` (painel "Sistema →
- * Integração"), sem duplicar o cliente HTTP confinado da EvolutionAPI.
- */
 import { Module } from '@nestjs/common';
 
 import { AuthModule } from '../auth/auth.module';
+import { CatalogModule } from '../catalog/catalog.module';
 import { JobsModule } from '../jobs/jobs.module';
-import { ProtocolModule } from '../protocol/protocol.module';
 import { WhatsappModule } from '../whatsapp/whatsapp.module';
-import { AiConfigController } from './ai-config.controller';
-import { AiConfigService } from './ai-config.service';
+import { AnamnesisModule } from '../anamnesis/anamnesis.module';
 import { AuditService } from './audit.service';
 import { AuditQueryController } from './audit-query.controller';
 import { AuditQueryService } from './audit-query.service';
+import { ConfigGateController } from './config-gate.controller';
 import { ControlCenterController } from './control-center.controller';
 import { ControlCenterService } from './control-center.service';
 import { ConversationsController } from './conversations.controller';
 import { ConversationsService } from './conversations.service';
-import { DashboardController } from './dashboard.controller';
-import { DashboardNotificationHistoryService } from './dashboard-notification-history.service';
-import { DashboardNotificationsController } from './dashboard-notifications.controller';
-import { DashboardNotificationsService } from './dashboard-notifications.service';
-import { DashboardService } from './dashboard.service';
 import { FinanceController } from './finance.controller';
 import { FinanceService } from './finance.service';
 import { FaqAdminController } from './faq-admin.controller';
@@ -42,30 +21,60 @@ import { ForbiddenTopicAdminController } from './forbidden-topic-admin.controlle
 import { ForbiddenTopicAdminService } from './forbidden-topic-admin.service';
 import { ExerciseCatalogAdminController } from './exercise-catalog-admin.controller';
 import { ExerciseCatalogAdminService } from './exercise-catalog-admin.service';
+import { FinanceDashboardController } from './finance-dashboard/finance-dashboard.controller';
+import { CicdController } from './system/cicd.controller';
+import { StaffAdminController, StaffInviteController } from './system/staff-admin.controller';
+import { StaffAdminService } from './system/staff-admin.service';
+import { CicdService } from './system/cicd.service';
+import { PrivacyOverviewController } from './system/privacy-overview.controller';
+import { PrivacyOverviewService } from './system/privacy-overview.service';
+import { SystemOpsController } from './system/system-ops.controller';
+import { SystemSecretsController } from './system/system-secrets.controller';
+import { SystemSecretsService } from './system/system-secrets.service';
+import { SystemOpsService } from './system/system-ops.service';
+import { FinanceDashboardService } from './finance-dashboard/finance-dashboard.service';
+import { CouponsAdminController } from './influencers/coupons-admin.controller';
+import { CouponsAdminService } from './influencers/coupons-admin.service';
+import { InfluencersController } from './influencers/influencers.controller';
+import { InfluencersService } from './influencers/influencers.service';
+import { ResendEmailClient } from './influencers/resend-email.client';
 import { MarketingController } from './marketing.controller';
+import { MarketingInsightsService } from './marketing-insights.service';
 import { MarketingService } from './marketing.service';
+import { PosthogQueryClient } from './web-analytics/posthog-query.client';
+import { WebAnalyticsService } from './web-analytics/web-analytics.service';
 import { L1GuardrailAdminController } from './l1-guardrail-admin.controller';
 import { L1GuardrailAdminService } from './l1-guardrail-admin.service';
 import { KnowledgeAdminController } from './knowledge-admin.controller';
 import { KnowledgeAdminService } from './knowledge-admin.service';
 import { KnowledgeProcessingWorker } from './knowledge-processing.worker';
-import { MethodologyAdminController } from './methodology-admin.controller';
-import { MethodologyAdminService } from './methodology-admin.service';
+import { OverviewDigestController } from './overview-digest.controller';
+import { OverviewDigestService } from './overview-digest.service';
 import { PartnersController } from './partners.controller';
 import { PartnersService } from './partners.service';
 import { SystemScriptsController } from './system-scripts.controller';
+import { TacoAdminController } from './taco-admin.controller';
+import { TacoAdminService } from './taco-admin.service';
 import { SystemScriptsService } from './system-scripts.service';
 
 @Module({
-  imports: [AuthModule, JobsModule, ProtocolModule, WhatsappModule],
+  imports: [AnamnesisModule, AuthModule, CatalogModule, JobsModule, WhatsappModule],
   controllers: [
-    DashboardController,
-    DashboardNotificationsController,
     ControlCenterController,
+    OverviewDigestController,
+    ConfigGateController,
     ConversationsController,
-    AiConfigController,
     FinanceController,
     MarketingController,
+    InfluencersController,
+    FinanceDashboardController,
+    SystemOpsController,
+    PrivacyOverviewController,
+    CicdController,
+    StaffAdminController,
+    StaffInviteController,
+    SystemSecretsController,
+    CouponsAdminController,
     PartnersController,
     FaqAdminController,
     ForbiddenTopicAdminController,
@@ -73,19 +82,28 @@ import { SystemScriptsService } from './system-scripts.service';
     L1GuardrailAdminController,
     AuditQueryController,
     KnowledgeAdminController,
-    MethodologyAdminController,
+    TacoAdminController,
     SystemScriptsController,
   ],
   providers: [
     AuditService,
-    DashboardService,
-    DashboardNotificationsService,
-    DashboardNotificationHistoryService,
     ControlCenterService,
+    OverviewDigestService,
     ConversationsService,
-    AiConfigService,
     FinanceService,
     MarketingService,
+    MarketingInsightsService,
+    PosthogQueryClient,
+    WebAnalyticsService,
+    InfluencersService,
+    FinanceDashboardService,
+    SystemOpsService,
+    PrivacyOverviewService,
+    CicdService,
+    StaffAdminService,
+    SystemSecretsService,
+    CouponsAdminService,
+    ResendEmailClient,
     PartnersService,
     FaqAdminService,
     ForbiddenTopicAdminService,
@@ -93,8 +111,8 @@ import { SystemScriptsService } from './system-scripts.service';
     L1GuardrailAdminService,
     AuditQueryService,
     KnowledgeAdminService,
+    TacoAdminService,
     KnowledgeProcessingWorker,
-    MethodologyAdminService,
     SystemScriptsService,
   ],
 })

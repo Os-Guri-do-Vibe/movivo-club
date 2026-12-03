@@ -1,8 +1,4 @@
 import { migrationPostgresTls } from '../src/core/database/postgres-tls';
-/**
- * Trilha de acesso (`audit_logs`) ponta a ponta contra o Postgres real: login, falhas
- * (deduplicadas), logout e troca de senha viram linhas imutáveis com o ator certo.
- */
 import 'reflect-metadata';
 
 import { readFileSync } from 'node:fs';
@@ -101,7 +97,7 @@ describe('trilha de acesso das contas internas', () => {
     for (let i = 0; i < 5; i += 1) expect((await login(email, 'errada')).status).toBe(401);
     const failed = await trail('AUTH_LOGIN_FAILED');
     expect(failed).toHaveLength(1);
-    expect(failed[0].user_id).toBe(staffId); // sentinela: sem titular, userId = actorId
+    expect(failed[0].user_id).toBe(staffId);
     expect(failed[0].changes).toMatchObject({
       reason: 'invalid_credentials',
       attemptsSinceLast: 1,
@@ -128,7 +124,6 @@ describe('trilha de acesso das contas internas', () => {
     expect(change.status).toBe(204);
     expect(await trail('AUTH_PASSWORD_CHANGED')).toHaveLength(1);
 
-    // A troca revoga todas as sessões: loga de novo com a senha nova para testar o logout.
     const again = await login(email, 'Outra-Senha-Forte-456!');
     expect(again.status).toBe(200);
     const out = await http()

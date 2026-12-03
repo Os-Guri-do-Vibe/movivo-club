@@ -11,7 +11,7 @@ describe('dlq.handler', () => {
   it('isFinalFailure só é verdadeiro ao esgotar as tentativas', () => {
     expect(isFinalFailure({ attemptsMade: 2, opts: { attempts: 3 } } as Job)).toBe(false);
     expect(isFinalFailure({ attemptsMade: 3, opts: { attempts: 3 } } as Job)).toBe(true);
-    expect(isFinalFailure({ attemptsMade: 1, opts: {} } as Job)).toBe(true); // default 1
+    expect(isFinalFailure({ attemptsMade: 1, opts: {} } as Job)).toBe(true);
   });
 
   it('toDeadLetterRecord extrai campos e correlationId sem vazar o objeto do BullMQ', () => {

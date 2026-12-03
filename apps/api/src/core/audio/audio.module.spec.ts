@@ -28,7 +28,6 @@ function fakeLogger(): PinoLogger {
   return { setContext: vi.fn(), warn: vi.fn() } as unknown as PinoLogger;
 }
 
-/** Acesso ao array privado de pernas só pra inspeção nestes testes. */
 function legsOf(
   cascade: AudioTranscriptionCascade,
 ): ReadonlyArray<{ name: string; port: unknown }> {

@@ -1,12 +1,3 @@
-/**
- * Contratos REST da própria conta interna do dashboard (tela "Minha Conta").
- *
- *  - `GET   /account/profile`      — nome, e-mail, telefone, avatar e papel.
- *  - `PATCH /account/profile`      — nome e/ou telefone (e-mail é imutável).
- *  - `POST  /account/password`     — troca de senha, exige a senha atual.
- *  - `POST  /account/avatar`       — upload de foto de perfil (JPEG/PNG/WebP).
- *  - `GET   /account/avatar/:file` — leitura autenticada da foto.
- */
 import {
   BadRequestException,
   Body,
@@ -35,9 +26,6 @@ import {
 } from '@nestjs/swagger';
 import { changePasswordSchema, updateAccountProfileSchema } from '@movivo/shared';
 import type { Request, Response } from 'express';
-// Import só de tipo, por efeito colateral: traz a augmentation global
-// `Express.Multer.File` de `@types/multer` — o tsconfig restringe `types` a
-// `["node"]` (§ raiz), então sem esta linha o compilador não vê o namespace.
 import 'multer';
 
 import { accessMetaFrom } from '../auth/auth-audit.service';

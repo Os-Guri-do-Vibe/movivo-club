@@ -1,4 +1,3 @@
-/** Aliases de bootstrap: código SHA-256 e destino cifrado; nenhum bearer em claro no banco. */
 import { sql } from 'drizzle-orm';
 import { check, pgTable, text, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
 

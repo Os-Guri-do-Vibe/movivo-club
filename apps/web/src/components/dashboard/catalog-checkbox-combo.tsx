@@ -1,24 +1,12 @@
 'use client';
 
+import { Checkbox } from '@/components/ui/checkbox';
+
 export interface CatalogCheckboxOption<T extends string = string> {
   value: T;
   label: string;
 }
 
-/**
- * Combo de checkboxes de múltipla escolha dos formulários de exercício — "Músculo" e
- * "Nível" no modal da tela Exercícios (`ExerciseEditorDialog`) e no "Adicionar exercício ao
- * catálogo" da fila de substituição (`SubstitutionCatalogGapDialog`). Um único markup para
- * os campos não divergirem entre si.
- *
- * `<details>/<summary>` em vez de um combo Radix: o projeto só tem `@radix-ui/react-select`,
- * que é single-value. `<fieldset>/<legend>` dá ao grupo de checkboxes um nome acessível
- * ("Músculo", "Nível"); o `<summary>` mostra o que está marcado, ou o `placeholder`.
- *
- * Marcar ACRESCENTA ao fim e desmarcar remove só aquele valor — valores fora de `options`
- * (ex.: um músculo em texto livre cadastrado antes da lista fechada) são preservados. Quem
- * precisa de ordem canônica (Nível) ordena no `onChange`.
- */
 export function CatalogCheckboxCombo<T extends string>({
   legend,
   placeholder,
@@ -27,7 +15,6 @@ export function CatalogCheckboxCombo<T extends string>({
   onChange,
 }: {
   legend: string;
-  /** Texto do resumo quando nada está marcado (ex.: "Selecione o(s) músculo(s)"). */
   placeholder: string;
   options: readonly CatalogCheckboxOption<T>[];
   selected: readonly T[];
@@ -60,8 +47,7 @@ export function CatalogCheckboxCombo<T extends string>({
                 key={option.value}
                 className="flex items-center gap-2 rounded-md px-2 py-1.5 text-label hover:bg-secondary"
               >
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={checked}
                   onChange={() =>
                     onChange(

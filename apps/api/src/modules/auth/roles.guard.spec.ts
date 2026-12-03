@@ -1,6 +1,3 @@
-/**
- * Unit — `RolesGuard` (US-1.4 / TASK-1.4.3): barra papel insuficiente.
- */
 import { ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { describe, expect, it } from 'vitest';

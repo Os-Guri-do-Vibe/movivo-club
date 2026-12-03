@@ -22,6 +22,7 @@ export function useControlCenterResource<T>(load: (signal?: AbortSignal) => Prom
   const [error, setError] = useState('');
   const [forbidden, setForbidden] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
 
   const refresh = useCallback(
     async (signal?: AbortSignal) => {
@@ -30,6 +31,7 @@ export function useControlCenterResource<T>(load: (signal?: AbortSignal) => Prom
       setLoading(true);
       try {
         setData(await load(signal));
+        setUpdatedAt(new Date());
       } catch (caught) {
         if (caught instanceof DOMException && caught.name === 'AbortError') return;
         setForbidden(caught instanceof ControlCenterApiError && caught.status === 403);
@@ -47,34 +49,54 @@ export function useControlCenterResource<T>(load: (signal?: AbortSignal) => Prom
     return () => controller.abort();
   }, [refresh]);
 
-  // `setData`: para mutações cuja resposta já É o recurso atualizado (ex.: favoritar no
-  // catálogo de exercícios) — sincroniza sem um segundo GET nem o piscar de `loading`.
-  return { data, error, forbidden, loading, refresh, setData };
+  return { data, error, forbidden, loading, refresh, setData, updatedAt };
+}
+
+const UPDATED_AT_TIMEZONE: ControlCenterMeta['timezone'] = 'America/Sao_Paulo';
+
+export function UpdatedAt({
+  meta,
+  at,
+  className,
+}: {
+  meta?: ControlCenterMeta;
+  at?: Date | string | number | null;
+  className?: string;
+}) {
+  const moment = meta ? new Date(meta.generatedAt) : at == null ? null : new Date(at);
+  if (!moment || Number.isNaN(moment.getTime())) return null;
+  return (
+    <p className={cn('mt-2 flex items-center gap-1.5 text-xs text-muted-foreground', className)}>
+      <Clock3 aria-hidden="true" className="size-3.5" />
+      Atualizado em{' '}
+      <time dateTime={moment.toISOString()}>
+        {new Intl.DateTimeFormat('pt-BR', {
+          dateStyle: 'short',
+          timeStyle: 'short',
+          timeZone: meta?.timezone ?? UPDATED_AT_TIMEZONE,
+        }).format(moment)}
+      </time>
+    </p>
+  );
 }
 
 export function SectorHeader({
   title,
   icon: Icon,
   meta,
+  updatedAt,
   refreshing,
   onRefresh,
   refreshLabel = 'Atualizar',
   headingLevel = 'h1',
 }: {
   title: string;
-  /**
-   * Mesmo ícone do item da sidebar para esta rota (achado 2026-09-04, a pedido do
-   * fundador, "de todos os painéis"): reforça em que setor o fundador está sem
-   * precisar olhar de volta pro menu. Sempre em `text-verde-pulso`, a mesma cor que o
-   * ícone ganha na sidebar quando aquele item está ativo.
-   */
   icon?: LucideIcon;
   meta?: ControlCenterMeta;
+  updatedAt?: Date | string | number | null;
   refreshing?: boolean;
   onRefresh?: () => void;
-  /** Texto do botão em repouso. O estado de carregamento é sempre "Atualizando…". */
   refreshLabel?: string;
-  /** Use h2 quando o setor estiver embutido numa página que já possui h1. */
   headingLevel?: 'h1' | 'h2';
 }) {
   const Heading = headingLevel;
@@ -85,27 +107,9 @@ export function SectorHeader({
           {Icon ? <Icon aria-hidden="true" className="size-7 text-verde-pulso" /> : null}
           {title}
         </Heading>
-        {meta ? (
-          <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Clock3 aria-hidden="true" className="size-3.5" />
-            Atualizado em{' '}
-            <time dateTime={meta.generatedAt}>
-              {new Intl.DateTimeFormat('pt-BR', {
-                dateStyle: 'short',
-                timeStyle: 'short',
-                timeZone: meta.timezone,
-              }).format(new Date(meta.generatedAt))}
-            </time>
-          </p>
-        ) : null}
+        <UpdatedAt meta={meta} at={updatedAt} />
       </div>
       {onRefresh ? (
-        /*
-         * `CONTROL_H` (a pedido do fundador, 2026-08-19): o `size` padrão do Button
-         * nasce `h-11` fixo e ficava mais ALTO que "Limpar filtro"/"Buscar" da faixa de
-         * filtros logo abaixo, que já usam 44/40px. `cn` (tailwind-merge) mantém a
-         * altura passada por último e preserva padding/gap do tamanho padrão.
-         */
         <Button variant="outline" className={CONTROL_H} onClick={onRefresh} disabled={refreshing}>
           <RefreshCw aria-hidden="true" className={refreshing ? 'animate-spin' : undefined} />
           {refreshing ? 'Atualizando…' : refreshLabel}
@@ -121,11 +125,6 @@ function statusLabel(status: DataAvailability): string {
   return 'Disponível';
 }
 
-/**
- * Disponibilidade do dado → tom do selo compartilhado (`control-center-table`).
- * `UNAVAILABLE` é `quiet` (contorno), não `attention`: falta de amostra não é
- * alerta — o Coral fica reservado a risco real na operação.
- */
 const AVAILABILITY_TONE: Record<DataAvailability, StatusTone> = {
   AVAILABLE: 'positive',
   PROXY: 'neutral',
@@ -188,9 +187,7 @@ export function MetricGrid({
   label = 'Indicadores',
 }: {
   metrics: Array<{ label: string; metric: ControlCenterMetric }>;
-  /** Colunas do grid. O padrão serve a setores com 6-8 métricas. */
   className?: string;
-  /** Nome acessível da faixa — obrigatório distinguir quando há mais de uma na página. */
   label?: string;
 }) {
   return (

@@ -1,10 +1,3 @@
-/**
- * Unit — `EvolutionInboundEdge` (US-3.1-EVO).
- *
- * Cobre autenticação (token) e todos os motivos de descarte que separam "mensagem de aluno"
- * de "qualquer outra coisa que o Baileys emite" — inclusive os três de isolamento entre
- * titulares: eco `fromMe`, contexto de grupo e instância divergente.
- */
 import { PinoLogger } from 'nestjs-pino';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -38,7 +31,6 @@ function delivery(token: string | undefined): RawDelivery {
   };
 }
 
-/** Envelope real da EvolutionAPI (inclui o `apikey` que ela vaza no corpo). */
 function upsert(over: { key?: object; message?: object; timestamp?: number } = {}) {
   return {
     event: 'messages.upsert',
@@ -86,9 +78,6 @@ describe('EvolutionInboundEdge.normalize', () => {
   });
 
   it('MASS ASSIGNMENT — campo extra do provedor é descartado e nunca chega ao resultado', () => {
-    // Payload de terceiro evolui sem aviso (Baileys adiciona campos a cada versão), então este
-    // borda NÃO rejeita campo desconhecido — rejeitar derrubaria mensagem real de aluno. A
-    // garantia é a inversa: só os campos modelados saem; nada do corpo cru é repassado.
     const base = upsert();
     const out = makeEdge().normalize({
       ...base,
@@ -173,24 +162,41 @@ describe('EvolutionInboundEdge.normalize', () => {
     expect(makeEdge().normalize(upsert({ timestamp: elevenHoursAgo }))).toHaveLength(1);
   });
 
-  it('tipo não suportado (imagem/sticker/reaction) → descarte, nunca alimenta o LLM', () => {
+  it('tipo não suportado (sticker/reaction/documento que não é PDF) → descarte', () => {
     for (const message of [
-      { imageMessage: { caption: 'olha meu treino' } },
       { stickerMessage: {} },
       { reactionMessage: { text: '👍' } },
       { protocolMessage: { type: 'REVOKE' } },
+      { documentMessage: { mimetype: 'application/zip' } },
     ]) {
       expect(makeEdge().normalize(upsert({ message }))).toEqual([]);
     }
+  });
+
+  it('foto e PDF (também com legenda) → referência de mídia, sem texto', () => {
+    const photo = makeEdge().normalize(
+      upsert({ message: { imageMessage: { caption: 'meu exame', mimetype: 'image/png' } } }),
+    );
+    expect(photo?.[0]).toMatchObject({ media: { mimetype: 'image/png' } });
+    expect(photo?.[0]?.text).toBeUndefined();
+    const pdf = makeEdge().normalize(
+      upsert({
+        message: {
+          documentWithCaptionMessage: {
+            message: { documentMessage: { mimetype: 'application/pdf', fileLength: '120345' } },
+          },
+        },
+      }),
+    );
+    expect(pdf?.[0]?.media).toMatchObject({ mimetype: 'application/pdf', fileLength: 120345 });
+    expect(JSON.parse(pdf?.[0]?.media?.mediaKey ?? '{}')).toMatchObject({ id: 'WA-MSG-1' });
   });
 
   it('mensagem de voz (audioMessage) → referência de mídia, sem texto', () => {
     const out = makeEdge().normalize(upsert({ message: { audioMessage: { seconds: 12.4 } } }));
     expect(out).toHaveLength(1);
     expect(out?.[0]?.text).toBeUndefined();
-    expect(out?.[0]?.audio?.durationSeconds).toBe(13); // arredonda pra cima
-    // `mediaKey` é o `key` original serializado — é isso que `EvolutionTransport.downloadAudio`
-    // manda de volta pra EvolutionAPI buscar o áudio.
+    expect(out?.[0]?.audio?.durationSeconds).toBe(13);
     expect(JSON.parse(out?.[0]?.audio?.mediaKey ?? '{}')).toMatchObject({
       remoteJid: JID,
       id: 'WA-MSG-1',
@@ -209,11 +215,10 @@ describe('EvolutionInboundEdge.normalize', () => {
   });
 
   it('normaliza NFC, remove caractere de controle e corta em 4096', () => {
-    // 'a' + U+0303 (combining tilde) deve virar o 'ã' composto (NFC); o U+0007 (BEL) some.
     const raw = `  sensa\u0061\u0303o\u0007 boa  ${'x'.repeat(5000)}`;
     const out = makeEdge().normalize(upsert({ message: { conversation: raw } }));
     const text = out?.[0]?.text ?? '';
-    expect(text.startsWith('sensa\u00e7\u00e3o boa')).toBe(false); // não inventa cedilha
+    expect(text.startsWith('sensa\u00e7\u00e3o boa')).toBe(false);
     expect(text.startsWith('sensa\u00e3o boa')).toBe(true);
     expect(text).not.toContain('\u0007');
     expect(text).not.toContain('\u0061\u0303');
@@ -229,6 +234,7 @@ describe('EvolutionInboundEdge.capture (espelho da aba Conversas)', () => {
       fromMe: false,
       kind: 'TEXT',
       text: 'oi movi',
+      sentAt: expect.any(Date),
     });
   });
 
@@ -245,14 +251,16 @@ describe('EvolutionInboundEdge.capture (espelho da aba Conversas)', () => {
     expect(JSON.parse(out?.mediaKey ?? '{}')).toMatchObject({ remoteJid: JID, id: 'WA-MSG-1' });
   });
 
-  it('imagem → legenda como texto e referência da mídia (a IA segue ignorando imagem)', () => {
+  it('imagem → legenda como texto e referência da mídia (no pipeline vira mídia, não texto)', () => {
     const message = { imageMessage: { caption: ' meu agachamento ', mimetype: 'image/jpeg' } };
     expect(makeEdge().capture(upsert({ message }))).toMatchObject({
       kind: 'IMAGE',
       text: 'meu agachamento',
       mimetype: 'image/jpeg',
     });
-    expect(makeEdge().normalize(upsert({ message }))).toEqual([]);
+    const [normalized] = makeEdge().normalize(upsert({ message })) ?? [];
+    expect(normalized?.text).toBeUndefined();
+    expect(normalized?.media?.mimetype).toBe('image/jpeg');
   });
 
   it('imagem sem legenda → texto vazio', () => {

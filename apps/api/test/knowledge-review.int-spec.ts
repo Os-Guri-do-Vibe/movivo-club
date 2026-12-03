@@ -1,5 +1,4 @@
 import { migrationPostgresTls } from '../src/core/database/postgres-tls';
-/** Gate real do RAG: revisao CREF, publicacao estreita e historico imutavel. */
 import { createHash, randomUUID } from 'node:crypto';
 
 import { sql } from 'drizzle-orm';
@@ -44,22 +43,16 @@ const documentId = randomUUID();
 let uploaderId = '';
 let professionalId = '';
 
-/**
- * `publish_knowledge_document` (Sprint 10) verifica proveniência ponta a ponta — não recebe
- * mais os chunks prontos por parâmetro: exige extração + staged chunks + embeddings já
- * gravados, cada hash conferido contra o conteúdo real (nunca um placeholder arbitrário).
- */
-const DOCUMENT_CONTENT =
-  'Descanso entre séries conforme protocolo: 60 a 90 segundos para hipertrofia.';
+const DOCUMENT_CONTENT = `Descanso entre séries conforme protocolo: 60 a 90 segundos para hipertrofia. (${RUN})`;
 const DOCUMENT_SHA256 = createHash('sha256').update(DOCUMENT_CONTENT, 'utf8').digest('hex');
-const CHUNK_TEXT = 'descanso entre series conforme protocolo';
+const CHUNK_TEXT = `descanso entre series conforme protocolo ${RUN}`;
 const CHUNK_SHA256 = createHash('sha256').update(CHUNK_TEXT, 'utf8').digest('hex');
 const ZERO_EMBEDDING = `[${new Array(1536).fill(0).join(',')}]`;
 
 beforeAll(async () => {
   [uploaderId, professionalId] = await tenant.runAsSystem(async (tx) => {
     const rows = (await tx.execute(sql`
-      INSERT INTO staff (phone_number, email, name, role, password_hash, cref_active) VALUES
+      INSERT INTO staff (phone_number, email, name, role, password_hash, council_active) VALUES
         (${`+5551${RUN}1`}, ${`uploader-rag-${RUN}@movivo.test`}, 'Uploader RAG', 'ADMIN', 'x', false),
         (${`+5551${RUN}2`}, ${`revisor-rag-${RUN}@movivo.test`}, 'Revisor RAG', 'PROFESSIONAL', 'x', true)
       RETURNING id
@@ -72,7 +65,7 @@ beforeAll(async () => {
         id, title, topic, original_filename, mime_type, size_bytes, sha256, uploaded_by, logical_key
       ) VALUES (
         ${documentId}::uuid, 'Fonte RAG integrada', 'descanso', 'fonte.md', 'text/markdown',
-        80, ${DOCUMENT_SHA256}, ${uploaderId}::uuid, 'fonte-rag-integrada'
+        80, ${DOCUMENT_SHA256}, ${uploaderId}::uuid, ${`fonte-rag-${RUN}`}
       )
     `);
     await tx.execute(sql`
@@ -83,14 +76,8 @@ beforeAll(async () => {
 }, 30_000);
 
 afterAll(async () => {
-  // Achado 2026-08-18: sem isto, o "Revisor RAG" fica com `cref_active = true` pra
-  // sempre — `assign_unique_active_professional` (chamado no submit real da anamnese)
-  // exige EXATAMENTE um profissional ativo e passa a falhar com 500 pra qualquer
-  // submissão feita depois desta suíte rodar contra um Postgres persistente (o de dev,
-  // não o efêmero do CI). Os documentos/reviews continuam intactos — são histórico
-  // imutável por design, não resíduo de teste.
   await tenant.runAsSystem((tx) =>
-    tx.execute(sql`UPDATE staff SET cref_active = false WHERE id = ${professionalId}::uuid`),
+    tx.execute(sql`UPDATE staff SET council_active = false WHERE id = ${professionalId}::uuid`),
   );
   await appClient.end({ timeout: 5 });
   await migratorClient.end({ timeout: 5 });
@@ -107,8 +94,6 @@ describe('documentos RAG no banco', () => {
 
   it('publica exatamente um trecho depois da aprovacao CREF', async () => {
     const published = await tenant.runAsUser(professionalId, 'PROFESSIONAL', async (tx) => {
-      // Proveniência ponta a ponta: extração → staged chunk → embedding, cada hash
-      // conferido contra o conteúdo real (`publish_knowledge_document` recusa placeholder).
       await tx.execute(sql`
         INSERT INTO knowledge_document_events (document_id, sequence, status, stage)
         VALUES (${documentId}::uuid, 1, 'INDEXING', 'STAGING')
@@ -307,7 +292,6 @@ describe('artigo cujo texto extraído difere do arquivo original (PDF/Word)', ()
       `);
     });
 
-    // O que o worker faz: extração, trechos, aprovação do admin que enviou e embedding.
     const published = await tenant.runAsSystem(async (tx) => {
       await tx.execute(sql`
         INSERT INTO knowledge_document_extractions (

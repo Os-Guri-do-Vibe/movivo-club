@@ -1,22 +1,5 @@
-/**
- * `GroqTranscription` — único arquivo do backend que fala HTTP com o endpoint de
- * transcrição (STT) da Groq. Mesmo padrão de confinamento de `OpenAiTranscription`
- * (`llm-sdk-confinement.spec.ts` prova estruturalmente que nenhum outro arquivo faz isso).
- *
- * **Perna de FALLBACK da cascata de STT (ADR-009, revisão 2026-09-14 — decisão do
- * fundador)** — entra automaticamente em produção E local sempre que tiver chave +
- * aprovação de HEALTH próprias (`GROQ_API_KEY` + `STT_GROQ_HEALTH_DATA_APPROVED`), sem
- * troca manual de provedor. `createAudioTranscription` (`audio.module.ts`) monta a
- * cascata com a OpenAI primeiro; se ela falhar numa chamada (ex.: achado 2026-09-14, a
- * chave da OpenAI ficou sem saldo — `credit_balance_exhausted`), `AudioTranscriptionCascade`
- * cai pra esta perna sozinha.
- *
- * A API da Groq para Whisper é **compatível com a da OpenAI** (mesmo formato multipart,
- * mesma resposta `{ text }`) — só o host, a chave e o nome do modelo mudam.
- * `whisper-large-v3-turbo`: ~18x mais barato que a OpenAI e com free tier generoso
- * (2.000 requests/dia, 28.800s de áudio/dia) — cobre folgado o volume de teste/MVP.
- */
 import type { AudioTranscriptionInput, AudioTranscriptionPort } from './audio-transcription.port';
+import { resolveSecret, type SecretSource } from '../config/secret-source';
 
 const GROQ_TRANSCRIPTION_URL = 'https://api.groq.com/openai/v1/audio/transcriptions';
 const MODEL = 'whisper-large-v3-turbo';
@@ -27,9 +10,13 @@ interface GroqTranscriptionResponse {
 
 export class GroqTranscription implements AudioTranscriptionPort {
   constructor(
-    private readonly apiKey: string,
+    private readonly apiKeySource: SecretSource,
     private readonly timeoutMs: number,
   ) {}
+
+  private get apiKey(): string {
+    return resolveSecret(this.apiKeySource) ?? '';
+  }
 
   async transcribe({ audio, mimeType }: AudioTranscriptionInput): Promise<string> {
     const form = new FormData();

@@ -1,22 +1,17 @@
-/**
- * Configuração institucional da landing: navegação, canais oficiais e o Responsável
- * Técnico. Tudo que é fato (número de CREF, links legais) fica aqui e só aparece na
- * página quando estiver preenchido — nenhum componente inventa credencial ou link.
- */
 import { legalReleaseMatchesConsent } from '@/lib/legal-release';
 
 export const SECTION_IDS = {
   top: 'topo',
-  manifesto: 'manifesto',
-  system: 'sistema',
-  whatsapp: 'whatsapp',
+  problem: 'o-problema',
+  solution: 'a-solucao',
   howItWorks: 'como-funciona',
-  technology: 'tecnologia',
-  muscleMap: 'mapa-muscular',
-  adaptive: 'treino-adaptativo',
-  day: 'um-dia',
-  club: 'club',
+  whatsapp: 'whatsapp',
+  modalities: 'modalidades',
+  nutrition: 'nutricao',
+  followUp: 'acompanhamento',
+  audience: 'para-quem',
   pricing: 'planos',
+  trust: 'quem-esta-por-tras',
   faq: 'perguntas-frequentes',
   finalCta: 'comecar',
 } as const;
@@ -25,37 +20,34 @@ export const PRICING_HASH = `#${SECTION_IDS.pricing}`;
 
 export const NAV_LINKS = [
   { label: 'Como funciona', href: `#${SECTION_IDS.howItWorks}` },
-  { label: 'Tecnologia', href: `#${SECTION_IDS.technology}` },
-  { label: 'MOVIVO Club', href: `#${SECTION_IDS.club}` },
+  { label: 'Modalidades', href: `#${SECTION_IDS.modalities}` },
+  { label: 'Nutrição', href: `#${SECTION_IDS.nutrition}` },
   { label: 'Planos', href: PRICING_HASH },
 ] as const;
 
-/** Colunas do rodapé: só âncoras de seções que existem nesta página. */
 export const FOOTER_COLUMNS = [
   {
     title: 'Produto',
     links: [
       { label: 'Como funciona', href: `#${SECTION_IDS.howItWorks}` },
-      { label: 'Treino no WhatsApp', href: `#${SECTION_IDS.whatsapp}` },
-      { label: 'Treino adaptativo', href: `#${SECTION_IDS.adaptive}` },
+      { label: 'Pelo WhatsApp', href: `#${SECTION_IDS.whatsapp}` },
       { label: 'Planos', href: PRICING_HASH },
       { label: 'Perguntas frequentes', href: `#${SECTION_IDS.faq}` },
     ],
   },
   {
-    title: 'Ciência',
+    title: 'Acompanhamento',
     links: [
-      { label: 'O sistema MOVIVO', href: `#${SECTION_IDS.system}` },
-      { label: 'Tecnologia', href: `#${SECTION_IDS.technology}` },
-      { label: 'Mapa muscular', href: `#${SECTION_IDS.muscleMap}` },
+      { label: 'Modalidades', href: `#${SECTION_IDS.modalities}` },
+      { label: 'Nutrição integrada', href: `#${SECTION_IDS.nutrition}` },
+      { label: 'Acompanhamento contínuo', href: `#${SECTION_IDS.followUp}` },
     ],
   },
   {
     title: 'MOVIVO',
     links: [
-      { label: 'Manifesto', href: `#${SECTION_IDS.manifesto}` },
-      { label: 'Um dia com a MOVIVO', href: `#${SECTION_IDS.day}` },
-      { label: 'MOVIVO Club', href: `#${SECTION_IDS.club}` },
+      { label: 'Para quem é', href: `#${SECTION_IDS.audience}` },
+      { label: 'Quem está por trás', href: `#${SECTION_IDS.trust}` },
     ],
   },
 ] as const;
@@ -64,37 +56,25 @@ export const SOCIAL = {
   instagram: { handle: '@movivo.club', url: 'https://www.instagram.com/movivo.club/' },
 } as const;
 
-/**
- * Links institucionais. `null` = página indisponível: o rodapé omite o link em vez
- * de apontar para um 404. As minutas beta ficam acessíveis com aviso de pendências.
- */
 export const LEGAL_LINKS: { terms: string | null; privacy: string | null } = {
   terms: legalReleaseMatchesConsent ? '/termos' : null,
   privacy: legalReleaseMatchesConsent ? '/privacidade' : null,
 };
 
-/** Canal de contato público. Direct do Instagram oficial até existir e-mail/WhatsApp público. */
 export const CONTACT_URL: string | null = 'https://ig.me/m/movivo.club';
 
 export interface Credential {
-  /** Área (ex.: "Educação Física"). */
   area: string;
-  /** Grau e situação (ex.: "Bacharelado", "Graduação em andamento"). */
   degree: string;
-  /** Em andamento: exibido como tal, nunca como título concluído. */
   inProgress?: boolean;
 }
 
 export interface ResponsibleProfessional {
-  /** Nome curto do card. */
   name: string;
-  /** Nome completo da página de formação. */
   fullName: string;
   role: string;
-  /** Posição na empresa, na página de formação. */
   position: string;
   profession: string;
-  /** Número do registro (ex.: `'000000-G/SP'`). `null` → exibe "Regulamentado pelo CREF" (sem número). */
   crefNumber: string | null;
   summary: string;
   tagline: string;
@@ -109,10 +89,6 @@ export interface ResponsibleProfessional {
   pillarsNote: string;
 }
 
-/**
- * Responsável Técnico. Formações em andamento aparecem como "em andamento": ele NÃO é
- * apresentado como médico ou nutricionista (sem CRM/CRN), nem a MOVIVO como tendo um.
- */
 export const RESPONSIBLE_PROFESSIONAL: ResponsibleProfessional = {
   name: 'Leonardo',
   fullName: 'Leonardo Rodrigues Brito',
@@ -120,7 +96,7 @@ export const RESPONSIBLE_PROFESSIONAL: ResponsibleProfessional = {
   position: 'Sócio e responsável técnico',
   profession: 'Profissional de Educação Física',
   crefNumber: '206778-G/SP',
-  summary: 'Responsável pela metodologia de treinamento baseada em ciência da MOVIVO.',
+  summary: 'Responsável pela metodologia baseada em ciência da MOVIVO.',
   tagline: 'Ciência, prática e experiência aplicadas à saúde e à performance.',
   bio: 'Atuação multidisciplinar em saúde, educação e performance humana, unindo formação acadêmica, experiência como professor e mais de 15 anos de treino na prática.',
   education: [

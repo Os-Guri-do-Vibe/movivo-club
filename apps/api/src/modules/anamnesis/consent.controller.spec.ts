@@ -1,10 +1,3 @@
-/**
- * Unitários do `ConsentController` (US-1.2 / TASK-1.2.3).
- *
- * O controller é fino de propósito — a regra vive no serviço. O que se prova
- * aqui é a fronteira: o corpo passa pelo schema Zod compartilhado e a **origem
- * da prova (IP/User-Agent) é derivada da requisição**, nunca aceita do cliente.
- */
 import { CONSENT_TEXTS } from '@movivo/shared';
 import { describe, expect, it, vi } from 'vitest';
 

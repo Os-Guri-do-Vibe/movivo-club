@@ -1,8 +1,3 @@
-/**
- * Testes da regra de preço dos planos. O catálogo é derivado da mensalidade fechada de
- * cada plano — estes testes travam os valores que a landing, o `/assinar` e o checkout
- * exibem/cobram, e o desconto exibido (sempre o real, arredondado ao inteiro).
- */
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -24,9 +19,9 @@ describe('planPriceCents', () => {
 describe('planDiscountPercent', () => {
   it('arredonda o desconto real sobre a base ao inteiro', () => {
     expect(planDiscountPercent(7990)).toBe(0);
-    expect(planDiscountPercent(7590)).toBe(5); // 5,006%
-    expect(planDiscountPercent(7190)).toBe(10); // 10,01%
-    expect(planDiscountPercent(6790)).toBe(15); // 15,02%
+    expect(planDiscountPercent(7590)).toBe(5);
+    expect(planDiscountPercent(7190)).toBe(10);
+    expect(planDiscountPercent(6790)).toBe(15);
   });
 
   it('nunca negativo (mensalidade acima da base não vira desconto)', () => {

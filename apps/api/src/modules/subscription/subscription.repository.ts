@@ -1,8 +1,3 @@
-/**
- * I/O de `subscriptions` sob RLS (US-4.1). Mapeamento Drizzle sem ramo, escopado por titular
- * via `runAsUser` — mesma categoria dos outros `*.repository.ts` (fora da cobertura unitária,
- * provado pela integração contra Postgres real).
- */
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, desc, eq, isNull, lte, or, type SQL } from 'drizzle-orm';
 
@@ -27,7 +22,6 @@ import { canTransition, InvalidTransitionError } from './subscription-model';
 export class SubscriptionRepository {
   constructor(private readonly db: TenantDatabase) {}
 
-  /** Assinatura vigente do titular (a mais recente). `null` se não houver. */
   async findByUserId(userId: string): Promise<SubscriptionRow | null> {
     const [row] = await this.db.runAsUser(userId, 'USER', (tx) =>
       tx
@@ -40,12 +34,6 @@ export class SubscriptionRepository {
     return row ?? null;
   }
 
-  /**
-   * Resolve um webhook sem metadata pelos IDs opacos que o próprio Asaas devolveu. Os IDs do
-   * contrato (assinatura, cobrança, parcelamento, autorização, sessão do Checkout) são o vínculo
-   * forte. Só quando nenhum casa — a primeira cobrança de um Checkout hospedado pode chegar sem a
-   * sessão — cai no cliente do Asaas, que a MOVIVO cria 1:1 por titular.
-   */
   async findForGatewayEvent(event: GatewayEvent): Promise<SubscriptionRow | null> {
     const predicates: SQL[] = [];
     if (event.externalSubscriptionId) {
@@ -75,11 +63,6 @@ export class SubscriptionRepository {
     return row ?? null;
   }
 
-  /**
-   * Titulares ACTIVE cujo período pago já terminou — candidatos da varredura de fim de
-   * período. A decisão final (margem do recorrente) fica em `SubscriptionService.expirePeriod`,
-   * que relê a linha sob RLS do titular.
-   */
   async findActiveWithEndedPeriod(now: Date, limit: number): Promise<string[]> {
     const rows = await this.db.runAsSystem((tx) =>
       tx
@@ -92,12 +75,6 @@ export class SubscriptionRepository {
     return rows.map((row) => row.userId);
   }
 
-  /**
-   * Slot da persona do titular (Sprint 11) — qual das duas personas publicadas assina as
-   * mensagens de conversão. `null` quando o titular é anterior à coluna ou nunca submeteu a
-   * anamnese; nesse caso a resolução cai no empréstimo entre slots e a mensagem sai igual.
-   */
-  /** Primeiro nome do titular para as mensagens; `null` quando não há nome cadastrado. */
   async findFirstName(userId: string): Promise<string | null> {
     const [row] = await this.db.runAsUser(userId, 'USER', (tx) =>
       tx.select({ name: users.name }).from(users).where(eq(users.id, userId)).limit(1),
@@ -116,10 +93,6 @@ export class SubscriptionRepository {
     return row?.biologicalSex ?? null;
   }
 
-  /**
-   * Titular pelo telefone E.164, casamento EXATO (sem heurística de 9º dígito: casar "quase"
-   * é o bug de vazamento entre titulares). Só quem já tem assinatura/trial e não foi anonimizado.
-   */
   async findSubscriberByPhone(phoneE164: string): Promise<string | null> {
     const [row] = await this.db.runAsSystem((tx) =>
       tx
@@ -140,7 +113,6 @@ export class SubscriptionRepository {
         .onConflictDoNothing({ target: subscriptions.userId })
         .returning();
       if (!inserted) {
-        // Outro worker venceu a corrida; devolve a linha única já criada, sem duplicar trial.
         const [existing] = await tx
           .select()
           .from(subscriptions)
@@ -148,7 +120,6 @@ export class SubscriptionRepository {
           .limit(1);
         return existing ?? null;
       }
-      // Primeira transição do titular: `from` é nulo por definição (nasce no funil).
       const marker = lifecycleMarkerFor(null, inserted.status);
       if (marker) {
         await recordLifecycleTransition(tx, {
@@ -163,12 +134,6 @@ export class SubscriptionRepository {
     return row;
   }
 
-  /**
-   * Único ponto de escrita de `subscriptions` no código — por isso a emissão da transição
-   * de ciclo de vida (US-8.3) vive aqui e não em cada caso de uso: nenhum caminho de mudança
-   * de estado pode escapar por esquecimento. Mesma transação do UPDATE: ou os dois acontecem,
-   * ou nenhum, e o funil nunca fica dessincronizado do estado.
-   */
   async patch(
     userId: string,
     id: string,

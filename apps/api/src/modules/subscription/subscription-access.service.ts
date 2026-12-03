@@ -1,23 +1,10 @@
-/**
- * Acesso ao gerenciamento da assinatura SEM token na mão do aluno. Três portas, um só destino
- * (o portal do próprio titular, enviado só ao WhatsApp dele): pedido por texto no WhatsApp,
- * página pública por telefone e link vencido que se renova sozinho.
- *
- * Isolamento: a identidade vem do canal (remetente autenticado do WhatsApp) ou de um
- * casamento EXATO de telefone, e o link novo SEMPRE vai para o número cadastrado — nunca para
- * quem pediu. Por isso a resposta pública é idêntica exista ou não assinatura (não revela
- * quem é cliente) e um terceiro só consegue, no pior caso, mandar o aluno ler a própria mensagem.
- */
 import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { Redis } from 'ioredis';
 import { PinoLogger } from 'nestjs-pino';
 
 import { AccessLinkService } from '../../core/database/access-link.service';
-import {
-  SUBSCRIPTION_INBOUND_EVENT,
-  type SubscriptionInboundEvent,
-} from '../../core/event-bus/events';
+import { SUBSCRIPTION_INBOUND_EVENT, type InboundTextEvent } from '../../core/event-bus/events';
 import { DomainEventBus } from '../../core/event-bus/event-bus.service';
 import { REDIS_CLIENT, REDIS_KEY_BUILDER, type RedisKeyBuilder } from '../../core/redis';
 import { QUEUE } from '../jobs/jobs.config';
@@ -33,7 +20,6 @@ import { checkoutLinkMessage, subscriptionAccessMessage } from './subscription-m
 import { SubscriptionRepository } from './subscription.repository';
 import { SubscriptionService } from './subscription.service';
 
-/** Pedidos de link por titular por hora (WhatsApp, página pública e renovação somados). */
 const LINKS_PER_HOUR = 5;
 const WINDOW_SECONDS = 3_600;
 const TARGET_PATTERN = /\/(conta|assinar)\/([A-Za-z0-9_-]{43})(?:[/?#].*)?$/;
@@ -59,8 +45,7 @@ export class SubscriptionAccessService implements OnModuleInit, OnModuleDestroy 
   }
 
   onModuleInit(): void {
-    // O WhatsApp só conhece o evento: o pedido de cancelamento é interceptado antes da IA.
-    this.unregister = this.events.register<SubscriptionInboundEvent, boolean>(
+    this.unregister = this.events.register<InboundTextEvent, boolean>(
       SUBSCRIPTION_INBOUND_EVENT,
       ({ userId, text, messageKey }) => this.handleInbound(userId, text, messageKey),
     );
@@ -70,10 +55,6 @@ export class SubscriptionAccessService implements OnModuleInit, OnModuleDestroy 
     this.unregister?.();
   }
 
-  /**
-   * Porta 1 — mensagem do aluno no WhatsApp. `true` = tratada, a IA não deve responder.
-   * Cancelar/gerenciar manda o portal; "quero assinar / voltar a assinar" manda o checkout.
-   */
   async handleInbound(userId: string, text: string, messageKey: string): Promise<boolean> {
     const manage = isSubscriptionManagementIntent(text);
     const subscribe = !manage && isSubscribeIntent(text);
@@ -84,13 +65,11 @@ export class SubscriptionAccessService implements OnModuleInit, OnModuleDestroy 
       await this.sendPortalLink(userId, `inbound-${messageKey}`);
       return true;
     }
-    // Quem já está pagando não precisa de checkout: a conversa segue com a IA.
     if (sub.status === 'ACTIVE' || sub.status === 'PAUSED') return false;
     await this.sendCheckoutLink(userId, `inbound-${messageKey}`);
     return true;
   }
 
-  /** Porta 2 — página pública: o aluno digita o celular. Sempre silencioso para quem pede. */
   async requestPortalLinkByPhone(digits: string): Promise<void> {
     const phone = normalizeBrazilianPhone(digits);
     if (!phone) return;
@@ -102,7 +81,6 @@ export class SubscriptionAccessService implements OnModuleInit, OnModuleDestroy 
     await this.sendPortalLink(userId, `phone-${Date.now()}`);
   }
 
-  /** Porta 3 — link curto vencido: reenvia um novo, do mesmo tipo, ao dono do link antigo. */
   async renewFromShortCode(code: string): Promise<void> {
     if (!/^[A-Za-z0-9]{24}$/.test(code)) return;
     const target = await this.shortLinks.resolveForRenewal(code);
@@ -144,7 +122,7 @@ export class SubscriptionAccessService implements OnModuleInit, OnModuleDestroy 
     await this.queues.enqueue(
       QUEUE.whatsappOutbound,
       'subscription-access-link',
-      { userId, type: 'COACH_MESSAGE', text, dedupeId } satisfies WhatsappOutboundJob,
+      { userId, type: 'CONVERSATION_MESSAGE', text, dedupeId } satisfies WhatsappOutboundJob,
       { jobId: `wa-${dedupeId}` },
     );
   }

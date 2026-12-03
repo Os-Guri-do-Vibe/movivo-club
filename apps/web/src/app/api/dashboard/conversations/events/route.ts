@@ -5,7 +5,6 @@ import {
   forwardBackendJson,
 } from '../../_lib/bff';
 
-/** Tempo real da aba "Conversas": repassa o SSE da API (só ids e metadado, sem conteúdo). */
 export async function GET() {
   try {
     const response = await authenticatedBackendFetch('/control-center/conversations/events', {

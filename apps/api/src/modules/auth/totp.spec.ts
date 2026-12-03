@@ -11,7 +11,6 @@ import {
   verifyTotp,
 } from './totp';
 
-/** Vetores oficiais da RFC 4226 (Apêndice D) — segredo ASCII "12345678901234567890". */
 const RFC_SECRET = Buffer.from('12345678901234567890');
 const RFC4226 = [
   '755224',
@@ -36,7 +35,6 @@ describe('hotp — vetores da RFC 4226', () => {
 });
 
 describe('totp — vetores da RFC 6238 (SHA1, 8 dígitos truncados para 6)', () => {
-  // T = 59 → 94287082; T = 1111111109 → 07081804; T = 1234567890 → 89005924.
   const secret = base32Encode(RFC_SECRET);
   it.each([
     [59, '287082'],

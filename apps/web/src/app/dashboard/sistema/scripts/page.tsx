@@ -1,4 +1,4 @@
-import { ScriptsDashboard } from '@/components/dashboard/scripts-dashboard';
+import { ScriptsDashboard } from '@/components/dashboard/system/scripts-dashboard';
 
 import { requireDashboardCapability } from '../../_lib/session';
 

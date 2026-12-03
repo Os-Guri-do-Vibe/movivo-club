@@ -1,13 +1,12 @@
 import { CONSENT_VERSIONS } from '@movivo/shared';
 
-/** Versões exibidas no beta; visibilidade não equivale a homologação jurídica. */
 export const LEGAL_RELEASE: {
   terms: string | null;
   privacy: string | null;
   checkoutApproved: boolean;
 } = {
-  terms: 'terms-2026-09-v1',
-  privacy: 'privacy-2026-09-v1',
+  terms: 'terms-2026-10-v2',
+  privacy: 'privacy-2026-10-v2',
   checkoutApproved: false,
 };
 

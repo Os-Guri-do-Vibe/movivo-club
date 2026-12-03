@@ -1,19 +1,9 @@
 'use client';
 
 import * as React from 'react';
-import { Check, ChevronDown, ChevronUp } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, ChevronUp } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
-
-/**
- * Primitivas de campo do dashboard (achado 2026-08-22, a pedido do fundador — item 1/2/5
- * do backlog de ajustes da tela de edição de protocolo). Mesmo padrão visual e mesma
- * lógica de `components/onboarding/fields.tsx` (Combobox acessível por teclado, chip de
- * escolha), mas com tokens semânticos (`bg-background`/`bg-card`/`text-foreground`) em vez
- * de `bg-white` fixo — o onboarding é uma experiência deliberadamente só clara
- * (`.onboarding-light`), o dashboard suporta modo escuro (`ThemeToggle` no shell), então
- * copiar aquele arquivo aqui quebraria visualmente no escuro.
- */
 
 const FIELD_LABEL_CLASS = 'text-label font-semibold text-foreground';
 
@@ -59,7 +49,6 @@ export function TextField({
   );
 }
 
-/** Campo numérico com stepper próprio (substitui as setas nativas do navegador, que não seguem o padrão visual movivo e têm alvo de clique inconsistente entre browsers). */
 export function NumberField({
   value,
   onChange,
@@ -174,7 +163,6 @@ export interface FieldOption<T extends string> {
   label: string;
 }
 
-/** Combobox acessível (mesma lógica de teclado/foco de `onboarding/fields.tsx`). */
 export function ComboboxField<T extends string>({
   id,
   label,
@@ -316,13 +304,6 @@ export function ComboboxField<T extends string>({
   );
 }
 
-/**
- * Combobox de múltipla escolha (achado 2026-09-04, a pedido do fundador): mesmo padrão de
- * `ComboboxField`, mas o menu fica aberto entre seleções (cada opção é um checkbox) e o
- * gatilho mostra os rótulos escolhidos em vez de um único valor. `max` limita quantas
- * opções cabem ao mesmo tempo — a opção seguinte fica desabilitada ao atingir o teto, em
- * vez de deixar o usuário estourar o limite e só descobrir isso depois, no erro de campo.
- */
 export function MultiComboboxField<T extends string>({
   id,
   label,
@@ -499,7 +480,6 @@ export function MultiComboboxField<T extends string>({
   );
 }
 
-/** Fileira compacta de chips numéricos (ex.: frequência semanal 1–7x). */
 export function ChipGroupField<T extends string>({
   label,
   items,
@@ -539,5 +519,18 @@ export function ChipGroupField<T extends string>({
         })}
       </div>
     </fieldset>
+  );
+}
+
+export function FieldError({ id, children }: { id?: string; children: React.ReactNode }) {
+  return (
+    <p
+      id={id}
+      role="alert"
+      className="mt-2 flex items-start gap-2 rounded-lg border border-coral bg-card px-3 py-2 text-label text-foreground"
+    >
+      <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-coral" />
+      <span>{children}</span>
+    </p>
   );
 }

@@ -12,7 +12,7 @@ import {
 import { desc, eq, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 
-import { FaqService, normalizeFaqQuestion } from '../../core/agent-config/faq.service';
+import { FaqService, normalizeFaqQuestion } from '../../core/attendance-rules/faq.service';
 import { faqEntries, staff } from '../../core/database/schema';
 import {
   TenantDatabase,
@@ -21,7 +21,7 @@ import {
 import { strictSafeParse } from '../../core/validation/strict-input';
 import type { AuthenticatedUser } from '../auth/jwt.strategy';
 import { AuditService } from './audit.service';
-import { simulateFaqConfig } from './config-simulator';
+import { simulateFaqConfig } from './config-gate';
 
 const TIMEZONE = 'America/Sao_Paulo' as const;
 
@@ -113,7 +113,7 @@ export class FaqAdminService {
         .limit(1),
     );
     if (!current) throw new NotFoundException('FAQ inexistente.');
-    if (current.status === 'RETIRED') throw new BadRequestException('O FAQ já está retirado.');
+    if (current.status === 'RETIRED') throw new BadRequestException('O FAQ já foi excluído.');
     return this.insertVersion(
       actor,
       input.faqKey,
@@ -144,7 +144,6 @@ export class FaqAdminService {
     const normalizedQuestion = normalizeFaqQuestion(parsed.canonicalQuestion);
 
     await this.db.runAsSystem(async (tx) => {
-      // Serializa publicações concorrentes da mesma entrada e da mesma pergunta normalizada.
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`faq:${faqKey}`}, 0))`);
       await tx.execute(
         sql`SELECT pg_advisory_xact_lock(hashtextextended(${`faq-question:${normalizedQuestion}`}, 0))`,

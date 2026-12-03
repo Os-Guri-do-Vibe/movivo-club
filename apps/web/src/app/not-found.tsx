@@ -16,7 +16,7 @@ export default function NotFound() {
     <main className={`${styles.page} ${landingFontVariables}`}>
       <div className={styles.glow} aria-hidden="true" />
       <header className={styles.header}>
-        <Link href="/" aria-label="MOVIVO — ir para o início" className={styles.brand}>
+        <Link href="/" aria-label="MOVIVO, ir para o início" className={styles.brand}>
           <MovivoLogo title={null} />
         </Link>
         <span className={styles.headerLabel}>Ciência que treina com você.</span>

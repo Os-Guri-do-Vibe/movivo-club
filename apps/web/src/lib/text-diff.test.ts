@@ -89,7 +89,6 @@ describe('collapseUnchanged', () => {
     const gaps = items.filter((item) => item.kind === 'gap');
     expect(gaps).toHaveLength(2);
     const shown = items.filter((item) => item.kind === 'line');
-    // 2 de contexto antes + remove + add + 2 depois
     expect(shown).toHaveLength(6);
   });
 

@@ -8,20 +8,9 @@ import * as React from 'react';
 import { ROLE_LABELS, type DashboardRole } from '@/lib/control-center-access';
 import { cn } from '@/lib/utils';
 
-/** Mesmo aviso que antes acompanhava o badge de papel removido do cabeçalho. */
 const ACCESS_NOTICE =
   'Cada setor mostra somente os dados necessários para este papel. Ações e leituras sensíveis são auditadas pelo servidor.';
 
-/**
- * Menu expansível da esfera de avatar do cabeçalho do dashboard: papel, nome da conta,
- * link para "Minha conta" e o alternador de tema (que antes vivia solto no cabeçalho).
- *
- * Não usa `role="menu"`/`menuitem`: o painel mistura texto estático (papel, nome) com
- * ações (link, alternador), o que violaria a semântica ARIA de menu (todo filho
- * precisaria ser um item acionável). Em vez disso é um popover rotulado — trigger com
- * `aria-haspopup`/`aria-expanded`/`aria-controls`, painel navegável por Tab, fecha com
- * Esc ou clique fora e devolve o foco ao gatilho.
- */
 export function AvatarMenu({
   role,
   name,
@@ -76,7 +65,7 @@ export function AvatarMenu({
         aria-haspopup="true"
         aria-expanded={open}
         aria-controls={panelId}
-        aria-label={`Menu da conta — ${roleLabel}`}
+        aria-label={`Menu da conta, ${roleLabel}`}
         title={roleLabel}
         onClick={() => setOpen((value) => !value)}
         className="group -mx-2 -my-1.5 flex items-center gap-3 rounded-full px-2 py-1.5 transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"
