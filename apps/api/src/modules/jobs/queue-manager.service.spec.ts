@@ -24,7 +24,6 @@ const { queueInstances, workerInstances } = vi.hoisted(() => ({
   workerInstances: [] as FakeWorker[],
 }));
 
-// Definido DENTRO da factory: `vi.mock` é hoisted acima das declarações do arquivo.
 vi.mock('../../core/redis', () => ({
   buildRedisOptions: () => ({ sentinels: [{ host: 'h', port: 1 }], maxRetriesPerRequest: 3 }),
 }));

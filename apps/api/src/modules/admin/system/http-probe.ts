@@ -1,7 +1,3 @@
-/**
- * Teste de credencial por HTTP (Integrações & Chaves): devolve só se o serviço aceitou. A
- * credencial e a resposta do serviço nunca vão para log nem para a tela.
- */
 const PROBE_TIMEOUT_MS = 8000;
 
 type TestResult = { ok: boolean; message: string };

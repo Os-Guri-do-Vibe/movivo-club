@@ -1,14 +1,3 @@
-/**
- * Nome de alimento legível para o aluno e para o profissional.
- *
- * A TACO escreve o nome como uma lista de atributos separados por vírgula ("Ovo, de galinha,
- * inteiro, cozido", "Pão, trigo, francês", "Frango, peito, sem pele, cozido"). No protocolo
- * alimentar isso vira o nome que se fala: "Ovo de galinha cozido", "Pão francês", "Peito de frango
- * cozido sem pele". A função é pura e idempotente: um nome já normalizado volta igual, então
- * serve tanto na criação do plano quanto na exibição de planos que já estavam salvos.
- */
-
-/** Modo de preparo: vai logo depois do alimento ("Peito de frango cozido sem pele"). */
 const PREPARATIONS: ReadonlySet<string> = new Set([
   'cru',
   'crua',
@@ -29,7 +18,6 @@ const PREPARATIONS: ReadonlySet<string> = new Set([
   'na chapa',
 ]);
 
-/** Cortes de frango que viram o nome principal ("Frango, peito" → "Peito de frango"). */
 const CHICKEN_CUTS: ReadonlySet<string> = new Set([
   'peito',
   'coxa',
@@ -42,7 +30,6 @@ const CHICKEN_CUTS: ReadonlySet<string> = new Set([
   'pele',
 ]);
 
-/** Cortes bovinos e o gênero com que concordam ("Patinho bovino", "Maminha bovina"). */
 const BEEF_CUTS_MASCULINE: ReadonlySet<string> = new Set([
   'acém',
   'bucho',
@@ -74,7 +61,6 @@ const BEEF_CUTS_FEMININE: ReadonlySet<string> = new Set([
   'ponta de agulha',
 ]);
 
-/** Nomes que nenhuma regra acerta bem. A chave é o nome da TACO sem acento e em minúsculas. */
 const OVERRIDES: ReadonlyMap<string, string> = new Map([
   ['soja, queijo (tofu)', 'Tofu'],
   ['nhoque, batata, cozido', 'Nhoque de batata cozido'],
@@ -89,7 +75,6 @@ const fold = (text: string) =>
 const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase('pt-BR') + text.slice(1);
 const lower = (text: string) => text.charAt(0).toLocaleLowerCase('pt-BR') + text.slice(1);
 
-/** Ruído de tabela ("cozido/10minutos" → "cozido"); espaços repetidos e nas pontas saem. */
 function tidy(text: string): string {
   return text
     .replace(/\s*\/\s*\d+\s*minutos?/gi, '')
@@ -100,7 +85,6 @@ function tidy(text: string): string {
 const isQualifier = (token: string) => /^(com|sem)\s/i.test(token);
 const isPreparation = (token: string) => PREPARATIONS.has(token.toLocaleLowerCase('pt-BR'));
 
-/** Atributos que a TACO usa só para classificar e que ninguém fala ("Pão, trigo, francês"). */
 function refine(head: string, token: string): string | null {
   const key = fold(token);
   const food = fold(head);
@@ -108,7 +92,6 @@ function refine(head: string, token: string): string | null {
   if (['pao', 'macarrao', 'biscoito'].includes(food) && key === 'trigo') return null;
   if (food === 'leite' && key === 'de vaca') return null;
   if (food === 'arroz' && key === 'tipo 1') return 'branco';
-  // A TACO escreveu "mingnon"; o nome do corte é filé mignon.
   if (key === 'file mingnon') return 'filé mignon';
   if (food === 'pao') {
     if (key === 'forma') return 'de forma';
@@ -117,7 +100,6 @@ function refine(head: string, token: string): string | null {
   return token;
 }
 
-/** Nome do alimento sem a nomenclatura de tabela. */
 export function normalizeFoodName(raw: string): string {
   const text = tidy(raw);
   if (text === '') return text;
@@ -139,11 +121,9 @@ export function normalizeFoodName(raw: string): string {
   const eggPart =
     fold(head) === 'ovo' ? rest.find((t) => ['gema', 'clara'].includes(fold(t))) : undefined;
   if (eggPart) {
-    // "Ovo, de galinha, gema, cozida" → "Gema de ovo cozida" (a espécie só aparece fora da galinha).
     head = `${capitalize(eggPart)} de ovo`;
     rest = rest.filter((token) => token !== eggPart && fold(token) !== 'de galinha');
   } else if (trailingDe) {
-    // "Coco, água de" → "Água de coco"; "Cana, caldo de" → "Caldo de cana".
     head = `${capitalize(trailingDe[1] ?? '')} de ${lower(head)}`;
     rest = rest.slice(1);
   } else if (fold(head) === 'queijo' && next.startsWith('requeijao')) {

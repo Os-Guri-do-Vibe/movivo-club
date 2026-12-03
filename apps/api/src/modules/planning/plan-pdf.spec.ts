@@ -189,14 +189,12 @@ describe('plan-pdf', () => {
     ]) {
       expect(text).toContain(expected);
     }
-    // O título do dia tem espaçamento entre letras, que a extração separa.
     const compact = text.replace(/\s+/g, '');
     expect(compact).toContain('SEGUNDA');
     expect(compact).toContain('QUINTA');
     expect(text).not.toContain('Versão do protocolo');
     expect(text).not.toContain('Duração');
     expect(text).not.toContain('Planejado com apoio de inteligência artificial');
-    // Os dois treinos de quinta aparecem no mesmo dia; a repetição de "Força A" só referencia.
     expect(text).toContain('mesmo treino de segunda');
     expect(compact.indexOf('SEGUNDA')).toBeLessThan(compact.indexOf('QUINTA'));
   });
@@ -208,12 +206,11 @@ describe('plan-pdf', () => {
     const { text } = await extractText(pdf, { mergePages: true });
     const compact = text.replace(/\s+/g, '');
     expect(compact).toContain('TERÇA');
-    expect(compact).toContain('DIAADEFINIR'); // a corrida ainda não tem dia
+    expect(compact).toContain('DIAADEFINIR');
   });
 
   it('mostra a distribuição fixa da semana-base, não a agenda da primeira semana', async () => {
     const { extractText, getDocumentProxy } = await import('unpdf');
-    // Liberado numa quarta: a primeira semana pôs Força A na quarta; a semana-base, na segunda.
     const midweek = structuredClone(plan);
     if (!midweek.training) throw new Error('fixture');
     midweek.training.upcoming = midweek.training.upcoming.map((s) => ({
@@ -319,7 +316,6 @@ describe('plan-pdf', () => {
     hyrox.training.baseWeek = [{ weekday: 'MON', slot: 'EVENING', planSessionKey: 'HYROX_A' }];
     const pdf = await getDocumentProxy(new Uint8Array(await trainingPlanPdf(hyrox)));
     const { text } = await extractText(pdf, { mergePages: true });
-    // Texto em fonte mono pode quebrar a linha na coluna: compara sem espaços.
     const compact = text.replace(/\s+/g, '');
     expect(compact).toContain('4voltas');
     expect(compact).toContain('repitaos2blocosabaixo4vezes');
@@ -397,13 +393,10 @@ describe('plan-pdf', () => {
     });
     const text = async (source: PlanRead) => {
       const pdf = await getDocumentProxy(new Uint8Array(await trainingPlanPdf(source)));
-      // O texto quebra de linha dentro dos cartões: compara sem os espaços.
       return (await extractText(pdf, { mergePages: true })).text.replace(/\s+/g, '');
     };
     const rendered = await text(withReferences);
     for (const expected of [
-      // Cada trecho traz os dois: ritmo para a rua e velocidade para a esteira, seja qual for o
-      // lugar para onde o treino foi planejado.
       '~6:45–7:30',
       '~8,0–8,9',
       '~6:00–6:45',
@@ -419,7 +412,6 @@ describe('plan-pdf', () => {
     ]) {
       expect(rendered, expected).toContain(expected.replace(/\s+/g, ''));
     }
-    // Sem referência (aluno sem 5 km), o PDF não ganha coluna nem legenda vazias.
     const plain = await text(plan);
     expect(plain.toUpperCase()).not.toContain('RITMO(MIN/KM)');
     expect(plain.toUpperCase()).not.toContain('ESTEIRA(KM/H)');
@@ -445,13 +437,11 @@ describe('plan-pdf', () => {
   it('a versão em texto da sessão traz a referência ao lado do alvo', () => {
     expect(referenceNote(undefined)).toBe('');
     const secondsPerKm = { min: 360, max: 405 };
-    // Os dois formatos, seja o treino planejado para a rua ou para a esteira.
     for (const treadmill of [false, true]) {
       expect(referenceNote({ secondsPerKm, treadmill })).toBe(
         ' (ref. ~6:00–6:45/km · esteira ~8,9–10,0 km/h)',
       );
     }
-    // Alvo que já é ritmo: só a velocidade acrescenta algo.
     expect(referenceNote({ secondsPerKm, treadmill: false }, { by: 'PACE', secondsPerKm })).toBe(
       ' (esteira ~8,9–10,0 km/h)',
     );
@@ -561,7 +551,6 @@ describe('protocol-pdf com cardápio', () => {
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
     expect(pdf.length).toBeGreaterThan(20_000);
 
-    // Com refeições livres o documento ganha a seção; plano antigo (sem o campo) segue igual.
     const structure = withMenu.nutrition?.structure;
     if (!structure || !withMenu.nutrition) throw new Error('fixture sem plano alimentar');
     const withFree = await nutritionPlanPdf({
@@ -610,7 +599,6 @@ describe('protocol-pdf com cardápio', () => {
     ).toBe('1 fatia');
     expect(quantityLabel({ grams: 120 })).toBe('120 g');
     expect(quantityLabel({ grams: 250, name: 'Leite, de vaca, integral' })).toBe('250 ml');
-    // Legado: meia unidade não vira "3,5 ovos"; cai para gramas.
     expect(
       quantityLabel({ grams: 175, unit: { singular: 'ovo', plural: 'ovos' }, units: 3.5 }),
     ).toBe('175 g');

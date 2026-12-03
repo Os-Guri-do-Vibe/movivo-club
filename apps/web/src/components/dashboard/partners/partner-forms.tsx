@@ -1,9 +1,5 @@
 'use client';
 
-/**
- * Formulários de Sócios: composição (sempre a lista inteira, somando 100%), dados da pessoa
- * (contato, CPF, vesting) e envio de documento da empresa.
- */
 import { FileUp, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -35,7 +31,6 @@ import { shortDay } from '../finance/finance-ui';
 
 const percentFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 
-/** 4000 bps → "40%"; 1250 → "12,5%". */
 export function share(basisPoints: number): string {
   return `${percentFormat.format(basisPoints / 100)}%`;
 }
@@ -43,8 +38,6 @@ export function share(basisPoints: number): string {
 function today(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 }
-
-// --- Composição ---------------------------------------------------------------------------
 
 interface Row {
   key: string;
@@ -67,7 +60,6 @@ export function CompositionDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   data: PartnersDashboard;
-  /** Abre já sem este sócio (ação "Remover da sociedade"). */
   removePersonId?: string | null;
   onSaved: () => void;
 }) {
@@ -325,8 +317,6 @@ export function CompositionDialog({
     </FormDialog>
   );
 }
-
-// --- Pessoa -------------------------------------------------------------------------------
 
 type VestingChoice = 'NONE' | 'YES';
 
@@ -595,8 +585,6 @@ function emptyPerson(person: PartnerPerson | null) {
     notes: person?.notes ?? '',
   };
 }
-
-// --- Documento ----------------------------------------------------------------------------
 
 const ACCEPT = COMPANY_DOCUMENT_EXTENSIONS.map((extension) => `.${extension}`).join(',');
 

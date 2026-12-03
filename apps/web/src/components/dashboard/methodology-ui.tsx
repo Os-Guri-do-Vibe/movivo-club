@@ -20,7 +20,6 @@ import {
 
 import { cn } from '@/lib/utils';
 
-/** Em que área do negócio cada domínio mora na listagem (agrupa 10 itens em 3 blocos). */
 export const DOMAIN_GROUPS = [
   {
     key: 'training',
@@ -54,16 +53,10 @@ export const OWNER_LABEL: Readonly<Record<DomainSpec['owner'], string>> = {
   CREF_CRN: 'Educação Física e Nutrição',
 };
 
-/**
- * Largura da área de conteúdo: centralizada, com margens iguais, também em telas ultrawide. É um
- * `@container`: o layout responde ao espaço que o conteúdo realmente tem (com o menu lateral aberto
- * ele é bem menor que a janela), não à largura da janela.
- */
 export const PAGE_CONTAINER = '@container mx-auto w-full max-w-[68rem]';
 
 type Tone = 'live' | 'ready' | 'draft' | 'attention' | 'muted';
 
-/** O ponto colore o estado; o texto sempre o diz (nunca só cor). */
 const DOT_CLASS: Record<Tone, string> = {
   live: 'bg-verde-pulso',
   ready: 'bg-verde-pulso',
@@ -108,7 +101,6 @@ export function DocumentStatusBadge({ status }: { status: MethodologyDocumentSta
   return <StatusBadge tone={tone}>{label}</StatusBadge>;
 }
 
-/** Nome legível da tarefa testada (a tradução vive no pacote compartilhado, igual à da API). */
 export const agentLabelOfTask = agentTaskLabel;
 
 const dateFormat = new Intl.DateTimeFormat('pt-BR', {
@@ -122,7 +114,6 @@ export function formatDate(value: string): string {
   return Number.isNaN(date.getTime()) ? '' : dateFormat.format(date);
 }
 
-/** Valor de um campo em linguagem de gente: "10 a 16", "Sim", "1 · 2 · 3". */
 export function formatValue(value: unknown, field?: FieldSpec): string {
   if (value === null || value === undefined || value === '') return 'vazio';
   if (typeof value === 'boolean') return value ? 'Sim' : 'Não';
@@ -149,18 +140,12 @@ export function formatValue(value: unknown, field?: FieldSpec): string {
 
 export interface ReadableChange {
   key: string;
-  /** Onde: "Volume · Séries por grupo muscular". */
   where: string;
-  /** Qual linha/coluna, quando o campo é uma tabela: "Iniciante · Séries/semana". */
   detail?: string;
   before: string;
   after: string;
 }
 
-/**
- * Transforma as mudanças da API (um item por campo) em linhas legíveis. Tabelas são abertas
- * célula a célula para o profissional ver exatamente o que mudou, e não um bloco inteiro.
- */
 export function readableChanges(
   spec: DomainSpec,
   changes: readonly { path: string; label: string; before: unknown; after: unknown }[],

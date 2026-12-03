@@ -78,7 +78,6 @@ beforeEach(() => {
   });
 });
 
-/** O teste usa modelos reais: nada roda sem o clique de confirmação do gasto. */
 async function confirmTest(trigger: HTMLElement) {
   await userEvent.click(trigger);
   await userEvent.click(await screen.findByRole('button', { name: /Testar \(limite/ }));
@@ -169,10 +168,8 @@ describe('estúdio de metodologia', () => {
     render(<MethodologyStudioEditor domain="RECOVERY" canEdit />);
 
     const testButton = await screen.findByRole('button', { name: /Testar com os agentes/ });
-    // O recarregamento que acontece depois do teste já devolve o rascunho aprovado.
     api.getDocument.mockResolvedValue({ document: document('RECOVERY', 'TESTING'), diff: [] });
     await userEvent.click(testButton);
-    // Antes de confirmar mostra o custo estimado e o limite, e nenhum modelo foi chamado ainda.
     expect(await screen.findByText(/cerca de R\$\s0,50/)).toBeVisible();
     expect(screen.getByText(/Limite de segurança:/)).toBeVisible();
     expect(screen.getByText(/deepseek-flash/)).toBeVisible();

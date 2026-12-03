@@ -168,10 +168,10 @@ describe('payloads aceitos pelos contratos da API', () => {
   it('modalidades: pede resposta de "já pratica", nível e local', () => {
     const draft = structuredClone(EMPTY_MODALITIES);
     draft.modalities.STRENGTH.selected = true;
-    expect(modalitiesComplete(draft)).toBe(false); // não respondeu "já pratica"
+    expect(modalitiesComplete(draft)).toBe(false);
     draft.modalities.STRENGTH.practicing = true;
     draft.modalities.STRENGTH.level = 'BEGINNER';
-    expect(modalitiesComplete(draft)).toBe(false); // falta o local
+    expect(modalitiesComplete(draft)).toBe(false);
     draft.modalities.STRENGTH.venue = 'HOME';
     expect(modalitiesComplete(draft)).toBe(true);
   });
@@ -195,7 +195,6 @@ describe('payloads aceitos pelos contratos da API', () => {
       days: ['SAT', 'MON', 'WED'],
       slot: 'MORNING',
       availableMinutes: '90',
-      // Diferenças guardadas sem o "sim" não valem.
       overrides: { WED: { slot: 'EVENING', minutes: '30' } },
       variesWeekly: false,
       sleep: '07:30',
@@ -222,11 +221,11 @@ describe('payloads aceitos pelos contratos da API', () => {
       availableMinutes: '60',
       variesWeekly: false,
     };
-    expect(routineComplete(draft)).toBe(false); // não respondeu se pratica outro esporte
+    expect(routineComplete(draft)).toBe(false);
     draft.practicesOtherSport = true;
-    expect(routineComplete(draft)).toBe(false); // disse que pratica, mas sem esporte
+    expect(routineComplete(draft)).toBe(false);
     draft.externalSports = [newExternalSport()];
-    expect(routineComplete(draft)).toBe(false); // esporte incompleto
+    expect(routineComplete(draft)).toBe(false);
     const fight = {
       ...newExternalSport(),
       sport: 'MARTIAL_ARTS' as const,
@@ -236,7 +235,7 @@ describe('payloads aceitos pelos contratos da API', () => {
     };
     draft.externalSports = [{ ...fight, fixedDays: ['MON', 'WED', 'FRI'] }];
     expect(fixedDaysExceedSessions('2', ['MON', 'WED', 'FRI'])).toBe(true);
-    expect(routineComplete(draft)).toBe(false); // mais dias fixos que dias por semana
+    expect(routineComplete(draft)).toBe(false);
     draft.externalSports = [{ ...fight, fixedDays: ['MON', 'WED'] }];
     expect(routineComplete(draft)).toBe(true);
     const payload = routinePayload(draft);
@@ -247,7 +246,6 @@ describe('payloads aceitos pelos contratos da API', () => {
       fixedDays: ['MON', 'WED'],
     });
     expect(onboardingRoutineStepSchema.safeParse(payload).success).toBe(true);
-    // "Não" depois de preencher descarta o que ficou no rascunho.
     expect(routinePayload({ ...draft, practicesOtherSport: false }).externalSports).toEqual([]);
   });
 
@@ -268,7 +266,7 @@ describe('payloads aceitos pelos contratos da API', () => {
       rpe: 6,
     };
     draft.externalSports = [other];
-    expect(routineComplete(draft)).toBe(false); // "Outro" sem dizer qual
+    expect(routineComplete(draft)).toBe(false);
     draft.externalSports = [{ ...other, sportOther: '   ' }];
     expect(routineComplete(draft)).toBe(false);
     draft.externalSports = [{ ...other, sportOther: '  Jiu-jitsu ' }];
@@ -276,12 +274,10 @@ describe('payloads aceitos pelos contratos da API', () => {
     const payload = routinePayload(draft);
     expect(payload.externalSports[0]).toMatchObject({ sport: 'OTHER', label: 'Jiu-jitsu' });
     expect(onboardingRoutineStepSchema.safeParse(payload).success).toBe(true);
-    // Ao retomar, o nome volta para o campo de texto.
     expect(routineFromBlock(payload).externalSports[0]).toMatchObject({
       sport: 'OTHER',
       sportOther: 'Jiu-jitsu',
     });
-    // Texto que sobrou de um "Outro" anterior não vaza para um esporte da lista.
     draft.externalSports = [{ ...other, sport: 'SWIMMING', sportOther: 'Jiu-jitsu' }];
     expect(routinePayload(draft).externalSports[0]).toMatchObject({ label: 'Natação' });
   });
@@ -435,12 +431,11 @@ describe('payloads aceitos pelos contratos da API', () => {
         { allergen: '  ', severity: 'ALLERGY' as const },
       ],
     };
-    expect(nutritionComplete(draft)).toBe(false); // há alergia sem nome
+    expect(nutritionComplete(draft)).toBe(false);
     const clean = { ...draft, allergies: draft.allergies.slice(0, 1) };
     expect(nutritionComplete(clean)).toBe(true);
     const payload = nutritionPayload(draft);
     expect(payload.allergies).toHaveLength(1);
-    // O número de refeições vem da lista marcada, não de uma pergunta à parte.
     expect(payload).toMatchObject({
       cookingCapacity: 'BASIC',
       mealsOutsideHomePerWeek: 4,
@@ -580,19 +575,15 @@ describe('retomada a partir do que o servidor devolve', () => {
       maxSessionsPerWeek: 1,
       lifeContext: {},
     };
-    // A etapa 3 antiga continua abrindo, só sem o esporte.
     expect(modalitiesFromBlock(legacyModalities)).not.toHaveProperty('externalSports');
-    // Etapa 4 salva sem o campo e etapa 4 ainda não salva: os dois herdam da 3.
     for (const week of [savedWeek, undefined]) {
       const routine = routineFromBlock(week, legacyModalities);
       expect(routine.practicesOtherSport).toBe(true);
       expect(routine.externalSports.map((s) => s.sport)).toEqual(['SOCCER']);
     }
-    // Etapa 4 já no formato novo ganha da 3.
     const answered = routineFromBlock({ ...savedWeek, externalSports: [] }, legacyModalities);
     expect(answered.practicesOtherSport).toBe(false);
     expect(answered.externalSports).toEqual([]);
-    // Sem resposta em lugar nenhum, a pergunta fica em aberto.
     expect(routineFromBlock(savedWeek).practicesOtherSport).toBeUndefined();
   });
 

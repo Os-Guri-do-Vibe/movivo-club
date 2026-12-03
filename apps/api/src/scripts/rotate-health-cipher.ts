@@ -1,12 +1,3 @@
-/**
- * Manutenção explícita, sem AppModule/workers. Default: somente decifra e verifica.
- * --apply --actor=<UUID staff> recifra com a chave ativa; preserve backup + chaves antigas.
- * Compare-and-swap evita sobrescrever alteração concorrente. Reexecutável após interrupção.
- *
- * As tabelas `legacy_*_archive` ficam de fora de propósito: são somente leitura e guardam o
- * texto cifrado com a chave vigente no corte. Aposentar essa chave exige a rotina manual de
- * recifrar o arquivo (DBA, com o trigger de imutabilidade suspenso e backup).
- */
 import { randomUUID } from 'node:crypto';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { sql } from 'drizzle-orm';
@@ -23,7 +14,6 @@ const targets = [
   ['conversations', 'content', 'id'],
 ] as const;
 
-/** CAS + auditoria na mesma transação. Falha de auditoria aborta a escrita. */
 export async function writeRotatedCipher(
   tenant: TenantDatabase,
   input: {
@@ -189,7 +179,6 @@ async function main() {
 
 if (require.main === module)
   void main().catch(() => {
-    // Não imprimir causas do driver: podem carregar query, ciphertext e chave legada.
     console.error(
       'Rotação/verificação interrompida. Preserve todas as chaves e confira configuração, acesso e integridade antes de reexecutar.',
     );

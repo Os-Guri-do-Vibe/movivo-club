@@ -1,8 +1,3 @@
-/**
- * BFF da anamnese: o token fica no cookie httpOnly e nunca volta ao navegador; a aba só
- * conhece a referência da sessão. As escritas conferem origem e referência, e a API
- * recebe o IP e o user-agent do visitante (rate limit e evidência de consentimento).
- */
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 

@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 import { controlCenterMetaSchema } from './control-center.schema';
 
-/** Teto de upload de um artigo (PDF/Word/planilha cabem; o BFF, o nginx e a API usam o mesmo). */
 export const MAX_KNOWLEDGE_DOCUMENT_BYTES = 10 * 1024 * 1024;
 
 export const knowledgeDocumentCategorySchema = z.enum([
@@ -25,10 +24,6 @@ export const knowledgeDocumentStatusSchema = z.enum([
   'ARCHIVED',
 ]);
 
-/**
- * Metadados opcionais do upload de um artigo científico (o arquivo vai em multipart, campo
- * `file`). Sem título, o nome do arquivo vira o título; categoria e tópico são fixos.
- */
 export const uploadKnowledgeArticleSchema = z.object({
   title: z.string().trim().min(3).max(200).optional(),
   author: z.string().trim().min(2).max(200).optional(),
@@ -77,12 +72,10 @@ export const knowledgeDocumentsResponseSchema = z.object({
     documents: z.array(knowledgeDocumentSchema),
     policy: z.object({
       allowedTypes: z.array(z.string()),
-      /** Extensões aceitas no upload (ex.: ".pdf"). Ausente em respostas de versões antigas. */
       allowedExtensions: z.array(z.string()).optional(),
       maxBytes: z.int().positive(),
       quarantineDays: z.int().positive(),
       approvedOriginalDays: z.int().positive(),
-      /** A busca nos artigos (RAG) está ligada? Desligada, os artigos ficam indexados, mas nenhum agente os lê. */
       retrievalEnabled: z.boolean().default(false),
     }),
   }),

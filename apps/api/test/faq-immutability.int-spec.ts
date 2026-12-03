@@ -1,5 +1,4 @@
 import { migrationPostgresTls } from '../src/core/database/postgres-tls';
-/** Prova as duas barreiras append-only do FAQ: privilégio da role e trigger do banco. */
 import { randomUUID } from 'node:crypto';
 
 import { sql } from 'drizzle-orm';
@@ -26,9 +25,7 @@ const appClient = postgres({
   max: 3,
   prepare: false,
   idle_timeout: 5,
-  onnotice: () => {
-    /* O teste não registra notices que possam carregar valores. */
-  },
+  onnotice: () => {},
 });
 const tenant = new TenantDatabase(drizzle(appClient) as unknown as DrizzleClient);
 const migratorClient = postgres({
@@ -42,9 +39,7 @@ const migratorClient = postgres({
   max: 1,
   prepare: false,
   idle_timeout: 5,
-  onnotice: () => {
-    /* O teste não registra notices que possam carregar valores. */
-  },
+  onnotice: () => {},
 });
 
 let authorId = '';

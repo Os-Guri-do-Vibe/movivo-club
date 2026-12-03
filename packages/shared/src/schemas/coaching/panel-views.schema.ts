@@ -1,4 +1,3 @@
-/** Contratos de leitura do painel (fila de exceções, agentes e custo de IA). */
 import { z } from 'zod';
 
 import { medicalExamViewSchema } from '../medical/exam.schema';
@@ -27,31 +26,17 @@ export const exceptionListItemSchema = z.object({
   studentId: z.uuid(),
   studentName: z.string().nullable(),
   canResolve: z.boolean(),
-  /** Só nos casos de protocolo: obrigatória (sem envio automático) ou opcional (libera no prazo). */
   reviewUrgency: reviewUrgencySchema.nullable(),
-  /** Quando o protocolo opcional é liberado sozinho; `null` na revisão obrigatória. */
   autoReleaseAt: iso.nullable(),
-  /**
-   * Tipo da ação proposta pela IA (ex.: `PUBLISH_TRAINING_PLAN`, `SUBSTITUTE_EXERCISE`), para a
-   * Fila dizer em poucas palavras o que está pendente. `null` quando o caso não tem proposta
-   * (geração que falhou, troca sem equivalente). Opcional: respostas antigas não trazem.
-   */
   actionType: coachingActionTypeSchema.nullish(),
-  /** Origem do caso sem proposta (ex.: `SWAP_GAP`, `CYCLE_REASSESSMENT`). */
   source: z.string().max(64).nullish(),
 });
 export type ExceptionListItem = z.infer<typeof exceptionListItemSchema>;
 export const exceptionListResponseSchema = z.array(exceptionListItemSchema);
 
-/**
- * Os casos se dividem em dois painéis: a Fila do Profissional (o que a IA gerou ou mudou no
- * protocolo, e a geração que falhou) e Alertas (todo o resto: segurança, pedido de revisão do
- * aluno, exame, conversa, sem política aplicável).
- */
 export const exceptionScopeSchema = z.enum(['QUEUE', 'ALERTS']);
 export type ExceptionScope = z.infer<typeof exceptionScopeSchema>;
 
-/** Tipos de caso que moram na Fila do Profissional; os demais são Alertas. */
 export const QUEUE_EXCEPTION_KINDS = ['PROTOCOL_REVIEW', 'DECISION_FAILURE'] as const;
 
 export function exceptionScopeOf(kind: string): ExceptionScope {
@@ -62,27 +47,15 @@ const countsSchema = z.object({
   open: z.number().int().nonnegative(),
   urgent: z.number().int().nonnegative(),
 });
-/**
- * Abertos no total e em cada painel (o sino soma os dois; cada menu mostra o seu). `queue` conta
- * ALUNOS distintos (a Fila mostra um cartão por aluno; urgente se qualquer caso dele for);
- * `alerts` conta casos (um item por caso). `urgent` = prioridade `URGENT` ou `HIGH`.
- */
 export const exceptionsSummarySchema = countsSchema.extend({
   queue: countsSchema,
   alerts: countsSchema,
-  /** Casos abertos (Fila + Alertas) que chegaram depois do último "Marcar todas como lidas". */
   unread: z.number().int().nonnegative().default(0),
-  /** Quando a conta marcou todas como lidas pela última vez; `null` = nunca. */
   readAt: z.iso.datetime().nullable().default(null),
 });
 export type ExceptionsSummary = z.infer<typeof exceptionsSummarySchema>;
 
-/**
- * Respostas da anamnese enviada pelo aluno, na ordem do formulário. `data` é o conteúdo da
- * etapa como o aluno respondeu (já sem a separação comum/cifrada); a tela traduz os rótulos.
- */
 export const anamnesisAnswersViewSchema = z.object({
-  /** Nome do aluno, para o cabeçalho da leitura (opcional: servidores anteriores não mandam). */
   studentName: z.string().nullable().optional(),
   submittedAt: iso.nullable(),
   flow: z.enum(['INITIAL', 'COMPLEMENTARY']),
@@ -113,10 +86,8 @@ export const exceptionDetailSchema = z.object({
     userId: z.uuid(),
     resolution: z.record(z.string(), z.unknown()).nullable(),
     resolvedAt: iso.nullable(),
-    /** Referências do caso (proposta, decisão, sinal); `source: 'SWAP_GAP'` = troca sem equivalente. */
     subject: z.record(z.string(), z.string()).optional(),
   }),
-  /** Nome dos exercícios citados na proposta ou no caso de troca (id → nome). */
   exerciseNames: z.record(z.string(), z.string()).nullish(),
   student: z
     .object({ id: z.uuid(), name: z.string().nullable(), timezone: z.string().nullable() })
@@ -141,11 +112,8 @@ export const exceptionDetailSchema = z.object({
       canResolve: z.boolean(),
     })
     .nullable(),
-  /** Fatias do Estado do Aluno (objetivo, treino, nutrição, adesão, decisões recentes…). */
   state: z.record(z.string(), z.unknown()),
-  /** Exame enviado pelo aluno (casos `MEDICAL_EXAM`): leitura e comentário da IA. */
   exam: medicalExamViewSchema.nullish(),
-  /** Troca de exercício: sessão, motivo e alcance do pedido. */
   swapContext: z
     .object({
       sessionTitle: z.string().nullable(),
@@ -153,10 +121,6 @@ export const exceptionDetailSchema = z.object({
       scope: z.enum(['NEXT_SESSION', 'PLAN']).nullable(),
     })
     .nullish(),
-  /**
-   * Troca de exercício: a conversa do WhatsApp em volta do pedido (como na Fila da main), para
-   * visualização e auditoria. `afterCase` = mensagem depois da abertura do caso.
-   */
   conversation: z
     .object({
       caseAt: iso,
@@ -175,7 +139,6 @@ export const exceptionDetailSchema = z.object({
 });
 export type ExceptionDetail = z.infer<typeof exceptionDetailSchema>;
 
-/** Exercícios do catálogo que a equipe pode escolher para a troca do caso. */
 export const swapOptionsResponseSchema = z.object({
   fromExerciseId: z.string(),
   fromName: z.string(),
@@ -206,7 +169,6 @@ export const exceptionActionResponseSchema = z.object({
   status: z.string(),
 });
 
-/** Arquivo original do exame (PDF ou foto), para o médico conferir a leitura. */
 export const exceptionExamFileSchema = z.object({
   mediaType: z.string(),
   base64: z.string(),

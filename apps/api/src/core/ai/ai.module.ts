@@ -6,10 +6,6 @@ import { MODEL_VENDOR_CLIENTS, ModelGateway, ModelRunRecorder } from './model-ga
 import { ModelTierConfig } from './model-tier-config';
 import { AnthropicVendor, DeepSeekVendor, GeminiVendor, OpenAiVendor } from './vendors';
 
-/**
- * Gateway de modelos por capacidade. As chaves e os atestados de diligência para dado de saúde
- * vêm da mesma configuração do roteador legado (ADR-005-R2).
- */
 @Module({
   providers: [
     {

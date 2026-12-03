@@ -1,8 +1,5 @@
 'use client';
 
-/**
- * Kit do Calendário editorial: selo de rede, situação do post e datas no fuso de São Paulo.
- */
 import {
   faBluesky,
   faDiscord,
@@ -41,13 +38,6 @@ import { StatusBadge, type StatusTone } from '../../control-center-table';
 
 const TIMEZONE = 'America/Sao_Paulo';
 
-// --- Logos --------------------------------------------------------------------------------
-
-/**
- * Logos oficiais (Font Awesome Brands, CC BY 4.0) na cor de cada marca. Marcas pretas (TikTok,
- * X, Threads, GitHub, Medium) e o amarelo do Snapchat usam a cor do texto, para aparecer no
- * claro e no escuro.
- */
 const LOGOS: Record<Exclude<NetworkIcon, 'GENERIC'>, { icon: IconDefinition; color?: string }> = {
   INSTAGRAM: { icon: faInstagram, color: '#E4405F' },
   TIKTOK: { icon: faTiktok },
@@ -89,11 +79,8 @@ export function NetworkLogo({ icon, className }: { icon: NetworkIcon; className?
   );
 }
 
-// --- Cadastro de redes --------------------------------------------------------------------
-
 const NetworksContext = createContext<ReadonlyMap<string, BrandProfile>>(new Map());
 
-/** Dá a qualquer componente da tela o nome, o logo e o limite de cada rede cadastrada. */
 export function NetworksProvider({
   profiles,
   children,
@@ -130,7 +117,6 @@ export function useNetworks() {
   );
 }
 
-/** Selo da rede: logo oficial num quadrado discreto, nome no título e para leitor de tela. */
 export function NetworkBadge({ network, className }: { network: string; className?: string }) {
   const { get } = useNetworks();
   const profile = get(network);
@@ -167,7 +153,6 @@ export const STATUS_TONE: Record<PostStatus, StatusTone> = {
   CANCELED: 'quiet',
 };
 
-/** Cor do ponto de situação nos cartões da agenda. */
 export const STATUS_DOT: Record<PostStatus, string> = {
   IDEA: 'bg-muted-foreground',
   DRAFT: 'bg-amber-500',
@@ -191,8 +176,6 @@ export function PostStatusBadge({ post }: { post: SocialPost }) {
   );
 }
 
-// --- Datas --------------------------------------------------------------------------------
-
 const dayKeyFormat = new Intl.DateTimeFormat('en-CA', { timeZone: TIMEZONE });
 const timeFormat = new Intl.DateTimeFormat('pt-BR', {
   timeZone: TIMEZONE,
@@ -208,7 +191,6 @@ const dateTimeFormat = new Intl.DateTimeFormat('pt-BR', {
   minute: '2-digit',
 });
 
-/** ISO → "2026-11-30" no fuso de São Paulo. */
 export function dayKey(iso: string): string {
   return dayKeyFormat.format(new Date(iso));
 }
@@ -221,12 +203,10 @@ export function dateTimeLabel(iso: string): string {
   return dateTimeFormat.format(new Date(iso)).replace('.', '');
 }
 
-/** "2026-11-30T09:00" (campo datetime-local, horário de Brasília) → ISO com fuso. */
 export function localInputToIso(value: string): string | null {
   return value ? `${value}:00-03:00` : null;
 }
 
-/** ISO → "2026-11-30T09:00" para o campo datetime-local. */
 export function isoToLocalInput(iso: string | null): string {
   if (!iso) return '';
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -242,7 +222,6 @@ export function isoToLocalInput(iso: string | null): string {
   return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;
 }
 
-/** Soma dias a uma data "YYYY-MM-DD". */
 export function addDays(day: string, amount: number): string {
   const date = new Date(`${day}T12:00:00Z`);
   date.setUTCDate(date.getUTCDate() + amount);
@@ -251,7 +230,6 @@ export function addDays(day: string, amount: number): string {
 
 export const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
-/** Dia da semana (0 = domingo) de uma data "YYYY-MM-DD". */
 export function weekday(day: string): number {
   return new Date(`${day}T12:00:00Z`).getUTCDay();
 }

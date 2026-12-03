@@ -24,15 +24,10 @@ export interface FoodMatch {
 
 const SEARCH_LIMIT = 10;
 
-/**
- * Base de alimentos: busca por nome (sem acento, todos os termos), totais de refeição e
- * importação idempotente da TACO.
- */
 @Injectable()
 export class FoodCatalogService {
   constructor(private readonly db: TenantDatabase) {}
 
-  /** Itens ativos cujo nome contém TODOS os termos; nomes que começam pelo termo vêm primeiro. */
   async search(query: string, limit = SEARCH_LIMIT): Promise<FoodMatch[]> {
     const terms = searchTerms(query);
     if (terms.length === 0) return [];
@@ -59,11 +54,6 @@ export class FoodCatalogService {
     );
   }
 
-  /**
-   * Parecidos: itens ativos cujo nome contém ALGUM dos termos, os que casam mais termos primeiro.
-   * Serve para o agente escolher o equivalente quando a busca exata não acha nada (o aluno diz
-   * "arroz branco cozido" e a tabela chama de "Arroz, tipo 1, cozido").
-   */
   async candidates(query: string, limit = 10): Promise<FoodMatch[]> {
     const terms = searchTerms(query, 6).filter((term) => term.length >= 3);
     if (terms.length === 0) return [];
@@ -94,10 +84,6 @@ export class FoodCatalogService {
     );
   }
 
-  /**
-   * Totais de uma refeição a partir da base. Item fora da base entra pela composição estimada
-   * que carrega; sem estimativa, fica de fora e é contado em `unmatchedItems`.
-   */
   async totals(items: readonly FoodLogItem[]): Promise<NutrientTotals> {
     const ids = items.flatMap((item) => (item.foodItemId ? [item.foodItemId] : []));
     const rows =
@@ -112,12 +98,6 @@ export class FoodCatalogService {
     return computeTotals(items, new Map(rows.map((row) => [row.id, row.per100g])));
   }
 
-  /**
-   * Inclui na base um alimento que a TACO não tem, com a composição estimada pelo agente. Entra
-   * como complemento "IA" (`CUSTOM`), numa categoria própria, e vale para os próximos registros de
-   * qualquer aluno. Idempotente: o mesmo alimento (mesmo nome de busca) devolve o item que já
-   * existe, sem sobrescrever o valor. Devolve `null` se o nome não presta como nome de alimento.
-   */
   async addEstimated(label: string, estimate: EstimatedNutrients): Promise<FoodMatch | null> {
     const name = aiFoodName(label);
     if (!name) return null;
@@ -149,11 +129,6 @@ export class FoodCatalogService {
     });
   }
 
-  /**
-   * Grava (ou atualiza) os itens pelo código da fonte. Os da TACO entram como `TACO`; os
-   * complementos (`origin`) entram como `CUSTOM`, para nunca se misturarem com a TACO. Devolve
-   * quantos foram gravados.
-   */
   async importTaco(foods: readonly TacoFood[]): Promise<number> {
     await this.db.runAsSystem(async (tx) => {
       for (const food of foods) {
@@ -176,7 +151,6 @@ export class FoodCatalogService {
               per100g: food.per100g,
               active: true,
             },
-            // O que a equipe editou ou excluiu no painel fica como ela deixou.
             setWhere: isNull(foodItems.teamEditedAt),
           });
       }

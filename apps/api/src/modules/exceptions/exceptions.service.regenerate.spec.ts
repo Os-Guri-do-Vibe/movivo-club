@@ -1,7 +1,3 @@
-/**
- * "Regerar o protocolo do zero" na Fila (`POST :id/regenerate`). O banco é falso, mas a trava do
- * caso (`FOR UPDATE`) é simulada de verdade: segura até o fim da transação de quem a pegou.
- */
 import {
   ConflictException,
   ForbiddenException,
@@ -40,7 +36,6 @@ interface World {
   staff: { council: string; active: boolean };
 }
 
-/** Mutex da linha do caso: o `FOR UPDATE` espera a transação anterior terminar. */
 function rowLock() {
   let tail: Promise<void> = Promise.resolve();
   return (): Promise<() => void> => {
@@ -65,7 +60,6 @@ function fakeDb(world: World) {
       Object.assign(world.case, values);
       return [];
     }
-    // As escritas na proposta filtram `status = 'PENDING'`.
     if (table === coachingProposals && world.proposal?.status === 'PENDING') {
       Object.assign(world.proposal, values);
       return [{ id: world.proposal.id }];
@@ -123,21 +117,21 @@ function setup(world: World) {
   const hold = { hold: vi.fn(), release: vi.fn(), isHeld: vi.fn() };
   const service = new ExceptionsService(
     fakeDb(world) as never,
-    {} as never, // state
-    {} as never, // runner
-    {} as never, // pipeline
+    {} as never,
+    {} as never,
+    {} as never,
     events as never,
     outbox as never,
     audit as never,
-    {} as never, // queues
-    {} as never, // store
-    {} as never, // protocols
-    {} as never, // cipher
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
     hold as never,
-    {} as never, // anamnesis
-    {} as never, // commands
-    {} as never, // links
-    {} as never, // generation
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
   );
   return { service, events, audit, outbox, hold };
 }
@@ -192,7 +186,6 @@ describe('ExceptionsService.regenerateProtocol', () => {
         assignedStaffId: STAFF_ID,
         resolution: { outcome: 'REGENERATION_REQUESTED', note: REGENERATION_NOTE },
       });
-      // O evento é o que leva o planejamento a refazer o protocolo.
       expect(events.record).toHaveBeenCalledTimes(1);
       expect(events.record).toHaveBeenCalledWith(expect.anything(), {
         userId: STUDENT_ID,

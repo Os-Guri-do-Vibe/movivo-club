@@ -1,7 +1,3 @@
-/**
- * Do fechamento do ciclo ao briefing dos protocolos novos: texto objetivo para os agentes que
- * montam o treino e a alimentação, e as notas que o profissional vê na Fila. Funções puras.
- */
 import { MESOCYCLE_LABELS, type CycleReassessmentAnswers } from '@movivo/shared';
 
 import type { PlanRenewal } from '../planning/plan-generation.service';
@@ -17,11 +13,6 @@ const ENERGY_TEXT = {
   MAINTAIN: 'manter a meta de energia',
   DECREASE: 'reduzir a meta de energia',
 } as const;
-/**
- * O próximo protocolo concilia quatro fontes, nesta ordem de peso quando entram em conflito:
- * segurança e ciência (metodologia publicada), a periodização correta do aluno, as respostas
- * novas e a rotina, e o que de fato aconteceu no ciclo que fecha.
- */
 const RECONCILE_RULE = (domain: 'treino' | 'alimentação') =>
   `Concilie no novo protocolo de ${domain}: (1) a ciência e a metodologia publicada, que não se negociam; (2) a periodização correta do aluno: em que ponto do planejamento de longo prazo ele está, o que as fases anteriores já cobriram e o que a próxima fase precisa entregar; (3) as respostas novas e a rotina atual dele; (4) os resultados realizados neste ciclo (adesão, cargas e progressão, medidas, resposta do corpo e avaliação física por foto). Quando houver conflito entre o que ele pede e o que os dados e a ciência indicam, siga o que é seguro e eficaz e explique o motivo na nota ao profissional.`;
 
@@ -112,7 +103,6 @@ export function renewalOf(review: CycleReview, answers: CycleReassessmentAnswers
   return {
     trainingInstruction: trainingInstruction.filter(Boolean).join('\n'),
     nutritionInstruction: nutritionInstruction.filter(Boolean).join('\n'),
-    // Análises salvas antes deste campo não têm mesociclo: o planejador decide pela regra.
     trainingMesocycle: training.mesocycle ?? undefined,
     notes,
   };

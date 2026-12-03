@@ -1,10 +1,3 @@
-/**
- * Tarefa `strength.build_block` — um bloco de musculação.
- *
- * O código entrega só exercícios SEGUROS e viáveis (já filtrados por local, nível,
- * contraindicação e rejeições do aluno); o modelo monta as sessões; o validador confere volume,
- * frequência, esforço, descanso e tempo contra a metodologia publicada.
- */
 import { z } from 'zod';
 
 import { mesocycleSchema } from '@movivo/shared';
@@ -26,12 +19,10 @@ export const strengthCandidateSchema = z.object({
   pattern: z.string().min(1).max(30),
   muscleGroups: z.array(z.string().min(1).max(40)).min(1).max(6),
   equipment: z.array(z.string().max(40)).max(4),
-  /** `DURATION` = prescrito por tempo (isometria, cardio contínuo). */
   measurement: z.enum(['REPS', 'DURATION']),
 });
 export type StrengthCandidate = z.infer<typeof strengthCandidateSchema>;
 
-/** Cardio já cadastrado no catálogo que a musculação pode usar como cardio de apoio. */
 export const cardioCandidateSchema = z.object({
   id: z.string().min(1).max(80),
   name: z.string().min(1).max(120),
@@ -39,19 +30,14 @@ export const cardioCandidateSchema = z.object({
 });
 export type CardioCandidate = z.infer<typeof cardioCandidateSchema>;
 
-/** Meta de cardio da OMS que cabe dentro das sessões de musculação (calculada pelo código). */
 export const strengthCardioSchema = z.object({
-  /** Meta semanal total em minutos de atividade moderada (OMS: 150 a 300). */
   targetMinutes: z.number().int().min(0).max(300),
-  /** Quanto disso corrida e esporte externo já cobrem. */
   coveredMinutes: z.number().int().min(0).max(1_000),
-  /** Cardio a prescrever nas sessões de musculação, somando a semana. */
   weeklyMinutes: z.number().int().min(5).max(300),
   perSessionMinutes: z.object({
     min: z.number().int().min(5).max(30),
     max: z.number().int().min(5).max(30),
   }),
-  /** O que não cabe nas sessões: o aluno completa com caminhadas no dia a dia. */
   leftoverMinutes: z.number().int().min(0).max(300),
   candidates: z.array(cardioCandidateSchema).min(1).max(12),
 });
@@ -59,26 +45,15 @@ export const strengthCardioSchema = z.object({
 export const strengthInputSchema = z.object({
   level: z.enum(['BEGINNER', 'INTERMEDIATE', 'ADVANCED']),
   goal: z.enum(['HYPERTROPHY', 'STRENGTH', 'MUSCULAR_ENDURANCE']),
-  /** Mesociclo do bloco, decidido pelo código (ou pela reavaliação do ciclo). */
   phase: mesocycleSchema,
-  /** Soma das frequências semanais das sessões do bloco. */
   sessionsPerWeek: z.number().int().min(1).max(6),
-  /** Teto de duração de uma sessão, em minutos. */
   minutesPerSession: z.number().int().min(20).max(180),
-  /** Duração do mesociclo pela Metodologia (`blockWeeksByPhase`); deload pode ter 1 semana. */
   weeksInBlock: z.number().int().min(1).max(12),
   split: z.enum(['FULL_BODY', 'UPPER_LOWER', 'PUSH_PULL_LEGS', 'BODY_PART', 'NO_PREFERENCE']),
-  /** Papel da força no plano (1 = principal). */
   modalityPriority: z.number().int().min(1).max(3),
   candidates: z.array(strengthCandidateSchema).min(8).max(160),
-  /** Exercícios que o aluno gosta: preferir quando equivalentes. */
   preferredExerciseIds: z.array(z.string()).max(40),
-  /** Grupos musculares em que o aluno pediu mais ênfase (até 2 regiões). */
   emphasisMuscleGroups: z.array(z.string().max(40)).max(6).optional(),
-  /**
-   * Orçamento de tempo calculado pelo sistema (`strengthTimeBudget`): séries que cabem por sessão
-   * com o descanso mínimo e o mínimo semanal por grupo principal que cabe nesse tempo.
-   */
   timeBudget: z
     .object({
       maxSetsPerSession: z.number().int().min(1).max(60),
@@ -89,33 +64,20 @@ export const strengthInputSchema = z.object({
       minWeeklySetsPerMajorGroup: z.number().int().min(1).max(40),
     })
     .optional(),
-  /** Cardio de apoio (OMS). Ausente = nada a prescrever (corrida/esporte já cobrem a meta). */
   cardio: strengthCardioSchema.optional(),
-  /**
-   * Meta de atividade aeróbia (OMS) que NÃO cabe dentro das sessões de musculação (sessão curta):
-   * o aluno completa com caminhadas e atividade do dia a dia. Só quando não há `cardio`.
-   */
   dailyActivityMinutes: z.number().int().min(5).max(300).optional(),
   professionalInstruction: professionalInstructionSchema,
 });
 export type StrengthInput = z.infer<typeof strengthInputSchema>;
 
-/** Grupos que precisam receber volume direto quando a semana comporta (≥ 2 sessões). */
 const MAJOR_GROUPS = ['peito', 'costas', 'ombro', 'quadríceps', 'posterior de coxa', 'glúteo'];
-/** Tolerância do piso semanal: o piso da metodologia é meta, não gatilho de reprovação seca. */
 const FLOOR_TOLERANCE = 0.6;
-/** Grupo só é exigido (piso e frequência) se houver ao menos este número de exercícios viáveis. */
 const MIN_OPTIONS_TO_REQUIRE = 3;
 const WARMUP_MINUTES = 5;
 const SECONDS_UNDER_TENSION_PER_SET = 45;
 
 type RestKind = 'COMPOUND' | 'ISOLATION' | 'CORE';
 
-/**
- * Tipo de descanso pelo `pattern` do catálogo. CORE (abdominal, prancha, lombar) descansa como
- * isolado: tratá-lo como multiarticular exigia 120 s+ numa prancha e reprovava o bloco inteiro.
- * Exercício fora dos candidatos (já recusado por outro validador) conta como multiarticular.
- */
 function restKindOf(candidate: StrengthCandidate | undefined): RestKind {
   if (candidate?.pattern === 'ISOLATION') return 'ISOLATION';
   if (candidate?.pattern === 'CORE') return 'CORE';
@@ -128,10 +90,6 @@ const REST_KIND_LABEL: Record<RestKind, string> = {
   CORE: 'core',
 };
 
-/**
- * Faixa de descanso aceita para o tipo: a da metodologia (CORE sem linha própria usa a de
- * isolado) e, no teto, até o descanso dos multiarticulares-chave de força.
- */
 function restRangeFor(
   rules: ReturnType<typeof strengthRules>,
   kind: RestKind,
@@ -151,7 +109,6 @@ function cardioIdsOf(input: StrengthInput): Set<string> {
   return new Set(input.cardio?.candidates.map((c) => c.id));
 }
 
-/** Máximo de cardio vigoroso na parte de cardio da semana (o resto é moderado). */
 const MAX_VIGOROUS_SHARE = 0.5;
 const CARDIO_WEEK_TOLERANCE_LOW = 0.7;
 const CARDIO_WEEK_TOLERANCE_HIGH = 1.25;
@@ -159,23 +116,14 @@ const CARDIO_WEEK_TOLERANCE_HIGH = 1.25;
 const cardioMinutes = (e: { sets: number; durationSeconds?: number }) =>
   (e.sets * (e.durationSeconds ?? 0)) / 60;
 
-/** Descanso mínimo da metodologia (sem tabela publicada: 90 s multiarticulares, 60 s isolados). */
 const DEFAULT_REST_MIN = { compound: 90, isolation: 60 };
 
 export interface StrengthTimeBudget {
-  /** Séries que cabem numa sessão com o descanso mínimo (o cardio já descontado). */
   maxSetsPerSession: number;
-  /** Descanso a usar quando o tempo é curto. */
   restSeconds: { compound: number; isolation: number };
-  /** Mínimo semanal de cada grupo principal: o piso da metodologia, limitado ao que cabe no tempo. */
   minWeeklySetsPerMajorGroup: number;
 }
 
-/**
- * Orçamento de tempo da musculação. Uma conta só, usada na entrada do modelo, no piso de volume e
- * na mensagem de correção: o piso nunca exige mais séries do que cabem na semana do aluno, e o
- * caminho para caber é primeiro descansar o mínimo, depois cortar séries.
- */
 export function strengthTimeBudget(
   input: Pick<StrengthInput, 'minutesPerSession' | 'sessionsPerWeek' | 'candidates' | 'cardio'>,
   rules: ReturnType<typeof strengthRules>,
@@ -184,7 +132,6 @@ export function strengthTimeBudget(
     compound: rules.restByKind['COMPOUND']?.min ?? DEFAULT_REST_MIN.compound,
     isolation: rules.restByKind['ISOLATION']?.min ?? DEFAULT_REST_MIN.isolation,
   };
-  // Dois multiarticulares para cada isolado: a média de uma sessão típica.
   const perSet =
     SECONDS_UNDER_TENSION_PER_SET + (restSeconds.compound * 2 + restSeconds.isolation) / 3;
   const cardio = input.cardio?.perSessionMinutes.max ?? 0;
@@ -213,7 +160,6 @@ export function strengthTimeBudget(
 }
 
 export const strengthValidators: Validator<StrengthInput, BlockOutput>[] = [
-  // Só modalidade de força, na frequência pedida.
   (input, output) => {
     const violations: Violation[] = [];
     output.sessions.forEach((s, index) => {
@@ -233,7 +179,6 @@ export const strengthValidators: Validator<StrengthInput, BlockOutput>[] = [
     return violations;
   },
 
-  // Exercícios do universo permitido, sem repetir na sessão, dentro do limite por sessão.
   (input, output, context) => {
     const violations: Violation[] = [];
     const byId = new Map(input.candidates.map((c) => [c.id, c]));
@@ -245,7 +190,6 @@ export const strengthValidators: Validator<StrengthInput, BlockOutput>[] = [
       session.content.exercises.forEach((exercise, ei) => {
         const path = `sessions.${si}.content.exercises.${ei}`;
         if (cardioIds.has(exercise.exerciseId)) {
-          // Cardio de apoio: sempre por tempo; as demais regras ficam no validador de cardio.
           if (exercise.reps || !exercise.durationSeconds) {
             violations.push({
               path: `${path}.durationSeconds`,
@@ -293,7 +237,6 @@ export const strengthValidators: Validator<StrengthInput, BlockOutput>[] = [
     return violations;
   },
 
-  // Volume: teto por grupo por sessão, faixa semanal, frequência por grupo.
   (input, output, context) => {
     const rules = strengthRules(context.methodology.STRENGTH, input.level);
     const byId = new Map(input.candidates.map((c) => [c.id, c]));
@@ -304,7 +247,6 @@ export const strengthValidators: Validator<StrengthInput, BlockOutput>[] = [
       if (session.content.modality !== 'STRENGTH') return;
       const perSession = new Map<string, number>();
       for (const exercise of session.content.exercises) {
-        // Série direta = grupo PRIMÁRIO (o primeiro do catálogo); os demais são volume indireto.
         const primary = byId.get(exercise.exerciseId)?.muscleGroups[0];
         if (!primary) continue;
         perSession.set(primary, (perSession.get(primary) ?? 0) + exercise.sets);
@@ -320,8 +262,6 @@ export const strengthValidators: Validator<StrengthInput, BlockOutput>[] = [
         }
       }
     });
-    // Grupo com pouca opção viável (ex.: costas com dor no ombro, posterior em casa) não é
-    // exigido: o piso e a frequência só valem onde há exercício suficiente para cumpri-los.
     const optionsPerGroup = new Map<string, number>();
     for (const c of input.candidates) {
       const group = c.muscleGroups[0];
@@ -348,8 +288,6 @@ export const strengthValidators: Validator<StrengthInput, BlockOutput>[] = [
           if (sets < minimum) {
             violations.push({
               path: 'sessions',
-              // O mínimo real (não o piso cheio): pedir o piso cheio a todos os grupos estoura o
-              // tempo da sessão, e o modelo passa a cortar um grupo inteiro para caber.
               message: `${group} com ${sets} séries/semana; o mínimo exigido é ${minimum} (o piso cheio de ${range.min} é meta, não obrigação). Se o tempo não comporta, tire séries dos grupos acima de ${minimum} e dê a ${group}. ${summary}`,
             });
           }
@@ -372,8 +310,6 @@ export const strengthValidators: Validator<StrengthInput, BlockOutput>[] = [
     return violations;
   },
 
-  // Ênfase que o aluno escolheu na anamnese: cada grupo escolhido recebe ao menos o volume médio
-  // dos demais grupos principais (dentro do teto da metodologia). A foto complementa, não substitui.
   (input, output, context) => {
     const emphasis = input.emphasisMuscleGroups ?? [];
     if (emphasis.length === 0 || input.sessionsPerWeek < 2) return [];
@@ -414,7 +350,6 @@ export const strengthValidators: Validator<StrengthInput, BlockOutput>[] = [
     return violations;
   },
 
-  // Esforço, repetições e descanso dentro das faixas da metodologia.
   (input, output, context) => {
     const rules = strengthRules(context.methodology.STRENGTH, input.level);
     const byId = new Map(input.candidates.map((c) => [c.id, c]));
@@ -452,8 +387,6 @@ export const strengthValidators: Validator<StrengthInput, BlockOutput>[] = [
         const candidate = byId.get(exercise.exerciseId);
         const rest = restRangeFor(rules, restKindOf(candidate));
         if (rest && (exercise.restSeconds < rest.min || exercise.restSeconds > rest.max)) {
-          // A mensagem diz como o exercício foi classificado: sem isso o modelo não sabe por que
-          // a faixa é aquela e insiste no valor que considera certo.
           const name = candidate?.name ?? exercise.exerciseId;
           violations.push({
             path: `${path}.restSeconds`,
@@ -465,7 +398,6 @@ export const strengthValidators: Validator<StrengthInput, BlockOutput>[] = [
     return violations;
   },
 
-  // A sessão cabe no tempo que o aluno tem: série × (execução + descanso) + aquecimento.
   (input, output, context) => {
     const violations: Violation[] = [];
     const budget = strengthTimeBudget(
@@ -487,7 +419,6 @@ export const strengthValidators: Validator<StrengthInput, BlockOutput>[] = [
         });
       }
       if (minutes > input.minutesPerSession * 1.1) {
-        // O conselho conta só as séries de musculação: o cardio tem tempo reservado à parte.
         const cardioIds = cardioIdsOf(input);
         const resistance = session.content.exercises.filter((e) => !cardioIds.has(e.exerciseId));
         const sets = resistance.reduce((sum, e) => sum + e.sets, 0);
@@ -507,7 +438,6 @@ export const strengthValidators: Validator<StrengthInput, BlockOutput>[] = [
     return violations;
   },
 
-  // Cardio de apoio (OMS): vai no fim da sessão, soma a meta da semana e se espalha pelas sessões.
   (input, output) => {
     const cardio = input.cardio;
     if (!cardio) return [];

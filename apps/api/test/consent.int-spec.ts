@@ -1,20 +1,4 @@
 import { migrationPostgresTls } from '../src/core/database/postgres-tls';
-/**
- * Teste de integração do CONSENT (US-1.2 / valida TASK-1.2.1..1.2.3).
- *
- * Roda contra o stack real, **como a aplicação** (`movivo_app` via PgBouncer 5433),
- * e prova os invariantes que fazem o registro ser PROVA e não anotação:
- *   (a) independência das finalidades — saúde nunca inferido de marketing/termos;
- *   (b) idempotência por (âncora, finalidade, versão);
- *   (c) `hasValidHealthConsent` como trava real do Bloco 2 (BLOQUEADOR 3);
- *   (d) paridade texto↔versão — versão divergente é recusada;
- *   (e) revogação carimba `revoked_at` e **nunca** apaga a linha;
- *   (f) `movivo_app` não consegue DELETE em `consents` (append-only por RLS);
- *   (g) IDOR: token de uma sessão não registra consentimento em outra;
- *   (h) vínculo sessão→titular preserva a prova original.
- *
- * Pré-requisito: `pnpm run infra:up` + `db:migrate`.
- */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -46,9 +30,7 @@ const appClient = postgres({
   max: 3,
   prepare: false,
   idle_timeout: 5,
-  onnotice: () => {
-    /* notices podem conter valores — nunca vão para o log do teste. */
-  },
+  onnotice: () => {},
 });
 const db = drizzle(appClient) as unknown as DrizzleClient;
 const tenant = new TenantDatabase(db);
@@ -67,12 +49,9 @@ const adminClient = postgres({
 
   max: 1,
   idle_timeout: 5,
-  onnotice: () => {
-    /* notices podem conter valores — nunca vão para o log do teste. */
-  },
+  onnotice: () => {},
 });
 
-/** Cria uma sessão de anamnese anônima e devolve `{ id, token }`. */
 async function createSession(suffix: string): Promise<{ id: string; token: string }> {
   const token = `tok-${RUN}-${suffix}`.padEnd(40, 'x');
   const id = await tenant.runAsSystem(async (tx) => {
@@ -112,7 +91,6 @@ afterAll(async () => {
   }
 }, 30_000);
 
-/** Lê as linhas de consentimento de uma sessão via superusuário (visão crua). */
 async function rowsOf(sessionId: string) {
   return adminClient<
     Array<{
@@ -148,7 +126,6 @@ describe('CONSENT — prova de consentimento LGPD (US-1.2)', () => {
     const rows = await rowsOf(sessionA.id);
     expect(rows).toHaveLength(2);
     expect(rows.find((r) => r.consent_type === 'HEALTH_DATA')?.accepted).toBe(true);
-    // A recusa também é registrada — é prova de que foi perguntado.
     expect(rows.find((r) => r.consent_type === 'MARKETING')?.accepted).toBe(false);
   });
 
@@ -168,13 +145,12 @@ describe('CONSENT — prova de consentimento LGPD (US-1.2)', () => {
     );
 
     const rows = await rowsOf(sessionA.id);
-    expect(rows).toHaveLength(2); // continua 2, não 3
+    expect(rows).toHaveLength(2);
     const marketing = rows.find((r) => r.consent_type === 'MARKETING');
     if (!marketing) throw new Error('MARKETING deveria continuar existindo');
-    // A decisao e as circunstancias passam a representar o aceite atual.
     expect(marketing.accepted).toBe(true);
     expect(marketing.accepted_at.getTime()).toBeGreaterThanOrEqual(acceptedAtBefore);
-    expect(marketing.ip_address).toBe('203.0.113.99/32'); // coluna inet carimba o prefixo /32
+    expect(marketing.ip_address).toBe('203.0.113.99/32');
     expect(marketing.user_agent).toBe('outro-agente');
   });
 
@@ -195,7 +171,6 @@ describe('CONSENT — prova de consentimento LGPD (US-1.2)', () => {
       ORIGIN,
     );
 
-    // A sessão A continua com exatamente as suas 2 linhas.
     expect(await rowsOf(sessionA.id)).toHaveLength(2);
     expect(await rowsOf(sessionB.id)).toHaveLength(1);
   });
@@ -217,7 +192,7 @@ describe('CONSENT — prova de consentimento LGPD (US-1.2)', () => {
         sessionA.token,
       ),
     ).rejects.toThrow();
-    expect(await rowsOf(sessionA.id)).toHaveLength(2); // a prova sobreviveu
+    expect(await rowsOf(sessionA.id)).toHaveLength(2);
   });
 
   it('(h) vincula ao titular no submit preservando a prova original', async () => {
@@ -237,7 +212,6 @@ describe('CONSENT — prova de consentimento LGPD (US-1.2)', () => {
 
     const after = await rowsOf(sessionA.id);
     expect(after.every((r) => r.user_id === userId)).toBe(true);
-    // `accepted_at` é do momento do aceite, não do vínculo.
     expect(after[0].accepted_at.getTime()).toBe(acceptedAtBefore);
   });
 
@@ -248,9 +222,8 @@ describe('CONSENT — prova de consentimento LGPD (US-1.2)', () => {
     await service.revoke(userId, 'HEALTH_DATA');
 
     const rows = await rowsOf(sessionA.id);
-    expect(rows).toHaveLength(2); // nada apagado
+    expect(rows).toHaveLength(2);
     expect(rows.find((r) => r.consent_type === 'HEALTH_DATA')?.revoked_at).not.toBeNull();
-    // Consentimento revogado não sustenta mais a coleta de saúde.
     await expect(service.hasValidHealthConsent(sessionA.id)).resolves.toBe(false);
   });
 });

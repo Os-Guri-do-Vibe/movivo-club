@@ -1,37 +1,14 @@
-/**
- * FAQ e guardrails L1 padrão da aplicação. Chamado no fim do `migrate.ts`, então todo ambiente
- * (dev, staging e produção) já nasce com uma base simples, sem publicar nada pelo painel.
- *
- * É carga do sistema, como as fichas dos agentes e a metodologia padrão: `created_by` fica nulo.
- * Só entra o que a equipe ainda não tem:
- *  - cada item tem uma chave fixa (`faq_key` / `rule_key`); se já existe QUALQUER versão dela (a
- *    equipe editou ou retirou), o item padrão não volta;
- *  - uma resposta de FAQ também não entra se a pergunta já tem resposta publicada com outra chave.
- * Evolução do dia a dia é pelo painel, que versiona. Os profissionais devem revisar o conteúdo
- * (lista em `docs/base-conhecimento/FAQ-E-SEGURANCA-PADRAO.md`).
- *
- * ## Como o FAQ e o guardrail agem (para escrever bem o padrão)
- * - FAQ: só responde se a mensagem do aluno for EXATAMENTE a pergunta (sem acento, caixa nem
- *   pontuação final). Resposta pronta, sem modelo. Não pode conter "diagnóstico", "tratamento",
- *   "cura" nem "garantido", nem em negação.
- * - Guardrail L1: a ação é só FLAG. A mensagem fica retida para a equipe revisar (o aluno recebe o
- *   aviso padrão de que a equipe vai ver). Por isso as frases são específicas, para não gerar ruído
- *   na fila. Sinais de saúde (dor, gestação, transtorno alimentar...) já são da sentinela fixa do
- *   código e não se repetem aqui.
- */
 import type postgres from 'postgres';
 
 import { normalizeFaqQuestion } from '../attendance-rules/faq.service';
 
 export interface DefaultFaq {
-  /** Chave fixa: identifica a resposta entre versões. Não troque depois de publicada. */
   faqKey: string;
   question: string;
   answer: string;
 }
 
 export interface DefaultGuardrail {
-  /** Chave fixa: identifica a regra entre versões. Não troque depois de publicada. */
   ruleKey: string;
   label: string;
   scope: 'INPUT' | 'OUTPUT' | 'BOTH';
@@ -201,7 +178,6 @@ export const DEFAULT_GUARDRAILS: readonly DefaultGuardrail[] = [
 
 const CHANGE_NOTE = 'Padrão da MOVIVO (carga do sistema no deploy), a evoluir pelo painel.';
 
-/** Grava as respostas e regras padrão que faltam. Devolve quantas entraram nesta execução. */
 export async function seedDefaultAiConfig(
   sql: postgres.Sql,
 ): Promise<{ faq: number; guardrails: number }> {

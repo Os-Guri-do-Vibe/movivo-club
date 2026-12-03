@@ -1,14 +1,8 @@
-/**
- * Unit — `AuthService` (US-1.4): login (Argon2id), refresh rotation, detecção de reuse,
- * logout. O banco e a criptografia são mockados; a lógica de rotação/reuse é o foco.
- * A prova ponta a ponta (com Postgres/Redis reais) está em `test/auth.int-spec.ts`.
- */
 import { UnauthorizedException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService, isMfaChallenge, type LoginResult } from './auth.service';
 
-/** Chain builder thenable que imita o query builder do Drizzle e resolve para `result`. */
 function q<T>(result: T) {
   const b: Record<string, unknown> = {};
   for (const m of [
@@ -124,7 +118,6 @@ describe('login', () => {
     expect(result.refreshCookie).toBe('sess-1.newsecret');
     expect(result.refreshExpiresAt).toBeInstanceOf(Date);
     expect(result.user).toEqual({ id: 'u1', role: 'PROFESSIONAL' });
-    // hash do refresh persistido, nunca o segredo em claro.
     expect(tokens.hashRefreshSecret).toHaveBeenCalledWith('newsecret');
   });
 
@@ -135,7 +128,6 @@ describe('login', () => {
       UnauthorizedException,
     );
     expect(passwords.verify).toHaveBeenCalledWith(null, 'x');
-    // Sem conta não há ator para a trilha: nada é gravado (e-mail desconhecido só vai ao rate limit).
     expect(trail.recordFailedLogin).not.toHaveBeenCalled();
     expect(trail.record).not.toHaveBeenCalled();
   });
@@ -172,7 +164,7 @@ describe('login — segundo fator (MFA)', () => {
     expect(isMfaChallenge(result)).toBe(true);
     expect(result).toEqual({ mfa: { step: 'verify', challengeToken: 'c'.repeat(64) } });
     expect(mfa.createChallenge).toHaveBeenCalledWith('u1', 'VERIFY', 'ph');
-    expect(tx.insert).not.toHaveBeenCalled(); // nenhuma linha em auth_sessions
+    expect(tx.insert).not.toHaveBeenCalled();
     expect(tokens.signAccessToken).not.toHaveBeenCalled();
     expect(trail.record).not.toHaveBeenCalled();
   });
@@ -264,8 +256,8 @@ describe('refresh — rotation', () => {
       .mockReturnValueOnce(q([session]))
       .mockReturnValueOnce(q([{ role: 'PROFESSIONAL' }]))
       .mockReturnValueOnce(q([session]));
-    tx.update.mockReturnValueOnce(q(undefined)); // revoga a linha atual
-    tx.insert.mockReturnValueOnce(q([{ id: 'sess-2' }])); // nova sessão
+    tx.update.mockReturnValueOnce(q(undefined));
+    tx.insert.mockReturnValueOnce(q([{ id: 'sess-2' }]));
 
     const result = await service.refresh(`${SESSION_ID}.${GOOD_SECRET}`);
 
@@ -273,7 +265,6 @@ describe('refresh — rotation', () => {
     expect(result.refreshExpiresAt).toEqual(session.expiresAt);
     expect(tx.execute).toHaveBeenCalledTimes(1);
     expect(result.accessToken).toBe('access:u1');
-    // o refresh antigo foi revogado (update) e seu jti denylistado.
     expect(tx.update).toHaveBeenCalledTimes(1);
     expect(denylist.revoke).toHaveBeenCalledWith('old-jti', expect.any(Number));
   });
@@ -374,7 +365,7 @@ describe('refresh — detecção de reuse', () => {
       .mockReturnValueOnce(q([revoked]))
       .mockReturnValueOnce(q([{ role: 'PROFESSIONAL' }]))
       .mockReturnValueOnce(q([revoked]));
-    tx.update.mockReturnValueOnce(q([{ jti: 'j1' }, { jti: 'j2' }])); // família revogada (returning)
+    tx.update.mockReturnValueOnce(q([{ jti: 'j1' }, { jti: 'j2' }]));
 
     await expect(service.refresh(`${SESSION_ID}.${GOOD_SECRET}`, META)).rejects.toThrow(
       /reutilizado/i,

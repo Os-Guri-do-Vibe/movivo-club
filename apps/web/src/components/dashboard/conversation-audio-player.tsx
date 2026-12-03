@@ -4,11 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 
 import { cn } from '@/lib/utils';
 
-/** Barras da onda — o bastante para ler como áudio sem virar ruído num balão estreito. */
 const BARS = 36;
-/** Velocidades como no WhatsApp; o rótulo usa vírgula decimal. */
 const RATES = [1, 1.5, 2] as const;
-/** Avisa os outros players quando um começa: só um áudio toca por vez, como no WhatsApp. */
 const PLAY_EVENT = 'movivo:conversation-audio-play';
 
 export function audioClock(seconds: number): string {
@@ -18,11 +15,6 @@ export function audioClock(seconds: number): string {
 
 const rateLabel = (rate: number) => `${String(rate).replace('.', ',')}×`;
 
-/**
- * Onda estável por mensagem. O WhatsApp não manda a forma real da onda pela API, então ela é
- * decorativa: derivada do id (sempre igual para o mesmo áudio), suavizada e com começo e fim
- * mais baixos, como uma fala. O que informa é o tempo ao lado, não a altura das barras.
- */
 function waveform(seed: string): number[] {
   let state = 2166136261;
   for (const char of seed) state = Math.imul(state ^ char.charCodeAt(0), 16777619) >>> 0;
@@ -44,11 +36,6 @@ function waveform(seed: string): number[] {
   });
 }
 
-/**
- * Nota de voz do WhatsApp no balão do painel: play/pausa, onda que se enche com o progresso
- * (arrastável), tempo e velocidade. O `<audio>` fica escondido com `preload="none"`: cada
- * abertura do arquivo é um acesso auditado a dado de saúde e só acontece no play.
- */
 export function ConversationAudioPlayer({
   id,
   src,
@@ -57,12 +44,9 @@ export function ConversationAudioPlayer({
   outbound,
   onError,
 }: {
-  /** Id da mensagem: semente da onda e identidade do player. */
   id: string;
   src: string;
-  /** Duração informada pelo WhatsApp (o arquivo ainda não foi baixado). */
   seconds: number | null;
-  /** Quem enviou, para o nome acessível ("Áudio de Ana Souza"). */
   label: string;
   outbound: boolean;
   onError: () => void;
@@ -70,7 +54,6 @@ export function ConversationAudioPlayer({
   const audioRef = useRef<HTMLAudioElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const frame = useRef<number | null>(null);
-  /** Posição escolhida antes de o arquivo carregar (0–1): aplicada quando os metadados chegam. */
   const pendingSeek = useRef<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -80,7 +63,6 @@ export function ConversationAudioPlayer({
   const bars = useMemo(() => waveform(id), [id]);
   const duration = loadedDuration ?? (seconds && seconds > 0 ? seconds : null);
 
-  /** Progresso visual numa variável CSS — sem re-render a cada quadro. */
   const paint = useCallback((fraction: number) => {
     rootRef.current?.style.setProperty('--progress', String(Math.min(Math.max(fraction, 0), 1)));
   }, []);
@@ -104,7 +86,6 @@ export function ConversationAudioPlayer({
 
   useEffect(() => stopLoop, [stopLoop]);
 
-  // Outro áudio começou: este pausa.
   useEffect(() => {
     const onOtherPlay = (event: Event) => {
       if ((event as CustomEvent<string>).detail !== id) audioRef.current?.pause();
@@ -135,7 +116,6 @@ export function ConversationAudioPlayer({
       audio.currentTime = fraction * total;
       setCurrent(audio.currentTime);
     } else {
-      // Ainda sem arquivo: guarda a posição e mostra o tempo pela duração informada.
       pendingSeek.current = fraction;
       if (duration) setCurrent(fraction * duration);
     }
@@ -235,7 +215,6 @@ export function ConversationAudioPlayer({
             className={outbound ? 'bg-foreground/75' : 'bg-foreground/70'}
             style={{ clipPath: 'inset(0 calc((1 - var(--progress)) * 100%) 0 0)' }}
           />
-          {/* Ponto do progresso, como no WhatsApp. */}
           <span
             aria-hidden="true"
             className="pointer-events-none absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-verde-pulso shadow-[0_0_0_2px_var(--card)]"

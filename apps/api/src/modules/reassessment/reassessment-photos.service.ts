@@ -1,8 +1,3 @@
-/**
- * Fotos da reavaliação de ciclo: envio (cifrado, com o consentimento próprio das fotos), entrada
- * na galeria de evolução e comparação início × agora pela visão. As imagens nunca voltam ao
- * cliente e só são lidas, decifradas, para a comparação.
- */
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { PinoLogger } from 'nestjs-pino';
@@ -35,7 +30,6 @@ const FORMAT_OF: Record<ImageMediaType, 'jpeg' | 'png' | 'webp'> = {
 const MEDIA_OF = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' } as const;
 
 export interface PhotosState {
-  /** O aluno autorizou o uso de fotos (consentimento próprio vigente). */
   allowed: boolean;
   angles: PhotoAngle[];
 }
@@ -122,7 +116,6 @@ export class ReassessmentPhotosService {
     );
   }
 
-  /** As fotos enviadas entram na galeria de evolução do aluno (presas ao consentimento vigente). */
   async adopt(userId: string, reassessmentId: string, takenOn: string): Promise<string[]> {
     return this.db.runAsUser(userId, 'USER', async (tx) => {
       const photos = await tx
@@ -149,7 +142,6 @@ export class ReassessmentPhotosService {
         .limit(1);
       if (!consent) return [];
       const paths = photos.map((photo) => `${REASSESSMENT_PHOTO_PATH_PREFIX}${photo.id}`);
-      // Retomar a análise não duplica a galeria: o que já entrou fica.
       const existing = await tx
         .select({ id: bodyPhotos.id, path: bodyPhotos.storagePath })
         .from(bodyPhotos)
@@ -177,10 +169,6 @@ export class ReassessmentPhotosService {
     });
   }
 
-  /**
-   * Compara início × agora. Sem fotos novas, sem fotos de início ou sem leitura válida, devolve
-   * `null`: a análise do ciclo segue sem a parte visual.
-   */
   async compare(
     userId: string,
     reassessmentId: string,

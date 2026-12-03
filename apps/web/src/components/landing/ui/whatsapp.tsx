@@ -6,12 +6,6 @@ import { cn } from '@/lib/utils';
 import { MovivoSymbol } from './movivo-logo';
 import styles from './whatsapp.module.css';
 
-/*
- * WhatsApp para iOS (modo claro), para as conversas ilustrativas da landing. Os textos dos
- * roteiros usam o MESMO formato das mensagens que a API envia (`*negrito*`, quebras de linha,
- * listas com "- ", links curtos), e `formatWhatsApp` os renderiza como o app renderiza.
- */
-
 export type Sender = 'movivo' | 'you';
 
 export type ChatItem =
@@ -22,7 +16,6 @@ export type ChatItem =
       from: Sender;
       time: string;
       fileName: string;
-      /** Ex.: "3 páginas · PDF · 212 kB". */
       meta: string;
       caption?: string;
     }
@@ -37,7 +30,6 @@ export type ChatItem =
 
 const TOKEN = /(\*[^*\n]+\*|(?:https?:\/\/)?movivo\.com\.br\/[\w/…-]+)/g;
 
-/** `*negrito*`, links e quebras de linha, como o WhatsApp mostra. */
 export function formatWhatsApp(text: string): ReactNode {
   return text.split('\n').map((line, lineIndex, lines) => (
     <Fragment key={lineIndex}>
@@ -65,25 +57,16 @@ function itemFrom(item: ChatItem): Sender | null {
 
 type WhatsAppScreenProps = {
   items: readonly ChatItem[];
-  /** Itens que entram com animação (os novos, na conversa roteirizada). */
   animateFrom?: number;
   presence?: 'online' | 'digitando…';
-  /** Texto sendo digitado no campo (aluno). */
   draft?: string;
-  /** Botão de enviar/câmera sendo tocado. */
   pressing?: 'send' | 'camera' | null;
-  /** `live`: conversa rolável (roteiro); `static`: ancorada no fim, sem rolagem. */
   mode?: 'live' | 'static';
   label: string;
   threadRef?: Ref<HTMLOListElement>;
   className?: string;
 };
 
-/**
- * Tela do WhatsApp dentro do iPhone: barra de navegação, conversa e barra de digitação.
- * Componente de apresentação (sem estado): a conversa roteirizada (`ScriptedChat`) e as
- * telas estáticas usam o mesmo desenho.
- */
 export function WhatsAppScreen({
   items,
   animateFrom = Infinity,
@@ -240,7 +223,6 @@ function Composer({ draft, pressing }: { draft: string; pressing: 'send' | 'came
   );
 }
 
-/** Logo do WhatsApp (traço próprio), para selos "100% pelo WhatsApp". */
 export function WhatsAppGlyph({ className, style }: { className?: string; style?: CSSProperties }) {
   return (
     <svg viewBox="0 0 24 24" className={className} style={style} aria-hidden="true">
@@ -252,7 +234,6 @@ export function WhatsAppGlyph({ className, style }: { className?: string; style?
   );
 }
 
-/* Ícones no traço do iOS (desenho próprio, sem os assets do WhatsApp). */
 function ChevronIcon() {
   return (
     <svg viewBox="0 0 12 20" className={styles.chevron}>

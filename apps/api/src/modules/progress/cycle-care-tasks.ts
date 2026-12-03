@@ -1,13 +1,3 @@
-/**
- * Tarefa `medical.cycle_care`: a mensagem de autocuidado que a aluna recebe em cada marco do
- * ciclo (janela fértil estimada, fase em que a TPM é mais comum, menstruação chegando,
- * menstruação que parece atrasada). Quem escreve é a especialista em saúde da mulher, na voz da
- * persona; o marco, as datas e os avisos fixos vêm do código.
- *
- * Travas: nada de remédio, hormônio ou causa clínica; a janela fértil estimada nunca vira
- * orientação para evitar ou planejar gravidez; atraso nunca vira hipótese (gravidez, doença); as
- * únicas datas que aparecem são as que o código informou.
- */
 import { z } from 'zod';
 
 import { defineAgentTask, type Validator, type Violation } from '../../core/agents/agent-task';
@@ -19,37 +9,27 @@ import { toneViolations } from './tasks';
 export const cycleCareInputSchema = z.object({
   event: z.enum(CYCLE_CARE_EVENTS),
   firstName: z.string().max(60).nullable(),
-  /** Dia do ciclo hoje (1 = primeiro dia da última menstruação registrada). */
   cycleDay: z.number().int().min(1).max(120),
-  /** Duração típica do ciclo dela, em dias (28 quando só há um registro). */
   typicalLength: z.number().int().min(21).max(45),
-  /** Inícios registrados: com 1, a previsão é menos confiável. */
   cyclesLogged: z.number().int().min(1),
-  /** Data estimada da próxima menstruação (dd/mm). */
   expectedPeriodOn: z.string().regex(/^\d{2}\/\d{2}$/),
-  /** Dias até a data estimada; negativo = dias de atraso. */
   daysUntilPeriod: z.number().int(),
-  /** Janela fértil estimada (dd/mm), só no marco FERTILE_WINDOW. */
   fertileWindow: z
     .object({ from: z.string().regex(/^\d{2}\/\d{2}$/), to: z.string().regex(/^\d{2}\/\d{2}$/) })
     .nullable(),
-  /** Há treino planejado para hoje. */
   trainingToday: z.boolean(),
 });
 export type CycleCareInput = z.infer<typeof cycleCareInputSchema>;
 
 export const cycleCareOutputSchema = z.object({
-  /** Uma ou duas mensagens curtas de WhatsApp. */
   messages: z.array(z.string().trim().min(20).max(480)).min(1).max(2),
 });
 export type CycleCareOutput = z.infer<typeof cycleCareOutputSchema>;
 
 const MEDICATION =
   /\b(remedio|medicamento|analgesico|anti[- ]?inflamatorio|ibuprofeno|dipirona|paracetamol|buscopan|anticoncepcional|pilula|hormonio|suplement\w*|cha de \w+ para)\b|\b\d+ ?(mg|mcg|ui)\b/;
-/** A janela fértil é só informação: nada de "dia seguro", chance de engravidar ou contracepção. */
 const CONTRACEPTION =
   /\b(dias? seguros?|sem risco|nao (vai )?engravid\w*|chance\w* de engravid\w*|evitar (a )?gravidez|para engravidar|tentar engravidar|tabelinha|metodo contraceptivo|camisinha|preservativo|relac\w+ sexua\w+|sexo)\b/;
-/** Atraso não se explica por aqui. */
 const SPECULATION =
   /\b(gravida|gravidez|gestacao|teste de farmacia|menopausa|ovario\w* policistico\w*|sop|endometriose|tireoide|disturbio|doenca)\b/;
 const DATE = /\b\d{1,2}\/\d{1,2}\b/g;
@@ -140,11 +120,8 @@ Regras:
   maxCorrectionRounds: 2,
 });
 
-/** Aviso fixo da janela fértil: nunca depende do modelo. */
 export const FERTILE_WINDOW_DISCLAIMER =
   'Lembrando: é uma estimativa pelo calendário e não serve como método para evitar nem para planejar gravidez. Para isso, converse com a sua ginecologista.';
-
-// --- Casos de avaliação ---------------------------------------------------------------------
 
 const path = (
   p: string,

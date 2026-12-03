@@ -1,13 +1,5 @@
 'use client';
 
-/**
- * Aquisição & Canais — do primeiro clique à assinatura paga.
- *
- * Junta as duas fontes no mesmo período: o topo do funil (visitas e cliques) vem do PostHog;
- * cadastro, trial e pagamento vêm do banco da MOVIVO — o que o PostHog não tem como saber.
- * Blocos acumulados (abandono por etapa, economia por canal, sazonalidade) dizem "desde o
- * início" no título.
- */
 import { Megaphone } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import {
@@ -59,7 +51,6 @@ const SIGNAL: Record<ChannelEconomics['signal'], { label: string; tone: StatusTo
   UNKNOWN: { label: 'Sem base', tone: 'quiet' },
 };
 
-/** Rótulo do investimento. Canal sem gasto NUNCA exibe R$ 0,00 (TASK-8.6.2). */
 const NO_INVESTMENT_LABEL = 'sem investimento direto';
 
 type Series = 'started' | 'submitted';

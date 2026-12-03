@@ -1,4 +1,3 @@
-/** Aliases de credenciais: destino cifrado em repouso; código aleatório de 24 caracteres. */
 import { Injectable } from '@nestjs/common';
 import { createHash, randomInt } from 'node:crypto';
 import { HealthCipherService } from '../../core/database/health-cipher.service';
@@ -7,7 +6,6 @@ import { and, eq, gt } from 'drizzle-orm';
 import { shortLinks } from '../../core/database/schema';
 import { TenantDatabase } from '../../core/database/tenant-database.service';
 
-/** Sem 0/O/1/l/I — evita confusão visual quando alguém precisa digitar o código à mão. */
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
 const CODE_LENGTH = 24;
 const MAX_CREATE_ATTEMPTS = 5;
@@ -28,7 +26,6 @@ export class ShortLinkService {
     private readonly cipher: HealthCipherService,
   ) {}
 
-  /** Cria o alias e devolve só o código — quem chama monta a URL amigável final. */
   async create(targetUrl: string, expiresAt: Date): Promise<string> {
     const encryptedTarget = `pgp:v1:${(await this.cipher.encryptHealth(targetUrl)).toString('base64')}`;
     for (let attempt = 0; attempt < MAX_CREATE_ATTEMPTS; attempt += 1) {
@@ -47,12 +44,10 @@ export class ShortLinkService {
     );
   }
 
-  /** `null` = código inexistente ou expirado — o controller trata os dois como 410. */
   async resolve(code: string): Promise<string | null> {
     return this.lookup(code, true);
   }
 
-  /** Destino do código mesmo vencido: só para reenviar um link novo ao dono (nunca redireciona). */
   async resolveForRenewal(code: string): Promise<string | null> {
     return this.lookup(code, false);
   }

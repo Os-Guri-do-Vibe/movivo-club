@@ -39,7 +39,6 @@ function messageOf(value: Record<string, unknown>, fallback: string): string {
   return typeof value.message === 'string' ? value.message : fallback;
 }
 
-/** Chave base32 em grupos de 4, como o app autenticador mostra — mais fácil de digitar. */
 function groupSecret(secret: string): string {
   return secret.replace(/(.{4})/g, '$1 ').trim();
 }
@@ -74,7 +73,6 @@ export function LoginForm({
       if (!response.ok) throw new Error(messageOf(value, 'Não foi possível entrar agora.'));
       const mfa = value.mfa as { step?: string; challengeToken?: string } | undefined;
       if (mfa?.challengeToken && (mfa.step === 'verify' || mfa.step === 'setup')) {
-        // Senha certa, falta o 2º fator: ainda não há sessão.
         setPhase({ kind: mfa.step, challengeToken: mfa.challengeToken });
         return;
       }
@@ -103,7 +101,6 @@ export function LoginForm({
         code: form.get('code'),
       });
       if (!response.ok) {
-        // Desafio queimado/expirado (401 sem "código"): volta ao passo da senha.
         const message = messageOf(value, 'Código inválido ou expirado.');
         if (/desafio expirado/i.test(message)) return backToCredentials(message);
         throw new Error(message);
@@ -137,8 +134,6 @@ export function LoginForm({
     </div>
   );
 
-  // Cada etapa tem `key` própria: sem ela o React reaproveita os <input> da etapa anterior (campos
-  // não controlados) e a SENHA digitada reaparece, em texto puro, dentro do campo do código.
   if (phase.kind === 'verify') {
     return (
       <form
@@ -287,8 +282,6 @@ function SetupStep({
   const requested = useRef(false);
 
   useEffect(() => {
-    // O efeito pode rodar duas vezes em dev (StrictMode): a rota é idempotente por desafio,
-    // mas evitamos a segunda ida de qualquer jeito.
     if (requested.current) return;
     requested.current = true;
     void (async () => {
@@ -323,7 +316,6 @@ function SetupStep({
 
       {setup ? (
         <div className="flex flex-col items-center gap-3">
-          {/* data URL gerada no servidor do BFF; `next/image` não otimiza data URL. */}
           <Image
             src={setup.qrDataUrl}
             alt={`QR Code para cadastrar a conta ${setup.account} no app autenticador`}

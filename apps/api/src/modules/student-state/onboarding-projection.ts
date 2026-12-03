@@ -1,11 +1,3 @@
-/**
- * Projeção da anamnese no Estado do Aluno.
- *
- * Roda na MESMA transação que conclui a anamnese: perfil, objetivo (nova versão), restrições
- * de agenda e alimentação, preferências declaradas, medidas e — só cifrado — saúde, alergias e
- * textos livres. Na anamnese complementar, o que já existia é substituído (`superseded_at`),
- * nunca apagado: o histórico do aluno fica.
- */
 import { Injectable } from '@nestjs/common';
 import { and, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 
@@ -48,15 +40,8 @@ export interface OnboardingAnswers {
   body: OnboardingBodyStep | null;
 }
 
-/** Rótulo de uma nota ("Alimentos que evita: mamão" → "Alimentos que evita"). */
 const noteLabel = (note: string) => note.slice(0, note.indexOf(':')).trim();
 
-/**
- * Conserto das notas gravadas no formato antigo (tudo junto, cortado em 500 caracteres): devolve
- * as notas como deveriam estar, a partir das respostas guardadas da anamnese, ou `null` se já
- * estão certas. Um assunto que só existe na nota antiga (a anamnese mais recente não o trouxe)
- * é mantido como estava, para o conserto nunca apagar informação.
- */
 export function repairedNotes(
   existing: readonly string[],
   fromAnswers: readonly string[],
@@ -70,7 +55,6 @@ export function repairedNotes(
   return same ? null : repaired;
 }
 
-/** Região de dor → tag de contraindicação do catálogo de exercícios. */
 const PAIN_TO_TAG: Partial<Record<PainRegion, string>> = {
   NECK: 'NECK',
   SHOULDER: 'SHOULDER',
@@ -84,13 +68,10 @@ const PAIN_TO_TAG: Partial<Record<PainRegion, string>> = {
 
 const PREFERENCE_CONFIDENCE = 80;
 
-/** Teto do `summary` de um registro de saúde (`healthRecordPayloadSchema`). */
 const NOTE_MAX_CHARS = 500;
 
-/** Preferência: depois de uma falta, os próximos dias seguem como estavam (nada se reorganiza). */
 export const KEEP_ORDER_AFTER_MISS = 'keep_order_after_miss';
 
-/** O texto pede para manter a ordem dos dias quando o aluno faltar. */
 export function asksToKeepOrderAfterMiss(text: string | null | undefined): boolean {
   if (!text) return false;
   const t = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -99,12 +80,6 @@ export function asksToKeepOrderAfterMiss(text: string | null | undefined): boole
   );
 }
 
-/**
- * Textos livres da anamnese, UM registro por assunto. Cada resposta tem até 300 caracteres e
- * cabe inteira no seu registro: juntar tudo numa nota só estourava o teto de 500 e cortava o
- * fim, que era justamente "Alimentos que evita" (o cardápio saía com o que o aluno não come).
- * O rótulo de cada nota é o que os leitores procuram (ex.: `FoodCandidatesService`).
- */
 export function healthNotes(
   answers: Pick<OnboardingAnswers, 'goals' | 'preferences' | 'nutrition'>,
 ): string[] {
@@ -141,7 +116,6 @@ export class OnboardingProjection {
       birthDate: answers.registration.birthDate,
       heightCm: answers.registration.heightCm,
       modalities: answers.modalities.modalities,
-      // A etapa 4 é a fonte; sessões antigas já chegam aqui com o da etapa 3 levado para ela.
       externalSports: answers.routine.externalSports ?? [],
       venues: [...new Set(answers.modalities.modalities.map((m) => m.venue))],
       lifeContext: {
@@ -195,8 +169,6 @@ export class OnboardingProjection {
         kind: 'AVAILABILITY',
         windows: answers.routine.windows,
         variesWeekly: answers.routine.variesWeekly,
-        // O aluno informa os dias; quantas sessões fazem sentido, quem decide é a estratégia.
-        // O teto guardado é o número de dias disponíveis (ou o valor de uma etapa antiga).
         maxSessionsPerWeek:
           answers.routine.maxSessionsPerWeek ??
           new Set(answers.routine.windows.map((w) => w.weekday)).size,
@@ -242,8 +214,6 @@ export class OnboardingProjection {
         value: preferences.muscleEmphasis.join(','),
       });
     }
-    // "Se eu faltar, não quero que mude a ordem dos dias" (anamnese da Gisele, 2026-11-25): vira
-    // preferência que a busca ativa e o chat respeitam, em vez de ficar só no texto livre.
     if (asksToKeepOrderAfterMiss(answers.preferences.trainingPreferences)) {
       declared.push({ domain: 'SCHEDULE', key: KEEP_ORDER_AFTER_MISS, value: 'YES' });
     }
@@ -277,7 +247,6 @@ export class OnboardingProjection {
     );
   }
 
-  /** Tudo que é saúde ou texto livre — só cifrado. */
   private async health(tx: TenantTransaction, userId: string, answers: OnboardingAnswers) {
     const { preferences: health, pain, parq, nutrition } = answers;
     const records: { kind: HealthRecordKind; payload: HealthRecordPayload }[] = [];
@@ -334,7 +303,6 @@ export class OnboardingProjection {
           eq(studentHealthRecords.userId, userId),
           eq(studentHealthRecords.status, 'ACTIVE'),
           eq(studentHealthRecords.origin, 'DECLARED'),
-          // O ciclo vem do WhatsApp, não da anamnese.
           ne(studentHealthRecords.kind, 'MENSTRUAL_CYCLE'),
         ),
       );

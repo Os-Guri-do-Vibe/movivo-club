@@ -1,9 +1,5 @@
 'use client';
 
-/**
- * Convite para a equipe: a pessoa cria a senha (12+ caracteres, letras e números). Depois entra
- * pelo login normal, que pede o cadastro do aplicativo autenticador.
- */
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { staffPasswordSchema } from '@movivo/shared';

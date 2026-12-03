@@ -1,11 +1,3 @@
-/**
- * Integração — pausa do atendimento automático (aba "Conversas"), com RLS real.
- * Pré-requisito: `pnpm run infra:up`.
- *
- * Prova: a pausa grava `users.attendance_paused_at` (UPDATE em `users` pelo contexto SYSTEM), é
- * lida sob a RLS do próprio titular, é idempotente, não vaza para outro titular e a
- * reativação limpa o estado.
- */
 import 'reflect-metadata';
 
 import { type INestApplication } from '@nestjs/common';

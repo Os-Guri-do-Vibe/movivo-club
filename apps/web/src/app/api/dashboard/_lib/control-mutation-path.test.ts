@@ -11,7 +11,6 @@ describe('allowlist de mutações do Control Center', () => {
     `ai/knowledge/${ID}/retry`,
     `ai/knowledge/${ID}/archive`,
     `ai/knowledge/${ID}/delete`,
-    // Fila de exceções: as quatro ações do profissional, sempre com UUID.
     `exceptions/${ID}/claim`,
     `exceptions/${ID}/approve`,
     `exceptions/${ID}/reject`,
@@ -32,8 +31,6 @@ describe('allowlist de mutações do Control Center', () => {
     'ai/guardrails',
     'ai/exercise-catalog',
     'ai/exercise-catalog/retire',
-    // Favoritos do RT: sem estas duas entradas o BFF devolvia 404 e a estrela nunca
-    // gravava em produção (bug 2026-09-29).
     'ai/exercise-catalog/favorite',
     'ai/exercise-catalog/unfavorite',
     `conversations/${ID}/ai-attendance`,
@@ -48,10 +45,9 @@ describe('allowlist de mutações do Control Center', () => {
   it.each([
     'overview',
     'ai/knowledge/delete-all',
-    'ai/knowledge/upload', // multipart: rota própria, nunca o proxy JSON
+    'ai/knowledge/upload',
     'ai/knowledge/not-a-uuid/archive',
     `ai/knowledge/${ID}/content`,
-    // Metodologia antiga (prosa) e persona saíram; o estúdio tem as suas rotas.
     'ai/methodology',
     `ai/methodology/${ID}/publish`,
     'ai/persona',
@@ -63,15 +59,13 @@ describe('allowlist de mutações do Control Center', () => {
     'agents/profiles/HYROX_/drafts',
     'agents/profiles/documents/not-a-uuid/publish',
     `agents/profiles/documents/${ID}/delete`,
-    `methodology/documents/${ID}/test/estimate`, // consulta (GET), nunca mutação
+    `methodology/documents/${ID}/test/estimate`,
     `methodology/documents/${ID}/test/cancel/extra`,
     'exceptions/not-a-uuid/approve',
-    // Parecidos com os de favorito, mas não listados: a allowlist é por igualdade exata.
     'ai/exercise-catalog/favorites',
     'ai/exercise-catalog/favorite/extra',
     'ai/exercise-catalog/unfavorite-all',
     'ai/exercise-catalog/Favorite',
-    // Conversas: só as duas ações conhecidas, e só com UUID.
     'conversations',
     `conversations/${ID}`,
     `conversations/${ID}/photo`,
@@ -81,7 +75,6 @@ describe('allowlist de mutações do Control Center', () => {
     `conversations/${ID}/delete`,
     'conversations/not-a-uuid/messages',
     'ai/exercise-catalog/delete',
-    // Scripts: só `<id>/run`, com id em minúsculas/hífen.
     'scripts',
     'scripts/run',
     'scripts//run',

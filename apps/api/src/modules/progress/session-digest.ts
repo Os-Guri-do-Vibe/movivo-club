@@ -1,8 +1,3 @@
-/**
- * Resumo técnico de um treino concluído: o que foi feito contra o previsto e contra a última
- * vez que o aluno fez o mesmo. É o material que o especialista lê para dar um retorno específico
- * (e não o óbvio). Funções puras: o serviço busca os dados, aqui só se calcula.
- */
 import type { EnduranceMetrics, ExecutionSet } from '@movivo/shared';
 
 export interface PlannedExercise {
@@ -38,17 +33,10 @@ export interface ExerciseDigest {
   topLoadKg: number | null;
   avgRir: number | null;
   tonnageKg: number;
-  /** Repetições feitas em relação à faixa prescrita (a série de topo). */
   versusRange: 'ABOVE' | 'IN' | 'BELOW' | null;
-  /** Queda de repetições da primeira para a última série (fadiga dentro do exercício). */
   repDropOff: number | null;
   previous: { date: string; topLoadKg: number | null; repsAtTop: number | null } | null;
   change: ExerciseChange;
-  /**
-   * Séries com carga fora da curva (2× maior ou menor que as outras do exercício): provável erro de
-   * digitação (achado: leg press 30 → 102 → 35 kg). Ficam fora da carga de topo e o feedback
-   * pergunta ao aluno se foi isso mesmo.
-   */
   suspectSets?: { setNumber: number; loadKg: number; typicalKg: number }[];
 }
 
@@ -58,7 +46,6 @@ const median = (values: number[]) => {
   return sorted.length % 2 ? (sorted[mid] ?? 0) : ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2;
 };
 
-/** Cargas fora da curva dentro do mesmo exercício (precisa de ao menos 3 séries com carga). */
 export function suspectLoads(
   sets: readonly { setNumber: number; loadKg: number | null }[],
 ): { setNumber: number; loadKg: number; typicalKg: number }[] {
@@ -66,7 +53,6 @@ export function suspectLoads(
     (s): s is { setNumber: number; loadKg: number } => (s.loadKg ?? 0) > 0,
   );
   if (loaded.length < 3) return [];
-  // A mediana de todas as séries decide (um valor isolado não a puxa); a das confiáveis informa.
   const center = median(loaded.map((s) => s.loadKg));
   if (center <= 0) return [];
   const odd = loaded.filter((s) => s.loadKg / center >= 2 || s.loadKg / center <= 0.5);
@@ -80,7 +66,6 @@ export interface StrengthDigest {
   skippedExercises: string[];
   setsPlanned: number;
   setsDone: number;
-  /** Séries concluídas com 2 ou menos repetições em reserva (perto da falha). */
   setsNearFailure: number;
   totalTonnageKg: number;
   previousTonnageKg: number | null;
@@ -97,7 +82,6 @@ const working = (sets: SetRow[], exerciseId: string) =>
 const tonnage = (sets: SetRow[]) =>
   sets.reduce((total, s) => total + (s.reps ?? 0) * (s.loadKg ?? 0), 0);
 
-/** Série de topo: a de maior carga (e, no empate, a de mais repetições). */
 function topSet(sets: SetRow[]): SetRow | null {
   return (
     [...sets].sort(
@@ -121,7 +105,6 @@ function changeOf(top: SetRow | null, before: SetRow | null): ExerciseChange {
 export function strengthDigest(input: {
   planned: PlannedExercise[];
   sets: SetRow[];
-  /** Última vez que cada exercício foi feito antes desta sessão. */
   previous: Map<string, PreviousSets>;
   previousSessionTonnageKg: number | null;
 }): StrengthDigest {
@@ -185,8 +168,6 @@ export function strengthDigest(input: {
   };
 }
 
-// --- Endurance -----------------------------------------------------------------------------
-
 export interface EnduranceDigest {
   distanceKm: number | null;
   durationMinutes: number | null;
@@ -194,9 +175,7 @@ export interface EnduranceDigest {
   avgHeartRate: number | null;
   maxHeartRate: number | null;
   elevationGainMeters: number | null;
-  /** Variação do ritmo da segunda metade sobre a primeira (positivo = ficou mais lento). */
   paceDriftPercent: number | null;
-  /** Variação da FC média da segunda metade sobre a primeira (positivo = subiu). */
   heartRateDriftPercent: number | null;
   stations: Array<{ station: string; durationSeconds: number }>;
   previous: {
@@ -205,7 +184,6 @@ export interface EnduranceDigest {
     avgPaceSecondsPerKm: number | null;
     avgHeartRate: number | null;
   } | null;
-  /** Ritmo atual contra o da última sessão parecida (negativo = mais rápido). */
   paceChangePercent: number | null;
 }
 

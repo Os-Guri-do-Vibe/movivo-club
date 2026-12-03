@@ -15,8 +15,6 @@ describe('renderização da metodologia para os agentes', () => {
     },
   );
 
-  // Um campo novo na especificação não existe nos documentos já publicados: a geração de planos
-  // não pode quebrar (nem mandar "undefined" ao agente) até o profissional publicar de novo.
   it.each(METHODOLOGY_DOMAIN_SPECS.map((spec) => [spec.domain, spec] as const))(
     '%s: documento publicado sem um campo da especificação continua renderizando',
     (_domain, spec) => {
@@ -56,7 +54,6 @@ describe('renderização da metodologia para os agentes', () => {
     expect(text).toContain('Limites das zonas');
     expect(text).not.toContain('Ritmo de referência por zona');
     expect(zonePacePctOf5k(published).Z2).toEqual({ min: 120, max: 135 });
-    // Um rascunho novo já nasce com a tabela preenchida, zona a zona.
     expect(exampleParameters(spec).zones?.zonePacePctOf5k).toMatchObject({
       Z1: { pct: { min: 135, max: 150 } },
       Z5: { pct: { min: 95, max: 103 } },

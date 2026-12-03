@@ -1,13 +1,3 @@
-/**
- * Dor relatada no fechamento do treino: do sinal à conversa.
- *
- *   relato → especialista de recuperação interpreta (hipótese, sinais de alerta, o que poupar)
- *          → o código adapta os próximos treinos dentro das políticas (troca de exercício que
- *            sobrecarrega a região, alívio de volume) → a persona conversa com o aluno e, se for o
- *            caso, encaminha a um profissional → o que pede olhar humano vai para Alertas.
- *
- * A sentinela continua gerando o sinal de segurança em paralelo; aqui o aluno recebe orientação.
- */
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, between, eq, gte, ne } from 'drizzle-orm';
 import { Redis } from 'ioredis';
@@ -55,7 +45,6 @@ import {
 
 const HISTORY_DAYS = 21;
 const UPCOMING_DAYS = 7;
-/** Trocas por relato: o bastante para poupar a região sem refazer o plano. */
 const MAX_SWAPS = 6;
 const MARKER_TTL_SECONDS = 14 * 86_400;
 const SLICES = [
@@ -128,7 +117,6 @@ export class PainGuidanceService {
     try {
       return await this.run(userId, executionId, now);
     } catch (error) {
-      // Falha antes de orientar o aluno: libera a marca para o retry do job tentar de novo.
       await this.redis.del(marker);
       throw error;
     }
@@ -305,7 +293,6 @@ export class PainGuidanceService {
     return { status: 'SENT', level: assessment.level, adaptations: adaptations.length, referred };
   }
 
-  /** Poupa a região nos próximos treinos: troca o exercício contraindicado por um equivalente seguro. */
   private async adapt(
     userId: string,
     view: ReturnType<typeof parseStateView>,
@@ -370,7 +357,6 @@ export class PainGuidanceService {
     return done;
   }
 
-  /** Alivia o volume da semana (até o limite que a política deixa o sistema fazer sozinho). */
   private async reduceVolume(
     userId: string,
     modality: string,
@@ -400,7 +386,6 @@ export class PainGuidanceService {
     return outcome.verdict === 'EXECUTE' ? percent : 0;
   }
 
-  /** A persona conversa com o aluno; sem texto válido, a orientação não sai (nunca texto cru). */
   private async talk(
     userId: string,
     identity: { biologicalSex?: string | null; firstName?: string | null } | undefined,

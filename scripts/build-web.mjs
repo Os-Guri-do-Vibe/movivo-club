@@ -18,7 +18,6 @@ const publicKeys = [
 ];
 const fileKeys = new Set([...publicKeys, 'NODE_ENV', 'MOVIVO_API_URL']);
 
-// Next carrega .env mesmo com process.env vazio. Rejeitar antes de iniciar o compilador.
 export function checkEnvFile(content, name) {
   for (const line of content.split(/\r?\n/)) {
     if (!line.trim() || line.trimStart().startsWith('#')) continue;
@@ -55,7 +54,6 @@ function checkPublicValue(key, value) {
 }
 
 export function buildEnv(source) {
-  // Lista fechada: nenhuma credencial (incluindo *_FILE, tokens de npm/CI/cloud) é herdada.
   const keys = [
     ...publicKeys,
     'PATH',
@@ -100,7 +98,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (result.error) throw result.error;
     process.exitCode = result.status ?? 1;
   } catch (error) {
-    // Não serializar valores do ambiente nem o erro do parser de URL (contém a entrada).
     console.error(
       error instanceof TypeError ? 'Build bloqueado: URL pública inválida.' : error.message,
     );

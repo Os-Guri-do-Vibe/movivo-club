@@ -68,11 +68,6 @@ describe('telefone internacional', () => {
   });
 
   it('BR: celular faltando o último dígito não é "completo" mesmo batendo o formato de um fixo válido (bug real)', () => {
-    // 10 dígitos nacionais (DDD + 8) é, por coincidência, o mesmo comprimento de um
-    // fixo brasileiro válido — sem restringir por tipo, isValidPhoneNumber aceitava
-    // isso como "completo" um dígito antes do celular real terminar de ser digitado,
-    // fazendo o campo do código de verificação aparecer cedo e o envio ir pro número
-    // truncado errado.
     expect(isPhoneComplete('BR', '(11) 98765-432')).toBe(false);
     expect(isPhoneComplete('BR', '(11) 98765-4321')).toBe(true);
   });

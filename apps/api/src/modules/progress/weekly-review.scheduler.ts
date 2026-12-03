@@ -1,7 +1,3 @@
-/**
- * Varredura por minuto: no domingo, às 19:00 do fuso de cada aluno, enfileira a revisão
- * da semana que está fechando (uma por aluno, para o custo de modelo não bloquear a varredura).
- */
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { Redis } from 'ioredis';
 import { PinoLogger } from 'nestjs-pino';
@@ -22,7 +18,6 @@ import { WeeklyReviewService } from './weekly-review.service';
 
 type ReviewJob =
   { kind: 'SCAN'; force?: boolean; userIds?: string[] } | { kind: 'STUDENT'; userId: string };
-/** Domingo à noite: a semana de segunda a domingo está fechando. */
 const RUN_TIME = '19:00';
 const RUN_WEEKDAY = 0;
 const MARKER_TTL_SECONDS = 8 * 86_400;
@@ -86,7 +81,6 @@ export class WeeklyReviewScheduler implements OnModuleInit {
     return { eligible: eligible.length, queued };
   }
 
-  /** Metas + revisão da semana + preferências (cada etapa falha sem derrubar as outras). */
   async reviewStudent(userId: string, now = new Date()) {
     const today = todayIn(null, now);
     try {
@@ -107,7 +101,6 @@ export class WeeklyReviewScheduler implements OnModuleInit {
         'extração de preferências falhou',
       );
     }
-    // Primeiro domingo depois da virada do mês: também vai o relatório do mês que fechou.
     let monthlyReport = false;
     if (Number(today.slice(8, 10)) <= 7) {
       try {

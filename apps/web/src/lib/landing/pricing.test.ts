@@ -1,7 +1,3 @@
-/**
- * Modelo de exibição dos planos: os números da vitrine derivam do catálogo compartilhado
- * (o mesmo do checkout) — nenhum valor é digitado na landing.
- */
 import { describe, expect, it } from 'vitest';
 
 import { SUBSCRIPTION_PLANS } from '@movivo/shared';
@@ -109,7 +105,6 @@ describe('formatação', () => {
 
 describe('lowestDailyCents', () => {
   it('converte a menor mensalidade em custo por dia, arredondando para cima', () => {
-    // R$ 67,90 × 12 ÷ 365 = R$ 2,2323…: nunca anuncia menos do que se paga.
     expect(lowestDailyCents()).toBe(224);
     expect(lowestDailyCents() * 365).toBeGreaterThanOrEqual(lowestMonthlyCents() * 12);
   });

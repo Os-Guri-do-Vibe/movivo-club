@@ -52,10 +52,6 @@ const WHATSAPP_POINTS = [
   },
 ] as const;
 
-/**
- * Ato 02 — como funciona, em quatro passos com a tela real de cada um, e o fechamento
- * no diferencial de canal: tudo acontece no WhatsApp, sem baixar outro aplicativo.
- */
 export function HowItWorks() {
   return (
     <section
@@ -72,7 +68,6 @@ export function HowItWorks() {
           </h2>
         </header>
 
-        {/* Mobile: um celular com os passos (Stories). Desktop: palco fixo trocando com o scroll. */}
         <HowItWorksSteps
           acts={ACTS}
           screens={ACT_SCREENS.map((Screen, index) => (

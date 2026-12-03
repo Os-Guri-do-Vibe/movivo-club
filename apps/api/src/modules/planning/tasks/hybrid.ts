@@ -1,10 +1,3 @@
-/**
- * Tarefa `hybrid.reconcile_week` — o planejador híbrido.
- *
- * Recebe os blocos de cada modalidade e o esporte que o aluno já pratica e devolve UM plano que
- * cabe na semana real: ajusta frequências, prioridades e fases, mas nunca reescreve o conteúdo
- * das sessões. A prova de que o plano cabe é determinística (`checkTrainingPlan`).
- */
 import { z } from 'zod';
 
 import {
@@ -38,7 +31,6 @@ export const hybridInputSchema = z.object({
     )
     .min(1)
     .max(3),
-  /** Sessões de esporte externo (já montadas pelo código): entram no plano sem alteração. */
   externalSessions: z.array(planSessionSchema).max(3),
   availability: z.object({
     maxSessionsPerWeek: z.number().int().min(1).max(14),
@@ -51,7 +43,6 @@ export const hybridInputSchema = z.object({
         }),
       )
       .max(21),
-    /** Dias fixos do esporte externo por chave de sessão. */
     externalFixedDays: z.record(
       z.string(),
       z.array(z.enum(['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'])),
@@ -91,7 +82,6 @@ const sameContent = (a: PlanSession, b: PlanSession) =>
   JSON.stringify(a.content) === JSON.stringify(b.content);
 
 export const hybridValidators: Validator<HybridInput, HybridOutput>[] = [
-  // Conteúdo das sessões é imutável; esporte externo entra inteiro; nada de sessão inventada.
   (input, output) => {
     const violations: Violation[] = [];
     const original = new Map<string, PlanSession>();
@@ -137,14 +127,12 @@ export const hybridValidators: Validator<HybridInput, HybridOutput>[] = [
     return violations;
   },
 
-  // O plano cabe na semana do aluno e respeita as regras de interferência.
   (input, output, context) =>
     checkTrainingPlan(
       output,
       planCheckContext(input, context.methodology.HYBRID, context.methodology.RUNNING),
     ),
 
-  // Os dias saem da agenda do aluno, calculada pelo sistema: o resumo não promete dia nenhum.
   (_input, output) => weekdayMentionViolations([{ path: 'summary', text: output.summary }]),
 
   (_input, output) => outputLanguageViolations(output),

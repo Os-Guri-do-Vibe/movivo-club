@@ -1,42 +1,5 @@
-/**
- * Consentimento LGPD — textos versionados + contrato.
- *
- * Fonte jurídica: `docs/juridico/consentimento-e-parq.md` (Alexandre) — §1 para as
- * versões históricas e **§5 (onboarding v2 / Sprint 6)** para as versões vigentes.
- * Os textos abaixo são cópia **verbatim** daquele documento e vivem aqui — no pacote
- * compartilhado — por um motivo específico: o frontend renderiza EXATAMENTE o
- * texto que o backend registra em `consents.version`. Se o texto morasse só no
- * frontend, nada impediria a UI de exibir uma redação e o banco registrar outra
- * versão — e o registro deixaria de ser prova (§3.1 do relatório de Alexandre).
- *
- * **Regra de ouro:** texto novo ⇒ versão nova. Nunca edite o corpo de uma versão
- * já publicada; crie `...-v3`. É isso que torna `consents.version` uma prova.
- *
- * As finalidades são INDEPENDENTES: um aceite jamais implica o outro, e o de saúde
- * jamais é inferido do aceite dos Termos.
- *
- * ## Versões da MOVIVO 2.0 (rascunho sujeito a revisão jurídica antes da publicação)
- * `HEALTH_DATA` v4, `AI_DISCLOSURE` v2 e `TERMS_OF_SERVICE` v2 descrevem o serviço novo:
- * plano integrado de treino e alimentação, profissionais de vários conselhos e IA que age
- * dentro de políticas por eles publicadas, com revisão humana a pedido e nos casos sensíveis.
- * O texto de saúde v3 deixa de ser vigente: quem aceitou a v3 precisa aceitar a v4 (a
- * anamnese complementar coleta o novo aceite).
- *
- * ## O que a Sprint 6 mudou (Alexandre §5.8)
- * - `TERMS_OF_SERVICE` → versão integral exibida ao titular (cobre a entrega via WhatsApp e
- *   as finalidades de dado pessoal comum sob base contratual — art. 7º, V).
- * - `HEALTH_DATA` → `consent-health-2026-08-v3` (escopo ampliado: dor localizada,
- *   diagnóstico informado, acompanhamento, recomendação de evitação).
- * - **`AI_DISCLOSURE` (novo)** — ciência do uso de IA com supervisão CREF. Não é
- *   autorização: é dever de informação. **Bloqueante e NÃO revogável** — o serviço
- *   recusa `revoke(userId, 'AI_DISCLOSURE')`, não apenas esconde o botão.
- * - `MARKETING` → `consent-marketing-2026-08-v3` (mesmo escopo da v2, com linguagem mais direta).
- * - **`WHATSAPP_OPERATIONAL_NOTICE` NÃO é consentimento** e **não entra no enum**:
- *   é aviso exibido na Etapa 1, sem checkbox e sem linha em `consents` (§5.2).
- */
 import { z } from 'zod';
 
-/** Identificadores de versão imutáveis (o que vai para `consents.version`). */
 export const CONSENT_VERSIONS = {
   HEALTH_DATA: 'consent-health-2026-10-v4',
   MARKETING: 'consent-marketing-2026-08-v3',
@@ -48,7 +11,6 @@ export const CONSENT_VERSIONS = {
 
 export type ConsentTypeWithText = keyof typeof CONSENT_VERSIONS;
 
-/** Tipos que aceitam revogação. `AI_DISCLOSURE` fica de fora por natureza jurídica (§5.4). */
 export const REVOCABLE_CONSENT_TYPES = [
   'HEALTH_DATA',
   'MARKETING',
@@ -61,16 +23,8 @@ export function isRevocableConsent(type: ConsentTypeWithText): type is Revocable
   return (REVOCABLE_CONSENT_TYPES as readonly string[]).includes(type);
 }
 
-/**
- * Placeholder do registro do Responsável Técnico.
- *
- * Alexandre §1.1/§5.3: **não pode ir a produção com o traço**. Quando o número real
- * do RT for definido, ele congela no texto e isso vira uma NOVA versão — não uma
- * edição da v3.
- */
 export const RT_CREF_PLACEHOLDER = 'CREF nº ____';
 
-/** Artefato imutável da v1 de saúde; preserva exatamente o texto histórico aceito. */
 export const HEALTH_DATA_CONSENT_V1 = {
   version: 'consent-health-2026-07-v1',
   title: 'Agora vamos falar da sua saúde',
@@ -87,13 +41,6 @@ export const HEALTH_DATA_CONSENT_V1 = {
   required: true,
 } as const;
 
-/**
- * Aviso operacional do WhatsApp (Alexandre §5.2) — **art. 7º, V, execução de contrato**.
- *
- * NÃO é consentimento: não tem checkbox, não gera linha em `consents` e não entra no
- * enum `consent_type`. A UI exibe; a prova de exibição é a paridade versão↔tela, e o
- * carimbo temporal correspondente é o do `TERMS_OF_SERVICE` da mesma tela.
- */
 export const WHATSAPP_OPERATIONAL_NOTICE = {
   id: 'WHATSAPP_OPERATIONAL_NOTICE',
   version: 'aviso-whatsapp-operacional-2026-10-v3',
@@ -104,13 +51,6 @@ export const WHATSAPP_OPERATIONAL_NOTICE = {
   ],
 } as const;
 
-/**
- * Corpo + label de cada consentimento, na versão correspondente acima.
- *
- * A ordem das chaves é a ordem de exibição na Etapa 1 (§5.8): Termos → Saúde →
- * Ciência de IA → Marketing (opcional, visualmente separado). As fotos do corpo ficam por último e
- * NÃO aparecem na etapa 1: são pedidas só a quem decide enviar fotos.
- */
 export const CONSENT_TEXTS = {
   TERMS_OF_SERVICE: {
     version: CONSENT_VERSIONS.TERMS_OF_SERVICE,
@@ -118,7 +58,6 @@ export const CONSENT_TEXTS = {
     body: [],
     label:
       'Li e aceito os [Termos de Uso](/termos) e a [Política de Privacidade](/privacidade) da MOVIVO.',
-    /** Trava o `CONTINUAR` da Etapa 1. */
     required: true,
   },
   HEALTH_DATA: {
@@ -134,7 +73,6 @@ export const CONSENT_TEXTS = {
     ],
     label:
       'Autorizo a MOVIVO a tratar os meus dados de saúde para elaborar, adaptar e acompanhar o meu plano de treino e de alimentação, conforme descrito acima e na Política de Privacidade.',
-    /** Trava o `CONTINUAR` da Etapa 1 **e** a coleta da seção 4 + Etapa 3 (PAR-Q). */
     required: true,
   },
   AI_DISCLOSURE: {
@@ -144,7 +82,6 @@ export const CONSENT_TEXTS = {
       'Seu plano é montado a partir da metodologia escrita por profissionais registrados nos seus conselhos (CREF, CRN e CRM). A inteligência artificial é a ferramenta que aplica essa metodologia ao seu caso, ajusta o plano dentro das regras publicadas por esses profissionais e conversa com você no dia a dia, mas nunca substitui o profissional.',
       'Sempre que as suas respostas indicarem que o seu caso precisa de um olhar humano, ou quando algo estiver fora das regras publicadas, nenhum ajuste é feito automaticamente: um profissional analisa antes. Você pode pedir revisão humana de qualquer orientação. A MOVIVO não faz diagnóstico e não substitui avaliação médica.',
     ],
-    /** "Estou ciente", nunca "Autorizo" — o verbo é o que mantém a natureza jurídica (§5.4). */
     label:
       'Estou ciente de que a MOVIVO usa inteligência artificial como ferramenta, dentro de regras definidas por profissionais registrados, e de que posso pedir revisão humana.',
     required: true,
@@ -155,14 +92,8 @@ export const CONSENT_TEXTS = {
     body: [],
     label:
       'Quero receber novidades, conteúdos e condições especiais da MOVIVO pelo WhatsApp e por e-mail. Isso é opcional, e posso cancelar quando quiser.',
-    /** Opcional: jamais condiciona o avanço do formulário (art. 9º, §3º). */
     required: false,
   },
-  /**
-   * Fotos do corpo (avaliação corporal opcional). Consentimento PRÓPRIO e destacado, pedido
-   * só quando o aluno decide enviar fotos: nunca condiciona o avanço do formulário e não é
-   * mostrado na etapa de cadastro. Rascunho sujeito a revisão jurídica antes de ir ao ar.
-   */
   BODY_PHOTOS: {
     version: CONSENT_VERSIONS.BODY_PHOTOS,
     title: 'Sobre as fotos do seu corpo',
@@ -174,14 +105,8 @@ export const CONSENT_TEXTS = {
     ],
     label:
       'Autorizo a MOVIVO a armazenar e tratar as fotos do meu corpo para acompanhar a minha evolução, conforme descrito acima e na Política de Privacidade.',
-    /** Opcional: só é pedido a quem envia fotos. */
     required: false,
   },
-  /**
-   * Registro do ciclo menstrual. Consentimento PRÓPRIO, pedido e aceito só pelo WhatsApp
-   * (frase `AUTORIZO CICLO`), nunca no cadastro. Rascunho sujeito a revisão jurídica antes de
-   * ir ao ar.
-   */
   MENSTRUAL_CYCLE: {
     version: CONSENT_VERSIONS.MENSTRUAL_CYCLE,
     title: 'Sobre o acompanhamento do seu ciclo menstrual',
@@ -195,32 +120,22 @@ export const CONSENT_TEXTS = {
     ],
     label:
       'Autorizo a MOVIVO a registrar as datas do meu ciclo menstrual para adaptar o meu acompanhamento e me enviar lembretes de autocuidado, conforme descrito acima e na Política de Privacidade.',
-    /** Opcional: só existe para quem decide registrar o ciclo. */
     required: false,
   },
 } as const;
 
-/** Tipos obrigatórios para o `CONTINUAR` da Etapa 1 (§5.8). */
 export const REQUIRED_CONSENT_TYPES = (Object.keys(CONSENT_TEXTS) as ConsentTypeWithText[]).filter(
   (type) => CONSENT_TEXTS[type].required,
 );
 
-/**
- * Payload de registro de consentimento.
- *
- * `ip` e `userAgent` NÃO entram aqui de propósito: são derivados da requisição
- * no servidor. Aceitá-los do cliente permitiria forjar a origem da prova.
- */
 export const recordConsentSchema = z.object({
   type: z.enum(['HEALTH_DATA', 'MARKETING', 'TERMS_OF_SERVICE', 'AI_DISCLOSURE', 'BODY_PHOTOS']),
-  /** A versão que a UI exibiu. O servidor recusa se divergir da vigente. */
   version: z.string().min(1).max(40),
   accepted: z.boolean(),
 });
 
 export type RecordConsentInput = z.infer<typeof recordConsentSchema>;
 
-/** Aceita o lote da Etapa 1 — até 5 itens (§5.8, regra nova 3; as fotos entram depois, sozinhas). */
 export const recordConsentsSchema = z.object({
   consents: z.array(recordConsentSchema).min(1).max(5),
 });

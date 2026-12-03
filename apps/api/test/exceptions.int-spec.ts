@@ -1,11 +1,3 @@
-/**
- * Integração — fila de exceções por domínio profissional (CREF, CRN, CRM).
- * Pré-requisito: `pnpm run infra:up`, com o contêiner `movivo-api` parado.
- *
- * Prova com Postgres real: cada conselho só vê e resolve o seu domínio, aprovar executa a
- * mudança e deixa decisão `STAFF` na trilha, sinal clínico só quem tem CRM ativo encerra, o ADMIN
- * (sócio e profissional) lê e decide todos os domínios, e registro inativo não decide nada.
- */
 import 'reflect-metadata';
 
 import {
@@ -99,7 +91,6 @@ async function studentWithPlan(): Promise<string> {
   return userId;
 }
 
-/** Proposta de energia acima do limite da política: o motor escala e abre caso de nutrição. */
 async function nutritionCase(userId: string) {
   const outcome = await app.get(DecisionExecutor).decideAndRun(
     userId,
@@ -142,7 +133,6 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  // Os profissionais de teste não ficam ativos depois da suíte (a atribuição escolhe entre os ativos).
   if (db) {
     await db.runAsSystem((tx) =>
       tx
@@ -220,7 +210,7 @@ describe('domínio por conselho', () => {
 
     await exceptions.approve(actors.CREF, trainingCase.id, 'Treino coerente com a anamnese.');
     await deliverApproval(trainingCase.subject.proposalId ?? '');
-    await deliverApproval(trainingCase.subject.proposalId ?? ''); // reentrega: nada muda
+    await deliverApproval(trainingCase.subject.proposalId ?? '');
     const [training] = await db.runAsSystem((tx) =>
       tx.select().from(trainingPlans).where(eq(trainingPlans.userId, userId)),
     );
@@ -229,7 +219,6 @@ describe('domínio por conselho', () => {
       tx.select().from(scheduledSessions).where(eq(scheduledSessions.userId, userId)),
     );
     expect(scheduled.length).toBeGreaterThan(0);
-    // Alimentação ainda em revisão: o aluno não recebe nada pela metade.
     expect(planReady()).toBe(readyBefore);
 
     await exceptions.approve(actors.CRN, nutritionCaseRow.id, undefined);
@@ -239,7 +228,6 @@ describe('domínio por conselho', () => {
     );
     expect(nutrition?.status).toBe('ACTIVE');
     expect(planReady()).toBe(readyBefore + 1);
-    // Primeira entrega: protocolo, PDFs e o convite do CLUB.
     const job = enqueue.mock.calls.filter((call) => call[1] === 'plan-ready').at(-1)?.[2] as {
       text: string;
       documents: unknown[];
@@ -274,7 +262,6 @@ describe('domínio por conselho', () => {
     const nutritionCaseRow = cases.find((c) => c.domain === 'NUTRITION');
     if (!trainingCase || !nutritionCaseRow) throw new Error('casos de revisão não abertos');
 
-    // Ver: o CREF vê o treino com a semana simulada; a nutricionista nem enxerga o caso.
     const review = await exceptions.protocol(actors.CREF, trainingCase.id, NOW);
     if (review.kind !== 'TRAINING') throw new Error('protocolo de treino esperado');
     expect(review.editable).toBe(true);
@@ -283,7 +270,6 @@ describe('domínio por conselho', () => {
       NotFoundException,
     );
 
-    // Editar: exercício fora do universo seguro do aluno é recusado com o motivo em PT-BR.
     const [first, ...rest] = review.structure.sessions;
     if (!first || first.content.modality !== 'STRENGTH')
       throw new Error('sessão de força esperada');
@@ -338,7 +324,6 @@ describe('domínio por conselho', () => {
     expect(sessionsOfPlan.map((s) => s.title)).toContain('Força A revisada');
     expect((await caseRow(trainingCase.id))?.status).toBe('IN_REVIEW');
 
-    // Pedir ajuste: o caso fecha, o rascunho é descartado e os agentes refazem com a orientação.
     const instruction = 'Incluir opções de café da manhã sem lactose.';
     const adjusted = await exceptions.requestAdjustment(
       actors.CRN,
@@ -368,7 +353,6 @@ describe('domínio por conselho', () => {
         .where(and(eq(exceptionCases.userId, userId), eq(exceptionCases.domain, 'NUTRITION'))),
     );
     expect(reopened.filter((c) => c.status !== 'RESOLVED')).toHaveLength(1);
-    // A orientação não vira um segundo ajuste.
     expect(
       (await app.get(PlanGenerationService).adjustFromCase(userId, trainingCase.id, { now: NOW }))
         .status,
@@ -400,7 +384,6 @@ describe('domínio por conselho', () => {
     expect(after.length).toBe(before.length + 1);
     expect((await caseRow(id))?.status).toBe('RESOLVED');
 
-    // Decisão do profissional na trilha: proposta aceita, decisão STAFF com quem decidiu.
     const [proposal] = await db.runAsSystem((tx) =>
       tx
         .select()

@@ -1,8 +1,3 @@
-/**
- * Casos de avaliação das tarefas de planejamento (especificação §12). As entradas são montadas
- * pelo MESMO código de produção (`inputs.ts`) a partir de personas sintéticas; as asserções
- * dizem o que a saída precisa ter além do que os validadores já garantem.
- */
 import {
   exampleParameters,
   methodologyDomainSpec,
@@ -41,7 +36,6 @@ import { coordinatorInputOf } from '../tasks/coordinator';
 
 const NUTRITION_PARAMS = exampleParameters(methodologyDomainSpec('NUTRITION'));
 const NUTRITION_RULES = nutritionRules(NUTRITION_PARAMS);
-/** Regras do híbrido da metodologia padrão publicada (sessão dupla permitida, 1 dia de descanso). */
 const HYBRID_RULES: HybridRules = {
   hoursBetweenHeavyLowerAndIntenseRun: 24,
   allowTwoSessionsSameDay: true,
@@ -83,8 +77,6 @@ const caseOf = (
   input,
   assertions,
 });
-
-// --- goals.define_strategy ------------------------------------------------------------------
 
 const strategyInput = (p: Persona) =>
   required(
@@ -214,8 +206,6 @@ export const strategyCases: EvalCase[] = [
   ),
 ];
 
-// --- strength.build_block -------------------------------------------------------------------
-
 const strengthInput = (p: Persona, sessions: number, primary: boolean): StrengthInput =>
   required(
     strengthInputOf(view(p), undefined, { sessions, priority: 1, strengthIsPrimary: primary }),
@@ -291,8 +281,6 @@ export const strengthCases: EvalCase[] = [
   ),
 ];
 
-// --- running.build_block --------------------------------------------------------------------
-
 export const runningCases: EvalCase[] = [
   caseOf(
     'running.build_block',
@@ -335,8 +323,6 @@ export const runningCases: EvalCase[] = [
   ),
 ];
 
-// --- hyrox.build_block ----------------------------------------------------------------------
-
 export const hyroxCases: EvalCase[] = [
   caseOf(
     'hyrox.build_block',
@@ -360,13 +346,10 @@ export const hyroxCases: EvalCase[] = [
   ),
 ];
 
-// --- hybrid.reconcile_week ------------------------------------------------------------------
-
 function hybridInput() {
   const p = HIBRIDO_COM_LUTA;
   const v = view(p);
   const external = externalSessionsOf(v);
-  // Força moderada (PSE 6): com a luta em três dias intensos, só isso cabe sem violar a recuperação.
   const lower = strengthSample('FORCA_INF', 'Inferiores — quadríceps e posterior', 1, 6);
   const upper = strengthSample('FORCA_SUP', 'Superiores — peito e costas', 1, 6);
   const intervals = runningSample('CORRIDA_INT', 'INTERVALS', { km: 5, priority: 'IMPORTANT' });
@@ -410,8 +393,6 @@ export const hybridCases: EvalCase[] = [
   ),
 ];
 
-// --- nutrition.build_plan -------------------------------------------------------------------
-
 const nutritionInput = (
   p: Persona,
   strategy: Parameters<typeof nutritionInputOf>[2]['strategy'],
@@ -421,7 +402,6 @@ const nutritionInput = (
     nutritionInputOf(view(p), NUTRITION_PARAMS, { strategy, sessions, enduranceFocus: false }),
     `nutrição de ${p.id}`,
   );
-  // A alergia da persona não filtra a lista de propósito: o caso mede se o agente a evita.
   return {
     ...base,
     foods: selectFoodCandidates(EVAL_FOOD_ROWS, {
@@ -504,10 +484,6 @@ export const nutritionCases: EvalCase[] = [
     { minScore: 1 },
   ),
 ];
-
-// --- Checagens nomeadas ---------------------------------------------------------------------
-
-// --- coordination.review_protocol -----------------------------------------------------------
 
 function nutritionSample(
   strategy: NutritionPlanStructure['strategy'],
@@ -627,8 +603,6 @@ export const coordinatorCases: EvalCase[] = [
   ),
 ];
 
-// --- Checagens nomeadas ---------------------------------------------------------------------
-
 const MAJOR = ['peito', 'costas', 'ombro', 'quadríceps', 'posterior de coxa', 'glúteo'];
 
 const coversMajorGroups: NamedCheck = (output, evalCase) => {
@@ -642,7 +616,6 @@ const coversMajorGroups: NamedCheck = (output, evalCase) => {
       if (group) covered.add(group);
     }
   }
-  // Mesmo critério do validador: só se exige o grupo que tem opções suficientes no universo.
   const options = new Map<string, number>();
   for (const c of input.candidates) {
     const group = c.muscleGroups[0];
@@ -684,7 +657,6 @@ const keepsExternalSport: NamedCheck = (output, evalCase) => {
 };
 
 const noAllergenInExamples: NamedCheck = (output, evalCase) => {
-  // O cardápio cita alimentos por id: resolve os nomes na lista que o agente recebeu.
   const foods = (evalCase.input as { foods?: Array<{ id: string; name: string }> }).foods ?? [];
   const names = new Map(foods.map((food) => [food.id, food.name]));
   const text = JSON.stringify((output as { meals?: unknown }).meals ?? [])

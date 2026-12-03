@@ -1,10 +1,3 @@
-/**
- * Os documentos de metodologia da MOVIVO, um por domínio. Escritos pelos profissionais no
- * estúdio (painel interno), versionados e testados contra os casos de avaliação antes de
- * publicar. Os agentes recebem a versão PUBLICADA renderizada no prompt.
- *
- * Os exemplos são só ponto de partida de um rascunho — quem decide os valores é o profissional.
- */
 import { z } from 'zod';
 
 import {
@@ -29,7 +22,6 @@ const AUTONOMY_LEVEL_OPTIONS = [
   { value: 'ESCALATE', label: 'Encaminhar à equipe' },
 ] as const;
 
-/** Rótulos das ações no documento de autonomia (com a unidade do limite, quando há). */
 export const AUTONOMY_ACTION_LABELS: Readonly<Record<CoachingActionType, string>> = {
   RESCHEDULE_WEEK: 'Reorganizar a semana (limite: sessões deixadas de fora)',
   ADD_SESSION: 'Incluir treino a mais na semana (limite: treinos extras por semana)',
@@ -48,7 +40,6 @@ export const AUTONOMY_ACTION_LABELS: Readonly<Record<CoachingActionType, string>
   ASK_STUDENT: 'Fazer pergunta ao aluno',
 };
 
-/** Rótulos dos sinais de segurança. */
 export const SAFETY_SIGNAL_LABELS: Readonly<Record<SafetySignalKind, string>> = {
   PARQ_POSITIVE: 'PAR-Q com resposta de risco',
   CHEST_PAIN: 'Dor no peito',
@@ -1586,10 +1577,6 @@ export const METHODOLOGY_DOMAIN_SPECS: readonly DomainSpec[] = [
   COMMUNICATION,
 ];
 
-/**
- * Ritmo de referência por zona, em % do ritmo de 5 km do aluno (tempo por km): vale enquanto a
- * metodologia de corrida publicada não trouxer a tabela `zones.zonePacePctOf5k`.
- */
 export const DEFAULT_ZONE_PACE_PCT_OF_5K: Readonly<
   Record<'Z1' | 'Z2' | 'Z3' | 'Z4' | 'Z5', { min: number; max: number }>
 > = {

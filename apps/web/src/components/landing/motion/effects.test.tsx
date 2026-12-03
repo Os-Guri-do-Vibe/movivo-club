@@ -1,8 +1,3 @@
-/**
- * Efeitos por seção, dirigidos por um GSAP falso: o teste dispara os
- * callbacks que o scroll dispararia e verifica o estado no DOM. Movimento reduzido
- * nunca cria scrub/animação — o HTML já é o estado final.
- */
 import { render } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -72,7 +67,6 @@ describe('converge', () => {
         ([method, target]) => method === 'fromTo' && words.includes(target as Element),
       );
       expect(moves).toHaveLength(3);
-      // Uma das linhas parte do deslocamento máximo e todas chegam a zero (alinhadas).
       expect(Math.abs(Number((moves?.[0]?.[2] as { xPercent: number }).xPercent))).toBe(spread);
       for (const move of moves ?? []) expect(move[3]).toMatchObject({ xPercent: 0, opacity: 1 });
     },

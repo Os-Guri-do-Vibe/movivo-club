@@ -17,7 +17,6 @@ const phases: PlanPhase[] = [
 
 describe('continuidade da agenda', () => {
   it('conta a semana do plano a partir da segunda-feira do início', () => {
-    // 2026-11-04 é quarta: a semana 0 começa em 2026-11-02.
     expect(weekIndexOf('2026-11-04', '2026-11-02')).toBe(0);
     expect(weekIndexOf('2026-11-04', '2026-11-09')).toBe(1);
     expect(weekIndexOf('2026-11-04', '2026-11-30')).toBe(4);
@@ -25,7 +24,6 @@ describe('continuidade da agenda', () => {
 
   it('a semana leve é a última da fase que termina com deload', () => {
     expect([0, 1, 2, 3].map((i) => isDeloadWeek(phases, i))).toEqual([false, false, false, true]);
-    // A segunda fase não termina com deload.
     expect([4, 5, 6].map((i) => isDeloadWeek(phases, i))).toEqual([false, false, false]);
   });
 

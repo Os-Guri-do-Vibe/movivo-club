@@ -1,7 +1,3 @@
-/**
- * Payloads das 9 etapas da anamnese e atalho para preenchê-las — compartilhado pelos testes
- * de integração que precisam de um aluno cadastrado pelo fluxo real.
- */
 import {
   PARQ_DECLARATIONS,
   PARQ_DECLARATIONS_VERSION,
@@ -90,7 +86,6 @@ export const body = () => ({
   measurements: [{ kind: 'WAIST', value: 98, method: 'SELF_TAPE', measuredOn: '2026-10-27' }],
 });
 
-/** Etapas 2..9 (todas depois do cadastro). */
 export async function completeSteps(
   service: AnamnesisService,
   token: string,

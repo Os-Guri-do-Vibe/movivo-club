@@ -35,7 +35,6 @@ function result(columns: string[], ...rows: unknown[][]) {
   return { columns, results: rows };
 }
 
-/** Respostas do PostHog na ordem de `query()`: summary, sessions, daily, breakdowns, landing. */
 function posthogResponses() {
   return {
     summary: result(
@@ -151,7 +150,6 @@ describe('WebAnalyticsService', () => {
     ]);
 
     expect(data.landing?.landingVisitors).toBe(1000);
-    // Seções na ordem da página, não por volume; seção fora da taxonomia não aparece.
     expect(data.landing?.sections.map((row) => row.key)).toEqual(['hero', 'pricing']);
     expect(data.landing?.ctaClicks[0]).toMatchObject({
       key: 'hero_start_trial',
@@ -177,7 +175,6 @@ describe('WebAnalyticsService', () => {
     await service.overview(30);
     await service.overview(30);
     expect(client.hogql).toHaveBeenCalledTimes(5);
-    // "Atualizar" logo em seguida também não fura o cache (mínimo de 1 min).
     await service.overview(30, { refresh: true });
     expect(client.hogql).toHaveBeenCalledTimes(5);
   });
@@ -185,7 +182,6 @@ describe('WebAnalyticsService', () => {
   it('PostHog fora do ar: devolve ERROR com a última leitura boa', async () => {
     const { service, redis } = setup();
     await service.overview(7);
-    // Expira só a cópia fresca.
     for (const key of [...redis.store.keys()]) if (key.endsWith(':fresh')) redis.store.delete(key);
 
     const failing = setup({

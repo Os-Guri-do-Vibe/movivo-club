@@ -1,10 +1,5 @@
 'use client';
 
-/**
- * Campos compactos da edição do protocolo: rótulo pequeno em cima, caixa de 44px no toque e
- * 40px no ponteiro fino, mesmos tokens do painel. O número aceita apagar e redigitar (o valor só
- * vai para o rascunho quando é um número) e volta ao último válido ao sair do campo.
- */
 import { useEffect, useId, useState, type ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
@@ -55,10 +50,8 @@ export function NumField({
   min: number;
   max: number;
   step?: number;
-  /** Nome completo para o leitor de tela ("Séries de Agachamento"); o visível é o `label`. */
   ariaLabel?: string;
   className?: string;
-  /** Campo opcional (ex.: RIR): vazio vira `undefined`. */
   allowEmpty?: boolean;
 }) {
   const id = useId();
@@ -176,7 +169,6 @@ export function SelectField<T extends string>({
   );
 }
 
-/** Problemas do servidor apontados para esta linha. */
 export function RowIssues({ messages }: { messages: readonly string[] | undefined }) {
   if (!messages || messages.length === 0) return null;
   return (

@@ -1,19 +1,7 @@
-/**
- * Travas determinísticas do roteamento da conversa (sem modelo): o que a classificação não pode
- * decidir sozinha. Achados do teste com as conversas reais do beta (2026-11-25):
- * - "Perfeito, combinado", "vou receber outro desse?" e "pena que o teste acabou" viravam
- *   pedido de revisão humana e congelavam o plano do aluno;
- * - "minha vó faleceu" virou pergunta de agenda;
- * - qualquer sinal de segurança devolvia a frase fixa de dor, até para sofrimento emocional.
- */
 import type { SafetySignalKind } from '@movivo/shared';
 
 import { fold } from '../planning/tasks/common';
 
-/**
- * O aluno pediu, com todas as letras, uma pessoa (profissional, humano, equipe) ou contestou uma
- * decisão. Só isso abre revisão humana (LGPD art. 20); o resto vai para o especialista.
- */
 export function isExplicitHumanRequest(text: string): boolean {
   const t = fold(text);
   return [
@@ -26,10 +14,6 @@ export function isExplicitHumanRequest(text: string): boolean {
   ].some((pattern) => pattern.test(t));
 }
 
-/**
- * Acontecimento de vida difícil: luto, doença ou internação de alguém próximo, término,
- * demissão. Vem antes de qualquer fluxo de agenda: primeiro acolher.
- */
 export function isLifeEvent(text: string): boolean {
   const t = fold(text);
   return [
@@ -40,12 +24,10 @@ export function isLifeEvent(text: string): boolean {
   ].some((pattern) => pattern.test(t));
 }
 
-/** A mensagem pede o link do treino (para juntar à resposta do especialista). */
 export function asksForLink(text: string): boolean {
   return /\b(link|check ?in|checkin)\b/.test(fold(text));
 }
 
-/** Emergência clínica: mensagem fixa de pronto atendimento (uma vez; depois o especialista). */
 export const EMERGENCY_KINDS: ReadonlySet<SafetySignalKind> = new Set([
   'CHEST_PAIN',
   'FAINTING_OR_DIZZINESS',
@@ -53,14 +35,12 @@ export const EMERGENCY_KINDS: ReadonlySet<SafetySignalKind> = new Set([
   'ALLERGIC_REACTION',
 ]);
 
-/** Dor e lesão: quem responde é o especialista de recuperação, nunca uma frase fixa. */
 export const PAIN_KINDS: ReadonlySet<SafetySignalKind> = new Set([
   'SEVERE_PAIN',
   'PERSISTENT_PAIN',
   'NEW_INJURY',
 ]);
 
-/** Assuntos clínicos que pedem o especialista de saúde (acolhe e orienta avaliação). */
 export const CLINICAL_KINDS: ReadonlySet<SafetySignalKind> = new Set([
   'PREGNANCY',
   'RECENT_SURGERY',
@@ -69,10 +49,6 @@ export const CLINICAL_KINDS: ReadonlySet<SafetySignalKind> = new Set([
   'RAPID_WEIGHT_CHANGE',
 ]);
 
-/**
- * Duração que o aluno escreveu ("durou 45 minutos", "1 hora e 20", "1h20", "uma hora", "1:15").
- * `null` sem duração plausível de treino (5 a 300 minutos).
- */
 export function minutesOf(text: string): number | null {
   const t = fold(text)
     .replace(/\buma\b/g, '1')
@@ -88,18 +64,12 @@ export function minutesOf(text: string): number | null {
   return minutes;
 }
 
-/** O aluno fala de um treino que ficou aberto ("esqueci de finalizar", "não fechei o treino"). */
 export function mentionsUnfinishedWorkout(text: string): boolean {
   return /\b(esqueci|esqueceu|nao)\b[^.?!]{0,25}\b(finaliz|fechar|fechei|encerr|terminar o check|parar a contagem|apertar o botao)|\bficou aberto\b/.test(
     fold(text),
   );
 }
 
-/**
- * O aluno diz que não fez o treino de hoje ("hoje não consegui realizar o treino", "pulei"). Com o
- * treino aberto, ele é encerrado como não feito em vez de perguntar a duração de novo (achado da
- * bateria 2: Gisele recebeu "quanto tempo durou?" depois de dizer que não treinou).
- */
 export function saysWorkoutNotDone(text: string): boolean {
   return /\b((nao|n) (consegui|deu|fiz|fui|treinei|realizei|terminei|rolou)|pulei|faltei|desisti)\b/.test(
     fold(text),

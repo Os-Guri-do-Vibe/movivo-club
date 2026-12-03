@@ -54,7 +54,6 @@ function setup(replies: string[]) {
         modelRunId: `run-${requests.length}`,
       };
     }),
-    // Sem modelo reserva: a avaliação mede o modelo do tier, sem segunda tentativa.
     routesFor: vi.fn(async () => []),
   } as unknown as ModelGateway;
   const registry = new AgentTaskRegistry();
@@ -108,7 +107,6 @@ describe('EvaluationService', () => {
     );
     expect(summary.costBrl).toBeCloseTo(0.04);
     expect(inserted[0]).toMatchObject({ taskId: task.id, promptVersion: task.promptVersion });
-    // O caso fixa o estado, mas só as fatias que a tarefa pede chegam ao modelo.
     const sent = String(requests[0]?.messages[0]?.content);
     expect(sent).toContain('"availability"');
     expect(sent).not.toContain('segredo');

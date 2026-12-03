@@ -1,10 +1,3 @@
-/**
- * Fecha o ciclo e prepara o próximo:
- *
- *   respostas → análise do especialista (começo × agora) → conversa da persona com o aluno →
- *   protocolos novos de treino e alimentação pelo mesmo caminho de sempre (agentes montam, a
- *   Fila do Profissional audita, liberação automática depois da janela de revisão).
- */
 import { Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, gte, lte } from 'drizzle-orm';
 import { PinoLogger } from 'nestjs-pino';
@@ -96,7 +89,6 @@ export class CycleRenewalService {
       return { status: 'SKIPPED', reason: 'ALREADY_HANDLED' };
     }
 
-    // Só um executor segue: o status sai de ANALYZED antes de gerar (sem duplicar rascunhos).
     const [claimed] = await this.db.runAsUser(userId, 'USER', (tx) =>
       tx
         .update(cycleReassessments)
@@ -114,7 +106,6 @@ export class CycleRenewalService {
 
     await this.talk(userId, review, now);
     await this.flagHealth(userId, answers, review);
-    // A rotina nova vira a disponibilidade do aluno ANTES de montar o próximo ciclo.
     const routineNote = await this.applyRoutine(userId, answers, now);
     const renewal = renewalOf(review, answers);
     if (routineNote) renewal.notes.push(routineNote);
@@ -142,10 +133,6 @@ export class CycleRenewalService {
     return { status: 'PLANNED', generation: result.status };
   }
 
-  /**
-   * Grava a disponibilidade que a rotina nova pede (dias, período e tempo por sessão), pelo mesmo
-   * caminho de decisão das mudanças de agenda do chat. Devolve um aviso para a Fila, se houver.
-   */
   private async applyRoutine(
     userId: string,
     answers: CycleReassessmentAnswers,
@@ -355,7 +342,6 @@ export class CycleRenewalService {
     };
   }
 
-  /** A persona fecha o ciclo com o aluno; sem texto válido, o próximo protocolo segue mesmo assim. */
   private async talk(userId: string, review: CycleReview, now: Date): Promise<void> {
     try {
       const { firstName } = await this.store.loadUser(userId);
@@ -384,7 +370,6 @@ export class CycleRenewalService {
     }
   }
 
-  /** Dor, lesão ou condição nova: o profissional é avisado (auditoria, não trava o ciclo). */
   private async flagHealth(
     userId: string,
     answers: CycleReassessmentAnswers,

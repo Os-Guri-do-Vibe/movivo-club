@@ -1,13 +1,3 @@
-/**
- * Geração do plano integrado de um aluno: do onboarding concluído à primeira semana agendada.
- *
- *   estratégia (Motor de Objetivos) → blocos por modalidade → reconciliação híbrida →
- *   verificação determinística → nutrição → decisão do motor de políticas → publicação.
- *
- * Os agentes PROPÕEM; cada saída passa por validadores determinísticos e correção; a publicação
- * só acontece se o motor de políticas autorizar (senão abre um caso para a equipe). O que muda
- * o estado do aluno roda numa transação só, com os eventos no outbox.
- */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 
@@ -113,13 +103,10 @@ export const PLAN_STATE_SLICES: readonly StateSlice[] = [
   'safety',
 ];
 
-/** Próximo ciclo: a reavaliação do aluno e a análise dos agentes orientam os dois protocolos novos. */
 export interface PlanRenewal {
   trainingInstruction: string;
   nutritionInstruction: string;
-  /** Mesociclo de musculação do próximo ciclo, escolhido na reavaliação. */
   trainingMesocycle?: Mesocycle;
-  /** Contexto para quem audita o protocolo na Fila (resumo do ciclo, pontos de saúde). */
   notes: string[];
 }
 
@@ -140,10 +127,6 @@ const WEEKDAY_PT: Record<string, string> = {
   SUN: 'domingo',
 };
 
-/**
- * Instrução da rodada de correção: o que a verificação final reprovou e a semana real do aluno,
- * para o agente refazer a divisão (não só repetir a mesma com outra ordem).
- */
 function repairInstructionOf(
   violations: readonly { message: string }[],
   context: PlanCheckContext,
@@ -162,7 +145,6 @@ function repairInstructionOf(
   ].join('\n');
 }
 
-/** Marca da última leitura do texto de preferências de treino (hash do texto lido). */
 const TRAINING_TEXT_READ_KEY = 'training_text_read';
 
 export class PlanningBlocked extends Error {
@@ -174,10 +156,6 @@ export class PlanningBlocked extends Error {
   }
 }
 
-/**
- * Alinhamento e simetria que a IA observou nas fotos, para o profissional que audita o protocolo.
- * Vão na justificativa do protocolo; ao aluno chegam como percepção, nunca como diagnóstico.
- */
 export function physiqueNotesOf(view: StateView): string[] {
   const composition = view.bodyComposition;
   if (!composition) return [];
@@ -191,13 +169,8 @@ export function physiqueNotesOf(view: StateView): string[] {
     : [`Avaliação postural por foto (leitura da IA, para auditoria): ${lines.join('; ')}.`];
 }
 
-/** Teto da saída reprovada guardada no caso (um bloco de treino completo fica bem abaixo). */
 const MAX_REJECTED_OUTPUT_CHARS = 200_000;
 
-/**
- * O que o caso de falha guarda para o diagnóstico: tarefa, todas as violações e a última saída
- * reprovada (como JSON quando der, senão o texto cru, cortado no teto).
- */
 export function failureDiagnostics(error: AgentTaskError): Record<string, unknown> {
   const text = error.rejectedOutput;
   let rejectedOutput: unknown = null;
@@ -219,7 +192,6 @@ export function failureDiagnostics(error: AgentTaskError): Record<string, unknow
   };
 }
 
-/** Data de hoje no fuso do aluno (padrão: São Paulo). */
 export function todayIn(timezone: string | null, now: Date = new Date()): string {
   try {
     return new Intl.DateTimeFormat('en-CA', {
@@ -252,14 +224,8 @@ export class PlanGenerationService {
     this.logger.setContext(PlanGenerationService.name);
   }
 
-  /** Modelo fixado pela operação para os agentes desta geração (ver `withPinnedModel`). */
   private readonly pinned = new AsyncLocalStorage<PinnedModel>();
 
-  /**
-   * Roda `work` com todos os agentes de planejamento num único modelo, sem reserva de outro
-   * fornecedor (ex.: regerar um protocolo só no DeepSeek). Vale só dentro desta chamada: outros
-   * jobs em paralelo seguem a configuração do tier. A avaliação por foto (visão) não muda.
-   */
   withPinnedModel<T>(model: PinnedModel | undefined, work: () => Promise<T>): Promise<T> {
     return model ? this.pinned.run(model, work) : work();
   }
@@ -274,11 +240,6 @@ export class PlanGenerationService {
     );
   }
 
-  /**
-   * Pedido de ajuste feito na fila: o caso encerrado traz a proposta (qual rascunho) e a orientação
-   * do profissional (que só vive no banco, nunca na fila do Redis). O rascunho recusado vira
-   * `SUPERSEDED` e os agentes refazem só aquele protocolo.
-   */
   adjustFromCase(
     userId: string,
     exceptionCaseId: string,
@@ -287,11 +248,6 @@ export class PlanGenerationService {
     return this.redoFromCase(userId, exceptionCaseId, 'ADJUSTMENT_REQUESTED', options);
   }
 
-  /**
-   * Regerar do zero, pedido na fila: mesmo caminho do ajuste, mas SEM orientação. O rascunho
-   * recusado vira `SUPERSEDED` e os agentes montam outro protocolo daquele tipo a partir do
-   * Estado do Aluno e da estratégia salva (o rascunho antigo não entra na entrada).
-   */
   regenerateFromCase(
     userId: string,
     exceptionCaseId: string,
@@ -317,7 +273,6 @@ export class PlanGenerationService {
         .where(and(eq(exceptionCases.id, exceptionCaseId), eq(exceptionCases.userId, userId)));
       const note = row?.resolution?.note;
       const action = row?.action;
-      // Ajuste exige a orientação gravada no caso; a regeneração do zero não leva nenhuma.
       const instruction =
         outcome === 'ADJUSTMENT_REQUESTED' && typeof note === 'string' ? note : undefined;
       if (
@@ -344,10 +299,6 @@ export class PlanGenerationService {
     });
   }
 
-  /**
-   * Encerrar um caso de falha na Fila tenta de novo o que falhou: a regeração ou o ajuste daquele
-   * protocolo (com a mesma orientação, lida do caso de origem) ou, sem origem, a geração inicial.
-   */
   async retryFromFailureCase(
     userId: string,
     failureCaseId: string,
@@ -378,11 +329,6 @@ export class PlanGenerationService {
     return this.generate(userId, options);
   }
 
-  /**
-   * O aluno mudou a rotina pelo chat (dias, tempo por treino, modalidade nova): a disponibilidade
-   * e as modalidades já estão no Estado do Aluno; a estratégia e os protocolos são refeitos a partir
-   * de hoje com a orientação do pedido, que vive no evento (no banco, nunca na fila do Redis).
-   */
   async regenerateForRoutine(
     userId: string,
     triggerEventId: string,
@@ -423,11 +369,6 @@ export class PlanGenerationService {
     });
   }
 
-  /**
-   * O aluno registrou, mudou, cancelou ou concluiu a prova-alvo (WhatsApp ou equipe). O objetivo já
-   * tem a prova com a meta REALISTA (motor de viabilidade); a estratégia e os protocolos são refeitos
-   * a partir de hoje com a orientação da fase. A orientação vive no evento (no banco).
-   */
   async regenerateForRace(
     userId: string,
     triggerEventId: string,
@@ -450,11 +391,6 @@ export class PlanGenerationService {
     return this.generate(userId, { triggerEventId, now: options.now, renewal });
   }
 
-  /**
-   * O profissional monta o protocolo de treino "do zero" com as modalidades que escolheu (o aluno
-   * pediu outra modalidade, ou a geração falhou e não há protocolo entregue para editar). Vira um
-   * rascunho na Fila, revisão obrigatória dele: edita no editor e libera para o aluno.
-   */
   async createManualTrainingDraft(
     userId: string,
     modalities: readonly CoachedModality[],
@@ -506,11 +442,6 @@ export class PlanGenerationService {
     });
   }
 
-  /**
-   * A geração do plano alimentar falhou e o aluno ainda não tem um entregue: a última proposta do
-   * agente (reprovada na conferência) vira o rascunho que o profissional corrige no editor, com os
-   * problemas apontados. `null` quando o caso não guardou uma proposta aproveitável.
-   */
   async createNutritionDraftFromFailure(
     userId: string,
     failureCaseId: string,
@@ -575,12 +506,6 @@ export class PlanGenerationService {
     });
   }
 
-  /**
-   * Um especialista pede o ajuste do protocolo durante o acompanhamento semanal: o agente refaz o
-   * treino ou a alimentação com a instrução dele, a partir da estratégia já salva. O rascunho
-   * passa pelas políticas como qualquer outro (liberação automática com janela de revisão, ou
-   * Fila do Profissional quando a política pede).
-   */
   adjustByInstruction(
     userId: string,
     domain: 'TRAINING' | 'NUTRITION',
@@ -590,11 +515,6 @@ export class PlanGenerationService {
     return this.adjust(userId, domain, instruction, options);
   }
 
-  /**
-   * Refaz só um dos protocolos (treino ou alimentação) a partir da estratégia já salva, com a
-   * orientação do profissional que o revisou na fila ou sem nenhuma (regerar do zero). O novo
-   * rascunho passa pelo motor de políticas como na geração inicial.
-   */
   private async adjust(
     userId: string,
     domain: 'TRAINING' | 'NUTRITION',
@@ -606,8 +526,6 @@ export class PlanGenerationService {
       userId,
       triggerEventId,
       async () => {
-        // Retry ou reentrega do job para o MESMO pedido: se o rascunho já foi gravado, não refaz
-        // (nem gasta modelo): só conclui o que faltar depois do commit (outbox e entrega).
         if (triggerEventId) {
           const taskId = domain === 'TRAINING' ? hybridTask.id : nutritionTask.id;
           const previous = await this.db.runAsSystem((tx) =>
@@ -632,7 +550,6 @@ export class PlanGenerationService {
           today,
           triggerEventId,
           stateVersion: state.version,
-          // O pedido da Fila gera no máximo um rascunho por evento, mesmo com retry ou corrida.
           dedupeByTrigger: true,
         };
 
@@ -642,7 +559,6 @@ export class PlanGenerationService {
                 view,
                 userId,
                 strategy.modalityFocus,
-                // Estratégia anterior à decisão de frequência: respaldo calculado em código.
                 strategy.sessionPlan ??
                   fallbackSessionPlan(
                     view,
@@ -668,10 +584,6 @@ export class PlanGenerationService {
     );
   }
 
-  /**
-   * O que acontece depois do commit do rascunho. A chave da entrega é o plano: se o job repetir
-   * esta etapa (a anterior caiu depois do commit), o aluno não recebe a mensagem duas vezes.
-   */
   private async finishAdjust(
     userId: string,
     domain: 'TRAINING' | 'NUTRITION',
@@ -688,7 +600,6 @@ export class PlanGenerationService {
     return { status: 'ADJUSTED', planId: proposed.planId };
   }
 
-  /** Proposta de publicação já gravada para este evento e esta tarefa (ou `null`). */
   private async proposalForTrigger(
     tx: TenantTransaction,
     userId: string,
@@ -736,10 +647,6 @@ export class PlanGenerationService {
     };
   }
 
-  /**
-   * Dentro da transação que cria o rascunho: serializa pedidos iguais (lock por evento+tarefa) e,
-   * se outro já gravou a proposta, devolve a dele em vez de criar um segundo rascunho.
-   */
   private async claimTrigger(
     tx: TenantTransaction,
     ctx: DraftContext,
@@ -752,7 +659,6 @@ export class PlanGenerationService {
     return this.proposalForTrigger(tx, ctx.userId, ctx.triggerEventId, taskId);
   }
 
-  /** Falha prevista (dado faltando, agente sem saída válida) vira caso na fila, não exceção. */
   private async withFailureCase(
     userId: string,
     triggerEventId: string | null,
@@ -763,7 +669,6 @@ export class PlanGenerationService {
       return await work();
     } catch (error) {
       if (error instanceof PlanningBlocked || error instanceof AgentTaskError) {
-        // Em português do dia a dia: nem o id da tarefa nem o caminho do campo vão ao painel.
         const summary =
           error instanceof AgentTaskError
             ? formatAgentFailure(error.taskId, error.violations)
@@ -776,7 +681,6 @@ export class PlanGenerationService {
             userId,
             domain,
             summary,
-            // Encerrar o caso refaz o MESMO pedido (`retryFromFailureCase`), não a geração inicial.
             subject: {
               triggerEventId: triggerEventId ?? 'manual',
               ...(redo ? { redoDomain: redo.domain } : {}),
@@ -835,8 +739,6 @@ export class PlanGenerationService {
     if (first.view.training.modalities.length === 0 || !first.view.availability) {
       throw new PlanningBlocked('GENERAL', 'faltam modalidades ou disponibilidade na anamnese');
     }
-    // Só a emergência impede a geração. Os demais sinais (PAR-Q de risco, dor, lesão) entram no
-    // planejamento como restrição e o protocolo completo vai para a fila do profissional.
     if (first.view.safety.signals.some((s) => s.severity === 'EMERGENCY')) {
       return { status: 'SKIPPED', reason: 'SAFETY_SIGNAL' };
     }
@@ -844,11 +746,7 @@ export class PlanGenerationService {
       return { status: 'SKIPPED', reason: 'ALREADY_PLANNED' };
     }
 
-    // Primeira avaliação: as fotos da anamnese viram avaliação física (grupos musculares, postura,
-    // faixa de gordura) ANTES da estratégia, para treino, alimentação e recuperação partirem dela.
-    // Falta de foto, de consentimento ou de leitura válida não trava o protocolo.
     const assessed = !renewal && (await this.physique.assessInitial(userId, first.today));
-    // O texto livre de preferências de treino vira regra antes de montar (lido uma vez por texto).
     const preferencesRead = await this.readTrainingPreferences(userId, first.view);
     const { state, view, today } =
       assessed || preferencesRead ? await this.readState(userId, now) : first;
@@ -857,7 +755,6 @@ export class PlanGenerationService {
     const nutritionDoc = await this.requireDomain('NUTRITION', 'NUTRITION');
     const hybridDoc = await this.requireDomain('HYBRID', 'TRAINING');
 
-    // 1. Estratégia -------------------------------------------------------------------
     const strategyInput = strategyInputOf(
       view,
       nutritionRules(nutritionDoc.parameters),
@@ -913,9 +810,7 @@ export class PlanGenerationService {
       };
     }
 
-    // 2–4. Treino (blocos + integração + verificação) e alimentação ---------------------
     const focus = strategy.strategy.modalityFocus;
-    // Quantas sessões e como se dividem: decisão da estratégia (já validada contra o teto e o descanso).
     const { sessionPlan } = strategy.strategy;
     const nutritionFor = (built: BuiltTraining) => ({
       strategy: strategy.strategy.energyStrategy,
@@ -940,7 +835,6 @@ export class PlanGenerationService {
       renewal?.nutritionInstruction,
     );
 
-    // 4b. Coordenador: parecer sobre o protocolo inteiro e uma rodada de ajuste, se pedir.
     const review = await this.coordinate(userId, strategy.strategy, training, nutrition);
     const notes = [
       ...(renewal?.notes ?? []),
@@ -978,7 +872,6 @@ export class PlanGenerationService {
       }
     }
 
-    // 5. Decisão e publicação ---------------------------------------------------------
     const ctx: DraftContext = {
       userId,
       goalId,
@@ -1004,7 +897,6 @@ export class PlanGenerationService {
     if (!published.activated) {
       return { status: 'PENDING_REVIEW', exceptionCaseIds: published.exceptionCaseIds };
     }
-    // Idempotente pelo id do plano: repetir a geração não manda os protocolos duas vezes.
     const linkSent = await this.delivery.sendProtocols(userId, published.trainingPlanId);
     return {
       status: 'PUBLISHED',
@@ -1014,7 +906,6 @@ export class PlanGenerationService {
     };
   }
 
-  /** Parecer do coordenador; sem saída válida, a geração segue e o profissional é avisado. */
   private async coordinate(
     userId: string,
     strategy: Pick<GoalStrategy, 'title' | 'energyStrategy' | 'modalityFocus'>,
@@ -1039,11 +930,6 @@ export class PlanGenerationService {
     }
   }
 
-  /**
-   * Lê as preferências de treino escritas na anamnese e grava como preferência do aluno (grupo
-   * evitado, estilo de equipamento). Só roda quando o texto é novo (marca com o hash). Devolve se
-   * gravou algo (o estado precisa ser relido). Falha do agente não trava a geração.
-   */
   private async readTrainingPreferences(userId: string, view: StateView): Promise<boolean> {
     const text = view.safety.records
       .filter(
@@ -1077,7 +963,6 @@ export class PlanGenerationService {
       { key: TRAINING_TEXT_READ_KEY, value: digest },
     ];
     await this.db.runAsSystem(async (tx) => {
-      // A leitura anterior do texto (de outra versão da anamnese) é substituída por inteiro.
       await tx
         .update(studentPreferences)
         .set({ supersededAt: new Date() })
@@ -1111,9 +996,6 @@ export class PlanGenerationService {
     return true;
   }
 
-  // --- Montagem -------------------------------------------------------------------------
-
-  /** Blocos por modalidade → plano integrado → verificação determinística. */
   private async buildTraining(
     view: StateView,
     userId: string,
@@ -1140,9 +1022,6 @@ export class PlanGenerationService {
       today,
       sessionPlan.weekly,
     );
-    // Montagem: blocos por modalidade → plano integrado. Se a verificação final reprova (ex.: a
-    // divisão não cabe na semana do aluno), o agente recebe as violações e refaz UMA vez antes
-    // de o caso ir para a Fila — o mesmo ciclo de correção dos validadores de cada bloco.
     const assembleBlocks = async (blockInstruction: string | undefined) =>
       await Promise.all(
         activeFocus.map(async (modality, index) => ({
@@ -1205,7 +1084,6 @@ export class PlanGenerationService {
       );
       violations = checkTrainingPlan(structure, checkContext);
       preferenceMisses = preferenceViolations(structure, view, this.catalog.getAll());
-      // Preferência é pedido, não trava de segurança: o que sobrar vai como nota para a Fila.
       if (preferenceMisses.length > 0) {
         this.logger.warn(
           { userId, misses: preferenceMisses.map((v) => v.message) },
@@ -1222,7 +1100,6 @@ export class PlanGenerationService {
       );
     }
     return {
-      // O ritmo de referência entra depois da verificação: é cálculo, não decisão do agente.
       structure: withPaceReferences(structure, paceReferenceContextOf(view, runningParameters)),
       activeFocus,
       schedule: scheduleContextOf(view, hybridDoc.parameters, runningParameters),
@@ -1257,7 +1134,6 @@ export class PlanGenerationService {
     return { run, structure: finalizeNutrition(run.output, fullInput), version: doc.version };
   }
 
-  /** Grava o rascunho de treino e pede a decisão; com `EXECUTE`, ativa e agenda na hora. */
   private async proposeTraining(
     tx: TenantTransaction,
     ctx: DraftContext,
@@ -1364,7 +1240,6 @@ export class PlanGenerationService {
       >;
       instruction?: string;
       mesocycle?: Mesocycle;
-      /** Corrida e esporte externo do plano: descontam da meta de cardio da musculação. */
       otherCardio?: { runningSessions: number; externalMinutesPerWeek: number };
     },
   ): Promise<AgentRunResult<BlockOutput>> {
@@ -1411,7 +1286,6 @@ export class PlanGenerationService {
     return this.execute(hyroxTask, userId, { ...input, professionalInstruction });
   }
 
-  /** Uma modalidade e nenhum esporte externo: o código monta. Senão, o planejador híbrido reconcilia. */
   private async integrate(input: {
     userId: string;
     view: StateView;
@@ -1453,12 +1327,9 @@ export class PlanGenerationService {
       professionalInstruction: input.instruction,
     };
     const run = await this.execute(hybridTask, input.userId, hybridInput);
-    // Musculação como foco principal: o mesociclo dela define a linha do tempo do plano.
     const strength = blocks.find((b) => b.modality === 'STRENGTH' && b.priority === 1);
     return strength ? { ...run.output, phases: strength.run.output.phases } : run.output;
   }
-
-  // --- Pré-requisitos ---------------------------------------------------------------------
 
   private async requireDomain(
     domain: 'NUTRITION' | 'HYBRID' | 'STRENGTH' | 'RUNNING' | 'HYROX',
@@ -1478,7 +1349,6 @@ export class PlanGenerationService {
       const doc = await this.requireDomain(modality, 'TRAINING');
       out[modality] = { version: doc.version, parameters: doc.parameters };
     }
-    // A corrida entra no plano híbrido mesmo quando não está no foco (regras de espaçamento).
     if (!out['RUNNING']) {
       const running = await this.methodology.publishedOf('RUNNING');
       if (running) out['RUNNING'] = { version: running.version, parameters: running.parameters };
@@ -1520,9 +1390,7 @@ interface DraftContext {
   today: string;
   triggerEventId: string | null;
   stateVersion: number;
-  /** Parecer do coordenador: vai na justificativa da proposta, para o profissional. */
   notes?: readonly string[];
-  /** No máximo um rascunho por (evento, tarefa): pedido da Fila reentregue não duplica. */
   dedupeByTrigger?: boolean;
 }
 
@@ -1536,7 +1404,6 @@ interface BuiltTraining {
 
 interface BuiltNutrition {
   run: AgentRunResult<NutritionOutput>;
-  /** Plano gravado: porções, nutrientes e trocas calculados a partir do rascunho do agente. */
   structure: NutritionPlanStructure;
   version: number;
 }
@@ -1564,7 +1431,6 @@ function proposalOf(
   };
 }
 
-/** Orientação da renovação do plano por mudança na prova-alvo. */
 export function raceRenewal(change: string): {
   trainingInstruction: string;
   nutritionInstruction: string;

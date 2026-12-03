@@ -1,7 +1,3 @@
-/**
- * Toda ação gravada na trilha de auditoria precisa de um nome em português na tela
- * (`AUDIT_ACTION_LABELS`). Este teste lê o código e falha se surgir ação sem tradução.
- */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { AUDIT_ACTION_LABELS, AUDIT_ENTITY_LABELS, auditActionLabel } from '@movivo/shared';
@@ -18,7 +14,6 @@ function walk(dir: string): string[] {
   });
 }
 
-/** Strings com ponto que não são ações (chaves de sessão do Postgres, ids de tarefa de IA). */
 const NOT_ACTIONS = new Set([
   'marketing.social_suggest',
   'marketing.idea_chat',

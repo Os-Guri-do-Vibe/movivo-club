@@ -1,12 +1,3 @@
-/**
- * Desenho dos cartões de Story (1080 × 1920), sempre com fundo transparente: o aluno cola a
- * imagem sobre a própria foto. Todas as coordenadas são absolutas e nenhum layout depende de
- * medir texto: a saída é idêntica em qualquer aparelho, porque quem desenha é o servidor. Os
- * textos variáveis são cortados num tamanho máximo para nunca vazar da área.
- *
- * O "Clássico" é o cartão da versão anterior, com as mesmas coordenadas; os outros modelos ficam
- * na parte de baixo, acima da faixa que o Instagram cobre com a barra de resposta.
- */
 import {
   HYROX_STATION_LABELS,
   formatShareCardClock,
@@ -29,18 +20,15 @@ import {
 export const SHARE_CARD_WIDTH = 1080;
 export const SHARE_CARD_HEIGHT = 1920;
 const CENTER = SHARE_CARD_WIDTH / 2;
-/** Faixa que o Instagram cobre com a barra de resposta: o bloco transparente termina antes. */
 const STORY_BOTTOM_SAFE = 1700;
 
 const GREEN = '#25E27E';
 
-/** Cores sobre foto: texto claro, verde da marca e linhas translúcidas. */
 interface Palette {
   fg: string;
   muted: string;
   accent: string;
   line: string;
-  /** Traço do ✓ dentro do círculo verde. */
   check: string;
   barMuted: string;
 }
@@ -54,11 +42,8 @@ const PALETTE: Palette = {
   barMuted: '#9FD9BA',
 };
 
-// --- Primitivas ---------------------------------------------------------------------------------
-
 const esc = (value: string) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** Corta o texto no limite de caracteres (com reticências) e escapa. */
 export function clip(value: string, max: number): string {
   const text = value.trim();
   return esc(text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
@@ -79,7 +64,6 @@ function text(content: string, o: TextOptions): string {
   return `<text x="${o.x}" y="${o.y}" font-size="${o.size}" font-weight="${o.weight ?? 400}" fill="${o.fill}" text-anchor="${o.anchor ?? 'middle'}"${o.spacing ? ` letter-spacing="${o.spacing}"` : ''}${o.opacity !== undefined ? ` opacity="${o.opacity}"` : ''}>${content}</text>`;
 }
 
-/** Valor grande com a unidade menor ao lado ("5,02 km"). */
 function valueWithUnit(
   value: string,
   unit: string | null,
@@ -96,7 +80,6 @@ function logo(assets: ShareCardAssets, _palette: Palette, width: number, y: numb
   return `<image href="${assets.logo}" x="${CENTER - width / 2}" y="${y}" width="${width}" height="${height}"/>`;
 }
 
-/** Selo "✓ TREINO CONCLUÍDO · CORRIDA": cápsula de largura fixa, texto centralizado. */
 function badge(data: ShareCardData, palette: Palette, y: number): string {
   const label = `TREINO CONCLUÍDO · ${shareCardModalityLabel(data).toUpperCase()}`;
   return [
@@ -122,8 +105,6 @@ function divider(palette: Palette, y: number, width = 820): string {
   return `<rect x="${CENTER - width / 2}" y="${y}" width="${width}" height="1.5" fill="${palette.line}" opacity="0.35"/>`;
 }
 
-// --- Números de cada modalidade --------------------------------------------------------------
-
 interface Stat {
   label: string;
   value: string;
@@ -136,7 +117,6 @@ const effort = (rpe: number | null): Stat | null =>
 const duration = (seconds: number | null, label = 'TEMPO'): Stat | null =>
   seconds === null ? null : { label, value: formatShareCardDuration(seconds), unit: null };
 
-/** Os números principais, na ordem de importância (o cartão usa os primeiros que couberem). */
 export function statsOf(data: ShareCardData): Stat[] {
   const all: (Stat | null)[] = (() => {
     switch (data.modality) {
@@ -188,16 +168,11 @@ export function statsOf(data: ShareCardData): Stat[] {
   return all.filter((stat): stat is Stat => stat !== null);
 }
 
-/**
- * Unidade na linha corrida do "Destaque": número sem unidade leva o rótulo ("18 séries", "8
- * estações"), senão a linha vira uma sequência de números soltos.
- */
 export function inlineUnit(stat: Stat): string {
   if (stat.unit) return stat.unit;
   return stat.label.startsWith('TEMPO') ? 'de treino' : stat.label.toLowerCase();
 }
 
-/** O número que ganha destaque no modelo "Destaque". */
 function heroOf(data: ShareCardData, stats: readonly Stat[]): Stat {
   const pick = (label: string) => stats.find((s) => s.label === label);
   const hero =
@@ -209,14 +184,11 @@ function heroOf(data: ShareCardData, stats: readonly Stat[]): Stat {
   return hero ?? stats[0] ?? { label: 'TREINO', value: '✓', unit: null };
 }
 
-// --- Blocos (cada modelo devolve a altura e o desenho a partir de y) -----------------------------
-
 interface Block {
   height: number;
   draw: (y: number) => string;
 }
 
-/** Resumo: logo, selo, título e os números em grade de 2 colunas. */
 function summaryBlock(assets: ShareCardAssets, data: ShareCardData, palette: Palette): Block {
   const stats = statsOf(data).slice(0, 4);
   const rows = Math.max(1, Math.ceil(stats.length / 2));
@@ -253,7 +225,6 @@ function summaryBlock(assets: ShareCardAssets, data: ShareCardData, palette: Pal
   };
 }
 
-/** Destaque: um número enorme, o rótulo dele e os outros números numa linha só. */
 function highlightBlock(assets: ShareCardAssets, data: ShareCardData, palette: Palette): Block {
   const stats = statsOf(data);
   const hero = heroOf(data, stats);
@@ -294,7 +265,6 @@ function highlightBlock(assets: ShareCardAssets, data: ShareCardData, palette: P
   };
 }
 
-/** Parciais: o ritmo de cada km em barras (a mais rápida em verde cheio). */
 function splitsBlock(assets: ShareCardAssets, data: ShareCardData, palette: Palette): Block {
   const splits = data.modality === 'RUNNING' ? data.splits.slice(0, 12) : [];
   const fastest = Math.min(...splits);
@@ -307,7 +277,6 @@ function splitsBlock(assets: ShareCardAssets, data: ShareCardData, palette: Pale
     draw: (y) => {
       const rows = splits.map((pace, index) => {
         const top = y + listTop + index * rowHeight;
-        // Mais rápido = barra mais longa; a mais lenta ainda tem 45% da largura.
         const share =
           slowest === fastest ? 1 : 0.45 + (0.55 * (slowest - pace)) / (slowest - fastest);
         const width = Math.round(560 * share);
@@ -361,7 +330,6 @@ function splitsBlock(assets: ShareCardAssets, data: ShareCardData, palette: Pale
   };
 }
 
-/** Estações: o circuito do HYROX, uma por linha, com o tempo quando o relógio registrou. */
 function stationsBlock(assets: ShareCardAssets, data: ShareCardData, palette: Palette): Block {
   const stations = data.modality === 'HYROX' ? data.stations.slice(0, 10) : [];
   const rowHeight = 72;
@@ -424,9 +392,6 @@ function stationsBlock(assets: ShareCardAssets, data: ShareCardData, palette: Pa
   };
 }
 
-// --- Músculos (a composição do cartão antigo) ---------------------------------------------------
-
-// Mesmo viewBox da ilustração em `js-rich-body-highlighter` (1365×2048 px a 96 dpi, em mm).
 const PX2MM = 25.4 / 96;
 const BODY_VIEWBOX = `0 0 ${1365 * PX2MM} ${2048 * PX2MM}`;
 
@@ -451,7 +416,6 @@ function body(
   return `<svg x="${x}" y="${y}" width="${width}" height="${height}" viewBox="${BODY_VIEWBOX}"><g style="isolation:isolate"><image href="${assets.bodies[key]}" x="0" y="0" width="${1365 * PX2MM}" height="${2048 * PX2MM}"/>${paths}</g></svg>`;
 }
 
-/** Músculos: frente e costas com o que foi trabalhado em verde, e o tempo do treino. */
 function musclesBlock(assets: ShareCardAssets, data: ShareCardData, palette: Palette): Block {
   const height = 1080;
   return {
@@ -503,15 +467,8 @@ function musclesBlock(assets: ShareCardAssets, data: ShareCardData, palette: Pal
   };
 }
 
-// --- Clássico (o cartão da versão anterior, mesmas coordenadas) ---------------------------------
-
-/**
- * Larguras (px) dos textos fixos em Hanken Grotesk, medidas com o próprio resvg (+ o espaçamento
- * final). Servem só para centralizar o ícone ao lado do texto; mudar a fonte exige remedir.
- */
 export const SHARE_CARD_TEXT_WIDTH = { badge: 247.5, legend: 247 } as const;
 
-/** Cabelo desenhado sobre a silhueta feminina (a ilustração base é a mesma dos dois corpos). */
 function hair(view: CardView, x: number, y: number): string {
   const id = `hair-${view}`;
   const scalp =
@@ -525,7 +482,6 @@ function hair(view: CardView, x: number, y: number): string {
   return `<svg x="${x}" y="${y}" width="360" height="540" viewBox="0 0 1280 1920"><defs><radialGradient id="${id}" cx="35%" cy="25%" r="80%"><stop offset="0" stop-color="#7e8791"/><stop offset="0.45" stop-color="#424a55"/><stop offset="1" stop-color="#1e252e"/></radialGradient></defs><g fill="url(#${id})" stroke="#343c46" stroke-width="3"><ellipse cx="642" cy="106" rx="40" ry="35"/><path d="${scalp}"/></g><g fill="none" stroke="#a0a8b0" stroke-width="2" opacity="0.4" stroke-linecap="round"><path d="M615 112 C607 93 627 79 645 81 M626 112 C618 98 637 85 654 90 M639 112 C634 100 651 95 666 104"/><path d="${strands}"/></g></svg>`;
 }
 
-/** Lado esquerdo do clássico na musculação: frente e costas com os músculos trabalhados. */
 function classicBodies(
   assets: ShareCardAssets,
   kind: CardBody,
@@ -564,10 +520,6 @@ function classicBodies(
   );
 }
 
-/**
- * Lado esquerdo do clássico nas outras modalidades (e na musculação sem silhueta): os números
- * principais empilhados, no lugar das silhuetas. O tempo fica do lado direito, como sempre.
- */
 function classicStats(data: ShareCardData): string {
   const column = 270;
   const stats = statsOf(data)
@@ -596,7 +548,6 @@ function classicStats(data: ShareCardData): string {
     .join('');
 }
 
-/** O cartão clássico inteiro: lado esquerdo da modalidade, marca e tempo do treino à direita. */
 function classic(assets: ShareCardAssets, data: ShareCardData): string {
   const badgeContent = 30 + 15 + SHARE_CARD_TEXT_WIDTH.badge;
   const badgeStart = 798 - badgeContent / 2;
@@ -632,7 +583,6 @@ const BLOCKS: Readonly<
   STATIONS: stationsBlock,
 };
 
-/** Cápsula decorativa da marca, cortada pela borda (mesma do cartão clássico). */
 function accent(): string {
   const cx = 1055;
   const cy = 1830;

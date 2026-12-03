@@ -21,7 +21,6 @@ const VALID = {
   changeNote: 'primeira versao',
 };
 
-/** Linha devolvida por `list()` — o formato que o envelope serializa. */
 function listRow(overrides: Record<string, unknown> = {}) {
   return {
     id: '44444444-4444-4444-8444-444444444444',
@@ -37,10 +36,6 @@ function listRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
-/**
- * `selects` são consumidos em ordem pelas chamadas a `tx.select`; `executes` idem para
- * `tx.execute` (locks devolvem vazio, a busca de colisão devolve o que for enfileirado).
- */
 function faqWith(
   options: {
     selects?: unknown[][];
@@ -239,7 +234,6 @@ describe('FaqAdminService.retire', () => {
   });
 });
 
-/** Guarda contra regressão de tipo: `ConflictException` não é usado neste serviço. */
 describe('contrato de erro', () => {
   it('colisão de pergunta é 400 (entrada corrigível), não 409', async () => {
     const { service } = faqWith({ executes: [[], [], [{ faq_key: 'outro' }]] });

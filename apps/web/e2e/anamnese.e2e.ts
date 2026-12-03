@@ -1,15 +1,5 @@
-/**
- * E2E da anamnese contra `mock-dashboard-api.mjs` (porta 3101), o mesmo mock server do
- * painel: o BFF `/api/anamnesis/*` chama a API a partir do SERVIDOR Next, e `page.route()` só
- * intercepta chamadas do browser. Aqui fica o que só um navegador real prova: o cadastro
- * (etapa 1) atravessando o BFF, a retomada no F5, a CSP com nonce e que o token da sessão
- * nunca aparece na URL nem ao JavaScript da página. As etapas seguintes e o gate do PAR-Q
- * têm teste de componente (`onboarding-wizard.test.tsx`) e de integração (`anamnesis.int-spec.ts`).
- */
 import { expect, test, type Page } from '@playwright/test';
 
-// O mock guarda UMA sessão por processo, sob o token fixo `e2e-onboarding-token`.
-// Rodar em série evita que duas jornadas disputem a mesma sessão sob `fullyParallel`.
 test.describe.configure({ mode: 'serial' });
 
 async function fillStep1(page: Page) {
@@ -48,7 +38,6 @@ async function fillStep1(page: Page) {
   await page.getByLabel('Qual é o seu WhatsApp?').fill('11999998888');
   await page.getByLabel('Qual é o seu e-mail?').fill('maria.teste@example.com');
 
-  // OTP: aparece assim que o telefone tem 11 dígitos; colar também auto-verifica no 6º dígito.
   await expect(page.getByText(/Confirme seu WhatsApp/)).toBeVisible();
   const otp = page.getByLabel('Código de verificação de 6 dígitos');
   await otp.focus();
@@ -101,10 +90,6 @@ test('segurança: CSP com nonce sem violações e token fora do alcance do JavaS
   ]);
   const csp = (await documentResponse.allHeaders())['content-security-policy'] ?? '';
   expect(csp).toMatch(/script-src 'self' 'nonce-[^']+' 'strict-dynamic'/);
-  // Violações do layout raiz, iguais em toda rota com CSP (/entrar, /dashboard, /treino):
-  // script e estilos inline do next-themes sem nonce e a sonda `Function("")` do Zod 4.
-  // Bloqueadas como deve ser, sem efeito aqui (o onboarding é sempre claro). Qualquer
-  // outra — imagem, conexão, script novo — é regressão desta rota.
   const knownRootLayout = new Set([
     'script-src-elem inline',
     'script-src eval',
@@ -132,7 +117,6 @@ test('segurança: CSP com nonce sem violações e token fora do alcance do JavaS
 test('CTA com plano abre /anamnese limpa e "voltar" leva à landing no topo', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1000 });
   await page.goto('/', { waitUntil: 'networkidle' });
-  // Passa por uma seção antes, como quem lê a landing antes de escolher o plano.
   await page
     .getByRole('navigation', { name: 'Navegação principal' })
     .getByRole('link', { name: 'Planos' })
@@ -160,7 +144,6 @@ test('CTA com plano abre /anamnese limpa e "voltar" leva à landing no topo', as
   await expect(page).toHaveURL(/\/$/);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 
-  // A escolha anterior não vale mais: o CTA do Hero volta ao plano mensal.
   const heroCta = page.locator('[data-analytics-event="hero_start_trial"]');
   await expect(heroCta).toHaveAttribute('href', '/anamnese?plano=MONTHLY');
 });

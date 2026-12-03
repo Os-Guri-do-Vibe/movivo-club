@@ -24,7 +24,6 @@ describe('troca de exercício na Fila', () => {
     expect(from.className).toContain('line-through');
     const to = within(swap).getByText('Levantamento Terra com Pernas Estendidas');
     expect(to.className).not.toContain('line-through');
-    // O que sai vem antes do que entra, com a seta entre os dois.
     expect(swap.textContent?.indexOf('Mesa Flexora')).toBeLessThan(
       swap.textContent?.indexOf('→') ?? -1,
     );

@@ -11,10 +11,6 @@ import {
 } from '../../_lib/bff';
 import { studentDemoEnabled } from '@/lib/student-demo';
 
-/**
- * Cartão a partir de dados de exemplo, para a página de demonstração do diário. Fora do
- * ambiente local a rota não existe (404), como a própria página.
- */
 export async function POST(request: NextRequest) {
   if (!studentDemoEnabled()) return new NextResponse(null, { status: 404 });
   try {

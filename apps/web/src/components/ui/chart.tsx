@@ -6,7 +6,6 @@ import type { TooltipValueType } from 'recharts';
 
 import { cn } from '@/lib/utils';
 
-// Format: { THEME_NAME: CSS_SELECTOR }
 const THEMES = { light: '', dark: '.dark' } as const;
 
 const INITIAL_DIMENSION = { width: 320, height: 200 } as const;
@@ -57,12 +56,6 @@ function ChartContainer({
 }) {
   const uniqueId = React.useId();
   const chartId = `chart-${id ?? uniqueId.replace(/:/g, '')}`;
-  /*
-   * Cores das séries como variáveis no atributo `style` do contêiner. A CSP de produção só
-   * aceita `<style>` com nonce (`style-src 'nonce-…'`), mas libera o atributo
-   * (`style-src-attr 'unsafe-inline'`): um `<style>` injetado seria bloqueado e as séries
-   * ficariam pretas. Cores por tema (claro/escuro) ainda dependem do `ChartStyle`.
-   */
   const colorVars = Object.fromEntries(
     Object.entries(config)
       .filter(([, item]) => item.color)
@@ -90,7 +83,6 @@ function ChartContainer({
   );
 }
 
-/** Só para cores por tema (claro/escuro); cores fixas vão no `style` do contêiner. */
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
   const colorConfig = Object.entries(config).filter(([, config]) => config.theme);
 
@@ -261,7 +253,6 @@ function ChartTooltipContent({
   );
 }
 
-// Helper to extract item config from a payload.
 function getPayloadConfigFromPayload(config: ChartConfig, payload: unknown, key: string) {
   if (typeof payload !== 'object' || payload === null) {
     return undefined;

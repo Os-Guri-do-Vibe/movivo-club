@@ -67,7 +67,6 @@ const STEPS = [
 const brlFormat = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const formatBrl = (value: number) => brlFormat.format(value);
 
-/** O que o teste vai custar, em linguagem de gente, antes de o profissional confirmar. */
 function TestCostInfo({ estimate }: { estimate: MethodologyTestEstimate | null }) {
   if (!estimate) {
     return <p className="text-label text-muted-foreground">Calculando a estimativa de custo…</p>;
@@ -182,7 +181,6 @@ function ChecklistItem({ ok, children }: { ok: boolean; children: React.ReactNod
   );
 }
 
-/** Estúdio de UM domínio: etapas Editar → Testar → Publicar, uma seção por vez. */
 export function MethodologyStudioEditor({ domain, canEdit }: { domain: string; canEdit: boolean }) {
   const spec = useMemo(() => methodologyDomainSpec(domain), [domain]);
   const [doc, setDoc] = useState<MethodologyDocumentView | null>(null);
@@ -248,7 +246,6 @@ export function MethodologyStudioEditor({ domain, canEdit }: { domain: string; c
     });
   }, [load]);
 
-  // Custo estimado do teste (só consulta o histórico: não chama nenhum modelo).
   const openDocId = doc && (doc.status === 'DRAFT' || doc.status === 'TESTING') ? doc.id : null;
   useEffect(() => {
     setEstimate(null);
@@ -262,7 +259,6 @@ export function MethodologyStudioEditor({ domain, canEdit }: { domain: string; c
     };
   }, [openDocId]);
 
-  // Evita perder o que foi digitado ao fechar a aba ou recarregar sem salvar.
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -288,7 +284,6 @@ export function MethodologyStudioEditor({ domain, canEdit }: { domain: string; c
     }
     return counts;
   }, [pending]);
-  // Sem nenhuma versão publicada ainda, a primeira pode ir ao ar sem o teste com os agentes.
   const firstVersion = doc?.status === 'DRAFT' && !versions.some((v) => v.status === 'PUBLISHED');
   const tested = doc?.status === 'TESTING' && !dirty;
   const step: 1 | 2 | 3 = dirty || pending.length > 0 ? 1 : doc?.status === 'TESTING' ? 3 : 2;
@@ -399,7 +394,6 @@ export function MethodologyStudioEditor({ domain, canEdit }: { domain: string; c
     }
   };
 
-  /** Pede a confirmação do gasto antes de qualquer chamada de modelo. */
   const testAction = (props: {
     label: string;
     variant?: 'default' | 'outline';

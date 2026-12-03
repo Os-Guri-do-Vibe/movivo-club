@@ -1,12 +1,3 @@
-/*
- * Hero. Mobile primeiro: uma coluna centralizada (título em dois tons, uma linha de texto,
- * CTA principal com o secundário como link, preço e modalidades), com o iPhone logo abaixo. Desktop: copy e iPhone num bloco só, no container de conteúdo,
- * com o aparelho encostado na copy (sem vão no meio da tela).
- *
- * Entrada: UMA coreografia, em CSS (primeira pintura sem esperar JS); o H1 sobe sem começar
- * invisível (LCP). Movimento reduzido = estado final.
- */
-
 .hero {
   position: relative;
   min-height: 100svh;
@@ -40,7 +31,6 @@
 }
 
 @media (min-width: 1024px) {
-  /* Copy e aparelho como um bloco só, centralizado, com distância fixa entre os dois. */
   .layout {
     grid-template-columns: minmax(0, 680px) auto;
     justify-content: center;
@@ -52,7 +42,6 @@
   }
 }
 
-/* --- Copy ------------------------------------------------------------------ */
 .copy {
   display: grid;
   justify-items: center;
@@ -79,9 +68,6 @@
   text-wrap: balance;
 }
 
-/* Dois tons: a promessa em branco e o diferencial (acompanhamento diário no WhatsApp) em
- * Verde Pulso. No mobile as duas partes correm juntas (sem palavra sozinha numa linha); no
- * desktop, cada uma na sua linha. */
 .titleSub {
   color: var(--color-pulso);
 }
@@ -101,7 +87,6 @@
   color: var(--color-text-secondary-dark);
 }
 
-/* Bloco dos CTAs: largura dos botões; preço e modalidades centralizados embaixo deles. */
 .cta {
   display: grid;
   justify-items: center;
@@ -138,7 +123,6 @@
   min-height: 58px;
 }
 
-/* No mobile o secundário vira link (o CTA principal fica sozinho como botão). */
 @media (max-width: 639.98px) {
   .secondaryCta {
     min-height: 44px;
@@ -159,7 +143,6 @@
   white-space: nowrap;
 }
 
-/* Respaldo CREF perto do CTA: a prova que existe hoje, com link para quem quer conferir. */
 .seal {
   font-size: var(--text-small);
   color: var(--color-text-muted-dark);
@@ -180,7 +163,6 @@
   }
 }
 
-/* Modalidades como índice tipográfico, não como etiquetas. */
 .modalities {
   display: flex;
   flex-wrap: wrap;
@@ -202,7 +184,6 @@
   opacity: 0.5;
 }
 
-/* Telas estreitas: a linha inteira cabe sem quebrar (nunca começa com "/"). */
 @media (max-width: 399.98px) {
   .modalities {
     flex-wrap: nowrap;
@@ -216,25 +197,21 @@
   }
 }
 
-/* --- iPhone ------------------------------------------------------------------ */
 .chat > div {
   --phone-w: min(320px, 84vw);
 }
 
-/* No desktop, o aparelho cabe na altura da tela (proporção 427 × 886). */
 @media (min-width: 1024px) {
   .chat > div {
     --phone-w: clamp(280px, calc((100svh - var(--nav-height) - 120px) * 0.482), 370px);
   }
 }
 
-/* --- Entrada --------------------------------------------------------------- */
 @media (prefers-reduced-motion: no-preference) {
   .hero [data-hero-in] {
     animation: hero-in 640ms var(--ease-out) both;
   }
 
-  /* O H1 sobe sem começar invisível (LCP). */
   .hero [data-hero-in='1'] {
     animation: hero-rise 800ms var(--ease-out) 60ms both;
   }

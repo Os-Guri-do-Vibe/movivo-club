@@ -1,9 +1,3 @@
-/**
- * Snapshot de sessão: cada treino concluído lado a lado com a disposição do dia e com a última vez
- * que o aluno fez a MESMA sessão. É o dado comparável de sessão a sessão (não só carga e
- * repetições): o treinador enxerga "rendeu menos porque dormiu 4 h" ou "rendeu mais, mesmo
- * cansado" olhando a série, e não uma sessão solta. Funções puras.
- */
 import type { EnduranceMetrics } from '@movivo/shared';
 
 import type { DayScales } from '../student-state/observations';
@@ -23,7 +17,6 @@ export interface StrengthPerformance {
   completionRatio: number | null;
   tonnageKg: number;
   avgRir: number | null;
-  /** Fração das séries concluídas com 2 ou menos repetições em reserva. */
   nearFailureShare: number | null;
   rpe: number | null;
   durationMinutes: number | null;
@@ -42,9 +35,7 @@ export type SessionPerformance = StrengthPerformance | EndurancePerformance;
 
 export interface SnapshotReadiness extends DayScales {
   sleepHours: number | null;
-  /** O aluno contou como estava ANTES do treino (chat). */
   reportedBefore: boolean;
-  /** O treinador mexeu na sessão por causa disso (ex.: encurtou, recomendou baixar a carga). */
   agentAdjusted: string | null;
 }
 
@@ -54,7 +45,6 @@ export interface SnapshotComparison {
   avgRirDelta: number | null;
   paceDeltaPct: number | null;
   rpeDelta: number | null;
-  /** Leitura do código: rendimento e disposição contra a última vez (o especialista confirma). */
   pattern:
     | 'FIRST_TIME'
     | 'BETTER_DESPITE_LOW_READINESS'
@@ -71,7 +61,6 @@ const round = (value: number, places = 1) => {
 const pct = (now: number, before: number) =>
   before > 0 ? round(((now - before) / before) * 100) : null;
 
-/** Chave estável de "a mesma sessão": título normalizado (a sessão A de força continua a A). */
 export function sessionKeyOf(title: string | null, modality: string): string {
   const base = (title ?? modality)
     .toLowerCase()
@@ -123,7 +112,6 @@ export function endurancePerformance(input: {
   };
 }
 
-/** Disposição baixa: sono, energia ou corpo em 2 ou menos, ou estresse em 4 ou mais. */
 export function lowReadiness(r: DayScales): boolean {
   return (
     (r.sleep !== null && r.sleep <= 2) ||
@@ -164,7 +152,6 @@ export function compareSessions(input: {
         : null;
   }
   if (now.kind === 'ENDURANCE' && previous.performance.kind === 'ENDURANCE') {
-    // Pace menor é melhor: o delta positivo significa mais rápido.
     paceDeltaPct =
       now.paceSecPerKm !== null && previous.performance.paceSecPerKm !== null
         ? pct(previous.performance.paceSecPerKm, now.paceSecPerKm)

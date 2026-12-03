@@ -1,8 +1,3 @@
-/**
- * Comandos de domínio que executam as ações propostas depois do motor de políticas. Cada um
- * recebe a transação de quem decidiu: a decisão, a mudança de estado e os eventos são atômicos.
- * Nenhum agente chama isto direto — só o orquestrador, com a decisão `EXECUTE` em mãos.
- */
 import { Injectable } from '@nestjs/common';
 import { and, asc, eq, gte, inArray, isNull, lt } from 'drizzle-orm';
 
@@ -62,8 +57,6 @@ export class DomainCommands {
           isNull(studentConstraints.supersededAt),
         ),
       );
-    // Exceção de agenda da MESMA semana e a disponibilidade-base substituem a anterior; restrições
-    // alimentares e de equipamento se somam.
     const replace = active.filter((c) => {
       if (constraint.kind === 'AVAILABILITY') return true;
       return (
@@ -113,10 +106,6 @@ export class DomainCommands {
     return { command: 'training.reschedule', result };
   }
 
-  /**
-   * Mudança de rotina pedida no chat: grava a disponibilidade nova, inclui a modalidade (se
-   * houver) e registra o pedido; o planejamento refaz o protocolo a partir do evento.
-   */
   async changeRoutine(
     tx: TenantTransaction,
     userId: string,
@@ -136,7 +125,6 @@ export class DomainCommands {
         .from(studentProfiles)
         .where(eq(studentProfiles.userId, userId));
       const kept = (row?.profile.modalities ?? []).filter((m) => !removed.includes(m.modality));
-      // Nunca deixa o aluno sem modalidade: sem a nova, a remoção não vale.
       if (row && (kept.length > 0 || change.addModality)) {
         await tx
           .update(studentProfiles)
@@ -175,11 +163,6 @@ export class DomainCommands {
     };
   }
 
-  /**
-   * As modalidades do aluno passam a ser exatamente estas (pedido do aluno no chat ou escolha do
-   * profissional). A que ele já tinha mantém nível e local; a nova entra como iniciante. Devolve
-   * as modalidades que entraram e as que saíram.
-   */
   async setModalities(
     tx: TenantTransaction,
     userId: string,
@@ -252,7 +235,6 @@ export class DomainCommands {
     };
   }
 
-  /** Troca por equivalente: só na próxima ocorrência, ou no plano todo (nova versão do plano). */
   async substituteExercise(
     tx: TenantTransaction,
     userId: string,
@@ -372,11 +354,6 @@ export class DomainCommands {
     };
   }
 
-  /**
-   * Reduz o volume das próximas semanas de uma modalidade. Só para baixo: aumento de volume
-   * entra na troca de bloco, não aqui. Aplica o mesmo ajuste pontual do "pouco tempo hoje",
-   * sem tocar no plano.
-   */
   async adjustWeeklyVolume(
     tx: TenantTransaction,
     userId: string,
@@ -408,7 +385,6 @@ export class DomainCommands {
       );
     const targets = rows.filter((row) => row.content.modality === action.modality);
     for (const row of targets) {
-      // Se já há um corte maior (ex.: "pouco tempo hoje"), vale o maior.
       const current = row.adjustment?.shorten?.factor ?? 1;
       const applied = Math.min(current, factor);
       await tx
@@ -432,11 +408,6 @@ export class DomainCommands {
     };
   }
 
-  /**
-   * Soma `deltaKcal` às duas faixas de energia do plano alimentar (nova versão). A variação
-   * entra nos carboidratos (proteína e gordura mínimas não se mexem). Não desce abaixo do piso
-   * de 1.200 kcal.
-   */
   async adjustEnergyTarget(
     tx: TenantTransaction,
     userId: string,
@@ -459,7 +430,6 @@ export class DomainCommands {
       trainingDay: shift(current.structure.trainingDay),
       restDay: shift(current.structure.restDay),
     };
-    // As quantidades do cardápio acompanham a nova meta de energia (mesmas proporções).
     const mean = (days: { trainingDay: DailyTargets; restDay: DailyTargets }) =>
       (days.trainingDay.energyKcal.min +
         days.trainingDay.energyKcal.max +
@@ -486,10 +456,6 @@ export class DomainCommands {
     };
   }
 
-  /**
-   * Grava uma preferência. O que o aluno declarou nunca é sobrescrito por observação ou
-   * inferência: o comportamento só vira hipótese ao lado do que ele disse.
-   */
   async recordPreference(
     tx: TenantTransaction,
     userId: string,
@@ -540,7 +506,6 @@ export class DomainCommands {
     };
   }
 
-  /** Nova versão do plano alimentar ativo com a estrutura dada (a anterior fica substituída). */
   private async replaceActiveNutritionPlan(
     tx: TenantTransaction,
     userId: string,
@@ -555,8 +520,6 @@ export class DomainCommands {
       .insert(nutritionPlans)
       .values({
         userId,
-        // Sequência interna pelo maior número (um rascunho em revisão pode já ter o seguinte) e
-        // V novo: esta versão chega ao aluno.
         version: await nextPlanVersion(tx, userId, 'nutrition'),
         deliveredVersion: await nextDeliveredVersion(tx, userId, 'nutrition'),
         status: 'ACTIVE',
@@ -575,7 +538,6 @@ export class DomainCommands {
     return created;
   }
 
-  /** Emenda do profissional no plano de treino ativo: nova versão, agenda mantida. */
   async amendTrainingPlan(
     tx: TenantTransaction,
     userId: string,
@@ -592,7 +554,6 @@ export class DomainCommands {
     return planId ? { planId } : null;
   }
 
-  /** Emenda do profissional no plano alimentar ativo: nova versão. */
   async amendNutritionPlan(
     tx: TenantTransaction,
     userId: string,
@@ -607,12 +568,6 @@ export class DomainCommands {
     return created ? { planId: created.id } : null;
   }
 
-  // --- Nova versão do plano de treino (troca no plano) -----------------------------------
-
-  /**
-   * Cria a versão seguinte do plano com a estrutura alterada, mantendo a agenda: as ocorrências
-   * futuras ainda planejadas passam a apontar para as sessões da versão nova (mesma chave).
-   */
   private async patchActiveTrainingPlan(
     tx: TenantTransaction,
     userId: string,
@@ -634,8 +589,6 @@ export class DomainCommands {
       .insert(trainingPlans)
       .values({
         userId,
-        // Sequência interna pelo maior número (um rascunho em revisão pode já ter o seguinte) e
-        // V novo: esta versão chega ao aluno.
         version: await nextPlanVersion(tx, userId, 'training'),
         deliveredVersion: await nextDeliveredVersion(tx, userId, 'training'),
         status: 'ACTIVE',

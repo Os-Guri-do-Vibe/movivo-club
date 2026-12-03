@@ -9,10 +9,6 @@ import {
   forwardBackendJson,
 } from '../../../_lib/bff';
 
-/**
- * Upload de documento da empresa (multipart). O teto aqui só recusa cedo, antes de
- * bufferizar o corpo inteiro; formato, tamanho e permissão são conferidos de novo na API.
- */
 const MAX_MULTIPART_BYTES = MAX_COMPANY_DOCUMENT_BYTES + 64 * 1024;
 const TOO_LARGE = 'O arquivo passa de 20 MB.';
 const FIELDS = [
@@ -70,7 +66,6 @@ export async function POST(request: NextRequest) {
       if (typeof value === 'string' && value.trim() !== '') outgoing.set(field, value);
     }
 
-    // Sem `Content-Type` manual: o `fetch` monta o boundary do multipart sozinho.
     const response = await authenticatedBackendFetch('/control-center/partners/documents', {
       method: 'POST',
       body: outgoing,

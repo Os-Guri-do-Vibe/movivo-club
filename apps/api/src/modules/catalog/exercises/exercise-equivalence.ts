@@ -1,16 +1,8 @@
-/**
- * Equivalentes de um exercício para a v2: os candidatos SEGUROS de `findSafeCandidates`
- * (mesmo padrão de movimento, grupo muscular em comum, nível, local e contraindicações),
- * ordenados pelo que o aluno gosta e sem o que ele rejeitou. A escolha final é do agente; a
- * lista é o universo permitido — o validador recusa troca fora dela.
- */
 import type { CatalogExercise } from './exercise-catalog';
 import { findSafeCandidates, type SubstitutionConstraints } from './exercise-substitution';
 
 export interface ExercisePreferences {
-  /** Ids de exercícios que o aluno rejeitou (nunca oferecidos). */
   disliked: ReadonlySet<string>;
-  /** Ids de exercícios que o aluno gosta (oferecidos primeiro). */
   liked: ReadonlySet<string>;
 }
 

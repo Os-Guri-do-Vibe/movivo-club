@@ -1,8 +1,3 @@
-/**
- * Strava: o aluno pede "conectar Strava" no WhatsApp, autoriza no navegador (OAuth) e, a cada
- * atividade nova, o Strava avisa o webhook; buscamos a atividade com o token do PRÓPRIO atleta
- * (o webhook não é assinado: serve só de gatilho), registramos o treino e confirmamos no WhatsApp.
- */
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
 import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
@@ -37,7 +32,6 @@ import {
 const STRAVA = 'https://www.strava.com';
 const STATE_TTL_SECONDS = 3_600;
 const TIMEOUT_MS = 10_000;
-/** Renova o token um pouco antes de vencer. */
 const REFRESH_MARGIN_MS = 60_000;
 
 export interface StravaJob {
@@ -63,7 +57,6 @@ function sameSecret(a: string, b: string): boolean {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
-/** Página mínima de retorno do OAuth (texto fixo, nada vindo da requisição). */
 function page(title: string, body: string): string {
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MOVIVO</title></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1.5rem;color:#14201C;background:#F4F7F3"><h1 style="color:#06302A;font-size:1.5rem">${title}</h1><p>${body}</p></body></html>`;
 }
@@ -112,7 +105,6 @@ export class StravaService implements OnModuleInit, OnModuleDestroy {
     this.unregister?.();
   }
 
-  /** "conectar Strava" / "DESCONECTAR STRAVA". `false` = não é comando (ou integração desligada). */
   async handleInbound(userId: string, text: string, messageKey: string): Promise<boolean> {
     const command = parseStravaCommand(text);
     if (!command || !this.config.strava) return false;
@@ -128,7 +120,6 @@ export class StravaService implements OnModuleInit, OnModuleDestroy {
     return true;
   }
 
-  /** URL de autorização do Strava; `null` = link vencido. Não consome o link (pré-visualização). */
   async authorizeUrl(state: string): Promise<string | null> {
     const strava = this.config.strava;
     if (!strava || !(await this.redis.get(this.stateKey(state)))) return null;
@@ -143,7 +134,6 @@ export class StravaService implements OnModuleInit, OnModuleDestroy {
     return `${STRAVA}/oauth/authorize?${params.toString()}`;
   }
 
-  /** Volta do OAuth: troca o código pelos tokens e guarda cifrado. Devolve a página a mostrar. */
   async callback(query: {
     state: string;
     code?: string;
@@ -206,7 +196,6 @@ export class StravaService implements OnModuleInit, OnModuleDestroy {
     return 'connected';
   }
 
-  /** Verificação da assinatura do webhook (`hub.challenge`). `null` = recusa. */
   challenge(mode: unknown, token: unknown, challenge: unknown): string | null {
     const strava = this.config.strava;
     return strava &&
@@ -219,7 +208,6 @@ export class StravaService implements OnModuleInit, OnModuleDestroy {
       : null;
   }
 
-  /** Evento do webhook: só enfileira (responder em até 2 s é exigência do Strava). */
   async receive(body: unknown): Promise<void> {
     const parsed = stravaEventSchema.safeParse(body);
     if (!parsed.success || !this.config.strava) return;
@@ -298,7 +286,6 @@ export class StravaService implements OnModuleInit, OnModuleDestroy {
     return token.access_token;
   }
 
-  /** Desconecta a pedido do aluno: revoga no Strava (melhor esforço) e apaga os tokens. */
   private async disconnect(userId: string): Promise<void> {
     const [connection] = await this.db.runAsUser(userId, 'USER', (tx) =>
       tx.select().from(wearableConnections).where(eq(wearableConnections.userId, userId)),
@@ -310,9 +297,7 @@ export class StravaService implements OnModuleInit, OnModuleDestroy {
         {},
         { authorization: `Bearer ${await this.cipher.decryptText(connection.accessToken)}` },
       );
-    } catch {
-      // Token já inválido no Strava: apagar aqui basta.
-    }
+    } catch {}
     await this.remove(userId);
   }
 

@@ -12,11 +12,6 @@ import { RevealLines } from '../ui/reveal-lines';
 
 import styles from './final-cta.module.css';
 
-/**
- * Fechamento: responde o H1 ("Largou o treino e a dieta de novo?") em corpo de cartaz e o CTA, ao lado da fotografia de
- * corredores vistos de cima (no mobile, a foto vira o fundo). Sem WebGL: a imagem faz o
- * trabalho que os fios de luz faziam, com uma fração do custo.
- */
 export function FinalCta() {
   return (
     <section

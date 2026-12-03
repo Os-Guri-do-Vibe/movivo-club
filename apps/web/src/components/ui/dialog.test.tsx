@@ -1,7 +1,3 @@
-/**
- * Testes do `Dialog` do design system "O Pulso" — só o contrato de `showCloseButton`,
- * que decide se o "x" de fechar aparece (o resto é comportamento do Radix Dialog).
- */
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 

@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * Tráfego do site — tudo o que o PostHog mede, sem sair do Control Center.
- *
- * Grade: faixa de KPIs com o gráfico do KPI escolhido, depois pares simétricos de painéis
- * (Páginas | Origem, Localização | Tecnologia) e o bloco de engajamento da landing (KPIs +
- * Leitura | Cliques em começar, Plano clicado | FAQ).
- */
 import { Globe } from 'lucide-react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
@@ -50,7 +43,6 @@ const DEVICE_LABELS: Record<string, string> = {
   Tablet: 'Tablet',
 };
 
-/** Só botões que levam ao cadastro ("saiba mais" rola a página, não começa nada). */
 const START_CTA_KEYS = new Set(
   Object.entries(LANDING_CTA_EVENTS)
     .filter(([, cta]) => cta.startsTrial)
@@ -59,7 +51,6 @@ const START_CTA_KEYS = new Set(
 
 const FAQ_QUESTIONS = new Map(buildFaq().map((item) => [item.id, item.question]));
 
-/** Rótulo legível de referência (`$direct` é o acesso sem origem). */
 function referrerLabel(value: string): string {
   return value === '$direct' ? 'Acesso direto' : value.replace(/^www\./, '');
 }
@@ -76,7 +67,6 @@ function rows(
   }));
 }
 
-/** Aviso de configuração/falha do PostHog, comum às telas de Marketing. */
 export function WebAnalyticsNotice({ data }: { data: WebData | null | undefined }) {
   if (!data || data.status === 'OK') return null;
   if (data.status === 'NOT_CONFIGURED') {
@@ -338,7 +328,6 @@ function TrafficSections({ data, periodDays }: { data: WebData; periodDays: Mark
 
 export function TrafficDashboard() {
   const [periodDays, setPeriodDays] = useState<MarketingPeriodDays>(DEFAULT_MARKETING_PERIOD_DAYS);
-  // "Atualizar" pede uma leitura nova ao PostHog uma vez; trocar de período usa o cache.
   const [refreshNonce, setRefreshNonce] = useState(0);
   const refreshRequested = useRef(false);
   const load = useCallback(
@@ -347,7 +336,6 @@ export function TrafficDashboard() {
       refreshRequested.current = false;
       return getWebAnalytics(periodDays, { refresh, signal });
     },
-    // `refreshNonce` só existe para recriar o loader e disparar a nova leitura.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [periodDays, refreshNonce],
   );

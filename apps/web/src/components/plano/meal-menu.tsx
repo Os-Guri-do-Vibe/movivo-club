@@ -2,10 +2,6 @@ import { normalizeFoodName, type PlannedMeal } from '@movivo/shared';
 
 import { brl, OPTION_LETTERS, optionSummary, quantityLabel } from '@/lib/meal-menu';
 
-/**
- * Cardápio de uma refeição: opções A, B e C com a quantidade de cada alimento e as trocas
- * equivalentes. Plano antigo (sem cardápio) mostra só as combinações de exemplo.
- */
 export function MealMenu({ meal }: { meal: PlannedMeal }) {
   if (!meal.options || meal.options.length === 0) {
     return (

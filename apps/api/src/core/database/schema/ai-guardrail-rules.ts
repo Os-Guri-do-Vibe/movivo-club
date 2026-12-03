@@ -1,4 +1,3 @@
-/** Guardrails L1 globais e versionados. A linha mais recente de cada chave é o estado atual. */
 import { integer, jsonb, pgEnum, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
 
 import { eventTimestamp, primaryKeyColumn } from './_shared';
@@ -20,7 +19,6 @@ export const aiGuardrailRules = pgTable(
     version: integer('version').notNull(),
     status: aiGuardrailStatusEnum('status').notNull().default('PUBLISHED'),
     changeNote: text('change_note').notNull(),
-    /** Nulo nas regras padrão da aplicação (carga do sistema no deploy). */
     createdBy: uuid('created_by').references(() => staff.id, { onDelete: 'restrict' }),
     createdAt: eventTimestamp('created_at').notNull().defaultNow(),
   },

@@ -1,11 +1,3 @@
-/**
- * StudentStateReader — monta as FATIAS do Estado do Aluno que uma tarefa de agente pede.
- *
- * Lê sob a sessão RLS do próprio aluno (`runAsUser(..., 'USER')`): mesmo um bug na montagem do
- * contexto não consegue trazer linha de outro titular. Cada fatia é compacta e sem PII direta
- * (idade em vez de data de nascimento; nunca nome, telefone ou e-mail). Registros de saúde só
- * entram decifrados com consentimento de saúde ATIVO no momento da leitura.
- */
 import { Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, gte, isNull, lte, ne } from 'drizzle-orm';
 
@@ -70,7 +62,6 @@ const DIGEST_DAYS = 7;
 const CONVERSATION_TURNS = 12;
 const CONVERSATION_DAYS = 14;
 const TURN_CHARS = 500;
-/** Até quando a revisão semanal ainda vale como contexto (semana revisada + a corrente). */
 const FOLLOW_UP_DAYS = 21;
 
 function isoDay(date: Date): string {
@@ -298,8 +289,6 @@ export class StudentStateReader {
           .from(planSessions)
           .where(eq(planSessions.planId, plan.id))
       : [];
-    // Os especialistas precisam ver o TREINO, não só o nome da sessão (achado 2026-11-25: "aqui
-    // aparece apenas o nome da sessão, sem a lista de exercícios"). Versão enxuta do conteúdo.
     const exerciseNames = new Map<string, string>();
     const sessionsView = sessions.map(({ content, ...session }) => {
       if (content.modality !== 'STRENGTH') {
@@ -337,8 +326,6 @@ export class StudentStateReader {
       .from(sessionExecutions)
       .where(and(eq(sessionExecutions.userId, userId), gte(sessionExecutions.performedOn, since)))
       .orderBy(desc(sessionExecutions.performedOn));
-    // Últimas cargas por exercício (o dia mais recente de cada um), para responder "você lembra
-    // das minhas cargas?" e orientar a progressão sem pedir print ao aluno.
     const recentSets = await tx
       .select({
         exerciseId: executionSets.exerciseId,
@@ -452,8 +439,6 @@ export class StudentStateReader {
             strategy: plan.structure.strategy,
             targets,
             freeMeals: plan.structure.freeMeals ?? null,
-            // Cardápio compacto (alimento e quantidade): é o que o nutricionista precisa para
-            // ensinar o preparo de uma refeição do plano pelo WhatsApp.
             meals: plan.structure.meals.map((meal) => ({
               slot: meal.slot,
               guidance: meal.guidance,
@@ -480,10 +465,6 @@ export class StudentStateReader {
     };
   }
 
-  /**
-   * Protocolo de suplementação vigente da prova-alvo e o que ele muda HOJE nas metas do plano
-   * (supercompensação, teste no treino, dia da prova): a conversa sobre alimentação o considera.
-   */
   private async raceFueling(
     tx: TenantTransaction,
     userId: string,
@@ -554,11 +535,6 @@ export class StudentStateReader {
     return byKind;
   }
 
-  /**
-   * Avaliação física visual mais recente e a anterior: faixa de gordura corporal, comparação e
-   * pontos de atenção. É estimativa por foto (faixa, nunca número exato); os agentes de plano a
-   * usam junto da anamnese e das medidas para escolher estratégia energética e foco de treino.
-   */
   private async bodyComposition(tx: TenantTransaction, userId: string, healthAllowed: boolean) {
     if (!healthAllowed) return null;
     const rows = await tx
@@ -577,7 +553,6 @@ export class StudentStateReader {
       comparisonWithPrevious: latest.result.comparison?.summary ?? null,
       observations: latest.result.observationsForProfessional,
       previousBodyFatRangePercent: previous?.result.bodyFatRange ?? null,
-      // Avaliação física completa (ausente nas avaliações anteriores à ampliação).
       muscleGroups: physique?.muscleGroups ?? [],
       posture: (physique?.posture ?? []).filter((p) => p.degree !== 'NONE_VISIBLE'),
       symmetry: physique?.symmetry ?? null,
@@ -612,7 +587,6 @@ export class StudentStateReader {
     };
   }
 
-  /** Fatos que o acompanhamento já aprendeu do aluno; contexto de saúde só com consentimento ativo. */
   private async memory(tx: TenantTransaction, userId: string, healthAllowed: boolean) {
     const rows = await tx
       .select({
@@ -638,7 +612,6 @@ export class StudentStateReader {
     return { items };
   }
 
-  /** O que o aluno contou nos últimos 14 dias; o texto só com consentimento de saúde ativo. */
   private async observations(
     tx: TenantTransaction,
     userId: string,
@@ -667,7 +640,6 @@ export class StudentStateReader {
     return { items };
   }
 
-  /** Passos combinados: em aberto e os últimos resolvidos (o que ele cumpriu e o que não). */
   private async commitments(tx: TenantTransaction, userId: string) {
     const rows = await tx
       .select()
@@ -687,7 +659,6 @@ export class StudentStateReader {
     };
   }
 
-  /** Contatos recentes iniciados pela MOVIVO e se o aluno respondeu (para não repetir o que falhou). */
   private async outreach(tx: TenantTransaction, userId: string) {
     const rows = await tx
       .select()
@@ -708,7 +679,6 @@ export class StudentStateReader {
     };
   }
 
-  /** O estudo dos últimos dias: cada dia com todos os sinais do aluno. */
   private async dayDigests(tx: TenantTransaction, userId: string, today: string) {
     const from = isoDay(new Date(Date.parse(`${today}T00:00:00Z`) - DIGEST_DAYS * DAY_MS));
     const rows = await tx
@@ -719,7 +689,6 @@ export class StudentStateReader {
     return { days: rows.map((r) => ({ date: r.date, ...r.digest })) };
   }
 
-  /** Conversa recente com o aluno: quem fala com ele precisa lembrar do que já foi dito. */
   private async conversation(
     tx: TenantTransaction,
     userId: string,
@@ -775,7 +744,6 @@ export class StudentStateReader {
         and(
           eq(studentHealthRecords.userId, userId),
           eq(studentHealthRecords.status, 'ACTIVE'),
-          // O ciclo tem fatia própria e consentimento próprio.
           ne(studentHealthRecords.kind, 'MENSTRUAL_CYCLE'),
         ),
       );
@@ -804,7 +772,6 @@ export class StudentStateReader {
       .limit(10);
   }
 
-  /** Última revisão semanal recente: o que os analistas leram e o foco sugerido (hipóteses). */
   private async followUp(tx: TenantTransaction, userId: string, now: Date) {
     const [review] = await tx
       .select({
@@ -840,7 +807,6 @@ export class StudentStateReader {
     };
   }
 
-  /** Estimativa por calendário; `null` sem consentimento ou sem registro. */
   private async cycle(
     tx: TenantTransaction,
     userId: string,

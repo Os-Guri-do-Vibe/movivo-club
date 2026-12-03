@@ -23,10 +23,6 @@ const EVENT = {
   createdAt: new Date('2026-08-13T12:00:00.000Z'),
 };
 
-/**
- * Captura o `where` construído por `filters()` sem falar SQL: o mock guarda o objeto e o
- * teste só checa se um filtro foi (ou não) aplicado. O SQL em si é provado na integração.
- */
 function auditWith(rows: { events?: unknown[]; total?: number } = {}) {
   const { events = [EVENT], total = events?.length ?? 1 } = rows;
   const wheres: unknown[] = [];

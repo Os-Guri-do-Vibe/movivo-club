@@ -1,8 +1,3 @@
-/**
- * Evolução do aluno para a equipe (Base de Alunos): semanas previsto × feito, carga e prontidão
- * dia a dia, medidas, progressão de força, dor e o que os agentes sabem dele. Leitura de dado de
- * saúde: exige a capability de saúde e cada abertura fica na trilha de auditoria.
- */
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, desc, eq, gte, inArray, lte } from 'drizzle-orm';
 

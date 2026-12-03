@@ -1,12 +1,3 @@
-/**
- * Alimentos padrão da aplicação: a TACO (4ª edição) e os complementos que ela não publica, versionados
- * em `assets/foods/` (ver o README de lá). Chamado no fim do `migrate.ts`, então todo ambiente (dev,
- * staging e produção) nasce com a base de alimentos pronta, sem importar nada pelo painel.
- *
- * Só INSERE o que ainda não existe (`ON CONFLICT DO NOTHING` pela chave fonte + código): nunca
- * sobrescreve um alimento que a equipe editou ou reimportou pelo painel e não reativa um que foi
- * desativado. Idempotente: rodar a cada deploy custa uma leitura de ~600 linhas.
- */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -20,12 +11,10 @@ import {
 } from '../../modules/catalog/foods/taco-csv';
 import { foodItems } from './schema';
 
-/** Arquivos em `<apps/api>/assets/foods/`, na ordem de carga. */
 export const REFERENCE_FOOD_FILES = ['taco-4ed.csv', 'taco-complemento.csv'] as const;
 
 const CHUNK = 100;
 
-/** Lê e valida os CSVs padrão. Um arquivo ilegível ou com valor absurdo é bug do repositório: falha. */
 export function loadReferenceFoods(apiRoot: string): TacoFood[] {
   return REFERENCE_FOOD_FILES.flatMap((file) => {
     const { foods } = parseTacoCsv(readFileSync(resolve(apiRoot, 'assets', 'foods', file), 'utf8'));
@@ -42,7 +31,6 @@ export function loadReferenceFoods(apiRoot: string): TacoFood[] {
   });
 }
 
-/** Insere os alimentos padrão que faltam. Devolve quantos entraram nesta execução. */
 export async function seedReferenceFoods(db: PostgresJsDatabase, apiRoot: string): Promise<number> {
   const foods = loadReferenceFoods(apiRoot);
   let inserted = 0;

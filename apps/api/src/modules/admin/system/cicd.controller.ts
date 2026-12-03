@@ -1,7 +1,3 @@
-/**
- * Sistema → CI/CD. Ler exige `SYSTEM_READ`; rodar de novo, cancelar e disparar deploy exigem
- * `SYSTEM_DEPLOY` (só ADMIN) e reconfirmação de identidade.
- */
 import { Body, Controller, Get, Param, ParseIntPipe, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { ControlCenterCapability as Capability } from '@movivo/shared';

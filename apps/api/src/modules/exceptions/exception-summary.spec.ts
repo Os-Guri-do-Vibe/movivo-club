@@ -22,7 +22,6 @@ const counts = (partial: Partial<OpenCaseCounts>): OpenCaseCounts => ({
   ...partial,
 });
 
-/** `tx` falso: devolve as linhas dadas para a consulta agregada. */
 function txReturning(rows: OpenCaseCounts[]) {
   const where = vi.fn(() => Promise.resolve(rows));
   const tx = { select: () => ({ from: () => ({ where }) }) };
@@ -32,12 +31,9 @@ function txReturning(rows: OpenCaseCounts[]) {
 describe('consulta da contagem', () => {
   it('é uma linha agregada: a Fila por aluno distinto, Alertas por caso', () => {
     const { sql } = compiled(null);
-    // Fila: alunos distintos (+ caso sem aluno, que conta sozinho).
     expect(sql).toContain('count(distinct "user_id") filter (where "exception_cases"."kind" in');
     expect(sql).toContain('and "user_id" is null');
-    // Alertas: casos, fora dos tipos da Fila.
     expect(sql).toContain('count(*) filter (where not ("exception_cases"."kind" in');
-    // Só abertos; sem GROUP BY nem LIMIT (o total não é mais cortado em 200 casos).
     expect(sql).toContain('"exception_cases"."status" <> $');
     expect(sql).not.toMatch(/group by|limit/i);
   });
@@ -65,7 +61,6 @@ describe('consulta da contagem', () => {
 
 describe('summaryOf', () => {
   it('aluno com protocolo de treino e alimentar (2 casos) conta 1 na Fila', () => {
-    // O que a consulta devolve para 1 aluno com 2 casos abertos na Fila.
     const summary = summaryOf(counts({ queueStudents: 1 }));
     expect(summary.queue).toEqual({ open: 1, urgent: 0 });
     expect(summary.open).toBe(1);
@@ -98,7 +93,6 @@ describe('summaryOf', () => {
   });
 
   it('caso sem aluno conta sozinho (a consulta já o soma ao número de alunos)', () => {
-    // 1 aluno com 2 casos + 1 caso sem aluno = 2 na Fila.
     expect(summaryOf(counts({ queueStudents: 2 })).queue.open).toBe(2);
   });
 

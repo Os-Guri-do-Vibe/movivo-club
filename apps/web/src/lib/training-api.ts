@@ -1,7 +1,3 @@
-/**
- * Cliente da página de treino do aluno. Fala só com o BFF (`/api/training/*`), que guarda a
- * sessão num cookie HttpOnly; o navegador nunca vê o token.
- */
 import {
   executionViewSchema,
   shareCardOptionsSchema,
@@ -87,7 +83,6 @@ export async function uploadActivityFile(executionId: string, file: File): Promi
   return executionViewSchema.parse(payload);
 }
 
-/** Print do relógio/app: a visão propõe as métricas e o aluno confirma. */
 export async function uploadScreenshot(executionId: string, file: File): Promise<ExecutionView> {
   const form = new FormData();
   form.set('file', file, file.name);
@@ -123,13 +118,11 @@ export async function saveCheckIn(body: DailyCheckIn): Promise<void> {
 
 export type { ShareCardOptions };
 
-/** Modelos e números do cartão de um treino fechado. */
 export async function getShareCard(executionId: string): Promise<ShareCardOptions> {
   const payload = await request(`/executions/${encodeURIComponent(executionId)}/share-card`);
   return shareCardOptionsSchema.parse(payload);
 }
 
-/** Lê o PNG do cartão; erro com status para o painel saber se vale tentar de novo. */
 async function pngOf(response: Response): Promise<Blob> {
   if (!response.ok) {
     throw new TrainingApiError(response.status, 'Não foi possível carregar a imagem do treino.');
@@ -141,7 +134,6 @@ async function pngOf(response: Response): Promise<Blob> {
   return blob;
 }
 
-/** O PNG do cartão (1080×1920, fundo transparente) no modelo escolhido. Desenhado no servidor. */
 export async function getShareCardImage(
   executionId: string,
   layout: ShareCardLayout,
@@ -156,7 +148,6 @@ export async function getShareCardImage(
   );
 }
 
-/** Cartão a partir de dados de exemplo, sem treino gravado (só a demonstração local). */
 export async function previewShareCardImage(
   data: ShareCardData,
   layout: ShareCardLayout,

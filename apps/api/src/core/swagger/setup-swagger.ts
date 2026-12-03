@@ -1,17 +1,3 @@
-/**
- * Documentação OpenAPI/Swagger da API MOVIVO.
- *
- * Decisão: montada apenas fora de produção (`!config.isProduction`), mesmo padrão já
- * usado para `disableErrorMessages` no `ValidationPipe` (`main.ts`) — não devolver a um
- * cliente não confiável um mapa completo dos payloads de anamnese/saúde/PAR-Q. Em
- * dev/staging/CI a doc fica sempre disponível para acelerar integração (web, QA,
- * ferramentas externas como Postman/Insomnia via `/docs-json`).
- *
- * Se um dia a MOVIVO abrir uma API pública para parceiros B2B (Fase 8, fora do escopo do
- * MVP), essa decisão precisa ser revisitada com Sato: nesse cenário a
- * doc pública passaria a ser desejável, mas só para o subconjunto de rotas realmente
- * externas, nunca para os controllers `admin/*`.
- */
 import type { INestApplication } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { APP_VERSION } from '@movivo/shared';
@@ -49,10 +35,6 @@ Documentação gerada a partir do código-fonte (\`@nestjs/swagger\`) — reflet
 rotas e schemas de validação em produção, sem edição manual de exemplos desatualizados.
 `.trim();
 
-/**
- * Monta e expõe a UI do Swagger. Retorna o path montado (para log de boot) ou
- * `undefined` quando a doc não é montada (produção).
- */
 export function setupSwagger(app: INestApplication, config: AppConfigService): string | undefined {
   if (config.isProduction) return undefined;
 

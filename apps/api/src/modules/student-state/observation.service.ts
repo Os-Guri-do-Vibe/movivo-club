@@ -1,7 +1,3 @@
-/**
- * Registro e leitura das observações do aluno. Roda sob a sessão RLS do próprio aluno; o texto
- * curto do relato é cifrado e só aparece para os agentes com consentimento de saúde ativo.
- */
 import { Injectable } from '@nestjs/common';
 import { and, asc, eq, gte, lte } from 'drizzle-orm';
 
@@ -21,7 +17,6 @@ export interface NewObservation {
   score?: number | null;
   valueNum?: number | null;
   phase?: ObservationPhase;
-  /** Trecho do que o aluno disse, curto. Descartado sem consentimento de saúde. */
   note?: string | null;
 }
 
@@ -62,7 +57,6 @@ export class ObservationService {
     return rows.length;
   }
 
-  /** Relatos entre duas datas (inclusive), do mais antigo ao mais novo. */
   async between(userId: string, from: string, to: string): Promise<ObservationView[]> {
     const consented = await this.consent.hasActiveForUser(userId);
     const rows = await this.db.runAsUser(userId, 'USER', (tx) =>

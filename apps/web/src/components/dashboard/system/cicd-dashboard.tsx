@@ -1,9 +1,5 @@
 'use client';
 
-/**
- * Sistema → CI/CD: o que está no ar, as execuções do GitHub Actions (CI e deploy) e as ações de
- * rodar de novo, cancelar e disparar deploy (só ADMIN, com reconfirmação).
- */
 import { ExternalLink, GitBranch, Rocket, RotateCcw, Square } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import type { CicdResponse, WorkflowRun } from '@movivo/shared';

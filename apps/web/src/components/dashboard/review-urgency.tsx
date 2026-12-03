@@ -8,7 +8,6 @@ import { releaseCountdown } from '@/lib/exception-copy';
 
 import { StatusBadge } from './control-center-table';
 
-/** Relógio que se atualiza sozinho, para a contagem regressiva não ficar parada na tela. */
 export function useNow(intervalMs = 30_000): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -18,7 +17,6 @@ export function useNow(intervalMs = 30_000): Date {
   return now;
 }
 
-/** Etiqueta da urgência da revisão: obrigatória (sem envio automático) ou opcional (com prazo). */
 export function ReviewUrgencyBadge({
   reviewUrgency,
   autoReleaseAt,
@@ -47,7 +45,6 @@ export function ReviewUrgencyBadge({
   return null;
 }
 
-/** Explica o que a urgência significa, no topo do caso de protocolo. */
 export function ReviewUrgencyNotice({
   reviewUrgency,
   autoReleaseAt,

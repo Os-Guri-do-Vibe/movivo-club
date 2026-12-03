@@ -30,11 +30,9 @@ describe('AvatarMenu', () => {
     expect(within(panel).getByText('Ana Souza')).toBeInTheDocument();
     const accountLink = within(panel).getByRole('link', { name: /Minha conta/ });
     expect(accountLink).toHaveAttribute('href', '/dashboard/conta');
-    // Ícone — sinaliza visualmente que o item é clicável, igual ao alternador de tema.
     expect(accountLink.querySelector('svg')).toBeInTheDocument();
     const themeButton = await screen.findByRole('button', { name: 'Ativar tema escuro' });
     expect(themeButton).toHaveTextContent('Tema: Claro');
-    // Minha conta e Tema compartilham o mesmo padding — nenhum dos dois "menor" que o outro.
     expect(accountLink.className).toContain('py-2.5');
     expect(themeButton.className).toContain('py-2.5');
   });

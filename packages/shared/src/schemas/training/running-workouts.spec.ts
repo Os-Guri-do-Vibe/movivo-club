@@ -42,7 +42,6 @@ describe('catálogo de treinos de corrida', () => {
     expect(base).toEqual(
       expect.arrayContaining(['EASY_RUN', 'LONG_RUN', 'FARTLEK', 'HILL_REPEATS', 'STRIDES']),
     );
-    // Treinos pesados de velocidade e VO₂máx não são oferecidos a iniciante.
     for (const blocked of [
       'VO2MAX_INTERVALS',
       'TOP_SPEED',

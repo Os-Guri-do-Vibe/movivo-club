@@ -10,7 +10,6 @@ import {
 
 describe('cycle-end', () => {
   it('o ciclo termina no último dia da última semana das fases', () => {
-    // 8 semanas a partir de segunda 2026-09-07: termina no domingo 2026-11-01.
     expect(lastDayOfCycle('2026-09-07', [4, 3, 1])).toBe('2026-11-01');
     expect(lastDayOfCycle('2026-09-07', [1])).toBe('2026-09-13');
   });

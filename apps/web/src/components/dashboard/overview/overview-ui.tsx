@@ -1,6 +1,5 @@
 'use client';
 
-/** Peças pequenas da Visão Geral: variação, tons e a barra de distribuição das abas. */
 import type { OverviewSegment, OverviewTone } from '@movivo/shared';
 import { ArrowDown, ArrowUp, Minus } from 'lucide-react';
 
@@ -17,7 +16,6 @@ const brl = new Intl.NumberFormat('pt-BR', {
   maximumFractionDigits: 0,
 });
 
-/** Cor de texto/ponto de cada tom. O tom nunca vem sozinho: sempre há texto junto. */
 export const TONE_DOT: Record<OverviewTone, string> = {
   NEUTRAL: 'bg-muted-foreground/50',
   OK: 'bg-emerald-500',
@@ -25,16 +23,11 @@ export const TONE_DOT: Record<OverviewTone, string> = {
   CRITICAL: 'bg-coral',
 };
 
-/** Variação percentual. Sem base (anterior nulo ou zero) não inventa porcentagem. */
 export function changeOf(current: number | null, previous: number | null): number | null {
   if (current === null || previous === null || previous === 0) return null;
   return (current - previous) / Math.abs(previous);
 }
 
-/**
- * Pílula de variação como a da referência: círculo com a seta e a porcentagem. Verde quando a
- * mudança é boa para a empresa, coral quando é ruim (receita caindo, custo subindo).
- */
 export function ChangeBadge({
   current,
   previous,
@@ -98,7 +91,6 @@ export function ChangeBadge({
   );
 }
 
-/** Rampa de cinzas para fatias sem julgamento: distribuição, não alerta. */
 const NEUTRAL_RAMP = [
   'bg-foreground/85',
   'bg-foreground/55',
@@ -123,11 +115,6 @@ export function formatSegmentValue(value: number, unit: 'COUNT' | 'BRL'): string
   return unit === 'BRL' ? brl.format(value) : integer.format(value);
 }
 
-/**
- * Barra segmentada (as fatias com um respiro entre elas, como na referência) e a legenda logo
- * abaixo, sempre com o número escrito. Altura fixa: a legenda corta na segunda linha para os
- * cartões vizinhos continuarem do mesmo tamanho.
- */
 export function SegmentBar({
   caption,
   segments,

@@ -1,4 +1,3 @@
-/** Sem chamar modelo: só confere qual rota os testes do painel escolhem e quanto ela custa. */
 import { describe, expect, it } from 'vitest';
 
 import { costBrl } from '../../core/ai/pricing';

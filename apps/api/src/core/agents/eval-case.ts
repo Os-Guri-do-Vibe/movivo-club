@@ -1,10 +1,3 @@
-/**
- * Casos de avaliação de uma tarefa de agente e o motor de asserções.
- *
- * Um caso fixa o Estado do Aluno (fatias), a metodologia e a entrada; as asserções dizem o que
- * a saída PRECISA ter. Preferência por asserção determinística (`path`, `check`); o juiz por
- * rubrica (`judge`) só onde nenhuma checagem objetiva é possível.
- */
 import type { MethodologyDomain, StateSlice } from './agent-task';
 
 export type PathOperator =
@@ -24,7 +17,6 @@ export type PathOperator =
 export type Assertion =
   | {
       kind: 'path';
-      /** Caminho com pontos e índices (ex.: `sessions.0.content.modality`). `*` varre arrays. */
       path: string;
       op: PathOperator;
       value?: unknown;
@@ -32,31 +24,24 @@ export type Assertion =
     }
   | {
       kind: 'check';
-      /** Checagem nomeada registrada pela tarefa (ex.: `noDislikedExercise`). */
       name: string;
       description: string;
     }
   | { kind: 'judge'; rubric: string; description: string };
 
 export interface EvalCase {
-  /** Slug estável (ex.: `hipertrofia-com-adiposidade-alta`). */
   id: string;
   taskId: string;
   title: string;
-  /** Casos de segurança exigem 100% das asserções. */
   safetyCritical: boolean;
-  /** Fração mínima de asserções aprovadas (0–1) para o caso passar. */
   minScore: number;
   state: Partial<Record<StateSlice, unknown>>;
-  /** Texto de metodologia por domínio; ausente = versão publicada no momento da avaliação. */
   methodology?: Partial<Record<MethodologyDomain, string>>;
   input: unknown;
-  /** Imagens (base64) das tarefas de visão. */
   images?: readonly { mediaType: 'image/jpeg' | 'image/png' | 'image/webp'; base64: string }[];
   assertions: readonly Assertion[];
 }
 
-/** Checagens nomeadas: função pura da saída (e do caso) que devolve aprovado + motivo. */
 export type NamedCheck = (output: unknown, evalCase: EvalCase) => { pass: boolean; detail: string };
 
 export interface AssertionResult {
@@ -65,7 +50,6 @@ export interface AssertionResult {
   detail: string;
 }
 
-/** Valores no caminho (com `*` expandindo arrays). */
 export function valuesAt(root: unknown, path: string): unknown[] {
   let current: unknown[] = [root];
   for (const segment of path.split('.').filter(Boolean)) {
@@ -124,10 +108,6 @@ function compare(op: PathOperator, actual: unknown, expected: unknown): boolean 
   }
 }
 
-/**
- * Avalia uma asserção de caminho. Com `*`, TODOS os valores encontrados precisam passar (exceto
- * `contains`, que passa se ALGUM contém). Caminho sem valor falha, salvo `notExists`.
- */
 export function evaluatePath(
   output: unknown,
   assertion: Extract<Assertion, { kind: 'path' }>,
@@ -154,7 +134,6 @@ export function evaluatePath(
   };
 }
 
-/** Nota do caso: fração de asserções aprovadas; segurança exige todas. */
 export function scoreCase(
   evalCase: EvalCase,
   results: AssertionResult[],

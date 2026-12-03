@@ -1,12 +1,3 @@
-/**
- * Persistência do planejamento: estratégia do aluno, versões do plano de treino e de nutrição
- * e a agenda das primeiras semanas.
- *
- * Todos os métodos recebem a transação do chamador: a decisão do motor de políticas, a mudança
- * de estado e os eventos (outbox) saem juntos ou não saem. Versões antigas nunca são apagadas —
- * viram `SUPERSEDED`; só as sessões FUTURAS ainda planejadas da versão substituída são
- * removidas da agenda (as feitas, perdidas e puladas ficam como histórico).
- */
 import { Injectable } from '@nestjs/common';
 import { and, desc, eq, gte, inArray, ne } from 'drizzle-orm';
 
@@ -39,7 +30,6 @@ import { runningProgressionAdjustment } from './calc/rollover';
 import { addDays, mondayOf, planWeek, type WeekPlan } from './calc/week-planner';
 import type { StrategyOutput } from './tasks/strategy';
 
-/** Quantas semanas já nascem agendadas (a corrente a partir de hoje e a seguinte). */
 const WEEKS_TO_SCHEDULE = 2;
 
 export interface ScheduleContext {
@@ -49,7 +39,6 @@ export interface ScheduleContext {
   externalFixedDays: Readonly<Record<string, readonly Weekday[]>>;
 }
 
-/** Semana agendada pelo planejador (a ativação e a prévia da revisão usam a mesma conta). */
 export function scheduleWeek(
   sessions: readonly PlanSession[],
   schedule: ScheduleContext,
@@ -74,10 +63,6 @@ export interface BaseWeek {
   dropped: { planSessionKey: string; occurrence: number; reason: string }[];
 }
 
-/**
- * Semana-base: a semana cheia (segunda a domingo, sem o corte do dia de início) que se repete.
- * É a distribuição fixa do protocolo — a da revisão e a do PDF saem desta mesma conta.
- */
 export function baseWeekOf(
   sessions: readonly PlanSession[],
   schedule: ScheduleContext,
@@ -105,7 +90,6 @@ export function baseWeekOf(
   };
 }
 
-/** Sessões-modelo de um rascunho (cópia normalizada de `structure.sessions`). */
 export async function insertPlanSessions(
   tx: TenantTransaction,
   userId: string,
@@ -128,7 +112,6 @@ export async function insertPlanSessions(
   );
 }
 
-/** Estratégia salva do objetivo; `null` enquanto não foi definida. */
 export async function goalStrategyOf(
   tx: TenantTransaction,
   userId: string,
@@ -141,7 +124,6 @@ export async function goalStrategyOf(
   return goal?.strategy ?? null;
 }
 
-/** Sessões do plano de treino mais recente (ativo ou em revisão): base do plano alimentar. */
 export async function latestTrainingSessions(
   tx: TenantTransaction,
   userId: string,
@@ -160,8 +142,6 @@ export async function latestTrainingSessions(
 @Injectable()
 export class PlanPublisher {
   constructor(private readonly events: DomainEventRecorder) {}
-
-  // --- Estratégia -----------------------------------------------------------------------
 
   async saveStrategy(
     tx: TenantTransaction,
@@ -183,7 +163,6 @@ export class PlanPublisher {
       })
       .where(and(eq(studentGoals.id, goalId), eq(studentGoals.userId, userId)));
 
-    // Marcos e microtarefas da estratégia anterior saem; a nova estratégia traz os seus.
     await tx.delete(goalMilestones).where(eq(goalMilestones.goalId, goalId));
     await tx.delete(goalTasks).where(eq(goalTasks.goalId, goalId));
     await tx.insert(goalMilestones).values(
@@ -219,8 +198,6 @@ export class PlanPublisher {
     });
   }
 
-  // --- Plano de treino ------------------------------------------------------------------
-
   nextVersion(tx: TenantTransaction, userId: string, kind: 'training' | 'nutrition') {
     return nextPlanVersion(tx, userId, kind);
   }
@@ -253,7 +230,6 @@ export class PlanPublisher {
     return { planId: plan.id, version };
   }
 
-  /** Ativa o rascunho, substitui a versão anterior e agenda as primeiras semanas. */
   async activateTraining(
     tx: TenantTransaction,
     input: {
@@ -288,7 +264,6 @@ export class PlanPublisher {
           ),
         );
     }
-    // Chegou ao aluno: só agora ganha o número V (rascunhos anteriores não contam).
     const deliveredVersion = await nextDeliveredVersion(tx, userId, 'training');
     const [plan] = await tx
       .update(trainingPlans)
@@ -346,8 +321,6 @@ export class PlanPublisher {
     return { scheduled, dropped };
   }
 
-  // --- Plano de nutrição ----------------------------------------------------------------
-
   async createNutritionDraft(
     tx: TenantTransaction,
     input: {
@@ -404,7 +377,6 @@ export class PlanPublisher {
   }
 }
 
-/** Progressão de volume da corrida (periodização) da semana do plano, se houver. */
 function progressionOf(
   sessions: TrainingPlanStructure['sessions'],
   key: string,

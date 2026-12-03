@@ -1,7 +1,3 @@
-/**
- * Testes do cliente do endpoint interno de resolução do link curto. `fetch` é mockado —
- * o contrato do `ShortLinkController` é exercitado no lado da API.
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { resolveShortLink } from './short-link-api';

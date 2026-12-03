@@ -2,7 +2,6 @@ import { ConnectorConsent } from '@/components/dashboard/marketing/social/connec
 
 import { requireDashboardCapability } from '../_lib/session';
 
-/** Autorização do conector (Claude/ChatGPT): só quem tem marketing (leitura e escrita). */
 export default async function ConnectorConsentPage({
   searchParams,
 }: {

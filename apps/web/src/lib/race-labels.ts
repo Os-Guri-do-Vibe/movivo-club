@@ -1,7 +1,3 @@
-/**
- * Provas na ficha do aluno e na Fila: rótulos em português para tudo que vem como código da API
- * (a equipe nunca vê o enum cru) e os formatos de número, data e faixa de tempo.
- */
 import {
   formatRaceTime,
   type FuelingFeedback,
@@ -104,7 +100,6 @@ export const FOLLOWED_PLAN_LABEL: Readonly<Record<FuelingFeedback['followedPlan'
   NO: 'Não seguiu',
 };
 
-/** Cor pela gravidade: a cor só reforça, o rótulo carrega o significado. */
 export function classificationTone(classification: RaceTargetClassification): {
   tone: 'positive' | 'neutral' | 'attention' | 'quiet';
   variant: 'dot' | 'solid';
@@ -130,7 +125,6 @@ const dateTime = new Intl.DateTimeFormat('pt-BR', {
   timeZone: 'America/Sao_Paulo',
 });
 
-/** "2026-12-07" → "07/12/2026". */
 export function raceDate(date: string): string {
   return dateOnly.format(new Date(`${date}T12:00:00Z`));
 }
@@ -143,20 +137,17 @@ export function num(value: number, digits = 1): string {
   return value.toLocaleString('pt-BR', { maximumFractionDigits: digits });
 }
 
-/** "30–60" (ou "60" quando a faixa é um ponto só). */
 export function rangeText(range: NumberRange, unit = ''): string {
   const text = range.min === range.max ? num(range.min) : `${num(range.min)}–${num(range.max)}`;
   return unit ? `${text} ${unit}` : text;
 }
 
-/** "1h50min a 2h05min". */
 export function timeRangeText(range: TimeRange): string {
   return range.fastSeconds === range.slowSeconds
     ? formatRaceTime(range.fastSeconds)
     : `${formatRaceTime(range.fastSeconds)} a ${formatRaceTime(range.slowSeconds)}`;
 }
 
-/** "60 g/h · 500 ml/h · 400 mg/h": carboidrato, líquido e sódio por hora. */
 export function perHourText(values: {
   carbGPerHour: number;
   fluidMlPerHour: number;

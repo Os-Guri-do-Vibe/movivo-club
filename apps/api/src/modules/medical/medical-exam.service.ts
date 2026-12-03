@@ -1,7 +1,3 @@
-/**
- * Exame recebido no WhatsApp: guarda o arquivo cifrado, lê os valores (visão), comenta ao aluno
- * com cautela, registra para o médico (CRM) e alimenta o contexto de saúde do aluno.
- */
 import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import type { Job } from 'bullmq';
 import { and, eq } from 'drizzle-orm';
@@ -40,7 +36,6 @@ export interface MedicalExamJob {
   userId: string;
 }
 
-/** Exames por aluno por dia (cada um custa duas chamadas de modelo). */
 const EXAMS_PER_DAY = 6;
 const DAY_SECONDS = 86_400;
 
@@ -55,7 +50,6 @@ const FAILED_MESSAGE =
   'Não consegui analisar o seu exame agora. Pode mandar de novo daqui a pouco, por favor?';
 const DISCLAIMER =
   'Essa é uma leitura inicial e não substitui a consulta médica: leve o exame ao seu médico.';
-/** Com ponto de atenção, a orientação é procurar um médico de fora: ninguém da equipe é prometido. */
 export function seekDoctorMessage(specialties: readonly string[]): string {
   const where = specialties.length > 0 ? ` (${specialties.join(' ou ')})` : '';
   return `Essa é uma leitura inicial e não substitui a consulta médica. Como há pontos que merecem atenção, recomendo marcar uma avaliação médica${where} e levar este exame.`;
@@ -71,7 +65,6 @@ const decode = async <T>(
   return parsed.success ? parsed.data : null;
 };
 
-/** Exame para o painel (leitura e comentário decifrados). */
 export async function examViewOf(
   tx: TenantTransaction,
   cipher: HealthCipherService,
@@ -97,7 +90,6 @@ export async function examViewOf(
   };
 }
 
-/** Arquivo original decifrado, para o médico conferir a leitura. */
 export async function examFileOf(
   tx: TenantTransaction,
   cipher: HealthCipherService,
@@ -145,7 +137,6 @@ export class MedicalExamService implements OnModuleInit, OnModuleDestroy {
     this.unregister?.();
   }
 
-  /** Guarda cifrado e enfileira a análise (fora do webhook). `true` = recebido. */
   async receive(event: InboundMediaEvent): Promise<boolean> {
     const { userId, messageKey } = event;
     const counter = this.keys.forUser(userId, 'medical', 'exams-today');
@@ -177,7 +168,6 @@ export class MedicalExamService implements OnModuleInit, OnModuleDestroy {
     try {
       return await this.analyze(job.data);
     } catch (error) {
-      // Última tentativa: o aluno não fica esperando uma resposta que não vem.
       if (job.attemptsMade + 1 < QUEUE_REGISTRY[QUEUE.medicalExam].attempts) throw error;
       await this.finish(job.data, 'FAILED', null, null);
       await this.reply(job.data.userId, `exam-failed-${job.data.examId}`, FAILED_MESSAGE);
@@ -261,7 +251,6 @@ export class MedicalExamService implements OnModuleInit, OnModuleDestroy {
     return 'COMMENTED';
   }
 
-  /** Grava leitura e comentário; com comentário, vira contexto de saúde e, se preciso, caso CRM. */
   private async finish(
     { examId, userId }: MedicalExamJob,
     status: 'COMMENTED' | 'NOT_EXAM' | 'FAILED',

@@ -25,7 +25,6 @@ export class TrainingBffError extends Error {
   }
 }
 
-/** Mutação só da própria origem (defesa CSRF além do `SameSite=Strict`). */
 export function assertSameOrigin(request: NextRequest): void {
   const origin = request.headers.get('origin');
   if (!origin || !trustedOrigins(request).has(origin)) {
@@ -41,7 +40,6 @@ async function body(response: Response): Promise<unknown> {
   return response.json().catch(() => null);
 }
 
-/** Troca o link de uso único por um cookie HttpOnly restrito às rotas de treino. */
 export async function exchangeMagicToken(token: string): Promise<void> {
   const response = await fetch(`${API_BASE}/training/access/exchange`, {
     method: 'POST',
@@ -68,7 +66,6 @@ export async function trainingBackendFetch(path: string, init: RequestInit = {})
   if (!token) throw new TrainingBffError(401, 'Abra o link recebido pelo WhatsApp.');
   const headers = new Headers(init.headers);
   headers.set('Authorization', `Bearer ${token}`);
-  // Sem o IP do aluno o rate limit por IP da API viraria um limite global compartilhado.
   const ip = (await requestHeaders()).get('x-real-ip');
   if (ip) headers.set('X-Forwarded-For', ip);
   if (!headers.has('Content-Type') && typeof init.body === 'string') {
@@ -77,12 +74,10 @@ export async function trainingBackendFetch(path: string, init: RequestInit = {})
   return fetch(`${API_BASE}${path}`, { ...init, headers, cache: 'no-store' });
 }
 
-/** Chamada à API sem sessão de aluno (só a pré-visualização da demonstração usa). */
 export function trainingPublicFetch(path: string, init: RequestInit = {}) {
   return fetch(`${API_BASE}${path}`, { ...init, cache: 'no-store' });
 }
 
-/** Repassa um PNG da API (cartão do treino) sem passar por JSON. */
 export function forwardImage(response: Response): NextResponse {
   if (!response.ok || !response.body) {
     return NextResponse.json(
@@ -94,7 +89,6 @@ export function forwardImage(response: Response): NextResponse {
     status: 200,
     headers: {
       'Content-Type': 'image/png',
-      // Imagem do treino do aluno: o navegador pode guardar, nenhum cache compartilhado.
       'Cache-Control': 'private, max-age=86400',
       'Referrer-Policy': 'no-referrer',
       'X-Content-Type-Options': 'nosniff',
@@ -103,7 +97,6 @@ export function forwardImage(response: Response): NextResponse {
 }
 
 export async function forward(response: Response): Promise<NextResponse> {
-  // 204 não tem corpo: `NextResponse.json` com esse status é inválido.
   if (response.status === 204)
     return new NextResponse(null, { status: 204, headers: PRIVATE_HEADERS });
   const payload = await body(response);

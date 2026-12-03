@@ -1,13 +1,3 @@
-/**
- * Rotas de escrita financeira do Control Center (US-8.4).
- *
- * Leitura do extrato exige `FINANCE_READ`; **lançar, estornar e mudar preço de modelo
- * exigem `FINANCE_WRITE` no servidor** — quem tem só leitura recebe 403 aqui mesmo
- * chamando o endpoint direto, sem depender de a UI esconder o botão.
- *
- * Não existe `PATCH`/`PUT` de despesa neste controller. Correção é `POST .../reverse` +
- * novo `POST` de lançamento.
- */
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -96,7 +86,6 @@ export class FinanceController {
     return this.finance.reverseExpense(actor, id, body);
   }
 
-  /** Acionamento manual do job de materialização — ver `ponytail:` no serviço. */
   @Post('expenses/materialize-recurring')
   @RequireCapabilities(Capability.FINANCE_READ, Capability.FINANCE_WRITE)
   @ApiOperation({

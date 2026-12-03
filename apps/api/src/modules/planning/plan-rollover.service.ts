@@ -1,9 +1,3 @@
-/**
- * Mantém a agenda de treino do aluno sempre à frente: o plano publica 2 semanas e, daqui em
- * diante, esta rotina agenda as semanas seguintes com a disponibilidade vigente. A semana leve
- * (deload) que a fase prevê entra como ajuste de volume da ocorrência. Sem isso o aluno ficaria
- * sem treino depois da segunda semana.
- */
 import { Injectable } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 
@@ -33,7 +27,6 @@ export class PlanRolloverService {
     private readonly events: DomainEventRecorder,
   ) {}
 
-  /** Agenda as semanas do horizonte que ainda não têm sessões. Idempotente por semana. */
   async ensureHorizon(
     userId: string,
     now: Date = new Date(),

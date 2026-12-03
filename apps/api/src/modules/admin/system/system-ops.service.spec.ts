@@ -123,7 +123,6 @@ describe('SystemOpsService.overview', () => {
         queue('student-follow-up', { failed: 1 }, [failedJob]),
         queue('dead-letter', { waiting: 1 }),
       ],
-      // Ordem das consultas: por provedor, outbox (em paralelo), erros e totais.
       executes: [
         [],
         [{ pending: 2, oldest: new Date('2026-11-30T10:00:00Z'), stuck: 0 }],

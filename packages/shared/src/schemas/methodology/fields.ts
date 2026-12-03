@@ -1,21 +1,8 @@
-/**
- * Linguagem de descrição dos parâmetros de metodologia.
- *
- * Cada campo é descrito UMA vez com tudo o que o profissional precisa para preenchê-lo bem
- * (rótulo, dica, exemplo, unidade, faixa plausível e a referência que a sustenta). Da mesma
- * descrição saem a validação (`fieldSchema`) e o formulário do estúdio no painel — nunca
- * divergem.
- *
- * Faixa `min`/`max` é limite DURO (fora dela o valor é recusado). Faixa `plausible` é o que a
- * literatura e a prática sustentam: valor fora dela é aceito, mas exige justificativa escrita.
- */
 import { z } from 'zod';
 
 interface FieldBase {
   label: string;
-  /** Como preencher bem — aparece ao lado do campo. */
   hint: string;
-  /** Referência que sustenta a faixa plausível (diretriz, revisão, posicionamento). */
   reference?: string;
 }
 
@@ -58,25 +45,17 @@ export type FieldSpec =
     })
   | (FieldBase & {
       kind: 'table';
-      /** Linhas fixas (ex.: níveis de experiência, objetivos, ações). */
       rows: readonly TableRow[];
-      /** Colunas fixas, cada uma com seu próprio campo. */
       columns: Readonly<Record<string, ColumnSpec>>;
     });
 
-/**
- * Linha de tabela. `plausible` troca a faixa usual da coluna só nesta linha (ex.: o bloco de
- * recuperação dura 1 a 2 semanas, o que seria "fora do normal" para os demais blocos).
- */
 export interface TableRow {
   key: string;
   label: string;
   plausible?: readonly [number, number];
-  /** Exemplo desta linha, por coluna, quando o da coluna não serve a ela. */
   example?: Readonly<Record<string, unknown>>;
 }
 
-/** Coluna de tabela: um campo simples (sem tabela aninhada). */
 export type ColumnSpec = Exclude<FieldSpec, { kind: 'table' | 'textList' | 'multiChoice' }>;
 
 export interface SectionSpec {
@@ -89,12 +68,9 @@ export interface SectionSpec {
 export interface DomainSpec {
   domain: string;
   title: string;
-  /** Para que serve o documento e quem o escreve. */
   description: string;
-  /** Profissional responsável pela publicação (decide quem vê a fila de testes). */
   owner: 'CREF' | 'CRN' | 'CREF_CRN';
   sections: readonly SectionSpec[];
-  /** Orientações em texto livre por tema (o "como pensar" que não cabe em número). */
   guidance: readonly { key: string; title: string; hint: string }[];
 }
 
@@ -103,7 +79,6 @@ const rangeValue = (min: number, max: number) =>
     .object({ min: z.number().min(min).max(max), max: z.number().min(min).max(max) })
     .refine((r) => r.min <= r.max, { message: 'O mínimo não pode ser maior que o máximo.' });
 
-/** Schema Zod de UM campo (limites duros). */
 export function fieldSchema(field: FieldSpec): z.ZodType {
   switch (field.kind) {
     case 'number':
@@ -136,7 +111,6 @@ export function fieldSchema(field: FieldSpec): z.ZodType {
   }
 }
 
-/** Schema Zod de todos os parâmetros de um domínio: `{ <seção>: { <campo>: valor } }`. */
 export function domainParametersSchema(spec: DomainSpec): z.ZodType<MethodologyParameters> {
   return z.object(
     Object.fromEntries(
@@ -154,7 +128,6 @@ export function domainParametersSchema(spec: DomainSpec): z.ZodType<MethodologyP
 
 export type MethodologyParameters = Record<string, Record<string, unknown>>;
 
-/** Valores de exemplo de todos os campos (ponto de partida de um rascunho novo). */
 export function exampleParameters(spec: DomainSpec): MethodologyParameters {
   const exampleOf = (field: FieldSpec): unknown => {
     if (field.kind !== 'table') return field.example;
@@ -180,9 +153,7 @@ export function exampleParameters(spec: DomainSpec): MethodologyParameters {
   );
 }
 
-/** Um valor fora da faixa plausível (aceito só com justificativa). */
 export interface PlausibilityIssue {
-  /** Caminho do campo (ex.: `volume.weeklySets.BEGINNER.sets`). */
   path: string;
   label: string;
   value: unknown;
@@ -198,7 +169,6 @@ function outside(value: unknown, plausible: readonly [number, number]): boolean 
   return false;
 }
 
-/** Campos com valor fora da faixa plausível. */
 export function plausibilityIssues(
   spec: DomainSpec,
   parameters: MethodologyParameters,

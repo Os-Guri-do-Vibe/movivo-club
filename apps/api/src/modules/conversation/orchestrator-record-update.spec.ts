@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ConversationOrchestrator } from './orchestrator.service';
 
-/** Só o fluxo de atualização de registros é exercitado: o resto do orquestrador fica de fora. */
 function build(result: { status: string; reply: string; unsupported: string | null }) {
   const openCase = vi.fn().mockResolvedValue(undefined);
   const handle = vi.fn().mockResolvedValue(result);

@@ -13,7 +13,6 @@ export interface CampaignResult {
   failed: number;
 }
 
-/** Texto do convite: sem promessa de resultado e com o motivo do novo aceite. */
 export function complementaryInviteMessage(firstName: string | null, url: string): string {
   const greeting = firstName ? `Oi, ${firstName}!` : 'Oi!';
   return (
@@ -24,12 +23,6 @@ export function complementaryInviteMessage(firstName: string | null, url: string
   );
 }
 
-/**
- * Campanha da anamnese complementar: convida, uma vez, cada aluno ativo que ainda não aceitou os
- * textos vigentes. Quem revogou o consentimento de saúde não é convidado, e quem já recebeu um
- * link ainda válido não recebe outro. O envio usa `CONSENT_STATUS` (aviso), único tipo que sai
- * antes de existir consentimento vigente.
- */
 @Injectable()
 export class ComplementaryCampaignService {
   constructor(
@@ -38,7 +31,6 @@ export class ComplementaryCampaignService {
     private readonly queues: QueueManager,
   ) {}
 
-  /** Com `onlyUserIds`, convida só esses alunos (os critérios de elegibilidade continuam valendo). */
   async run(onlyUserIds?: readonly string[]): Promise<CampaignResult> {
     const targets = await this.targets(onlyUserIds);
     let invited = 0;
@@ -79,7 +71,6 @@ export class ComplementaryCampaignService {
             onlyUserIds?.length ? inArray(users.id, [...onlyUserIds]) : undefined,
             sql`exists (select 1 from ${subscriptions} where ${subscriptions.userId} = ${users.id}
               and ${inArray(subscriptions.status, ['ACTIVE', 'TRIALING', 'PAST_DUE'])})`,
-            // Sem aceite vigente do texto de saúde...
             notExists(
               tx
                 .select({ one: sql`1` })
@@ -94,7 +85,6 @@ export class ComplementaryCampaignService {
                   ),
                 ),
             ),
-            // ...e sem revogação: quem revogou escolheu parar.
             notExists(
               tx
                 .select({ one: sql`1` })
@@ -107,7 +97,6 @@ export class ComplementaryCampaignService {
                   ),
                 ),
             ),
-            // ...e sem convite ainda válido.
             notExists(
               tx
                 .select({ one: sql`1` })

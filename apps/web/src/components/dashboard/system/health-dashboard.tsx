@@ -1,10 +1,5 @@
 'use client';
 
-/**
- * Sistema → Saúde & Disponibilidade: está tudo de pé? Situação ao vivo de cada peça, versão em
- * execução, objetivos de serviço, tempos de resposta e erros de IA. As filas ficam em
- * "Filas & Jobs".
- */
 import { ServerCog } from 'lucide-react';
 import { useCallback } from 'react';
 import {

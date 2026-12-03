@@ -162,7 +162,6 @@ describe('importação da TACO', () => {
       ['472', expect.objectContaining({ energyKcal: 216, proteinG: 0, fatG: 0, carbsG: 0 })],
       ['517', expect.objectContaining({ energyKcal: 0, proteinG: 0, fatG: 0, carbsG: 0 })],
     ]);
-    // leite (*), energia NA com macros positivos, macro reavaliado, linha em branco e tudo NA.
     expect(skipped).toBe(5);
   });
 

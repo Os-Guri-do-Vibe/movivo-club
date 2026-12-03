@@ -1,9 +1,3 @@
-/**
- * Acompanhamento semanal de treino: o treinador (especialista) lê a semana do aluno e age. Ele
- * pode pedir o ajuste do protocolo (volume, estrutura, exercícios, progressão) dentro da zona
- * segura; o rascunho novo passa pelas políticas e pela auditoria como qualquer mudança. A
- * persona conta ao aluno o que viu, o que mudou e a tentativa de progressão da semana.
- */
 import { z } from 'zod';
 
 import { weekMetricsSchema } from '@movivo/shared';
@@ -21,20 +15,16 @@ import { toneViolations } from './tasks';
 
 export const trainingFollowUpInputSchema = z.object({
   goalDirection: z.enum(['LOSE', 'GAIN', 'MAINTAIN', 'NONE']),
-  /** Onde o aluno está no protocolo vigente. */
   protocol: z.object({
     weekNumber: z.number().int(),
     totalWeeks: z.number().int(),
     phaseName: z.string().max(60),
     phaseFocus: z.string().max(200),
-    /** A semana é de recuperação (deload) prevista pelo próprio protocolo. */
     plannedDeloadWeek: z.boolean(),
     sessionsPerWeek: z.number().int(),
   }),
-  /** Últimas semanas fechadas (planejado × feito, carga, esforço, dor, check-in). */
   weeks: z.array(weekMetricsSchema).min(1).max(4),
   loadMetrics: loadMetricsViewSchema.nullable(),
-  /** Progressão dos exercícios mais frequentes: as últimas sessões de cada um. */
   progression: z
     .array(
       z.object({
@@ -54,12 +44,7 @@ export const trainingFollowUpInputSchema = z.object({
       }),
     )
     .max(6),
-  /** Dias desde a última mudança de protocolo feita por um agente (nula: nunca mudou). */
   daysSinceProtocolChange: z.number().int().nullable(),
-  /**
-   * As últimas sessões lado a lado com a disposição do dia (sono, energia, corpo, estresse, se ele
-   * avisou antes, se o treinador ajustou) e o padrão de rendimento contra a última vez.
-   */
   sessionHistory: z
     .array(
       z.object({
@@ -80,7 +65,6 @@ export const trainingFollowUpInputSchema = z.object({
       }),
     )
     .max(8),
-  /** Passos combinados na semana anterior: reavalie cada um com os dados da semana. */
   openCommitments: z.array(openCommitmentSchema).max(3),
 });
 export type TrainingFollowUpInput = z.infer<typeof trainingFollowUpInputSchema>;
@@ -103,21 +87,17 @@ export const trainingFollowUpSchema = z.object({
       }),
     )
     .max(4),
-  /** Pedido de ajuste do protocolo (ou nenhum). */
   adjustment: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('NONE') }),
     z.object({
       kind: z.literal('ADJUST_PROTOCOL'),
-      /** Instrução objetiva para quem refaz o treino (volume, exercícios, estrutura, progressão). */
       instruction: z.string().trim().min(20).max(900),
       reason: z.string().trim().min(10).max(240),
     }),
   ]),
-  /** Tentativa de progressão para a semana (pode citar carga; é sugestão, não obrigação). */
   progressionTry: z.string().trim().max(260).nullable(),
   nextStep: z.string().trim().min(10).max(240),
   question: z.string().trim().max(200).nullable(),
-  /** Reavaliação dos passos combinados antes (um item por compromisso em aberto). */
   commitmentReview: commitmentReviewSchema,
 });
 export type TrainingFollowUp = z.infer<typeof trainingFollowUpSchema>;
@@ -223,12 +203,9 @@ Regras: leituras específicas, com números. "nextStep" é UM passo pequeno. Sem
   maxCorrectionRounds: 2,
 });
 
-// --- Comunicação ---------------------------------------------------------------------------
-
 export const trainingTalkInputSchema = z.object({
   firstName: z.string().max(60).nullable(),
   followUp: trainingFollowUpSchema.omit({ adjustment: true }),
-  /** Resumo do ajuste pedido ao protocolo (ou nulo). */
   protocolChange: z.string().max(240).nullable(),
 });
 export type TrainingTalkInput = z.infer<typeof trainingTalkInputSchema>;

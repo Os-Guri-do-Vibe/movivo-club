@@ -18,7 +18,6 @@ function metric(value, unit, definition, status = 'AVAILABLE') {
 
 const STUDENT_ID = '66666666-6666-4666-8666-666666666666';
 
-/** Fixture da Base de alunos e da ficha (US-7.4) — mesmo aluno nas duas telas. */
 const studentSummary = {
   id: STUDENT_ID,
   name: 'Pessoa Teste',
@@ -38,7 +37,6 @@ const studentSummary = {
 const studentDetail = {
   ...studentSummary,
   anamnesisStatus: 'SUBMITTED',
-  // Cadastro anterior à captura de UTM: origem não capturada, nunca inferida.
   acquisition: null,
   plan: {
     training: { version: 1, publishedAt: '2026-08-04T12:00:00.000Z' },
@@ -60,7 +58,6 @@ const studentDetail = {
   executions: [],
   exceptions: [],
   decisions: [],
-  // Do evento mais recente para o mais antigo.
   timeline: [
     {
       at: '2026-08-10T12:00:00.000Z',
@@ -122,7 +119,6 @@ const capabilitiesByRole = {
     'control_center.exceptions.resolve',
     'control_center.agents.read',
   ],
-  // O profissional cai na Fila de exceções (`landingPathForRole`), que exige exceptions.read.
   PROFESSIONAL: [
     'control_center.students.read',
     'control_center.students.health.read',
@@ -146,9 +142,6 @@ const exceptionCase = {
   canResolve: true,
 };
 
-// CORS permissivo: o onboarding v2 chama esta API direto do browser (cross-origin
-// localhost:3000 → 127.0.0.1:3101), diferente do dashboard, que passa por BFF same-origin.
-// Só existe neste mock de teste — a API real tem sua própria política de CORS.
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': '*',
@@ -184,7 +177,6 @@ createServer(async (request, response) => {
     return response.end();
   }
   if (url.pathname === '/api/v1/health') return json(response, 200, { status: 'ok' });
-  // --- Onboarding v2 (Sprint 6) — sessão em memória, um smoke por processo ---
   if (request.method === 'POST' && url.pathname === '/api/v1/anamnesis/start') {
     const token = 'e2e-onboarding-token';
     anamnesisSessions.set(token, {
@@ -284,9 +276,6 @@ createServer(async (request, response) => {
     const stepMatch = /^\/step\/([1-9])$/.exec(rest ?? '');
     if (stepMatch && request.method === 'PATCH') {
       const body = await readBody(request);
-      // O gate PAR-Q é do SERVIDOR: o mock guarda as respostas e decide o `outcome` no
-      // submit, como a API real. Sem isso o E2E não conseguiria provar que a variante da
-      // tela de sucesso segue o servidor, e não um cálculo do cliente (TASK-6.12.1).
       if (stepMatch[1] === '9')
         session.parqBlocked = (body.parq?.answers ?? []).some((a) => a.answer === true);
       const done = Number(stepMatch[1]);
@@ -464,12 +453,9 @@ createServer(async (request, response) => {
       meta: controlCenterMeta,
     });
   }
-  // Aba "Conversas": uma conversa longa (força a rolagem interna do chat) com formatação do WhatsApp.
   if (request.method === 'GET' && url.pathname === '/api/v1/control-center/conversations') {
     return json(response, 200, {
       data: {
-        // Lista longa como a de produção: cada conversa leva um `sr-only` (texto para leitor de
-        // tela posicionado em absoluto) e foi isso que esticou a página além da janela.
         conversations: Array.from({ length: 40 }, (_, index) => ({
           studentId:
             index === 0 ? STUDENT_ID : `77777777-7777-4777-8777-${String(index).padStart(12, '0')}`,

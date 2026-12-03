@@ -1,13 +1,3 @@
-/**
- * Treino perdido: busca ativa sem cobrança.
- *
- *   sessão perdida → o especialista de hábitos lê o padrão e escolhe
- *   a abordagem (perguntar, remarcar, versão curta, normalizar ou acolher e avisar a equipe) →
- *   a persona conversa com uma pergunta simples. O que muda na agenda acontece quando o aluno
- *   responde, pelo fluxo de conversa de sempre.
- *
- * No máximo uma busca a cada dois dias. A MOVIVO é uma consultoria 24/7: não há janela de horário.
- */
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, gte, inArray, isNull, lte } from 'drizzle-orm';
 import { Redis } from 'ioredis';
@@ -95,7 +85,6 @@ export class MissedSessionService {
     }
     try {
       const result = await this.run(userId, todayIn(timezone, now), identity, now);
-      // Só quem recebeu a mensagem ocupa a janela de dois dias.
       if (result.status === 'SKIPPED') await this.redis.del(marker);
       return result;
     } catch (error) {

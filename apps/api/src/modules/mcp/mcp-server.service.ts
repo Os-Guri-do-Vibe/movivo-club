@@ -1,11 +1,3 @@
-/**
- * Servidor MCP (Model Context Protocol) da MOVIVO para o Claude e o ChatGPT. Transporte
- * "Streamable HTTP" sem stream: cada POST traz uma mensagem JSON-RPC e volta uma resposta JSON.
- *
- * Só marketing: as ferramentas leem o retrato das redes, a agenda e as ideias, e gravam ideias
- * (banco de ideias ou rascunho) e o resumo da conversa no histórico do assistente. Nada de aluno,
- * saúde, financeiro ou chave. Toda escrita usa a conta de quem autorizou e cai na auditoria.
- */
 import { Injectable } from '@nestjs/common';
 import { CONTENT_PILLARS, POST_FORMATS } from '@movivo/shared';
 import { and, asc, gte, isNull, lt } from 'drizzle-orm';
@@ -159,7 +151,6 @@ export class McpServerService {
     private readonly calendar: SocialCalendarService,
   ) {}
 
-  /** Uma mensagem (ou lote). `null` = só notificações: responder 202 sem corpo. */
   async handle(
     body: unknown,
     principal: McpPrincipal,
@@ -231,7 +222,6 @@ export class McpServerService {
         isError: false,
       };
     } catch (error) {
-      // Ferramenta desconhecida é erro de protocolo; falha ao executar volta como resultado.
       if (error instanceof RpcError) throw error;
       const text = error instanceof Error ? error.message : 'Falha ao executar a ferramenta.';
       return { content: [{ type: 'text', text }], isError: true };

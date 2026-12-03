@@ -97,26 +97,13 @@ import { readStudentPhotoAssessments } from './student-photo-assessment.reader';
 
 const TIMEZONE = 'America/Sao_Paulo' as const;
 const MINIMUM_SEGMENT_SIZE = 10;
-/** North Star do produto (US-8.1): treinos concluidos nos primeiros 30 dias pagos, meta >=8. */
 const NORTH_STAR_WINDOW_DAYS = 30;
 const NORTH_STAR_TARGET = 8;
-/** Horizonte do calendário de renovação (US-7.2). */
 const RENEWAL_HORIZON_DAYS = 90;
-/** Recorte de receita em risco dentro do calendário. */
 const AT_RISK_WINDOW_DAYS = 30;
-/**
- * Sinal de risco desta US, deliberadamente simples e independente: assinatura que
- * vence em 30 dias e cujo titular não manda mensagem há tantos dias. A heurística
- * composta de risco é da US-7.4 e não é dependência daqui.
- */
 const RISK_SILENCE_DAYS = 14;
-/** Janela de apuração de custo de IA e de churn recente. */
 const AI_COST_WINDOW_DAYS = 30;
 
-/**
- * Meses de contrato por plano — divisor que normaliza preço contratado em MRR.
- * Fórmula: `MRR = preço do plano / meses do plano`; `ARR = MRR * 12`.
- */
 const PLAN_MONTHS: Record<string, number> = {
   MONTHLY: 1,
   QUARTERLY: 3,
@@ -124,9 +111,7 @@ const PLAN_MONTHS: Record<string, number> = {
   ANNUAL: 12,
 };
 
-/** Teto de espera pela EvolutionAPI ao ler a conexão do WhatsApp na Visão Geral. */
 const WHATSAPP_PROBE_TIMEOUT_MS = 3000;
-/** Janela das séries e do mapa de calor da Visão Geral. */
 const INSIGHT_WINDOW_DAYS = 30;
 const DAY_FORMATTER = new Intl.DateTimeFormat('en-CA', {
   timeZone: TIMEZONE,
@@ -135,7 +120,6 @@ const DAY_FORMATTER = new Intl.DateTimeFormat('en-CA', {
   day: '2-digit',
 });
 
-/** Etapas do formulário de cadastro, na ordem (o funil da anamnese lê todas). */
 const ANAMNESIS_FUNNEL_STEPS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 const ANAMNESIS_STEP_TITLES: Readonly<Record<number, string>> = {
   1: 'Cadastro',
@@ -149,10 +133,6 @@ const ANAMNESIS_STEP_TITLES: Readonly<Record<number, string>> = {
   9: 'PAR-Q',
 };
 
-/**
- * Vocabulário fechado de cada dimensão do Perfil de Clientes, com o rótulo que o aluno viu.
- * Valor fora daqui nunca é publicado. Inclui os códigos do formato antigo do cadastro.
- */
 const SEGMENT_DIMENSIONS: readonly MarketingSegmentDimension[] = [
   'PRIMARY_GOAL',
   'MODALITY',
@@ -189,30 +169,12 @@ const SEGMENT_LABELS: Readonly<
   BIOLOGICAL_SEX: { MALE: 'Masculino', FEMALE: 'Feminino' },
 };
 
-/** Período padrão da timeline do aluno (US-7.4). */
 const STUDENT_TIMELINE_DAYS = 180;
 
-/**
- * Limiares de "atenção" da Visão Geral (US-7.8), cada um num único ponto e comentado —
- * mesmo padrão de `CHURN_RISK_THRESHOLDS`. Não são metas de negócio validadas; são o
- * gatilho de quando uma linha para de ser "OK" e passa a pedir atenção do fundador.
- * ponytail: constantes fixas, sem histórico para calibrar — revisar com dado real.
- */
 const OVERVIEW_ATTENTION_THRESHOLDS = {
-  /** Receita em risco (30d) acima disto já é motivo de olhar o Financeiro. */
   financeAtRiskBrl: 300,
-  /** Taxa de conclusão da anamnese abaixo disto indica funil com problema. */
   marketingMinCompletionPercent: 40,
-  /** Taxa de resposta bloqueada pela IA acima disto indica prompt/modelo falhando. */
   aiMaxBlockedPercent: 5,
-  /**
-   * US-8.8 — limiares das linhas novas. **Default a ser confirmado pelo fundador**,
-   * mesmo tratamento dos limiares acima (a tela é dele):
-   *  - lucro do período negativo é atenção. Zero não é: mês sem despesa lançada cai em
-   *    `UNAVAILABLE` antes de chegar aqui.
-   *  - CAC do canal principal acima disto quebra a meta LTV/CAC ≥ 3 de Eduardo para o
-   *    plano mensal de R$ 39 (39 × 3 = 117). Vira atenção.
-   */
   marketingMaxChannelCacBrl: 117,
 } as const;
 
@@ -228,31 +190,11 @@ export class ControlCenterService {
     @Inject(EVOLUTION_TRANSPORT) private readonly evolution: EvolutionTransport,
   ) {}
 
-  /**
-   * Visão Geral (US-7.8): não tem métrica própria — resume os pilares. Uma linha por
-   * pilar, cada uma reaproveitando o número que o próprio pilar já expõe (nunca um
-   * cálculo paralelo que possa divergir do que a tela de destino mostra). Um pilar sem
-   * capability **não entra no payload**: a linha nem é calculada, não só escondida.
-   *
-   * Os KPIs/gráficos/heatmap que a Visão Geral antiga acumulava foram redistribuídos ou
-   * aposentados nesta US: `newStudentsDaily` perdeu razão de existir separado do funil e
-   * da sazonalidade de cadastro que o Marketing já tem (US-7.3); `outboundMessagesDaily`/
-   * `messageActivityHeatmap` cobriam volume de mensagem, hoje coberto pelo p95 de latência
-   * de WhatsApp e pelo uso de RAG do pilar Sistema (US-7.5) — perda aceitável, não é dado
-   * que se perde (continua em `conversations`), só não tem mais tela própria; se algum
-   * fundador sentir falta do heatmap, ele é candidato natural a virar detalhe do pilar
-   * Sistema num ticket futuro. `protocolsByApprovalStatus`/`pendingProtocolsQueue` viraram
-   * o detalhe "fila do profissional" da linha Alunos. `criticalAlerts` (SAFETY + PAR-Q
-   * bloqueado) segue existindo — é o sinal mais forte de `CRITICAL` que a plataforma tem.
-   */
   async overview(
     actor: AuthenticatedUser,
-    /** Leitura de `system()` já feita por quem chama (o resumo da Visão Geral), para não repetir. */
     preloadedSystem?: Promise<ControlCenterSystemResponse>,
   ): Promise<ControlCenterOverviewResponse> {
     const pillars: ControlCenterOverviewResponse['data']['pillars'] = [];
-    // IA e Sistema leem o mesmo `system()` (latência da IA, falhas de job, SLOs): uma
-    // consulta só por Visão Geral, feita sob demanda para quem tem ao menos um dos dois.
     let systemSnapshot: Promise<ControlCenterSystemResponse> | null = preloadedSystem ?? null;
     const system = () => (systemSnapshot ??= this.system());
 
@@ -314,9 +256,6 @@ export class ControlCenterService {
       label: 'Alunos',
       state,
       href: '/dashboard/alunos',
-      // US-8.1 — North Star em número real. A taxa de reporte vem junto de propósito: a
-      // média sozinha, sem ela, é lida como medida quando é piso. O total de cadastrados
-      // e a adesão declarada ficam na página de Alunos (não são monitoramento contínuo).
       headline: {
         label: `Treinos nos primeiros ${NORTH_STAR_WINDOW_DAYS} dias pagos (meta ≥${NORTH_STAR_TARGET})`,
         metric: students.data.northStar.averageCompletions,
@@ -367,7 +306,6 @@ export class ControlCenterService {
       headline: { label: 'MRR contratado', metric: finance.data.contractedMrr },
       details: [
         { label: 'Receita em risco (30 dias)', metric: finance.data.revenueAtRisk30d },
-        // Sinal precoce de problema de caixa; cancelamentos em 90 dias ficam no Financeiro.
         { label: 'Inadimplência', metric: finance.data.delinquencyRate },
       ],
       signals: [],
@@ -383,9 +321,6 @@ export class ControlCenterService {
     const submitted = marketing.data.funnel.formSubmitted.value ?? 0;
     const completionRate = started > 0 ? (submitted / started) * 100 : null;
     const trial = marketing.data.trialConversion;
-    // US-8.8: "canal principal" = o canal publicável com mais cadastros; se ele não tem
-    // investimento em mídia, o CAC dele já vem UNAVAILABLE com o motivo (US-8.6) e a linha
-    // exibe isso em vez de escolher outro canal só para ter número.
     const mainChannel = marketing.data.channelEconomics.reduce<ChannelEconomics | null>(
       (best, row) => (best === null || row.students > best.students ? row : best),
       null,
@@ -422,7 +357,6 @@ export class ControlCenterService {
                 ),
         },
         {
-          // A métrica que mais pesa na receita: quem entrou no trial e virou assinante.
           label: 'Conversão do trial',
           metric:
             trial.status === 'AVAILABLE' && trial.conversionRatePercent !== null
@@ -478,7 +412,6 @@ export class ControlCenterService {
       blockedRate.value !== null &&
       blockedRate.value > OVERVIEW_ATTENTION_THRESHOLDS.aiMaxBlockedPercent;
 
-    // Chamadas de modelo que falharam em todas as rotas do nível: pede ação (crédito, chave, fornecedor).
     const failedCalls = system.data.aiFailures.value ?? 0;
 
     return {
@@ -508,11 +441,6 @@ export class ControlCenterService {
     };
   }
 
-  /**
-   * Estado da conexão do WhatsApp para a Visão Geral. Leitura pura — não chama
-   * `integration()`, que renova QR e reafirma webhook. Limite de tempo próprio porque o
-   * transporte não tem: uma EvolutionAPI pendurada não pode travar a tela inteira.
-   */
   private async whatsappSignal(): Promise<ControlCenterPillarSignal> {
     const label = 'WhatsApp';
     if (!this.evolution.hasCredentials()) {
@@ -567,8 +495,6 @@ export class ControlCenterService {
       worst.status === 'RED' ? 'CRITICAL' : worst.status === 'YELLOW' ? 'ATTENTION' : 'OK';
     const whatsapp = await this.whatsappSignal();
     const stateRank = { OK: 0, ATTENTION: 1, CRITICAL: 2 } as const;
-    // O canal WhatsApp é o ponto único de falha do produto: desconectado derruba o pilar
-    // mesmo com todos os SLOs verdes (que só medem o que já chegou a trafegar).
     const state = stateRank[whatsapp.state] > stateRank[sloState] ? whatsapp.state : sloState;
 
     return {
@@ -635,12 +561,8 @@ export class ControlCenterService {
         .where(
           gte(anamnesisSessions.createdAt, new Date(Date.now() - INSIGHT_WINDOW_DAYS * 86_400_000)),
         )
-        // group by ordinal: repetir a expressão em select e groupBy reemite os
-        // parâmetros do fuso e o Postgres recusa o GROUP BY (ver overview()).
         .groupBy(sql`1`, sql`2`);
 
-      // --- Aquisição por canal (US-8.2, TASK-8.2.3). Grava-se o bruto; a taxonomia
-      // canônica é aplicada AQUI, na leitura. Fonte pronta para a US-8.6.
       const attributionRows = await tx
         .select({
           source: anamnesisSessions.utmSource,
@@ -659,8 +581,6 @@ export class ControlCenterService {
       const byChannel = new Map<string, AcquisitionChannel>();
       for (const row of attributionRows) {
         const canonical = canonicalChannel(row.source, row.medium);
-        // Não mapeado nunca é fundido com outro: a chave carrega o bruto, para que o
-        // erro de marcação de campanha continue visível item a item.
         const key = canonical.mapped ? canonical.channel : `${UNMAPPED_CHANNEL}:${canonical.raw}`;
         const current = byChannel.get(key);
         byChannel.set(key, {
@@ -677,8 +597,6 @@ export class ControlCenterService {
       const suppressedChannels = allChannels.length - acquisitionChannels.length;
       const attributed = allChannels.reduce((sum, channel) => sum + channel.count, 0);
 
-      // --- CAC / ROAS / LTV-CAC por origem (US-8.6). Coorte é madura quando entrou há pelo
-      // menos `MATURE_COHORT_MONTHS` meses: mês corrente não sustenta estimativa de LTV.
       const cohorts = await this.entryCohorts(tx);
       const matureBefore = new Date();
       matureBefore.setUTCMonth(matureBefore.getUTCMonth() - MATURE_COHORT_MONTHS);
@@ -686,7 +604,6 @@ export class ControlCenterService {
         (cohort) => cohort.month <= matureBefore.toISOString().slice(0, 7),
       ).length;
       const economics = await this.channelEconomics(tx, acquisitionChannels, matureCohorts);
-      // Por último de propósito: é uma leitura só (UNION ALL) e não depende das anteriores.
       const { segments, suppressedSegments } = await this.audienceSegments(tx);
 
       return {
@@ -748,7 +665,6 @@ export class ControlCenterService {
     ]);
   }
 
-  /** Economia por `utm_campaign`, com o mesmo recorte e k-anonimato da visao por canal. */
   async campaigns(): Promise<ControlCenterCampaignsResponse> {
     return this.db.runAsSystem(async (tx) => {
       const cohorts = await this.entryCohorts(tx);
@@ -840,7 +756,6 @@ export class ControlCenterService {
         }),
       }));
 
-      // Criativo (`utm_content`) por titular de primeiro toque, convertido na mesma janela.
       const creativeRows = await tx.execute<{
         content: string;
         campaign: string | null;
@@ -911,18 +826,6 @@ export class ControlCenterService {
     });
   }
 
-  /**
-   * Funil por etapa do onboarding (9 etapas). `lastStep` é a etapa mais adiantada que a sessão
-   * alcançou (o `patchStep` avança para `step + 1`, com teto 9), então "chegou à etapa N" é
-   * `lastStep >= N`, e a conclusão da etapa 9 é o próprio `submitted_at`.
-   *
-   * O denominador é a coorte com desfecho definido: uma sessão criada há dez minutos não é
-   * abandono, é gente ainda preenchendo. Só cadastros novos (`flow = 'INITIAL'`).
-   *
-   * k-anonimato sem jogar o funil inteiro fora: etapas seguidas cuja queda fica entre 1 e 9 são
-   * **agrupadas** ("Etapas 4–6") até o grupo somar 10 ou mais — nenhuma célula pequena sai, e
-   * a queda de um grupo não é recomponível porque as fronteiras internas não são publicadas.
-   */
   private async anamnesisFunnel(
     tx: TenantTransaction,
   ): Promise<ControlCenterMarketingResponse['data']['anamnesisFunnel']> {
@@ -967,7 +870,6 @@ export class ControlCenterService {
       );
     }
 
-    // Agrupa etapas consecutivas até a queda do grupo ser 0 ou ≥ 10 (e quem chegou, ≥ 10).
     const groups: Array<{ from: number; to: number }> = [];
     let from = 1;
     for (const step of ANAMNESIS_FUNNEL_STEPS) {
@@ -978,7 +880,6 @@ export class ControlCenterService {
         from = step + 1;
       }
     }
-    // Grupo final pequeno (ou que poucos alcançaram) se funde ao anterior.
     const isSmall = (group: { from: number; to: number }) => {
       const abandoned = reached(group.from) - completed(group.to);
       return (
@@ -1029,14 +930,6 @@ export class ControlCenterService {
     };
   }
 
-  /**
-   * Perfil agregado de quem concluiu o cadastro (Perfil de Clientes): objetivo, modalidade,
-   * local, período, faixa etária e sexo. Lê as etapas atuais (`blocks`) e, para cadastros
-   * anteriores ao formulário de 9 etapas, o formato antigo (`data_block_1/3`).
-   *
-   * Vocabulário fechado: valor fora do enum nunca sai (nem como texto cru). Supressão
-   * complementar: uma dimensão com qualquer célula entre 1 e 9 sai inteira.
-   */
   private async audienceSegments(tx: TenantTransaction): Promise<{
     segments: ControlCenterMarketingResponse['data']['segments'];
     suppressedSegments: number;
@@ -1096,7 +989,6 @@ export class ControlCenterService {
       const dimensionRows = rows.filter((row) => row.dimension === dimension && row.value !== null);
       const valid = dimensionRows.filter((row) => Object.hasOwn(labels, row.value as string));
       suppressedSegments += dimensionRows.length - valid.length;
-      // Ex.: PREFERRED_PERIOD legado "EVENING" e o slot novo "EVENING" caem no mesmo rótulo.
       const merged = new Map<string, { value: string; label: string; count: number }>();
       for (const row of valid) {
         const label = labels[row.value as string] ?? (row.value as string);
@@ -1119,14 +1011,6 @@ export class ControlCenterService {
     return { segments, suppressedSegments };
   }
 
-  /**
-   * Ponto de parada dentro da etapa de maior queda.
-   *
-   * Só a etapa 1 tem checkpoint persistido (`phone_e164` / `phone_verified_at`, US-6.5).
-   * Nas etapas 2 e 3 o bloco só é gravado quando a etapa inteira é validada — e o bloco 2
-   * ainda é cifrado —, então não existe granularidade por campo para ler. Isso é declarado
-   * como indisponível em vez de estimado: o painel não inventa onde a pessoa parou.
-   */
   private async exitPoint(
     tx: TenantTransaction,
     step: number,
@@ -1179,12 +1063,6 @@ export class ControlCenterService {
     };
   }
 
-  /**
-   * Lista base de alunos — identificação e situação comercial. Nenhum campo de saúde
-   * (anamnese, PAR-Q, dor, check-in) trafega aqui: é a projeção que o papel `SUPPORT`
-   * enxerga, e o recorte de suporte é esta mesma lista sob `STUDENTS_READ`. Saúde só
-   * na ficha (`student()`), sob `STUDENTS_HEALTH_READ`.
-   */
   async students(actor: AuthenticatedUser): Promise<ControlCenterStudentsResponse> {
     const { rows, ai } = await this.db.runAsUser(actor.userId, actor.role, async (tx) => {
       const found = await tx
@@ -1197,8 +1075,6 @@ export class ControlCenterService {
           subscriptionStatus: this.latestSubscriptionStatus(),
           subscriptionPlan: this.latestSubscriptionPlan(),
           planStatus: this.latestPlanStatus(),
-          // "Data de inscrição" = quando a MATRÍCULA foi concluída — a primeira anamnese
-          // enviada, não a última (uma re-anamnese não deve mudar quando o aluno entrou).
           enrolledAt: sql<Date | null>`(
             select min(a.submitted_at) from ${anamnesisSessions} a
             where a.user_id = users.id and a.submitted_at is not null
@@ -1259,19 +1135,6 @@ export class ControlCenterService {
     );
   }
 
-  /**
-   * North Star (US-8.1 / TASK-8.1.5): média de `session_executions` na janela de 30
-   * dias a partir do início da assinatura **paga**, contra a meta ≥8.
-   *
-   * `paid_start` é o `current_period_start` mais antigo de status pago — trial não conta
-   * (a métrica é sobre usuário pago, `08-relatorio-lucas.md`).
-   *
-   * ponytail: a coorte inclui quem começou a pagar há menos de 30 dias, e essa pessoa
-   * entra com a contagem parcial da janela ainda aberta — o efeito é puxar a média para
-   * baixo, na direção conservadora, coerente com "contagem inflada é pior que ausente".
-   * Se um dia a leitura por safra mensal for necessária, agrupar por
-   * `date_trunc('month', paid_start)` aqui e nada mais no arquivo muda.
-   */
   private async northStar(): Promise<ControlCenterNorthStar> {
     const [row] = await this.db.runAsSystem((tx) =>
       tx.execute<{
@@ -1340,7 +1203,6 @@ export class ControlCenterService {
     };
   }
 
-  /** Treinos da janela da North Star por origem do registro (link, print, arquivo, texto, equipe). */
   private async northStarBySource() {
     const rows = await this.db.runAsSystem((tx) =>
       tx.execute<{ source: string; completions: number }>(sql`
@@ -1369,7 +1231,6 @@ export class ControlCenterService {
     }));
   }
 
-  /** Adesão **declarada**: check-ins respondidos / enviados. Proxy de engajamento, não de treino. */
   private async declaredAdherenceRate(): Promise<ControlCenterMetric> {
     const [row] = await this.db.runAsSystem((tx) =>
       tx
@@ -1387,14 +1248,6 @@ export class ControlCenterService {
     return this.metric(Math.round(rate * 10) / 10, 'PERCENT', 'AVAILABLE', definition);
   }
 
-  /**
-   * Ficha unificada do aluno: cadastro, plano, adesão, decisões, exceções e conversa numa
-   * timeline só.
-   *
-   * O corte de saúde é **no servidor**: sem `STUDENTS_HEALTH_READ`, `health` é `null`, a fila
-   * de exceções e as decisões vêm vazias e nenhum conteúdo de PAR-Q, dor ou conversa entra
-   * no payload. A UI não é a barreira.
-   */
   async student(
     actor: AuthenticatedUser,
     studentId: string,
@@ -1456,7 +1309,6 @@ export class ControlCenterService {
         .orderBy(desc(anamnesisSessions.createdAt))
         .limit(10);
       const [trainingPlan] = await tx
-        // V que o aluno recebeu (a sequência interna conta rascunhos que nunca saíram).
         .select({
           version: sql<number>`coalesce(${trainingPlans.deliveredVersion}, ${trainingPlans.version})`,
           publishedAt: trainingPlans.publishedAt,
@@ -1464,7 +1316,6 @@ export class ControlCenterService {
         .from(trainingPlans)
         .where(and(eq(trainingPlans.userId, studentId), eq(trainingPlans.status, 'ACTIVE')));
       const [nutritionPlan] = await tx
-        // V que o aluno recebeu (a sequência interna conta rascunhos que nunca saíram).
         .select({
           version: sql<number>`coalesce(${nutritionPlans.deliveredVersion}, ${nutritionPlans.version})`,
           publishedAt: nutritionPlans.publishedAt,
@@ -1593,7 +1444,6 @@ export class ControlCenterService {
         })
         .from(conversations)
         .where(eq(conversations.userId, studentId));
-      // Mensagens por dia, sem o conteúdo: só o ritmo da conversa entra na linha do tempo.
       const conversationDays = canReadHealth
         ? await tx
             .select({
@@ -1634,12 +1484,10 @@ export class ControlCenterService {
     });
     if (!raw) throw new NotFoundException('Aluno não encontrado.');
     const { row } = raw;
-    // Avaliação física por foto: só com a capability de saúde, a autorização das fotos e a RLS.
     const photoAssessment = canReadHealth
       ? await readStudentPhotoAssessments(this.db, actor, studentId)
       : null;
 
-    // Origem do primeiro toque: a sessão mais antiga é a que traz o cadastro.
     const firstSession = raw.anamnesisRows.at(-1) ?? null;
     const acquisition =
       firstSession?.firstTouchAt != null
@@ -1858,16 +1706,6 @@ export class ControlCenterService {
     return Number.isNaN(parsed.getTime()) ? null : parsed;
   }
 
-  /**
-   * Pilar Sistema (US-7.5). Duas leituras na mesma tela: o **SLO board** responde
-   * "está tudo bem?" a quem não é engenheiro, e os percentis por modelo respondem
-   * "onde exatamente" a quem é.
-   *
-   * Nada aqui depende de OpenTelemetry: `model_runs.latency_ms` e
-   * `conversations.latency_ms` já são persistidos, e p50/p95/p99 é um
-   * `percentile_cont` — OTel continua necessário para **tracing distribuído**, que é
-   * outro problema e aparece em `pendingCapabilities`, não como um indicador vazio.
-   */
   async system(): Promise<ControlCenterSystemResponse> {
     const since = new Date(Date.now() - INSIGHT_WINDOW_DAYS * 86_400_000);
     const [database, redis, db] = await Promise.all([
@@ -1879,7 +1717,6 @@ export class ControlCenterService {
             total: sql<number>`count(*)::int`,
             completed: sql<number>`count(*) filter (where ${modelRuns.status} = 'COMPLETED')::int`,
             failed: sql<number>`count(*) filter (where ${modelRuns.status} = 'FAILED')::int`,
-            // Respondeu na rota preferida do nível (sem precisar de failover).
             primaryRoute: sql<number>`count(*) filter (where ${modelRuns.status} = 'COMPLETED' and ${modelRuns.attempt} = 1)::int`,
             samples: sql<number>`count(${modelRuns.latencyMs})::int`,
             p50: this.percentile(0.5, modelRuns.latencyMs),
@@ -1889,8 +1726,6 @@ export class ControlCenterService {
           .from(modelRuns)
           .where(gte(modelRuns.createdAt, since));
 
-        // Plano publicado em até 2 horas depois de a anamnese ser enviada.
-        // SQL cru: o driver só serializa `Date` em parâmetro ligado a coluna, então vai como ISO.
         const planRows = (await tx.execute(sql`
           select
             count(*)::int as delivered,
@@ -1918,8 +1753,6 @@ export class ControlCenterService {
           .where(and(gte(modelRuns.createdAt, since), isNotNull(modelRuns.latencyMs)))
           .groupBy(modelRuns.model, modelRuns.taskId);
 
-        // group by ordinal: ver comentário em `overview()` — `localDay` reemite
-        // seus próprios parâmetros e repetir a expressão no GROUP BY quebra.
         const aiDaily = await tx
           .select({
             day: this.localDay(modelRuns.createdAt),
@@ -2061,14 +1894,11 @@ export class ControlCenterService {
           }),
         ],
         pendingCapabilities: [
-          // US-8.8: "Custo de infraestrutura e de WhatsApp" saiu daqui — virou número na
-          // US-8.4 (`expenses`) e é exibido no pilar Financeiro.
           {
             title: 'Histórico de incidentes e disponibilidade real (uptime)',
             reason:
               'A plataforma mede a si mesma no instante da consulta; não existe registro do que ficou fora do ar antes.',
             dependency: 'Registro de incidentes e probe externo contínuo',
-            // Reapontado na US-8.8: o lote de Sistema inteiro foi movido para a Sprint 9.
             plannedFor: 'Sprint 9',
           },
           {
@@ -2089,13 +1919,6 @@ export class ControlCenterService {
     );
   }
 
-  /**
-   * Painel "Sistema → Integração" — ferramenta INTERNA de teste do fluxo de WhatsApp
-   * via EvolutionAPI. Sem tabela própria: a EvolutionAPI é a única fonte de verdade de
-   * qual instância existe (`currentInstanceName` via `/instance/fetchInstances`) e do
-   * estado real de conexão (`connectionState`, vocabulário confirmado open/connecting/
-   * close). O backend é um proxy fino.
-   */
   async integration(): Promise<ControlCenterIntegrationResponse> {
     if (!this.evolution.hasCredentials()) {
       return this.envelope({
@@ -2111,20 +1934,10 @@ export class ControlCenterService {
     const status = instanceName
       ? await this.evolution.connectionState(instanceName).catch(() => 'DISCONNECTED' as const)
       : ('NOT_CONFIGURED' as const);
-    // Enquanto aguarda o scan, busca o QR ATUAL a cada consulta (inclusive no polling
-    // do painel) — sem isso o QR só existia na resposta de `createInstance()` e
-    // qualquer refresh o perdia pra sempre, deixando o painel preso em "Conectando…"
-    // sem nada pra escanear (bug real, corrigido 2026-08-18). Só em `CONNECTING`: em
-    // `DISCONNECTED` chamar o mesmo endpoint reiniciaria a conexão a cada poll.
     const qrCodeBase64 =
       status === 'CONNECTING' && instanceName
         ? await this.evolution.fetchQrCode(instanceName).catch(() => null)
         : null;
-    // Reasserção idempotente do webhook de ENTRADA (US-3.1-EVO). Fica aqui porque este é o
-    // único ponto do sistema que já observa a transição para `CONNECTED` — o painel faz
-    // polling deste método a cada 3s. O transporte lembra quais instâncias já registrou,
-    // então isso NÃO vira um POST a cada poll. Best-effort: o painel nunca falha por causa
-    // do webhook (`ensureWebhookConfigured` já engole o erro e loga).
     if (status === 'CONNECTED' && instanceName) {
       await this.evolution.ensureWebhookConfigured(instanceName);
     }
@@ -2134,7 +1947,6 @@ export class ControlCenterService {
     });
   }
 
-  /** Versão no ar x última estável publicada. Falha de rede vira `null`, nunca erro do painel. */
   private async evolutionServer() {
     const [info, latest] = await Promise.all([
       this.evolution.serverInfo().catch(() => ({ version: null, whatsappWebVersion: null })),
@@ -2152,7 +1964,6 @@ export class ControlCenterService {
     };
   }
 
-  /** Desconecta o número da MOVIVO da Evolution. Auditado; a instância fica para reconectar. */
   async logoutWhatsapp(actor: AuthenticatedUser): Promise<ControlCenterIntegrationResponse> {
     if (!this.evolution.hasCredentials()) {
       throw new BadRequestException('A Evolution não está configurada.');
@@ -2189,7 +2000,6 @@ export class ControlCenterService {
     });
   }
 
-  /** `percentile_cont` ignora nulos por definição — o filtro fica na cláusula WHERE. */
   private percentile(fraction: number, column: SQLWrapper) {
     return sql<
       string | number | null
@@ -2225,11 +2035,6 @@ export class ControlCenterService {
     };
   }
 
-  /**
-   * Semáforo + orçamento de erro. O orçamento é a folga que a meta concede:
-   * meta de 95% permite 5% de falha, e consumir 41% desse orçamento significa
-   * ter gasto 41% da folga do período. Acima de 100%, a meta já foi estourada.
-   */
   private slo(input: {
     key: string;
     title: string;
@@ -2283,7 +2088,6 @@ export class ControlCenterService {
     };
   }
 
-  /** Percentil é fracionário; a série do contrato é de inteiros não negativos. */
   private roundSeries(rows: Array<{ day: string; total: unknown }>) {
     return rows.map((row) => ({
       day: row.day,
@@ -2310,8 +2114,6 @@ export class ControlCenterService {
         })
         .from(subscriptions);
 
-      // MRR/ARR por plano: o SQL soma o preço contratado, a normalização por meses do
-      // plano fica em `PLAN_MONTHS` — uma fórmula só, legível, fora do texto SQL.
       const planRows = await tx
         .select({
           plan: subscriptions.plan,
@@ -2322,8 +2124,6 @@ export class ControlCenterService {
         .where(eq(subscriptions.status, 'ACTIVE'))
         .groupBy(subscriptions.plan);
 
-      // Calendário de renovação: `current_period_end` agrupado por mês civil e plano.
-      // group by ordinal — a expressão de mês reemite parâmetros próprios (ver overview()).
       const renewalRows = await tx
         .select({
           month: sql<string>`to_char(${subscriptions.currentPeriodEnd} at time zone ${TIMEZONE}, 'YYYY-MM')`,
@@ -2366,7 +2166,6 @@ export class ControlCenterService {
         .orderBy(subscriptions.currentPeriodEnd)
         .limit(100);
 
-      // `cancel_reason` é gravado desde a Sprint 4 e esta é a primeira leitura no produto.
       const churnRows = await tx
         .select({
           reason: sql<string>`coalesce(nullif(btrim(${subscriptions.cancelReason}), ''), 'NAO_INFORMADO')`,
@@ -2380,8 +2179,6 @@ export class ControlCenterService {
         .groupBy(sql`1`)
         .orderBy(sql`2 desc`);
 
-      // Custo de IA por modelo: `model_runs.cost_brl` já foi calculado, na hora da chamada, com o
-      // preço vigente da época (tabela `model_pricing`); mudar o preço hoje não altera o passado.
       const aiRows = (await tx.execute(sql`
         select
           coalesce(model, 'DESCONHECIDO') as model,
@@ -2402,11 +2199,6 @@ export class ControlCenterService {
         cost_brl: number;
       }>;
 
-      /**
-       * Custo e volume por titular, estritamente agregados antes de sair do backend. `model_runs`
-       * é a fonte de IA e `conversations` conta cada envio real ao aluno sem ler o conteúdo
-       * cifrado. Enquanto Evolution não fatura, unidades WhatsApp são volume observado, não R$.
-       */
       const costIntelligenceRows = (await tx.execute(sql`
         with ai_usage as (
           select
@@ -2454,7 +2246,6 @@ export class ControlCenterService {
         whatsapp_units: number;
       }>;
 
-      // Despesas lançadas (US-8.4). Estorno é linha negativa: `sum` já devolve o líquido.
       const expenseRows = await tx
         .select({
           month: sql<string>`to_char(${expenses.occurredOn}, 'YYYY-MM')`,
@@ -2466,9 +2257,6 @@ export class ControlCenterService {
         .groupBy(sql`1`, expenses.category)
         .orderBy(sql`1`);
 
-      // ---- Liquidação recebida (US-8.5) ----
-      // Estorno/chargeback é linha NEGATIVA em `payments`, então `sum` já devolve o
-      // líquido do mês sem nenhum CASE — a mesma propriedade que `expenses` tem.
       const paymentRows = await tx
         .select({
           month: sql<string>`to_char(${payments.occurredAt} at time zone ${TIMEZONE}, 'YYYY-MM')`,
@@ -2482,8 +2270,6 @@ export class ControlCenterService {
         .groupBy(sql`1`)
         .orderBy(sql`1`);
 
-      // Prazo de liquidação: dias entre o início do período contratado e a entrada do
-      // dinheiro. Só sobre liquidação VINCULADA — a órfã não tem período de referência.
       const [settlementLag] = await tx
         .select({
           days: sql<
@@ -2500,8 +2286,6 @@ export class ControlCenterService {
           ),
         );
 
-      // Fila de exceção: liquidação autenticada sem assinatura correspondente. Nunca é
-      // descartada — fica aqui até alguém conciliar à mão. Sem PII: não tem titular.
       const paymentExceptionRows = await tx
         .select({
           paymentId: payments.id,
@@ -2528,7 +2312,6 @@ export class ControlCenterService {
         jobs: Number(model.jobs),
         tokensInput: Number(model.tokens_input),
         tokensOutput: Number(model.tokens_output),
-        // Sem nenhum job precificado o custo é `null` (indisponível), nunca zero.
         costBrl: Number(model.priced_jobs) > 0 ? Number(model.cost_brl) : null,
       }));
       const unpricedModels = aiCostByModel.filter((model) => model.costBrl === null);
@@ -2558,7 +2341,6 @@ export class ControlCenterService {
       const costIntelligence = {
         windowDays: AI_COST_WINDOW_DAYS,
         activeUserDays,
-        // Um preço ausente torna o custo por usuário incompleto; zero seria uma afirmação falsa.
         aiCostPerActiveUser:
           unpricedAiJobs > 0
             ? null
@@ -2591,7 +2373,6 @@ export class ControlCenterService {
 
       const atRiskTotal = atRiskRows.reduce((sum, item) => sum + this.number(item.amountBrl), 0);
 
-      // ---- Despesa, custo por categoria/mês e resultado (US-8.4) ----
       const brl = (cents: string | number | null) => this.number(cents) / 100;
       const costByCategory = Object.entries(
         expenseRows.reduce<Record<string, number>>((acc, item) => {
@@ -2611,10 +2392,6 @@ export class ControlCenterService {
         .sort((a, b) => a.month.localeCompare(b.month));
       const hasExpenses = expenseRows.length > 0;
 
-      // ---- Receita recebida × contratada (US-8.5) ----
-      // As duas séries nascem de fontes distintas e são devolvidas em campos distintos.
-      // Nada aqui as combina, e é essa separação que torna a soma indevida impossível na
-      // tela (regra 3 da sprint): a diferença entre elas É a informação.
       const receivedRevenueByMonth = paymentRows.map((item) => ({
         month: item.month,
         grossBrl: brl(item.grossCents),
@@ -2625,14 +2402,10 @@ export class ControlCenterService {
       const hasPayments = paymentRows.length > 0;
       const receivedGrossBrl = brl(monthPayments?.grossCents ?? 0);
       const receivedNetBrl = brl(monthPayments?.netCents ?? 0);
-      /** Taxa do gateway = bruto − líquido. Não há terceira coluna que possa divergir. */
       const gatewayFeeBrl = receivedGrossBrl - receivedNetBrl;
       const attempts =
         Number(monthPayments?.settlements ?? 0) + Number(monthPayments?.failures ?? 0);
 
-      // Taxa do gateway entra em Custos como despesa real da categoria que já existe. Não
-      // é lançada em `expenses` (ninguém digita taxa de cartão): vem de `payments`, que é
-      // a fonte primária. Somar as duas fontes na mesma categoria não duplica nada.
       const gatewayFeeByMonth = paymentRows
         .map((item) => ({
           month: item.month,
@@ -2716,10 +2489,6 @@ export class ControlCenterService {
                 'AVAILABLE',
                 'Despesa do mês corrente dividida pelas assinaturas ativas, o custo por usuário ativo/mês do unit economics.',
               ),
-        /**
-         * Receita **recebida** do mês, do que liquidou no gateway. Grandeza distinta de
-         * `contractedMrr` — as duas convivem na tela e nunca são somadas.
-         */
         receivedRevenue: hasPayments
           ? this.metric(
               receivedGrossBrl,
@@ -2775,7 +2544,6 @@ export class ControlCenterService {
         costByMonth,
         costIntelligence,
 
-        // ---- Liquidação recebida (US-8.5) ----
         receivedRevenueByMonth,
         projection: buildFinancialProjection(costByMonth, receivedRevenueByMonth, currentMonth),
         delinquencyRate:
@@ -2810,8 +2578,6 @@ export class ControlCenterService {
               'Taxa retida pelo gateway no mês corrente = bruto liquidado − líquido creditado. Aparece também em Custos, na categoria GATEWAY_PAGAMENTO.',
             )
           : this.unavailable('BRL', 'Nenhuma liquidação registrada ainda.'),
-        // Taxa exatamente zero quase sempre significa "o provedor não informou a taxa", e
-        // não "não houve taxa". Marcar indisponível é mais honesto que exibir 0%.
         gatewayFeePercent:
           !hasPayments || receivedGrossBrl === 0 || gatewayFeeBrl === 0
             ? this.unavailable(
@@ -2910,13 +2676,6 @@ export class ControlCenterService {
     ]);
   }
 
-  /**
-   * Trilha de acesso EM MASSA a PII (Sato — achado A3). `student()` audita o acesso
-   * individual com o titular no `user_id`; numa lista de até 200 titulares não existe um
-   * titular único, então o evento é registrado sobre o próprio ator (`user_id = actorId`),
-   * com a quantidade de registros devolvidos. O `created_at` vem do `DEFAULT now()` e o
-   * encadeamento de hash, do trigger — a linha é imutável como qualquer outra da trilha.
-   */
   private async auditListAccess(
     tx: TenantTransaction,
     actor: AuthenticatedUser,
@@ -2934,16 +2693,6 @@ export class ControlCenterService {
     });
   }
 
-  /**
-   * `${users.id}` (Column) interpolado dentro do template NÃO qualifica com a tabela
-   * (achado 2026-08-25) — vira `"id"` cru no SQL gerado, e como toda tabela tem sua
-   * própria coluna `id`, o Postgres resolve pro escopo mais interno (`s.id`/`p.id`),
-   * nunca pro `users.id` da query externa. Resultado: `s.user_id = s.id` — comparação
-   * sempre falsa, subquery sempre vazia, campo sempre `null` sem erro nenhum (silencioso
-   * o bastante pra passar despercebido em produção). Fix: literal `users.id` como texto
-   * no template, não interpolação de Column — sempre correlaciona com o `FROM users`
-   * externo, que estas três funções assumem existir sem alias em todo call site.
-   */
   private latestSubscriptionStatus() {
     return sql<string | null>`(
       select s.status::text from ${subscriptions} s
@@ -2969,11 +2718,6 @@ export class ControlCenterService {
     return sql<string>`to_char(${column} at time zone ${TIMEZONE}, 'YYYY-MM-DD')`;
   }
 
-  /**
-   * Intervalo em dias, com a quantidade como **parâmetro ligado** (`make_interval`), nunca
-   * concatenada no SQL. Hoje só recebe constante de código, mas o tipo `number` não impede
-   * `NaN`/fração/valor vindo de fora no futuro — o guard falha antes de chegar ao banco.
-   */
   private days(count: number) {
     if (!Number.isInteger(count) || count < 0) {
       throw new RangeError(`intervalo em dias inválido: ${count}`);
@@ -2981,16 +2725,11 @@ export class ControlCenterService {
     return sql`make_interval(days => ${count}::int)`;
   }
 
-  /** `part` é um union fechado: cada ramo é um fragmento literal, sem `sql.raw`. */
   private localPart(part: 'dow' | 'hour', column: SQLWrapper) {
     const field = part === 'dow' ? sql`dow` : sql`hour`;
     return sql<number>`extract(${field} from ${column} at time zone ${TIMEZONE})::int`;
   }
 
-  /**
-   * Preenche com zero os dias sem evento: um gráfico de linha com buracos
-   * sugere queda inexistente. As chaves são geradas no mesmo fuso do `to_char`.
-   */
   private fillDays(rows: Array<{ day: string; total: number }>) {
     const counts = new Map(rows.map((row) => [row.day, Number(row.total)]));
     const points: Array<{ date: string; value: number }> = [];
@@ -3001,15 +2740,6 @@ export class ControlCenterService {
     return points;
   }
 
-  /**
-   * Grade completa 7x24 — o heatmap do frontend não precisa inferir célula ausente.
-   *
-   * Célula entre 1 e 9 é suprimida (vira 0): dia-da-semana × hora de cadastro é
-   * quase-identificador, e uma célula com uma pessoa diz literalmente "alguém se
-   * cadastrou terça às 20h". Vale a mesma regra dos segmentos (US-7.3: **0** células
-   * exibidas com n < 10). Nenhuma marginal (total por dia/hora) é publicada junto,
-   * então a supressão não é recomponível por subtração.
-   */
   private fillHeatmap(rows: Array<{ dayOfWeek: number; hour: number; total: number }>) {
     const counts = new Map(rows.map((row) => [`${row.dayOfWeek}:${row.hour}`, Number(row.total)]));
     const cells: Array<{ dayOfWeek: number; hour: number; value: number }> = [];
@@ -3022,11 +2752,6 @@ export class ControlCenterService {
     return cells;
   }
 
-  /**
-   * CTE compartilhada pelo funil e pelas coortes (US-8.3): primeira entrada em trial e
-   * primeira conversão por titular, mais a marca de reconstrução. `min()` porque o marco pode
-   * repetir ao longo da vida do titular (renovação, nova assinatura) e a coorte é de **entrada**.
-   */
   private readonly lifecycleCte = sql`
     with entry as (
       select user_id,
@@ -3044,14 +2769,6 @@ export class ControlCenterService {
     )
   `;
 
-  /**
-   * Funil trial→ativo (US-8.3/TASK-8.3.4). `percentile_cont` ignora nulo, então o tempo
-   * mediano é calculado só sobre quem converteu — a mediana de "dias até converter" não tem
-   * definição para quem não converteu, e preenchê-la com zero ou com a janela aberta mentiria.
-   *
-   * k-anonimato: abaixo de `MINIMUM_SEGMENT_SIZE` entradas a coorte inteira fica indisponível.
-   * Publicar 3 entradas e 1 conversão em uma base pequena é reidentificação direta.
-   */
   private async trialConversion(tx: TenantTransaction): Promise<ControlCenterTrialConversion> {
     const [row] = await tx.execute<{
       trials: number;
@@ -3100,14 +2817,6 @@ export class ControlCenterService {
     };
   }
 
-  /**
-   * Retenção por coorte mensal de entrada (US-8.3/TASK-8.3.4). "Retido" = assinatura hoje em
-   * `ACTIVE` — a definição comercial de Eduardo, não uma leitura de engajamento.
-   *
-   * ponytail: o join com `subscriptions` assume uma assinatura por titular, que é o que o
-   * `SubscriptionService.startTrial` garante hoje (idempotente por titular). Se um dia existir
-   * mais de uma, trocar por `distinct on (user_id) ... order by created_at desc`.
-   */
   private async entryCohorts(tx: TenantTransaction): Promise<{
     cohorts: ControlCenterEntryCohort[];
     suppressed: number;
@@ -3149,32 +2858,6 @@ export class ControlCenterService {
     };
   }
 
-  /**
-   * CAC, ROAS e LTV/CAC por canal de origem (US-8.6 / TASK-8.6.2 e 8.6.3).
-   *
-   * ## Janela de atribuição, não mês-calendário
-   * Quem viu o anúncio em maio pode converter em junho. Dividir gasto de maio por conversão
-   * de maio é a armadilha (a) da US: aqui o denominador é a **coorte de origem** — o titular
-   * conta no canal de onde veio, e só se converteu em até `ATTRIBUTION_WINDOW_DAYS` dias do
-   * cadastro. A janela vai na resposta (`attributionWindowDays`), nunca fica implícita.
-   *
-   * ## Canal sem investimento não vale zero
-   * Orgânico e indicação não têm gasto. `investmentBrl: null` + `NO_DIRECT_INVESTMENT`, e
-   * as métricas derivadas ficam `UNAVAILABLE` — `CAC R$ 0,00` seria um número bonito e falso,
-   * e a divisão por zero produziria infinito.
-   *
-   * ## ROAS sobre receita RECEBIDA
-   * Numerador vem de `payments` (US-8.5), o que liquidou de fato, nunca de
-   * `subscriptions.price_cents`. ROAS sobre dinheiro que não entrou faz escalar anúncio ruim.
-   *
-   * ## k-anonimato
-   * Só entram os canais já publicáveis (`students >= MINIMUM_SEGMENT_SIZE`), e a agregação é
-   * por canal — não existe caminho daqui até o titular.
-   *
-   * ponytail: o escopo é acumulado (vida toda), não recorte de período. Numerador e
-   * denominador são a MESMA base, então a razão é honesta; filtro por período entra quando a
-   * tela ganhar seletor de datas.
-   */
   private async channelEconomics(
     tx: TenantTransaction,
     publishable: AcquisitionChannel[],
@@ -3231,7 +2914,6 @@ export class ControlCenterService {
     const mediaInvestmentBrl =
       spendRows.reduce((sum, row) => sum + this.number(row.cents), 0) / 100;
 
-    // Meses distintos com liquidação — divisor do ARPU mensal usado no payback.
     const [observed] = await tx
       .select({
         months: sql<number>`count(distinct to_char(${payments.occurredAt} at time zone ${TIMEZONE}, 'YYYY-MM'))::int`,
@@ -3241,7 +2923,6 @@ export class ControlCenterService {
     const observedMonths = Math.max(1, observed?.months ?? 0);
     const hasPayments = (observed?.months ?? 0) > 0;
 
-    // Mesma chave de `marketing()`: não mapeado nunca é fundido com outro canal.
     const byKey = new Map<string, { students: number; converted: number; receivedCents: number }>();
     for (const row of originRows) {
       const canonical = canonicalChannel(row.source, row.medium);
@@ -3257,8 +2938,6 @@ export class ControlCenterService {
     const economics = publishable.map((channel): ChannelEconomics => {
       const key = channel.mapped ? channel.channel : `${UNMAPPED_CHANNEL}:${channel.raw}`;
       const totals = byKey.get(key) ?? { students: 0, converted: 0, receivedCents: 0 };
-      // Só canal canônico recebe investimento: `nao_mapeado` é erro de marcação, e lançar
-      // gasto contra ele esconderia justamente o erro que a US-8.2 quis deixar visível.
       const investmentCents = channel.mapped ? (spendByChannel.get(channel.channel) ?? 0) : 0;
       return {
         channel: channel.channel,
@@ -3279,7 +2958,6 @@ export class ControlCenterService {
     return { economics, mediaInvestmentBrl };
   }
 
-  /** Formula unica para canal e campanha; evita divergencia silenciosa entre paineis. */
   private economicMetrics(input: {
     label: string;
     converted: number;
@@ -3418,7 +3096,6 @@ export class ControlCenterService {
   }
 }
 
-/** Compara versões `x.y.z` (sufixos como `-rc1` contam como anteriores à versão final). */
 export function compareVersions(a: string, b: string): number {
   const parse = (value: string) => {
     const [core = '', pre] = value.replace(/^v/, '').split('-', 2);

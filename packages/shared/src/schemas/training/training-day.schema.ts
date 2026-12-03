@@ -9,7 +9,6 @@ import {
   sessionPrioritySchema,
 } from './plan.schema';
 
-/** Uma sessão agendada do dia, com o conteúdo completo e o que já foi registrado. */
 export const trainingDaySessionSchema = z.object({
   scheduledSessionId: z.uuid(),
   planSessionKey: z.string(),
@@ -27,7 +26,6 @@ export const trainingDaySessionSchema = z.object({
 });
 export type TrainingDaySession = z.infer<typeof trainingDaySessionSchema>;
 
-/** A semana (segunda a domingo) em que o dia selecionado está, um item por sessão agendada. */
 export const trainingWeekDaySchema = z.object({
   date: z.iso.date(),
   sessions: z.array(
@@ -40,7 +38,6 @@ export const trainingWeekDaySchema = z.object({
   ),
 });
 
-/** O diário do aluno: a semana e o detalhe do dia selecionado. */
 export const trainingDaySchema = z.object({
   firstName: z.string().nullable(),
   today: z.iso.date(),
@@ -48,12 +45,7 @@ export const trainingDaySchema = z.object({
   week: z.array(trainingWeekDaySchema).length(7),
   selected: z.array(trainingDaySessionSchema),
   hasPlan: z.boolean(),
-  /**
-   * Primeiro dia com treino agendado para o aluno: a seta de semana anterior para nele (antes
-   * disso não há nada para ver). Nulo sem nenhum treino agendado.
-   */
   firstScheduledOn: z.iso.date().nullable().optional(),
-  /** O aluno já respondeu as perguntas do dia (disposição, sono...) hoje. */
   checkedInToday: z.boolean().optional(),
 });
 export type TrainingDay = z.infer<typeof trainingDaySchema>;

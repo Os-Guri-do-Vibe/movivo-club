@@ -1,14 +1,3 @@
-/**
- * Catálogo dos tipos de treino de corrida da MOVIVO.
- *
- * Cada tipo declara o estímulo, o objetivo fisiológico e a adaptação esperada, para o agente
- * especialista escolher e combinar os treinos conforme o nível, a fase e o objetivo do aluno. O
- * `kind` é a CLASSE do treino (a que as regras da metodologia e o planejador de semana
- * enxergam: leve, longão, limiar, intervalado…); `workoutType` é o treino específico dentro dela.
- *
- * Fonte: classificação por tipo de estímulo definida pela MOVIVO (7 grupos, 38 treinos). Texto
- * dos campos em português para o profissional e o aluno lerem como está.
- */
 import { z } from 'zod';
 
 import {
@@ -39,7 +28,6 @@ export const RUNNING_WORKOUT_CATEGORY_LABELS: Readonly<Record<RunningWorkoutCate
   RACE_SPECIFIC: 'Específicos para provas e competição',
 };
 
-/** Fase da preparação de corrida (a periodização do bloco). */
 export const runningPhaseSchema = z.enum(['BASE', 'BUILD', 'PEAK', 'TAPER', 'MAINTENANCE']);
 export type RunningPhase = z.infer<typeof runningPhaseSchema>;
 
@@ -53,32 +41,21 @@ export const RUNNING_PHASE_LABELS: Readonly<Record<RunningPhase, string>> = {
 
 export type RunningWorkoutLevel = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED';
 
-/** Quanto o treino pesa na semana: guia a escolha dos papéis (leve, qualidade, longão). */
 export type RunningWorkoutIntensity = 'EASY' | 'MODERATE' | 'HARD' | 'NEUROMUSCULAR';
 
 export interface RunningWorkoutSpec {
   label: string;
   category: RunningWorkoutCategory;
-  /** Classe do treino: a que a metodologia, o planejador de semana e as telas já usam. */
   kind: RunningSessionKind;
   intensity: RunningWorkoutIntensity;
-  /** O que a sessão pede (estrutura do estímulo). */
   stimulus: string;
-  /** Para que serve (objetivo fisiológico). */
   objective: string;
-  /** O que se espera que melhore com a repetição. */
   adaptation: string;
-  /** Menor nível em que o treino é oferecido. */
   minLevel: RunningWorkoutLevel;
-  /** Fases da preparação em que o treino faz sentido. */
   phases: readonly RunningPhase[];
-  /** Terreno que o treino exige; ausente = qualquer. */
   terrain?: 'FLAT' | 'HILLS' | 'TRACK' | 'TREADMILL' | 'TRAIL' | 'SAND';
-  /** Precisa do ritmo de 5 km para prescrever ritmos; sem ele, o treino usa PSE/zona. */
   needsPaceAnchor: boolean;
-  /** Cuidado a respeitar ao prescrever. */
   caution?: string;
-  /** `HYROX` não é montado pelo treinador de corrida (é sessão do bloco de HYROX). */
   scope: 'RUNNING' | 'HYROX';
 }
 
@@ -88,7 +65,6 @@ const BASE_BUILD: readonly RunningPhase[] = ['BASE', 'BUILD', 'MAINTENANCE'];
 const BUILD_PEAK: readonly RunningPhase[] = ['BUILD', 'PEAK', 'MAINTENANCE'];
 
 export const RUNNING_WORKOUTS: Readonly<Record<RunningWorkoutType, RunningWorkoutSpec>> = {
-  // --- 1. Velocidade e potência -----------------------------------------------------------
   SPRINT_INTERVALS: {
     label: 'Treino de tiro (intervalado)',
     category: 'SPEED_POWER',
@@ -166,7 +142,6 @@ export const RUNNING_WORKOUTS: Readonly<Record<RunningWorkoutType, RunningWorkou
     scope: 'RUNNING',
   },
 
-  // --- 2. Limiar e resistência em ritmos elevados -----------------------------------------
   LACTATE_THRESHOLD: {
     label: 'Limiar de lactato',
     category: 'THRESHOLD',
@@ -242,7 +217,6 @@ export const RUNNING_WORKOUTS: Readonly<Record<RunningWorkoutType, RunningWorkou
     scope: 'RUNNING',
   },
 
-  // --- 3. Desenvolvimento aeróbio ---------------------------------------------------------
   RECOVERY_RUN: {
     label: 'Regenerativo',
     category: 'AEROBIC',
@@ -330,7 +304,6 @@ export const RUNNING_WORKOUTS: Readonly<Record<RunningWorkoutType, RunningWorkou
     scope: 'RUNNING',
   },
 
-  // --- 4. Intervalados e variações de estímulo --------------------------------------------
   AEROBIC_INTERVALS: {
     label: 'Intervalado aeróbio',
     category: 'INTERVALS',
@@ -419,7 +392,6 @@ export const RUNNING_WORKOUTS: Readonly<Record<RunningWorkoutType, RunningWorkou
     scope: 'RUNNING',
   },
 
-  // --- 5. Terrenos e condições específicas ------------------------------------------------
   HILL_REPEATS: {
     label: 'Treino de subida (hill repeats)',
     category: 'TERRAIN',
@@ -513,7 +485,6 @@ export const RUNNING_WORKOUTS: Readonly<Record<RunningWorkoutType, RunningWorkou
     scope: 'RUNNING',
   },
 
-  // --- 6. Técnica e neuromuscular ---------------------------------------------------------
   RUNNING_DRILLS: {
     label: 'Técnica de corrida (drills)',
     category: 'TECHNIQUE',
@@ -571,7 +542,6 @@ export const RUNNING_WORKOUTS: Readonly<Record<RunningWorkoutType, RunningWorkou
     scope: 'RUNNING',
   },
 
-  // --- 7. Provas e competição -------------------------------------------------------------
   RACE_SIMULATION: {
     label: 'Treino simulado de prova',
     category: 'RACE_SPECIFIC',
@@ -672,7 +642,6 @@ export const RUNNING_WORKOUT_LABELS: Readonly<Record<RunningWorkoutType, string>
     RUNNING_WORKOUT_TYPES.map((type) => [type, RUNNING_WORKOUTS[type].label]),
   ) as Record<RunningWorkoutType, string>;
 
-/** Nome do treino para o aluno: o específico do catálogo ou, em plano antigo, o da classe. */
 export function runningSessionLabel(content: {
   kind: RunningSessionKind;
   workoutType?: RunningWorkoutType;
@@ -682,10 +651,6 @@ export function runningSessionLabel(content: {
     : RUNNING_SESSION_KIND_LABELS[content.kind];
 }
 
-/**
- * Treinos que o treinador de corrida pode usar: do escopo de corrida, do nível do aluno (ou
- * abaixo) e da fase da preparação.
- */
 export function eligibleRunningWorkouts(input: {
   level: RunningWorkoutLevel;
   phase: RunningPhase;

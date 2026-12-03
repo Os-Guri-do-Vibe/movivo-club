@@ -1,10 +1,5 @@
-/**
- * Progresso das metas, sem modelo: microtarefa concluída por EVENTO (treino feito, refeição
- * registrada, medida lançada), nunca por declaração; marco verificado contra o número real.
- */
 import type { GoalIndicator, GoalMilestone, GoalTaskKind, MeasurementKind } from '@movivo/shared';
 
-/** Contagens dentro da janela de uma microtarefa. */
 export interface TaskWindowCounts {
   executionsDone: number;
   keySessionsDone: number;
@@ -15,7 +10,6 @@ export interface TaskWindowCounts {
   checkInsAnswered: number;
 }
 
-/** Progresso medido da microtarefa; `null` quando o tipo não é verificável por evento. */
 export function taskProgress(kind: GoalTaskKind, counts: TaskWindowCounts): number | null {
   switch (kind) {
     case 'COMPLETE_SESSIONS':
@@ -40,7 +34,6 @@ export function taskProgress(kind: GoalTaskKind, counts: TaskWindowCounts): numb
 
 export type TaskStatus = 'OPEN' | 'DONE' | 'MISSED';
 
-/** Estado da microtarefa dada a janela: concluída ao bater o alvo, perdida ao vencer sem bater. */
 export function taskStatus(
   progress: number,
   target: number,
@@ -61,7 +54,6 @@ const MEASUREMENT_BY_KEY: readonly [string, MeasurementKind][] = [
   ['gordura', 'BODY_FAT_PERCENT'],
 ];
 
-/** Medida corporal que um indicador acompanha, pela chave do indicador (ou `null`). */
 export function measurementOf(indicator: GoalIndicator): MeasurementKind | null {
   if (indicator.source !== 'BODY') return null;
   return MEASUREMENT_BY_KEY.find(([prefix]) => indicator.key.startsWith(prefix))?.[1] ?? null;
@@ -69,16 +61,11 @@ export function measurementOf(indicator: GoalIndicator): MeasurementKind | null 
 
 export interface IndicatorReading {
   current: number | null;
-  /** Primeira leitura depois do início da meta (para `CHANGE_BY`). */
   baseline: number | null;
 }
 
 export type MilestoneVerdict = 'ACHIEVED' | 'MISSED' | 'PENDING';
 
-/**
- * Atinge assim que a condição é satisfeita; perde só quando o prazo passa sem satisfazer.
- * `MANUAL` e leitura indisponível ficam pendentes para o profissional resolver.
- */
 export function evaluateMilestone(
   condition: GoalMilestone['condition'],
   reading: IndicatorReading,

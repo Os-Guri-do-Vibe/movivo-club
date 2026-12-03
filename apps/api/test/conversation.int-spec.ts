@@ -1,12 +1,3 @@
-/**
- * Integração — a conversa com o aluno: da mensagem à ação executada dentro das políticas.
- * Pré-requisito: `pnpm run infra:up`, com o contêiner `movivo-api` parado.
- *
- * O treinador de IA é falso (classifica por palavra-chave); o que se prova com Postgres real é
- * que a mensagem repetida não decide duas vezes, que toda decisão executada deixa proposta,
- * política e execução, que o sinal de emergência encerra o fluxo antes de qualquer ação e que o
- * pedido de revisão humana abre caso na fila.
- */
 import 'reflect-metadata';
 
 import { type INestApplication } from '@nestjs/common';
@@ -41,7 +32,6 @@ let app: INestApplication;
 let db: TenantDatabase;
 let orchestrator: ConversationOrchestrator;
 const created: string[] = [];
-// Quarta-feira, 04/11/2026, 12:00 em São Paulo.
 const NOW = new Date('2026-11-04T15:00:00.000Z');
 
 async function studentWithPlan(): Promise<string> {
@@ -96,7 +86,6 @@ describe('indisponibilidade da semana', () => {
       constraints.some((c) => JSON.stringify(c.payload ?? c).includes('AVAILABILITY_OVERRIDE')),
     ).toBe(true);
 
-    // Nada fica agendado depois de hoje fora dos dias informados (nesta semana).
     const upcoming = await db.runAsSystem((tx) =>
       tx
         .select()

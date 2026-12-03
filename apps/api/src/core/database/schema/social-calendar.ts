@@ -1,8 +1,3 @@
-/**
- * Marketing → Calendário editorial (0124): posts planejados, perfis das redes da marca,
- * números mensais de cada rede e biblioteca de mídia. Não é dado de aluno: controle por
- * capability (`MARKETING_READ`/`MARKETING_WRITE`) na API, sem RLS por titular.
- */
 import {
   bigint,
   date,
@@ -44,7 +39,6 @@ export const socialPosts = pgTable(
   (table) => [index('idx_social_posts_scheduled').on(table.scheduledAt)],
 );
 
-/** Redes da marca (0124/0125): cadastráveis; remover só esconde (`archived_at`). */
 export const socialProfiles = pgTable('social_profiles', {
   network: text('network').primaryKey(),
   name: text('name').notNull(),

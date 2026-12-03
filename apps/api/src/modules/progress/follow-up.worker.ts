@@ -1,8 +1,3 @@
-/**
- * Acompanhamento em tempo real: o que o aluno faz no dia a dia dispara a análise dos agentes sem
- * esperar a revisão da semana. Hoje: dor relatada, retorno técnico depois de cada treino concluído e busca ativa de treino perdido. O evento de domínio só
- * enfileira; o trabalho (agentes, adaptação e conversa) roda no worker, idempotente por execução.
- */
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 
@@ -28,7 +23,6 @@ import { PainGuidanceService } from './pain-guidance.service';
 import { TrainingFollowUpService } from './training-follow-up.service';
 import { WorkoutFeedbackService } from './workout-feedback.service';
 
-/** Dá tempo de o aluno terminar de responder o check-in antes da leitura dos especialistas. */
 const SPECIALIST_DAILY_DELAY_MS = 5 * 60_000;
 
 @Injectable()
@@ -76,7 +70,6 @@ export class FollowUpWorker implements OnModuleInit {
     this.workers.create<FollowUpJob>(QUEUE.studentFollowUp, async (job) => {
       const data = job.data;
       if (data.kind === 'SCAN') {
-        // A execução manual do painel diz qual dos dois crons desta fila foi pedido.
         if (data.scriptId === 'meal-routine-scan') return this.mealRoutine.scan();
         if (data.scriptId === 'care-scan') {
           return this.careScan.scan(new Date(), {
@@ -148,12 +141,6 @@ export class FollowUpWorker implements OnModuleInit {
       );
   }
 
-  /** Dor vai para o especialista de recuperação; treino sem queixa recebe o retorno técnico. */
-  /**
-   * Cuidado das 11:00. O lembrete do ciclo vem primeiro porque tem data certa (a janela de cada
-   * marco dura poucos dias); se ele usar o contato do dia, a escada de silêncio e o lembrete do
-   * combinado esperam o dia seguinte, pelo porteiro de sempre. Falha no ciclo não derruba o resto.
-   */
   private async dailyCare(userId: string) {
     let cycle: Awaited<ReturnType<CycleCareService['run']>> | { status: 'FAILED' };
     try {
@@ -168,7 +155,6 @@ export class FollowUpWorker implements OnModuleInit {
   private async onSessionExecuted(event: DomainEvent): Promise<void> {
     const { executionId, painCount, status } = event.payload;
     if (!event.userId || typeof executionId !== 'string') return;
-    // Todo treino concluído vira dado comparável de sessão a sessão, com ou sem queixa de dor.
     if (status === 'COMPLETED' || status === 'PARTIAL') {
       await this.snapshots.capture(event.userId, executionId).catch((err: unknown) => {
         this.logger.warn({ err, executionId, event: 'session_snapshot_failed' }, 'snapshot falhou');
@@ -189,13 +175,11 @@ export class FollowUpWorker implements OnModuleInit {
     await this.enqueueDailyRead(event.userId);
   }
 
-  /** O check-in do dia (descanso) acorda os especialistas na hora; o semanal tem o fluxo dele. */
   private async onCheckInSubmitted(event: DomainEvent): Promise<void> {
     if (!event.userId || event.payload.scope !== 'DAILY') return;
     await this.enqueueDailyRead(event.userId);
   }
 
-  /** Uma leitura por aluno e dia, alguns minutos depois (o aluno pode ainda estar respondendo). */
   private async enqueueDailyRead(userId: string): Promise<void> {
     const { timezone } = await this.store.loadUser(userId);
     const job: FollowUpJob = { kind: 'SPECIALIST_DAILY', userId, source: 'CHECK_IN' };
@@ -205,7 +189,6 @@ export class FollowUpWorker implements OnModuleInit {
     });
   }
 
-  /** Treino perdido: a busca ativa sai assim que a agenda fecha o dia (a MOVIVO atende 24/7). */
   private async onSessionMissed(event: DomainEvent): Promise<void> {
     if (!event.userId) return;
     const { timezone } = await this.store.loadUser(event.userId);

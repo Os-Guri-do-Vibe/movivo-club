@@ -12,7 +12,6 @@ import {
   type ProgressInput,
 } from './student-progress';
 
-// Quinta-feira, 12/11/2026.
 const TODAY = '2026-11-12';
 
 const run = (id: string, date: string, km: number, seconds: number, hr?: number) => ({
@@ -62,7 +61,6 @@ describe('constância (dias ativos seguidos)', () => {
         strength('d', '2026-11-11'),
       ],
     });
-    // 02 quebrou; 04, 06, 09 e 11 somam; os dias de descanso no meio não quebram.
     expect(streak.current).toBe(4);
     expect(streak.best).toBe(4);
     expect(streak.activeToday).toBe(false);
@@ -71,7 +69,6 @@ describe('constância (dias ativos seguidos)', () => {
     expect(state('2026-11-05')).toBe('REST');
     expect(state(TODAY)).toBe('REST');
     expect(state('2026-11-13')).toBe('FUTURE');
-    // Quatro semanas inteiras, de segunda a domingo.
     expect(streak.days).toHaveLength(28);
     expect(streak.days[0]?.date).toBe('2026-10-19');
   });
@@ -163,7 +160,6 @@ describe('progressão nos treinos', () => {
       runs: 3,
       totalKm: 17,
       longestKm: 10,
-      // A corrida de 2 km (mais rápida) é curta demais para recorde de ritmo.
       bestPaceSecondsPerKm: 330,
     });
     expect(running?.points[0]).toEqual({
@@ -217,7 +213,6 @@ describe('previsões de prova', () => {
   const running = runningOf({
     ...base,
     executions: [
-      // 5 km em 25:00 (5:00/km) e um longão de 12 km mais lento.
       run('a', '2026-11-03', 5, 1_500),
       run('b', '2026-11-08', 12, 4_080),
       run('c', '2026-11-10', 2, 520),
@@ -231,12 +226,10 @@ describe('previsões de prova', () => {
 
   it('usa o melhor desempenho de 3 km para cima e diz quão confiável é cada prova', () => {
     const predictions = predictionsOf(running, null);
-    // O 5 km a 5:00/km rende mais que o longão; a corrida de 2 km não entra.
     expect(predictions.basedOn).toEqual({ date: '2026-11-03', distanceKm: 5, seconds: 1_500 });
     expect(predictions.running.map((r) => [r.race, r.seconds, r.confidence])).toEqual([
       ['5K', 1_500, 'HIGH'],
       ['10K', 3_127, 'HIGH'],
-      // Longão de 12 km: mais da metade da meia (boa), pouco mais de 1/4 da maratona (média).
       ['HALF', 6_900, 'HIGH'],
       ['MARATHON', 14_387, 'MEDIUM'],
     ]);
@@ -253,9 +246,7 @@ describe('previsões de prova', () => {
       ],
     };
     const prediction = predictionsOf(running, hyrox).hyrox;
-    // 10 km previsto em 3_127 s → 312,7 s/km × 1,12 × 8.
     expect(prediction?.runSeconds).toBe(2_802);
-    // SkiErg medido (260) + as outras 7 pela referência.
     expect(prediction?.stationsSeconds).toBe(260 + 210 + 270 + 300 + 285 + 120 + 300 + 390);
     expect(prediction?.roxzoneSeconds).toBe(360);
     expect(prediction?.measuredStations).toBe(1);

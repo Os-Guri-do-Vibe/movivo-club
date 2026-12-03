@@ -1,6 +1,5 @@
 'use client';
 
-/** Um caso da fila: o que aconteceu, o que foi proposto, o estado do aluno e a decisão do profissional. */
 import {
   exceptionScopeOf,
   humanizeCaseSummary,
@@ -54,7 +53,6 @@ const dateTime = new Intl.DateTimeFormat('pt-BR', {
   timeZone: 'America/Sao_Paulo',
 });
 
-/** Nome do exercício que sai ou entra na troca (proposta ou troca sem equivalente). */
 function swapExerciseName(
   data: Pick<ExceptionDetail, 'proposal' | 'case' | 'exerciseNames'>,
   side: 'from' | 'to',
@@ -108,7 +106,6 @@ export function ExceptionDetail({ id }: { id: string }) {
   const { data, error, forbidden, loading, refresh, updatedAt } = useControlCenterResource(load);
   const decisions = useControlCenterResource(loadDecisions);
   const [note, setNote] = useState('');
-  // Com a tela aberta, a liberação automática que vencer espera o profissional terminar.
   useReviewHold(
     id,
     data?.case.reviewUrgency === 'OPTIONAL' &&
@@ -127,7 +124,6 @@ export function ExceptionDetail({ id }: { id: string }) {
     );
   }
 
-  // Protocolo de suplementação de prova: tela própria do nutricionista, com limites e testes.
   if (data.proposal?.action.type === 'PUBLISH_RACE_FUELING') {
     return (
       <RaceFuelingCase
@@ -140,7 +136,6 @@ export function ExceptionDetail({ id }: { id: string }) {
     );
   }
 
-  // Publicação de protocolo (treino ou alimentar): tela própria, com o plano como protagonista.
   const protocolKind = protocolKindOf(data);
   if (protocolKind) {
     return (
@@ -160,8 +155,6 @@ export function ExceptionDetail({ id }: { id: string }) {
   const adherence = record(state.adherence);
   const open = item.status !== 'RESOLVED';
   const inQueue = exceptionScopeOf(item.kind) === 'QUEUE';
-  // Geração que falhou: encerrar o caso faz os agentes tentarem de novo; o novo protocolo volta
-  // para a fila pela regra de sempre (obrigatório só para PAR-Q de risco, opcional nos demais).
   const regenerable = item.kind === 'DECISION_FAILURE';
   const canAct = open && item.canResolve;
   const failure = regenerable ? splitAgentFailure(item.summary) : null;
@@ -489,7 +482,6 @@ export function ExceptionDetail({ id }: { id: string }) {
 
 const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase('pt-BR') + text.slice(1);
 
-/** Título do caso: a falha diz o que falhou; o resto usa o tipo do caso. */
 function caseTitle(item: ExceptionDetail['case']): string {
   if (item.kind === 'DECISION_FAILURE') {
     if (item.domain === 'TRAINING') return 'Falha ao gerar o protocolo de treino';
@@ -532,7 +524,6 @@ function ButtonLink({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
-/** Trilha de decisões: as mais recentes à vista; o resto sob demanda. */
 const TRAIL_PREVIEW = 5;
 
 function DecisionTrail({
@@ -553,7 +544,6 @@ function DecisionTrail({
         <>
           <ol className="divide-y divide-border">
             {shown.map((row) => {
-              // Mesma tradução da trilha da tela de protocolo: nada de código de banco na tela.
               const line = decisionLine(row);
               return (
                 <li

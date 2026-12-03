@@ -1,16 +1,3 @@
-/**
- * Liberação automática da "Revisão Humana Opcional" da Fila do Profissional.
- *
- * Quando um protocolo opcional entra na fila (`ExceptionOpened` com `autoReleaseAt`), um job com
- * atraso até o fim da janela de 24h é agendado. Ao vencer, o worker libera o protocolo pelo mesmo
- * caminho da aprovação humana (decisão `AUTO_RELEASE`), e o planejamento ativa o rascunho e
- * entrega o link ao aluno quando treino e alimentação estão prontos. A revisão obrigatória nunca
- * agenda job: só sai por aprovação de um profissional.
- *
- * Idempotente por construção: `ExceptionsService.autoRelease` reconfere o caso sob trava, então
- * um profissional que agiu antes (aprovou, recusou, pediu ajuste) torna o job um no-op. Se a
- * tela de revisão está aberta quando o prazo vence, o envio espera ela fechar (`ReviewHoldService`).
- */
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { type Job } from 'bullmq';
 import { PinoLogger } from 'nestjs-pino';
@@ -46,7 +33,6 @@ export class ProtocolAutoReleaseWorker implements OnModuleInit {
     );
   }
 
-  /** Agenda a liberação dos casos opcionais, no instante gravado no caso. */
   private async schedule(event: DomainEvent): Promise<void> {
     const { exceptionCaseId, reviewUrgency, autoReleaseAt } = event.payload;
     if (!event.userId || reviewUrgency !== 'OPTIONAL' || typeof exceptionCaseId !== 'string') {
@@ -64,7 +50,6 @@ export class ProtocolAutoReleaseWorker implements OnModuleInit {
   async process(job: Job<ProtocolAutoReleaseJob>): Promise<{ status: string }> {
     const target = job.data;
     if (await this.hold.isHeld(target)) {
-      // O profissional está com o protocolo aberto: o envio espera ele fechar a tela.
       await this.hold.deferRelease(target);
       this.logger.info(
         { event: 'protocol_auto_release_held', exceptionCaseId: target.exceptionCaseId },

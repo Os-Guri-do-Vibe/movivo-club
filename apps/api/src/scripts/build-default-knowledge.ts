@@ -1,19 +1,3 @@
-/**
- * Gera (ou atualiza) o manifesto dos artigos padrão da Base de Conhecimento: `assets/knowledge/manifest.json`.
- *
- * Para cada arquivo de `assets/knowledge/articles/` calcula o hash do original, extrai e varre o texto,
- * corta em trechos e calcula o vetor de cada trecho COM o cabeçalho do documento (a mesma receita do
- * envio pelo painel). O deploy só LÊ esse manifesto (`seedDefaultArticles`), sem rede nem chave.
- *
- * Artigo que não mudou reaproveita os vetores do manifesto atual: só o que é novo ou editado paga
- * embedding. Precisa do embedding REAL (OPENAI_API_KEY + KNOWLEDGE_OPENAI_EMBEDDING_HEALTH_DATA_APPROVED):
- * vetor do embedding de desenvolvimento não vale e o script recusa.
- *
- *   pnpm --filter @movivo/api knowledge:build-defaults
- *   (dentro do container: node --enable-source-maps dist/scripts/build-default-knowledge.js)
- *
- * Depois de rodar, confira o `git diff` do manifesto e faça commit junto dos artigos.
- */
 import 'reflect-metadata';
 
 import { Module } from '@nestjs/common';

@@ -1,16 +1,3 @@
-/**
- * Contratos REST de autenticação (US-1.4 — Sato §9 / ADR-006).
- *
- *  - `POST /auth/login`   — Argon2id, emite access + refresh (cookie httpOnly). Rate
- *                           limit 10/min por IP (`ThrottlerGuard`, brute force — Rafael §1218).
- *  - `POST /auth/refresh` — rotation + detecção de reuse. Lê o cookie httpOnly.
- *  - `POST /auth/logout`  — denylist do `jti` + revogação da sessão (exige access válido).
- *  - `GET  /auth/me`      — sanidade autenticada (qualquer papel).
- *  - `GET  /auth/admin/ping` — sanidade RBAC: só `PROFESSIONAL`/`ADMIN` (barra `USER`).
- *
- * O refresh vive em cookie `httpOnly + Secure + SameSite=Strict`: inacessível a JS
- * (defesa contra XSS) e não enviado cross-site (defesa contra CSRF no fluxo de refresh).
- */
 import {
   Body,
   Controller,
@@ -51,7 +38,6 @@ import type { AuthenticatedUser } from './jwt.strategy';
 import { StepUpService } from './step-up.service';
 import { capabilitiesForRole } from './capabilities';
 
-/** Nome do cookie do refresh. Escopo de path restrito a `/auth` — não vaza em outras rotas. */
 const REFRESH_COOKIE = 'movivo_refresh';
 
 @ApiTags('Auth')
@@ -64,7 +50,6 @@ export class AuthController {
   ) {}
 
   @Post('login')
-  // Override por rota (10/min por IP) sobre o throttler global — ver AuthModule.
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @UseGuards(ThrottlerGuard)
   @HttpCode(HttpStatus.OK)
@@ -94,7 +79,6 @@ export class AuthController {
   ) {
     const input = parseBody(loginSchema, body ?? {});
     const result = await this.auth.login(input, accessMetaFrom(req));
-    // Senha certa + 2º fator pendente: devolve só o desafio (sem cookie, sem access token).
     if (isMfaChallenge(result)) return result;
     this.setRefreshCookie(res, result.refreshCookie, result.refreshExpiresAt);
     return { accessToken: result.accessToken, user: result.user };
@@ -312,7 +296,6 @@ export class AuthController {
   private cookieOptions(maxAgeMs: number) {
     return {
       httpOnly: true,
-      // `Secure` só fora de dev: em teste/local o cookie viaja por http (supertest).
       secure: this.config.isProduction,
       sameSite: 'strict' as const,
       path: '/api/v1/auth',

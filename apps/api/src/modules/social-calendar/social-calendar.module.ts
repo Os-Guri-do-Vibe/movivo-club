@@ -8,10 +8,6 @@ import { IdeaAssistantService } from './idea-assistant.service';
 import { SocialCalendarController } from './social-calendar.controller';
 import { SocialCalendarService } from './social-calendar.service';
 
-/**
- * Marketing → Calendário editorial. Sugestões e assistente de ideias pelo Gemini (rota dedicada,
- * plano gratuito); o conector (MCP) reusa os serviços exportados.
- */
 @Module({
   imports: [AiModule, AuthModule],
   controllers: [SocialCalendarController, IdeaAssistantController],

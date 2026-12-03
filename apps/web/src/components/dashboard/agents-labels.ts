@@ -1,7 +1,3 @@
-/**
- * Textos do painel de agentes em português do dia a dia: quem usa o painel não é técnico, então
- * nível de modelo, fornecedor e resultado de teste aparecem com o que significam na prática.
- */
 import { agentTaskLabel, type AgentsOverview, type ModelTierName } from '@movivo/shared';
 
 import type { StatusTone } from './control-center-table';
@@ -41,7 +37,6 @@ export function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
-/** "Musculação: montar o bloco de treino" vira área "Musculação" e ação "Montar o bloco de treino". */
 export function taskParts(taskId: string): { area: string | null; action: string } {
   const [area, ...rest] = agentTaskLabel(taskId).split(': ');
   const action = rest.join(': ');
@@ -53,7 +48,6 @@ export interface TestStatus {
   tone: StatusTone;
   label: string;
   detail: string;
-  /** 0 pede atenção, 1 nunca foi testada, 2 está em dia: a lista mostra o que precisa de ação primeiro. */
   rank: 0 | 1 | 2;
 }
 

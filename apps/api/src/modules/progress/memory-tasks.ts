@@ -1,9 +1,3 @@
-/**
- * Curador da memória: lê o trecho recente da conversa com o aluno e separa o que vale lembrar
- * (rotina, o que motiva, barreiras, contexto de vida, jeito de conversar, marcos) do que é só do
- * momento. Cada fato novo precisa de uma citação da fala DO ALUNO, que o código confere: sem
- * citação real, não entra.
- */
 import { z } from 'zod';
 
 import { defineAgentTask, type Validator, type Violation } from '../../core/agents/agent-task';
@@ -11,11 +5,9 @@ import { MEMORY_KINDS } from '../../core/database/schema';
 import { normalizeMemory } from '../student-state/student-memory';
 
 export const memoryCurationInputSchema = z.object({
-  /** Fatos já guardados (com id, para reforçar ou aposentar). */
   existing: z
     .array(z.object({ id: z.uuid(), kind: z.enum(MEMORY_KINDS), text: z.string().max(240) }))
     .max(60),
-  /** Trecho recente: o que o aluno escreveu e o que o acompanhamento respondeu. */
   turns: z
     .array(z.object({ from: z.enum(['student', 'coach']), text: z.string().max(600) }))
     .min(1)
@@ -28,15 +20,12 @@ export const memoryCurationSchema = z.object({
     .array(
       z.object({
         kind: z.enum(MEMORY_KINDS),
-        /** O fato em uma frase curta, sobre o aluno, sem nome nem contato. */
         text: z.string().trim().min(8).max(160),
         importance: z.union([z.literal(1), z.literal(2), z.literal(3)]),
-        /** Trecho literal da fala do aluno que sustenta o fato. */
         quote: z.string().trim().min(4).max(160),
       }),
     )
     .max(4),
-  /** Ids de fatos que o aluno desmentiu, corrigiu ou que deixaram de valer. */
   retire: z.array(z.uuid()).max(6),
 });
 export type MemoryCuration = z.infer<typeof memoryCurationSchema>;
@@ -45,7 +34,6 @@ const CONTACT =
   /[\w.+-]+@[\w-]+\.[\w.]+|\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b|\(?\d{2}\)?\s?9?\d{4}[-\s]?\d{4}/;
 
 export const memoryCurationValidators: Validator<MemoryCurationInput, MemoryCuration>[] = [
-  // Citação inventada = fato inventado.
   (input, output) => {
     const studentText = normalizeMemory(
       input.turns
@@ -71,7 +59,6 @@ export const memoryCurationValidators: Validator<MemoryCurationInput, MemoryCura
       .filter((id) => !known.has(id))
       .map((id): Violation => ({ path: 'retire', message: `id desconhecido: ${id}` }));
   },
-  // Nada de contato, documento ou nome de terceiros virando memória.
   (_input, output) =>
     output.add
       .map((item, i) => ({ item, i }))

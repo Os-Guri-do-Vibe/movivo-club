@@ -1,7 +1,3 @@
-/**
- * Formação e trajetória do Responsável Técnico: o drawer mostra a formação com a situação
- * de cada curso e nunca o apresenta como médico ou nutricionista (sem CRM/CRN).
- */
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';

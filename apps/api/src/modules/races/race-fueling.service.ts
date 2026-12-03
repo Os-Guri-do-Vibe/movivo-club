@@ -1,9 +1,3 @@
-/**
- * Protocolo de suplementação da prova: geração (agente de nutrição dentro dos limites da
- * metodologia), fila do nutricionista (liberado sozinho em 24 h; caso clínico só com ele),
- * ativação, testes nos treinos longos, lembrete na véspera, retorno do aluno, adaptação e o
- * protocolo FINAL da prova, refeito com o que os testes mostraram.
- */
 import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { and, asc, desc, eq, gt, gte, isNull, lte, ne } from 'drizzle-orm';
 import { Redis } from 'ioredis';
@@ -77,11 +71,9 @@ import { fuelingViolations, raceFuelingTask, readFuelingFeedbackTask } from './r
 import { protocolView, type FuelingJob } from './race.service';
 
 const FEEDBACK_TTL_SECONDS = 48 * 3_600;
-/** Testes no mínimo com 6 dias entre si (um por semana). */
 const TRIAL_SPACING_DAYS = 6;
 const LONG_SESSION_MINUTES = 45;
 const QUALITY_KINDS = ['TEMPO', 'THRESHOLD', 'INTERVALS', 'HILLS', 'FARTLEK', 'RACE'];
-/** Lembrete da véspera a partir deste horário local. */
 const REMINDER_HOUR = 18;
 
 export interface Actor {
@@ -125,8 +117,6 @@ export class RaceFuelingService implements OnModuleInit, OnModuleDestroy {
   onModuleDestroy(): void {
     this.unregister?.();
   }
-
-  // --- Geração ---------------------------------------------------------------------------
 
   async generate(job: FuelingJob, now: Date = new Date()): Promise<string> {
     const { userId, raceId, stage } = job;
@@ -310,7 +300,6 @@ export class RaceFuelingService implements OnModuleInit, OnModuleDestroy {
     return created.verdict;
   }
 
-  /** Protocolo novo substitui o que ainda esperava revisão (o caso dele sai da fila). */
   private async supersedePending(
     tx: TenantTransaction,
     raceId: string,
@@ -354,9 +343,6 @@ export class RaceFuelingService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  // --- Liberação ---------------------------------------------------------------------------
-
-  /** Decisão da fila (nutricionista ou fim da janela de 24 h): ativa e entrega ao aluno. */
   async onDecision(decisionId: string): Promise<boolean> {
     const [row] = await this.db.runAsSystem((tx) =>
       tx
@@ -393,7 +379,6 @@ export class RaceFuelingService implements OnModuleInit, OnModuleDestroy {
         .set({ status: 'ACTIVE', releasedAt: now })
         .where(eq(raceFuelingProtocols.id, protocolId));
       if (protocol.stage === 'INITIAL') {
-        // Testes que ainda não aconteceram do protocolo anterior dão lugar aos novos.
         await tx
           .update(fuelingTrials)
           .set({ status: 'SKIPPED' })
@@ -450,7 +435,6 @@ export class RaceFuelingService implements OnModuleInit, OnModuleDestroy {
     return true;
   }
 
-  /** O nutricionista recusou o protocolo na fila. */
   async onRejected(exceptionCaseId: string): Promise<void> {
     await this.db.runAsSystem((tx) =>
       tx
@@ -465,12 +449,6 @@ export class RaceFuelingService implements OnModuleInit, OnModuleDestroy {
     );
   }
 
-  // --- Testes nos treinos -------------------------------------------------------------------
-
-  /**
-   * Encaixa os testes pendentes nos próximos treinos longos (ou de qualidade) da agenda, um por
-   * semana, todos até "X dias antes da prova". Teste que passou sem acontecer volta a ser encaixado.
-   */
   async scheduleTrials(userId: string, today: string): Promise<number> {
     return this.db.runAsUser(userId, 'USER', async (tx) => {
       const [race] = await tx
@@ -495,7 +473,6 @@ export class RaceFuelingService implements OnModuleInit, OnModuleDestroy {
           ),
         );
       if (!protocol) return 0;
-      // Teste marcado para um dia que já passou, sem treino feito: volta para a fila de encaixe.
       await tx
         .update(fuelingTrials)
         .set({ scheduledSessionId: null, scheduledOn: null, remindedAt: null })
@@ -542,7 +519,6 @@ export class RaceFuelingService implements OnModuleInit, OnModuleDestroy {
           if (usedDays.some((day) => Math.abs(daysBetween(day, s.date)) < TRIAL_SPACING_DAYS)) {
             return false;
           }
-          // Etapa seguinte nunca antes da anterior.
           const previous = trials.find((t) => t.stage === trial.stage - 1);
           if (previous?.scheduledOn && s.date <= previous.scheduledOn) return false;
           return sessionFits(trial.plan, s.content, s.minutes);
@@ -562,7 +538,6 @@ export class RaceFuelingService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  /** Véspera do teste: lembrete (uma vez), a partir das 18 h do aluno. */
   async remind(userId: string, local: { date: string; hour: number }): Promise<number> {
     if (local.hour < REMINDER_HOUR) return 0;
     const tomorrow = addDays(local.date, 1);
@@ -607,7 +582,6 @@ export class RaceFuelingService implements OnModuleInit, OnModuleDestroy {
     return due.length;
   }
 
-  /** Treino com teste concluído: pede o retorno (uma vez) e espera a resposta na conversa. */
   async onSessionExecuted(userId: string, executionId: string): Promise<boolean> {
     const trial = await this.db.runAsUser(userId, 'USER', async (tx) => {
       const [execution] = await tx
@@ -637,8 +611,6 @@ export class RaceFuelingService implements OnModuleInit, OnModuleDestroy {
     await this.send(userId, `race-trial-feedback_${trial.id}`, feedbackRequestText(trial.plan));
     return true;
   }
-
-  // --- Retorno do aluno ---------------------------------------------------------------------
 
   async feedbackInbound(event: RaceInboundEvent): Promise<RaceInboundResult> {
     const { userId } = event;
@@ -683,7 +655,6 @@ export class RaceFuelingService implements OnModuleInit, OnModuleDestroy {
         )
       ).output;
       if (!read.complete || !read.feedback) {
-        // Mensagem que não fala do teste (ex.: outra pergunta) segue o fluxo normal da conversa.
         if (event.kind === 'PENDING' && !read.question) return result(false, null);
         return result(
           true,
@@ -706,7 +677,6 @@ export class RaceFuelingService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /** Teste das últimas 48 h que ainda espera retorno. */
   private async recentTrial(userId: string, now: Date): Promise<string | null> {
     const [row] = await this.db.runAsUser(userId, 'USER', (tx) =>
       tx
@@ -728,10 +698,6 @@ export class RaceFuelingService implements OnModuleInit, OnModuleDestroy {
     return row?.id ?? null;
   }
 
-  /**
-   * Registra o retorno, adapta o protocolo dentro dos limites e reescala os próximos testes.
-   * Sem testes pela frente, pede o protocolo final da prova.
-   */
   async recordFeedback(
     userId: string,
     trialId: string,
@@ -838,12 +804,6 @@ export class RaceFuelingService implements OnModuleInit, OnModuleDestroy {
     return feedbackAckText(outcome.notes, outcome.next);
   }
 
-  // --- Varredura diária ------------------------------------------------------------------
-
-  /**
-   * Protocolo final: quando os testes acabaram (ou o prazo do último teste passou) e ainda não
-   * há protocolo final, ele é gerado e passa pela fila do nutricionista.
-   */
   async ensureFinal(userId: string, today: string): Promise<boolean> {
     const due = await this.db.runAsUser(userId, 'USER', async (tx) => {
       const [race] = await tx
@@ -892,9 +852,6 @@ export class RaceFuelingService implements OnModuleInit, OnModuleDestroy {
     return true;
   }
 
-  // --- Equipe ----------------------------------------------------------------------------
-
-  /** Quem age no protocolo de prova: nutricionista (CRN) com registro ativo, ou ADMIN. */
   async nutritionActor(user: { userId: string; role: string }): Promise<Actor> {
     if (user.role !== 'PROFESSIONAL' && user.role !== 'ADMIN') {
       throw new FuelingEditError('Sem acesso ao protocolo de prova.', 403);
@@ -920,7 +877,6 @@ export class RaceFuelingService implements OnModuleInit, OnModuleDestroy {
     return { staffId: user.userId };
   }
 
-  /** O nutricionista pede ao agente para refazer o protocolo com uma orientação. */
   async regenerate(protocolId: string, instruction: string, actor: Actor): Promise<void> {
     const row = await this.db.runAsSystem(async (tx) => {
       const [protocol] = await tx
@@ -956,7 +912,6 @@ export class RaceFuelingService implements OnModuleInit, OnModuleDestroy {
     );
   }
 
-  /** Edição do nutricionista na fila: o protocolo continua dentro dos limites calculados. */
   async edit(
     protocolId: string,
     protocol: FuelingProtocol,
@@ -1012,7 +967,6 @@ export class RaceFuelingService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  /** Protocolo ligado a um caso da fila (para a tela de revisão). */
   async byCase(exceptionCaseId: string) {
     return this.db.runAsSystem(async (tx) => {
       const [row] = await tx
@@ -1046,8 +1000,6 @@ export class RaceFuelingService implements OnModuleInit, OnModuleDestroy {
       };
     });
   }
-
-  // --- PDF e internos -----------------------------------------------------------------------
 
   async renderPdf(userId: string) {
     const [row] = await this.db.runAsSystem((tx) =>
@@ -1122,7 +1074,6 @@ export class FuelingEditError extends Error {
   }
 }
 
-/** Sessão da agenda que comporta o teste: longão (ou a mais longa) ou sessão de qualidade. */
 export function sessionFits(
   plan: FuelingTrialPlan,
   content: { modality: string; kind?: string },

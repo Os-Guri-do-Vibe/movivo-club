@@ -24,7 +24,6 @@ function thenable(rows: unknown[]) {
   return chain;
 }
 
-/** Mesmo molde do spec de `FinanceService`: prova a regra de negócio da escrita. */
 function marketingWith(...selects: unknown[][]) {
   const inserted: unknown[] = [];
   const select = vi.fn();
@@ -123,7 +122,6 @@ describe('MarketingService (US-8.6)', () => {
   });
 });
 
-/** Gate da DoD: **0 endpoints de edição de valor de investimento**. */
 describe('MarketingController — superfície de escrita', () => {
   it('não expõe nenhuma rota PUT/PATCH/DELETE: correção é estorno + relançamento', () => {
     const prototype = MarketingController.prototype as unknown as Record<string, unknown>;

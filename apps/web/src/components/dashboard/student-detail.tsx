@@ -1,10 +1,5 @@
 'use client';
 
-/**
- * Ficha do aluno: quem é, plano e estratégia, adesão (verificada e declarada), decisões,
- * casos da fila, saúde (só para quem pode) e a linha do tempo. Uma coluna, um container por
- * assunto; dado ausente é sempre "Não informado" para a equipe saber que o campo existe.
- */
 import {
   humanizeCaseSummary,
   type CoachedModality,
@@ -100,14 +95,6 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/**
- * Editar treino e alimentação: sempre à vista, mesmo quando a geração falhou.
- * - Com protocolo entregue: emenda (o profissional edita, o servidor confere, vira a versão
- *   seguinte e o aluno recebe o protocolo atualizado no WhatsApp).
- * - Treino sem protocolo entregue: escolhe as modalidades e gera com IA ou monta do zero.
- * - Alimentação sem plano entregue: a última proposta da IA que falhou abre como rascunho.
- * "Outras modalidades" refaz o treino com a combinação escolhida (o aluno pediu outra, por exemplo).
- */
 function ProtocolAmendment({
   studentId,
   hasTraining,
@@ -122,11 +109,8 @@ function ProtocolAmendment({
   hasTraining: boolean;
   hasNutrition: boolean;
   modalities: readonly CoachedModality[];
-  /** Falha de geração aberta que a montagem do treino substitui. */
   trainingFailureId: string | null;
-  /** Falha de geração do plano alimentar cuja última proposta vira o rascunho. */
   nutritionFailureId: string | null;
-  /** `?editar=treino|alimentacao`: abre o editor ao chegar (vindo da Fila). */
   initialKind: 'TRAINING' | 'NUTRITION' | null;
   onChanged: () => Promise<unknown> | void;
 }) {
@@ -138,7 +122,6 @@ function ProtocolAmendment({
   const [dialog, setDialog] = useState(() => initialKind === 'TRAINING' && !hasTraining);
   const [notice, setNotice] = useState<string | null>(null);
   const nutritionDraft = useNutritionDraftFromFailure(studentId);
-  // "Editar alimentação" na Fila, sem plano entregue: a última proposta da IA abre no editor.
   const autoStarted = useRef(false);
   useEffect(() => {
     if (autoStarted.current) return;
@@ -261,7 +244,6 @@ function FollowUpReading({
 export function StudentDetail({ id: studentId }: { id: string }) {
   const load = useCallback((signal?: AbortSignal) => getStudent(studentId, signal), [studentId]);
   const { data, error, forbidden, loading, refresh } = useControlCenterResource(load);
-  // Vindo da Fila ("Editar treino" num caso de falha): abre o editor certo ao chegar.
   const editParam = useSearchParams()?.get('editar') ?? null;
   const initialEdit =
     editParam === 'treino' ? 'TRAINING' : editParam === 'alimentacao' ? 'NUTRITION' : null;

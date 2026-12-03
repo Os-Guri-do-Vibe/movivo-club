@@ -10,7 +10,6 @@ import { FieldValidation, UnitInput } from './fields';
 import { BODY_FIELDS, bodyValid, measurementError, type BodyDraft } from './onboarding-drafts';
 import { Labeled, StepFrame } from './step-frame';
 
-/** Medidas e fotos do corpo: totalmente opcionais. O peso já foi informado no cadastro. */
 export function StepBody({
   data,
   photos,
@@ -28,7 +27,6 @@ export function StepBody({
 }: {
   data: BodyDraft;
   photos: BodyPhotos;
-  /** Posições que já têm foto enviada ao servidor. */
   sentAngles: readonly PoseAngle[];
   photosConsent: ConsentItemView;
   photosConsentAccepted: boolean;
@@ -37,7 +35,6 @@ export function StepBody({
   onSetPhotosConsent: (accepted: boolean) => Promise<void>;
   onUploadPhoto: (angle: PoseAngle, file: File) => Promise<void>;
   onRemovePhoto: (angle: PoseAngle) => Promise<void>;
-  /** `withMeasurements=false` quando não há medida preenchida: a etapa é opcional e só segue. */
   onFinish: (withMeasurements: boolean) => void;
   onBack?: () => void;
   saving: boolean;

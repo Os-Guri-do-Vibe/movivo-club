@@ -1,14 +1,3 @@
-/**
- * Integração — busca nos artigos (RAG) contra o Postgres real: pgvector + `unaccent` + busca
- * textual em português, na MESMA consulta que roda em produção.
- *
- * O corpus de teste é inserido com o migrador (a role de runtime só lê `knowledge_base`) e
- * removido no fim. O embedding é o do ambiente (o falso, sem chave, como na CI; o real, com chave): por isso estes testes
- * provam a MECÂNICA da busca (acento, fusão, piso, cada documento no lugar certo) e não a
- * qualidade semântica, que é do `pnpm rag:eval` com o provedor real.
- *
- * Pré-requisito: `pnpm run infra:up` + `db:migrate`.
- */
 import 'reflect-metadata';
 
 import { type INestApplication } from '@nestjs/common';
@@ -131,7 +120,7 @@ describe('busca nos artigos — Postgres real', () => {
   });
 
   it('com RAG_ENABLED desligado (padrão), o agente não recebe evidência', async () => {
-    if (retrieval.enabled) return; // ambiente com a chave ligada: nada a provar aqui
+    if (retrieval.enabled) return;
     expect(await retrieval.evidenceFor('creatina faz mal pro rim?')).toEqual([]);
   });
 });

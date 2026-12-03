@@ -168,7 +168,6 @@ describe('TrainingDayView · etapa 2 (perguntas do dia)', () => {
         sleep: 4,
         sleepMinutes: 450,
         mood: 5,
-        // "Tranquilo(a)" (4 de 5, da esquerda "muito estressado") é gravado como estresse 2.
         stress: 2,
       }),
     );
@@ -227,11 +226,9 @@ describe('TrainingDayView · etapa 3 (o treino)', () => {
       /^\d{2}:\d{2}:\d{2}$/,
     );
     expect(await screen.findByText('Agachamento com barra')).toBeInTheDocument();
-    // Sem o "Feito" com caixinha: os botões são os da versão anterior.
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Pular este exercício' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Concluído' })).toBeInTheDocument();
-    // Treino em andamento trava a troca de semana.
     expect(screen.getByRole('button', { name: 'Semana anterior' })).toBeDisabled();
   });
 
@@ -306,7 +303,6 @@ describe('TrainingDayView · etapa 4 (questionário pós-treino)', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Finalizar treino' }));
     expect(await screen.findByRole('heading', { name: 'Como foi para você?' })).toBeInTheDocument();
-    // Nenhuma série feita: sugere "Fiz uma parte".
     expect(screen.getByRole('radio', { name: 'Fiz uma parte' })).toHaveAttribute(
       'aria-checked',
       'true',
@@ -337,7 +333,6 @@ describe('TrainingDayView · etapa 4 (questionário pós-treino)', () => {
         },
       ],
     });
-    // Etapa 5: concluído, com o tempo total e o cartão.
     expect(await screen.findByRole('heading', { name: 'Treino concluído' })).toBeInTheDocument();
     expect(screen.getByText(/Tempo total: 00:45:00 · Esforço 8\/10/)).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Cartão do treino' })).toBeInTheDocument();
@@ -428,7 +423,6 @@ describe('TrainingDayView · etapa 5 e navegação', () => {
       expect(api.getShareCardImage).toHaveBeenCalledWith(EXECUTION_ID, 'CLASSIC'),
     );
     expect(await within(card).findByRole('img')).toHaveAttribute('src', 'blob:cartao');
-    // Sem escolha de fundo: o PNG é sempre transparente.
     expect(within(card).queryByRole('radiogroup')).not.toBeInTheDocument();
 
     await userEvent.click(within(card).getByRole('button', { name: 'Próximo modelo' }));

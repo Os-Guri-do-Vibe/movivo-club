@@ -1,9 +1,3 @@
-/**
- * A prova-alvo vira o evento do objetivo do aluno (nova versão do objetivo, como a anamnese faz),
- * com a meta RECOMENDADA pelo motor de viabilidade: é ela que o planejamento usa. O que o aluno
- * contou no WhatsApp (km por semana, marca recente) também atualiza o perfil de corrida, para a
- * próxima avaliação já partir desses dados.
- */
 import { and, desc, eq } from 'drizzle-orm';
 
 import type {
@@ -18,7 +12,6 @@ import type {
 import { studentGoals, studentProfiles } from '../../core/database/schema';
 import type { TenantTransaction } from '../../core/database/tenant-database.service';
 
-/** Objetivos gerais que a prova pode assumir como principal. */
 const GENERAL_GOALS: readonly DeclaredGoalKind[] = [
   'CONDITIONING',
   'HEALTH',
@@ -56,7 +49,6 @@ export function targetEventOf(
   };
 }
 
-/** Objetivo declarado com a prova (ou sem ela, quando `details` é nulo). Função pura. */
 export function goalWithRace(
   declared: DeclaredGoal,
   details: RaceDetails | null,
@@ -88,7 +80,6 @@ export function goalWithRace(
   };
 }
 
-/** Grava a nova versão do objetivo. Sem objetivo ativo (aluno sem anamnese), não faz nada. */
 export async function applyRaceToGoal(
   tx: TenantTransaction,
   userId: string,
@@ -119,10 +110,6 @@ export async function applyRaceToGoal(
   return true;
 }
 
-/**
- * Atualiza o perfil de corrida com o que o aluno contou (e inclui a corrida, se a prova pede e ele
- * ainda não corria). Nunca rebaixa o nível já registrado.
- */
 export async function updateRunningProfile(
   tx: TenantTransaction,
   userId: string,

@@ -9,7 +9,6 @@ import { OutreachService } from './outreach.service';
 import { StudentMemoryService } from './student-memory.service';
 import { StudentStateReader } from './student-state.reader';
 
-/** Estado do Aluno: leitura em fatias para os agentes, projeção da anamnese e registro do ciclo. */
 @Module({
   imports: [JobsModule],
   providers: [

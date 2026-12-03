@@ -100,8 +100,6 @@ describe('KnowledgeHistoryPanel', () => {
 
     const items = await screen.findAllByRole('listitem');
     expect(items).toHaveLength(1);
-    // "Responsável não informado" fica ao lado do ID técnico no mesmo <p> — texto quebrado
-    // entre nós, por isso a contagem via textContent em vez de getAllByText.
     expect(document.body.textContent?.match(/Responsável não informado/g)).toHaveLength(1);
     expect(screen.getByText('Arquivo descanso.md')).toBeInTheDocument();
   });

@@ -1,15 +1,3 @@
-/**
- * Consultas HogQL do painel de Tráfego do site.
- *
- * Só entram na string valores **fechados**: o número de dias vem de uma lista (7/30/90) e os
- * nomes de evento vêm da taxonomia do `@movivo/shared`. Nenhum texto vindo de request chega
- * aqui, então não há interpolação de entrada externa.
- *
- * Filtros comuns a toda consulta:
- *  - fora o painel interno (`/dashboard…`): o uso da equipe não é tráfego de marketing;
- *  - em produção, fora `localhost`/`127.0.0.1`, para teste local que use o mesmo projeto não
- *    inflar o número.
- */
 import { LANDING_CTA_EVENTS, type MarketingPeriodDays } from '@movivo/shared';
 
 export interface QueryOptions {
@@ -23,7 +11,6 @@ const START_EVENTS = Object.entries(LANDING_CTA_EVENTS)
   .map(([event]) => event);
 
 function list(values: readonly string[]): string {
-  // Os valores são constantes do código (snake_case); a checagem impede regressão silenciosa.
   for (const value of values) {
     if (!/^[a-z0-9_$]+$/.test(value)) throw new Error(`Evento fora do padrão: ${value}`);
   }
@@ -45,17 +32,14 @@ function baseFilter({ excludeLocalHosts }: QueryOptions): string {
   return filters.join(' AND ');
 }
 
-/** Janela atual: `timestamp` dentro dos últimos N dias. */
 function current(days: number): string {
   return `timestamp >= now() - INTERVAL ${assertDays(days)} DAY`;
 }
 
-/** Janela atual + anterior de mesma duração (2N dias). */
 function bothPeriods(days: number): string {
   return `timestamp >= now() - INTERVAL ${assertDays(days) * 2} DAY`;
 }
 
-/** Visitantes, visualizações, pessoas que clicaram em começar e saídas para o formulário. */
 export function summaryQuery(options: QueryOptions): string {
   const { days } = options;
   const cur = current(days);
@@ -75,10 +59,6 @@ FROM events
 WHERE ${bothPeriods(days)} AND ${baseFilter(options)}`.trim();
 }
 
-/**
- * Sessões: duração (primeiro→último evento), páginas vistas e rejeição. Rejeição = uma página
- * só e menos de 10 segundos, a mesma régua do Web Analytics do PostHog.
- */
 export function sessionsQuery(options: QueryOptions): string {
   const { days } = options;
   return `
@@ -103,7 +83,6 @@ FROM (
 GROUP BY is_current`.trim();
 }
 
-/** Visitantes e visualizações por dia civil em São Paulo. */
 export function dailyQuery(options: QueryOptions): string {
   return `
 SELECT
@@ -129,10 +108,6 @@ const BREAKDOWNS: ReadonlyArray<{ key: string; expression: string; limit: number
   { key: 'operatingSystems', expression: 'toString(properties.$os)', limit: 8 },
 ];
 
-/**
- * Todos os rankings numa consulta só (UNION ALL de subconsultas com ORDER/LIMIT próprios),
- * para o painel custar uma chamada ao PostHog em vez de dez.
- */
 export function breakdownsQuery(options: QueryOptions): string {
   const where = `event = '$pageview' AND ${current(options.days)} AND ${baseFilter(options)}`;
   const branches = BREAKDOWNS.map(
@@ -146,7 +121,6 @@ SELECT dim, value, visitors, views FROM (
   LIMIT ${limit}
 )`,
   );
-  // Página de entrada: a primeira página vista em cada sessão.
   branches.push(`
 SELECT dim, value, visitors, views FROM (
   SELECT 'entryPages' AS dim, entry AS value, uniq(person) AS visitors, count() AS views
@@ -167,7 +141,6 @@ SELECT dim, value, visitors, views FROM (
   return branches.map((branch) => branch.trim()).join('\nUNION ALL\n');
 }
 
-/** Eventos da landing no período atual: CTA, seções vistas, plano clicado, FAQ e Instagram. */
 export function landingEventsQuery(options: QueryOptions): string {
   return `
 SELECT

@@ -1,8 +1,3 @@
-/**
- * Leitura do caso de protocolo (publicação de treino ou alimentar) na tela de revisão: a situação
- * em linguagem humana (obrigatória × opcional, prazo), as seções do texto da IA e a trilha de
- * decisões traduzida. Nada aqui decide — as regras vêm prontas do servidor.
- */
 import type { ExceptionDecision, ExceptionDetail } from '@movivo/shared';
 
 import { capitalize } from './protocol-format';
@@ -10,7 +5,6 @@ import { actionName, humanizeReason, splitRationale, timeLeft } from './professi
 
 export type ProtocolKind = 'TRAINING' | 'NUTRITION';
 
-/** O caso é a publicação de um protocolo inteiro? Qual? */
 export function protocolKindOf(detail: Pick<ExceptionDetail, 'proposal'>): ProtocolKind | null {
   const type = detail.proposal?.action.type;
   if (type === 'PUBLISH_TRAINING_PLAN') return 'TRAINING';
@@ -20,13 +14,10 @@ export function protocolKindOf(detail: Pick<ExceptionDetail, 'proposal'>): Proto
 
 export interface ReviewStatus {
   tone: 'attention' | 'neutral' | 'quiet';
-  /** "Revisão opcional · libera automaticamente em 1 h 42 min". */
   headline: string;
-  /** A consequência em uma frase. */
   detail: string;
 }
 
-/** Situação do caso em linguagem humana, sem código. */
 export function reviewStatus(
   item: Pick<ExceptionDetail['case'], 'status' | 'reviewUrgency' | 'autoReleaseAt' | 'resolution'>,
   now: Date = new Date(),
@@ -65,12 +56,10 @@ export interface ProtocolCaseSections {
   reasons: ReturnType<typeof humanizeReason>[];
 }
 
-/** O texto longo da IA separado em seções com rótulo (nunca um parágrafo corrido). */
 export function caseSections(detail: Pick<ExceptionDetail, 'proposal' | 'decision'>) {
   const split = detail.proposal ? splitRationale(detail.proposal.rationale) : null;
   return {
     rationale: split?.rationale ?? [],
-    // O parecer do coordenador vem em frases corridas: um tópico por frase.
     coordinator: (split?.coordinator ?? []).flatMap(sentences),
     posture: split?.posture ?? [],
     assumptions: detail.proposal?.assumptions ?? [],
@@ -78,7 +67,6 @@ export function caseSections(detail: Pick<ExceptionDetail, 'proposal' | 'decisio
   } satisfies ProtocolCaseSections;
 }
 
-/** "Confirmar a carga. A leitura da IA é limitada." → um item por frase. */
 export function sentences(text: string): string[] {
   return text
     .split(/(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ])/u)
@@ -93,7 +81,6 @@ const VERDICT_LABEL: Record<string, string> = {
   BLOCK: 'bloqueada',
 };
 
-/** Uma linha da trilha de decisões: "Publicar o protocolo de treino · executada pelo profissional". */
 export function decisionLine(row: Pick<ExceptionDecision, 'action' | 'verdict' | 'decidedBy'>): {
   action: string;
   outcome: string;

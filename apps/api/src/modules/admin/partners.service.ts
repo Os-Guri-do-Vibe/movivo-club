@@ -1,24 +1,3 @@
-/**
- * Sócios: composição societária versionada, dados de cada sócio, vesting, histórico,
- * simulador de distribuição e cofre de documentos da empresa.
- *
- * ## Composição: substitui sempre a lista inteira
- * Não existe "editar a participação de um sócio" isolado: deixaria o cap table aberto. Editar,
- * incluir ou remover sócio = enviar a composição completa, que precisa somar 10.000 bps.
- * - `CHANGE` fecha as linhas vigentes e abre a nova composição em `validFrom` (histórico fica).
- * - `CORRECTION` troca as linhas da composição vigente no lugar (cadastro estava errado).
- * O trigger `trg_partners_share_total` confere a soma de novo no commit.
- *
- * ## Pessoa ≠ linha da composição
- * `partner_people` guarda nome, contato, CPF (cifrado) e vesting. A linha de `partners` aponta
- * para a pessoa, então atualizar o contato não reescreve o passado.
- *
- * ## Documentos
- * O arquivo é cifrado (`HealthCipherService.encryptBytes`, envelope para arquivos grandes) e
- * conferido por SHA-256 no download. Download e exclusão são auditados.
- *
- * Toda escrita é auditada na mesma transação.
- */
 import { createHash } from 'node:crypto';
 
 import {
@@ -104,7 +83,6 @@ function todayInSaoPaulo(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: TIMEZONE }).format(new Date());
 }
 
-/** "2026-07-22" + 12 meses → "2027-07-22" (dia preso ao fim do mês quando não existe). */
 export function addMonths(date: string, months: number): string {
   const [year = 2026, month = 1, day = 1] = date.split('-').map(Number);
   const target = new Date(Date.UTC(year, month - 1 + months, 1));
@@ -115,7 +93,6 @@ export function addMonths(date: string, months: number): string {
   return target.toISOString().slice(0, 10);
 }
 
-/** Meses inteiros completos entre duas datas `YYYY-MM-DD`. */
 function monthsBetween(start: string, end: string): number {
   const [sy = 0, sm = 1, sd = 1] = start.split('-').map(Number);
   const [ey = 0, em = 1, ed = 1] = end.split('-').map(Number);
@@ -124,7 +101,6 @@ function monthsBetween(start: string, end: string): number {
   return months;
 }
 
-/** Vesting linear mensal com carência (cliff): nada antes do cliff, tudo ao fim do prazo. */
 export function computeVesting(
   person: {
     vestingStart: string | null;
@@ -172,8 +148,6 @@ export class PartnersService {
     private readonly cipher: HealthCipherService,
     private readonly finance: FinanceDashboardService,
   ) {}
-
-  // --- Leitura ------------------------------------------------------------------------------
 
   async distribution(): Promise<PartnerDistributionResponse> {
     const today = todayInSaoPaulo();
@@ -303,7 +277,6 @@ export class PartnersService {
     };
   }
 
-  /** Resultados de referência do simulador, da mesma fonte de Resultado & Projeção. */
   private async results() {
     const { data } = await this.finance.result();
     const monthly = data.monthly;
@@ -333,9 +306,6 @@ export class PartnersService {
     };
   }
 
-  // --- Composição ---------------------------------------------------------------------------
-
-  /** Substitui a composição vigente inteira (mudança com nova vigência ou correção). */
   async replace(actor: AuthenticatedUser, body: unknown) {
     const input = this.parse(replacePartnersSchema, body);
 
@@ -438,8 +408,6 @@ export class PartnersService {
     });
   }
 
-  // --- Pessoa -------------------------------------------------------------------------------
-
   async updatePerson(actor: AuthenticatedUser, id: string, body: unknown) {
     const input = this.parse(partnerPersonInputSchema, body);
     const document =
@@ -480,7 +448,6 @@ export class PartnersService {
               }),
         })
         .where(eq(partnerPeople.id, id));
-      // O nome também acompanha a composição vigente (o histórico guarda o nome da época).
       if (current.name !== input.name) {
         await tx
           .update(partners)
@@ -493,7 +460,6 @@ export class PartnersService {
         action: 'partners.person.update',
         entityType: 'partner_people',
         entityId: id,
-        // Nunca o CPF: só se mudou.
         changes: {
           name: input.name,
           role: input.role,
@@ -506,8 +472,6 @@ export class PartnersService {
     });
     return this.envelope({ id });
   }
-
-  // --- Documentos ---------------------------------------------------------------------------
 
   async uploadDocument(actor: AuthenticatedUser, file: UploadedFile | undefined, body: unknown) {
     if (!file?.buffer?.byteLength) throw new BadRequestException('Envie um arquivo.');
@@ -621,8 +585,6 @@ export class PartnersService {
     });
     return this.envelope({ id });
   }
-
-  // --- Apoio --------------------------------------------------------------------------------
 
   private parse<T>(schema: z.ZodType<T>, body: unknown): T {
     const parsed = strictSafeParse(schema, body);

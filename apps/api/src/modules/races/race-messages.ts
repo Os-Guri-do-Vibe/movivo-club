@@ -1,8 +1,3 @@
-/**
- * Textos que o sistema manda ao aluno sobre a prova e o protocolo de suplementação (montados a
- * partir dos dados, sem modelo) e o PDF do protocolo. A regra "nada novo no dia da prova" aparece
- * em toda entrega.
- */
 import {
   ERGOGENIC_LABELS,
   FUELING_TRIAL_FOCUS_LABELS,
@@ -46,7 +41,6 @@ export function trialLine(trial: FuelingTrialPlan): string {
   return `${FUELING_TRIAL_FOCUS_LABELS[trial.focus]}${what.length > 0 ? `: ${what.join(', ')}` : ''}.`;
 }
 
-/** Entrega do protocolo (inicial abre os testes; final é o do dia da prova) + PDF. */
 export function fuelingDeliveryText(input: {
   firstName: string | null;
   details: RaceDetails;

@@ -1,8 +1,3 @@
-/**
- * Cenários da página de demonstração do diário (`/hoje/demo`, só no ambiente local): um treino
- * de cada modalidade em cada estado, para ver o check-in diário inteiro sem aluno de verdade.
- * Todos os dados são de exemplo.
- */
 import type {
   ExecutionView,
   ScheduledSessionStatus,
@@ -10,8 +5,6 @@ import type {
   SessionModality,
   SessionPriority,
 } from '@movivo/shared';
-
-// --- Conteúdo dos treinos ----------------------------------------------------------------------
 
 const STRENGTH_A: SessionContent = {
   modality: 'STRENGTH',
@@ -91,7 +84,6 @@ const STRENGTH_B: SessionContent = {
   ],
 };
 
-/** Grupos musculares dos exercícios de exemplo (no app, vêm do catálogo). */
 export const DEMO_MUSCLES: Readonly<Record<string, readonly string[]>> = {
   supino_reto_barra: ['peito', 'tríceps', 'ombro'],
   desenvolvimento_halteres: ['ombro', 'tríceps'],
@@ -102,7 +94,6 @@ export const DEMO_MUSCLES: Readonly<Record<string, readonly string[]>> = {
   panturrilha_em_pe: ['panturrilha'],
 };
 
-/** 5 km em 25:00: as referências de ritmo e esteira já calculadas como no plano. */
 const zone = (z: 'Z1' | 'Z2' | 'Z3' | 'Z4' | 'Z5') => ({ by: 'ZONE' as const, zone: z });
 const ref = (min: number, max: number, treadmill = false) => ({
   secondsPerKm: { min, max },
@@ -214,9 +205,6 @@ const EXTERNAL: SessionContent = {
   plannedRpe: 6,
 };
 
-// --- Execuções de exemplo --------------------------------------------------------------------
-
-/** Treino em andamento começou há 25 minutos (o cronômetro já aparece rodando). */
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 
 const exec = (id: string, partial: Partial<ExecutionView>): ExecutionView => ({
@@ -259,7 +247,6 @@ const strengthSets = (content: SessionContent, completedUpTo = Infinity) =>
       )
     : [];
 
-/** O que um arquivo do relógio traria (o envio na demonstração usa estes números). */
 export const RUN_METRICS = {
   distanceMeters: 7_040,
   movingSeconds: 2_380,
@@ -286,8 +273,6 @@ export const HYROX_METRICS = {
   ],
 };
 
-// --- Cenários -----------------------------------------------------------------------------
-
 export interface DemoSessionSeed {
   key: string;
   title: string;
@@ -304,12 +289,9 @@ export interface DemoScenario {
   id: string;
   group: 'Fluxo completo' | 'Musculação' | 'Corrida' | 'HYROX' | 'Outro esporte' | 'Dia';
   label: string;
-  /** Treinos de hoje (vazio = dia de descanso, ou plano em preparo se `noPlan`). */
   today: DemoSessionSeed[];
   noPlan?: boolean;
-  /** Começa na tela de acesso pelo link (etapa 1). */
   access?: boolean;
-  /** As perguntas do dia ainda não foram respondidas (etapa 2 aparece antes do treino). */
   pendingCheckIn?: boolean;
 }
 
@@ -534,7 +516,6 @@ export const DEMO_SCENARIOS: readonly DemoScenario[] = [
   { id: 'sem-plano', group: 'Dia', label: 'Plano em preparo', today: [], noPlan: true },
 ];
 
-/** A semana-tipo dos outros dias (para as setas e o histórico terem o que mostrar). */
 export const DEMO_WEEK_TEMPLATE: Readonly<
   Record<number, Omit<DemoSessionSeed, 'status' | 'execution'>[]>
 > = {

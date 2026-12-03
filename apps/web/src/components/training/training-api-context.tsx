@@ -6,11 +6,6 @@ import * as evolution from '@/lib/checkin-api';
 import * as nutrition from '@/lib/nutrition-api';
 import * as live from '@/lib/training-api';
 
-/**
- * O que as páginas do aluno (treino, alimentação e evolução) usam para falar com a API. Em
- * produção é sempre o cliente real; a página de demonstração local troca por uma simulação em
- * memória, para mostrar todos os cenários sem tocar em dado de aluno.
- */
 export interface TrainingApi {
   getTrainingDay: typeof live.getTrainingDay;
   startSession: typeof live.startSession;
@@ -33,7 +28,6 @@ export interface TrainingApi {
   addMeasurements: typeof evolution.addMeasurements;
 }
 
-// Chamadas preguiçosas ao módulo: os testes que fazem `vi.mock` do cliente continuam valendo.
 export const liveTrainingApi: TrainingApi = {
   getTrainingDay: (...args) => live.getTrainingDay(...args),
   startSession: (...args) => live.startSession(...args),

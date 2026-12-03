@@ -1,16 +1,5 @@
 'use client';
 
-/**
- * Banner de consentimento de cookies (LGPD; guia de cookies da ANPD, 2022).
- *
- * Padrão de mercado, sem empurrar a pessoa para o "sim":
- *  - aparece até a pessoa decidir; fechar sem decidir não conta como aceite;
- *  - "Aceitar todos" e "Rejeitar opcionais" têm o mesmo peso visual;
- *  - "Personalizar" abre as categorias, com os essenciais travados e explicados;
- *  - a escolha pode ser revista a qualquer momento pelo link "Preferências de cookies"
- *    do rodapé.
- * Não aparece no painel interno (`/dashboard`), que é ferramenta da equipe.
- */
 import { usePathname } from 'next/navigation';
 import * as React from 'react';
 
@@ -31,7 +20,6 @@ export function CookieConsent() {
   const [analytics, setAnalytics] = React.useState(false);
   const dialogRef = React.useRef<HTMLDialogElement>(null);
 
-  // Lido só no navegador: no servidor não há escolha, e o banner não pisca na hidratação.
   React.useEffect(() => {
     const stored = readConsent();
     setConsent(stored);
@@ -163,7 +151,6 @@ export function CookieConsent() {
   );
 }
 
-/** Link do rodapé que reabre as preferências. */
 export function CookiePreferencesButton({ className }: { className?: string }) {
   return (
     <button

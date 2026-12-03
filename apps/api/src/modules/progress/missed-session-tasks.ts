@@ -1,8 +1,3 @@
-/**
- * Treino perdido: busca ativa, sem cobrança. O especialista de hábitos lê o padrão do aluno
- * (quantas sessões perdidas, quais dias, prontidão, carga) e escolhe UMA abordagem; a persona
- * conversa com uma pergunta simples. Quem decide o que muda na agenda é o aluno, na resposta.
- */
 import { z } from 'zod';
 
 import { defineAgentTask, type Validator, type Violation } from '../../core/agents/agent-task';
@@ -19,7 +14,6 @@ export const MISSED_STRATEGIES = [
 ] as const;
 
 export const missedSessionInputSchema = z.object({
-  /** O aluno pediu: faltou, os dias seguintes continuam como estão (nada de reorganizar). */
   keepOrderAfterMiss: z.boolean().default(false),
   missed: z
     .array(
@@ -33,19 +27,14 @@ export const missedSessionInputSchema = z.object({
     )
     .min(1)
     .max(6),
-  /** Padrão recente: sessões previstas, feitas e perdidas nos últimos 14 dias. */
   last14Days: z.object({
     planned: z.number().int(),
     done: z.number().int(),
     missed: z.number().int(),
-    /** Dias da semana (0 = domingo) em que mais se perdeu, se houver padrão. */
     missedWeekdays: z.array(z.number().int().min(0).max(6)).max(7),
   }),
-  /** Dias dos próximos 4 sem sessão marcada (contexto da semana; a sessão perdida não é compensada nem empilhada). */
   freeDays: z.array(z.iso.date()).max(4),
-  /** Sessões marcadas nos próximos 4 dias. */
   upcoming: z.array(z.object({ date: z.iso.date(), title: z.string().max(80) })).max(6),
-  /** Dias desde o último treino concluído; `null` se nunca treinou. */
   daysSinceLastTraining: z.number().int().nullable(),
   checkIn: z
     .object({
@@ -61,9 +50,7 @@ export type MissedSessionInput = z.infer<typeof missedSessionInputSchema>;
 
 export const missedSessionPlanSchema = z.object({
   strategy: z.enum(MISSED_STRATEGIES),
-  /** Leituras cautelosas do porquê (rotina, cansaço, motivação), nunca certezas. */
   hypotheses: z.array(z.string().trim().min(5).max(200)).max(2),
-  /** A pergunta única e fácil de responder que a conversa vai fazer. */
   question: z.string().trim().min(5).max(200),
   rationale: z.string().trim().min(10).max(300),
 });
@@ -135,8 +122,6 @@ Regras:
   maxCorrectionRounds: 2,
 });
 
-// --- Comunicação ---------------------------------------------------------------------------
-
 export const missedSessionMessageInputSchema = z.object({
   firstName: z.string().max(60).nullable(),
   missedTitles: z.array(z.string().max(80)).min(1).max(6),
@@ -145,7 +130,6 @@ export const missedSessionMessageInputSchema = z.object({
 export type MissedSessionMessageInput = z.infer<typeof missedSessionMessageInputSchema>;
 
 export const missedSessionMessageSchema = z.object({
-  /** Mensagens curtas de WhatsApp (1 a 2); a última termina na pergunta. */
   messages: z.array(z.string().trim().min(1).max(360)).min(1).max(2),
 });
 export type MissedSessionMessage = z.infer<typeof missedSessionMessageSchema>;

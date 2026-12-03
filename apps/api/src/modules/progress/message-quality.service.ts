@@ -1,8 +1,3 @@
-/**
- * Auditoria de qualidade em produção: cada mensagem que um agente envia passa pelas checagens do
- * código e, em amostra (ou sob desconfiança), pelo juiz. Mensagem fraca abre um alerta para a
- * equipe, que audita sem travar o acompanhamento. Falhar aqui nunca atrapalha o envio.
- */
 import { Injectable } from '@nestjs/common';
 import { gte, sql } from 'drizzle-orm';
 import { PinoLogger } from 'nestjs-pino';
@@ -139,7 +134,6 @@ export class MessageQualityService {
     return { status: 'REVIEWED' as const, verdict, judged: scores !== null };
   }
 
-  /** Painel de qualidade: veredito por fluxo, nota média do juiz e eficácia dos contatos proativos. */
   async summary(days = 30) {
     const since = new Date(Date.now() - days * 86_400_000);
     const byFlow = await this.db.runAsSystem((tx) =>

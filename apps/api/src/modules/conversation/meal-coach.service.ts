@@ -1,9 +1,3 @@
-/**
- * Orientação alimentar no momento: o aluno avisa que não pode seguir a refeição do plano e o
- * nutricionista conversa com ele (pergunta o que há em casa, monta a refeição possível com
- * preparo e diz como equilibrar o resto do dia). Os números da refeição saem da base de
- * alimentos; se a refeição montada fugir da meta, o agente refaz uma vez.
- */
 import { Inject, Injectable } from '@nestjs/common';
 import { Redis } from 'ioredis';
 import { PinoLogger } from 'nestjs-pino';
@@ -96,7 +90,6 @@ export class MealCoachService {
       .filter((s) => !loggedSlots.has(s))
       .map((s) => MEAL_SLOT_LABELS[s]);
     const targets = day.targets;
-    // O que ele não come vale aqui como vale no plano: a sugestão do momento não traz de volta.
     const tastes = await this.candidates.preferencesOf(userId);
     const input: MealAdaptInput = {
       message: request.text,

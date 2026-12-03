@@ -1,20 +1,5 @@
 'use client';
 
-/**
- * Fila do Profissional (`PROTOCOL_REVIEW` e `DECISION_FAILURE`): um item por aluno.
- *
- * Hierarquia (progressive disclosure):
- * 1. cabeçalho do aluno — avatar, nome, situação (obrigatória/opcional), prazo mais próximo e
- *    "Ver anamnese" (leitura auditada);
- * 2. uma linha por pendência — "Protocolo de treino", "Protocolo alimentar", "Troca de exercício",
- *    "Falha ao gerar…" — com a própria situação, o lápis (revisar/editar), as setas (pedir ajuste
- *    ou regerar) e o relógio do prazo;
- * 3. "Detalhes e auditoria", aberto sob demanda — o texto longo da IA em seções com rótulo
- *    (justificativa, parecer do coordenador, avaliação postural, por que veio para a fila).
- *    Aberto num caso de revisão opcional, segura a liberação automática como a tela do caso.
- *
- * Alertas (dor, segurança, pedidos do aluno) é outro painel: `exceptions-queue.tsx`.
- */
 import {
   ArrowLeftRight,
   ArrowUpRight,
@@ -88,7 +73,6 @@ export function ProfessionalQueue() {
   const { data, error, forbidden, loading, refresh, updatedAt } = useControlCenterResource(load);
   const reload = useCallback(() => refresh(), [refresh]);
 
-  // Voltar para a aba traz a fila atualizada (o que venceu o prazo some sozinho).
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === 'visible') void refresh();
@@ -364,7 +348,6 @@ function QueueLineRow({
             type="button"
             variant="ghost"
             className={cn(CONTROL_H, 'mr-auto gap-1.5 px-2.5 text-xs @2xl:mr-1')}
-            // O nome falado começa pelo texto visível (WCAG 2.5.3) e diz de qual linha é.
             aria-label={`Detalhes e auditoria de ${line.title}`}
             aria-expanded={expanded}
             aria-controls={expanded ? detailsId : undefined}
@@ -413,15 +396,10 @@ function QueueLineRow({
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* Detalhes e auditoria                                                       */
-/* -------------------------------------------------------------------------- */
-
 function LineDetails({ id, line, href }: { id: string; line: QueueLine; href: string }) {
   const { item } = line;
   const load = useCallback((signal?: AbortSignal) => getException(item.id, signal), [item.id]);
   const { data, error, loading, refresh } = useControlCenterResource(load);
-  // Com os detalhes abertos, a liberação automática que vencer espera (igual à tela do caso).
   const holding = !line.mandatory && item.canResolve;
   useReviewHold(item.id, holding);
 

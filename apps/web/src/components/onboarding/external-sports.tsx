@@ -1,9 +1,5 @@
 'use client';
 
-/**
- * Esportes que o aluno já pratica por fora (etapa 4, "Sua semana"). Não são prescritos pela
- * MOVIVO: entram como o que já ocupa a semana, para os treinos serem encaixados em volta.
- */
 import {
   EXTERNAL_SPORT_LABELS,
   OTHER_SPORT_NAME_MAX,
@@ -41,7 +37,6 @@ const SPORT_ITEMS = (Object.keys(EXTERNAL_SPORT_LABELS) as ExternalSport[]).map(
 
 const MAX_EXTERNAL_SPORTS = 3;
 
-/** Liga/desliga o dia e devolve a lista na ordem da semana. */
 function toggleDay(days: Weekday[], day: Weekday): Weekday[] {
   const next = days.includes(day) ? days.filter((d) => d !== day) : [...days, day];
   return WEEKDAY_ITEMS.map((item) => item.value).filter((value) => next.includes(value));
@@ -56,7 +51,6 @@ function ExternalSportFields({
 }: {
   index: number;
   sport: ExternalSportDraft;
-  /** Esportes já escolhidos nos outros cartões: cada esporte aparece uma vez só. */
   unavailable: readonly (ExternalSport | null)[];
   onChange: (next: ExternalSportDraft) => void;
   onRemove: () => void;
@@ -163,7 +157,6 @@ export interface ExternalSportsValue {
   externalSports: ExternalSportDraft[];
 }
 
-/** Pergunta-porta ("pratica outro esporte?") e um cartão por esporte, até 3. */
 export function ExternalSports({
   value,
   onChange,

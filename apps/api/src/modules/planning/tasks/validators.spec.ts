@@ -58,8 +58,6 @@ async function run<I, O>(
   return found.map((v) => `${v.path}: ${v.message}`);
 }
 
-// --- Estratégia ----------------------------------------------------------------------------
-
 const strategyInput = (
   over: Partial<StrategyInput['derived']> = {},
   declared = {},
@@ -352,8 +350,6 @@ describe('goals.define_strategy', () => {
   });
 });
 
-// --- Força ---------------------------------------------------------------------------------
-
 const candidate = (id: string, group: string, pattern = 'HORIZONTAL_PUSH'): StrengthCandidate => ({
   id,
   name: id,
@@ -449,7 +445,6 @@ describe('strength.build_block', () => {
   });
 
   describe('ênfase muscular escolhida pelo aluno', () => {
-    // O validador só exige grupos com ao menos 3 exercícios viáveis.
     const candidates = ['', '_b', '_c'].flatMap((suffix) =>
       CANDIDATES.map((c) => ({ ...c, id: `${c.id}${suffix}` })),
     );
@@ -608,7 +603,6 @@ describe('strength.build_block', () => {
     ]);
     const found = (await run(strengthValidators, strengthInput(), output, ctx)).join(' | ');
     expect(found).toContain('quadríceps');
-    // A correção pede o mínimo real e diz de onde tirar, não o piso cheio (que estoura o tempo).
     expect(found).toMatch(/quadríceps com 0 séries\/semana; o mínimo exigido é \d+/);
     expect(found).toContain('tire séries dos grupos acima');
   });
@@ -617,7 +611,6 @@ describe('strength.build_block', () => {
 describe('strength.build_block — orçamento de tempo', () => {
   const ctx = context({}, ['STRENGTH']);
   const rules = strengthRules(devMethodologyParameters('STRENGTH'), 'ADVANCED');
-  // Os 6 grupos principais com 3 opções cada, como numa academia completa.
   const sixGroups = [
     'peito',
     'costas',
@@ -648,7 +641,6 @@ describe('strength.build_block — orçamento de tempo', () => {
     );
     expect(budget.restSeconds).toEqual({ compound: 90, isolation: 60 });
     expect(budget.maxSetsPerSession).toBe(19);
-    // 6 grupos principais × mínimo cabe em 2 sessões de 19 séries.
     expect(budget.minWeeklySetsPerMajorGroup * 6).toBeLessThanOrEqual(19 * 2);
   });
 
@@ -827,8 +819,6 @@ describe('strength.build_block — cardio da OMS', () => {
   });
 });
 
-// --- Corrida -------------------------------------------------------------------------------
-
 const runningInput = (over: Partial<RunningInput> = {}): RunningInput => ({
   level: 'BEGINNER',
   goal: 'FITNESS',
@@ -862,7 +852,6 @@ const runningInput = (over: Partial<RunningInput> = {}): RunningInput => ({
   ...over,
 });
 
-/** Treino do catálogo de cada sessão de teste (a chave identifica o papel na semana). */
 const WORKOUT_BY_KEY: Record<string, RunningWorkoutType> = {
   FACIL1: 'EASY_RUN',
   FACIL2: 'RUNNING_ECONOMY',
@@ -1085,7 +1074,6 @@ describe('running.build_block', () => {
   });
 
   it('o contrato de texto do bloco está nas instruções: poucas notas, curtas', () => {
-    // O contrato recusa nota com mais de 300 caracteres; a instrução pede até 250, no máximo 5.
     expect(runningTask.instructions).toContain('MÁXIMO 5 notas');
     expect(runningTask.instructions).toContain('MÁXIMO 250 caracteres');
     const notes = blockOutputSchema.shape.notes;
@@ -1106,8 +1094,6 @@ describe('running.build_block', () => {
     expect(await run(runningValidators, runningInput(), output, ctx)).toEqual([]);
   });
 });
-
-// --- HYROX ---------------------------------------------------------------------------------
 
 const hyroxInput = (over: Partial<HyroxInput> = {}): HyroxInput => ({
   level: 'INTERMEDIATE',
@@ -1194,8 +1180,6 @@ describe('hyrox.build_block', () => {
     expect(found).toContain('corrida comprometida');
   });
 });
-
-// --- Híbrido -------------------------------------------------------------------------------
 
 const everyEvening = (['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'] as const).map((weekday) => ({
   weekday,
@@ -1316,8 +1300,6 @@ describe('hybrid.reconcile_week', () => {
   });
 });
 
-// --- Nutrição ------------------------------------------------------------------------------
-
 const bound = (kcal: [number, number], expenditure: number) => ({
   energyKcal: { min: kcal[0], max: kcal[1] },
   proteinG: { min: 144, max: 192 },
@@ -1399,12 +1381,10 @@ const draftItem = (
   unit?: { singular: string; plural: string; grams: number },
 ) => ({ foodId, grams, swaps: swaps.map(swapOf), ...(unit ? { unit } : {}) });
 
-/** Três opções com as mesmas proporções (o servidor ajusta as quantidades à meta). */
 const options = (
   titles: [string, string, string],
   items: ReturnType<typeof draftItem>[],
   cost: number,
-  /** Proteína da 2ª opção (o cardápio real varia a proteína entre as opções). */
   alternative?: ReturnType<typeof draftItem>,
 ) =>
   titles.map((title, index) => ({
@@ -1610,12 +1590,10 @@ describe('nutrition.build_plan', () => {
     const plan = finalizeNutrition(output, input);
     const breakfast = at(plan.meals, 0);
     const option = at(breakfast.options ?? [], 0);
-    // Meta do café: 25% de ~2.000 kcal. As quantidades fecham a meta e viram múltiplos da medida.
     expect(Math.abs(option.totals.energyKcal - 500)).toBeLessThanOrEqual(60);
     const eggs = at(option.items, 0);
     expect(eggs.unit?.plural).toBe('ovos');
     expect(eggs.grams % 50).toBe(0);
-    // A troca de frango pelo ovo mantém a energia do item (mesmo grupo de alimento).
     const swap = at(eggs.swaps, 0);
     expect(Math.abs(swap.energyKcal - eggs.energyKcal)).toBeLessThanOrEqual(40);
     expect(breakfast.examples[0]).toBe('Ovos com pão e banana');
@@ -1673,7 +1651,6 @@ describe('nutrition.build_plan', () => {
       await run(nutritionValidators, nutritionInput(), withoutFood('banana'), ctx)
     ).join(' | ');
     expect(noFruit).toContain('inclua fruta');
-    // Sem fruta na lista do aluno, a regra não cobra o impossível.
     const foodsNoFruit = FOODS.filter((f) => f.id !== 'banana');
     expect(
       (

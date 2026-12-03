@@ -1,7 +1,3 @@
-/**
- * Leitura do plano para a página do aluno (`/plano/[token]`). Só lê; o acesso é por credencial
- * opaca verificada pelo controlador.
- */
 import { Injectable } from '@nestjs/common';
 import { and, asc, eq, gte } from 'drizzle-orm';
 
@@ -40,10 +36,6 @@ export class PlanViewService {
     private readonly methodology: PublishedMethodologyReader,
   ) {}
 
-  /**
-   * Semana-base do protocolo: a distribuição fixa de segunda a domingo (a mesma da revisão), com a
-   * disponibilidade e as regras de hoje. Os dias marcados pelo profissional já entram fixados.
-   */
   private async baseWeek(
     userId: string,
     structure: TrainingPlanStructure,
@@ -62,10 +54,6 @@ export class PlanViewService {
     );
   }
 
-  /**
-   * Dados do cabeçalho do PDF do protocolo. Ficam fora de `PlanRead` (a página pública por token
-   * não carrega dado pessoal); só o PDF os mostra.
-   */
   async readStudent(userId: string, now: Date = new Date()): Promise<PdfStudent> {
     return this.db.runAsUser(userId, 'USER', async (tx) => {
       const [user] = await tx
@@ -190,7 +178,6 @@ export class PlanViewService {
                   status: s.status as never,
                   modality: s.modality as never,
                 })),
-              // Preenchida abaixo, fora da transação (lê o Estado do Aluno e a metodologia).
               baseWeek: [],
             }
           : null,

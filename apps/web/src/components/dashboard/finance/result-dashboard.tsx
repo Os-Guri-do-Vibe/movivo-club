@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * Financeiro → Resultado & Projeção: quanto entrou, quanto saiu e quanto sobrou.
- *
- * Resultado = recebido − custos. Custos = despesas lançadas aqui + anúncios lançados em
- * Campanhas + taxa do meio de pagamento (entram sozinhos). A projeção usa a média dos meses
- * fechados e mostra três cenários.
- */
 import { Calculator, Plus, Search, Undo2 } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import {
@@ -143,8 +136,6 @@ export function ResultDashboard({ canWrite = false }: { canWrite?: boolean }) {
     </div>
   );
 }
-
-// --- Números principais -------------------------------------------------------------------
 
 function Headline({
   data,
@@ -306,8 +297,6 @@ function PerSubscriber({ data }: { data: ResultData }) {
   );
 }
 
-// --- Mês a mês ----------------------------------------------------------------------------
-
 function MonthTable({ rows }: { rows: ResultData['monthly'] }) {
   const ordered = fromFirstActivity(rows, isEmptyMonth, 1).reverse();
   const columns: Column<ResultData['monthly'][number]>[] = [
@@ -383,8 +372,6 @@ function MonthTable({ rows }: { rows: ResultData['monthly'] }) {
     />
   );
 }
-
-// --- Projeção -----------------------------------------------------------------------------
 
 const SCENARIO_COPY: Record<string, { title: string; hint: string }> = {
   CONSERVATIVE: { title: 'Se piorar', hint: 'Recebendo 10% menos e gastando 10% mais' },
@@ -466,8 +453,6 @@ function Projection({ projection }: { projection: ResultData['projection'] }) {
     </Panel>
   );
 }
-
-// --- Despesas -----------------------------------------------------------------------------
 
 type CategoryFilter = 'ALL' | ExpenseCategory;
 

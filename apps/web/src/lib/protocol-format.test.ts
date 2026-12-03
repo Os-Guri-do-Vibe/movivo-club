@@ -127,7 +127,6 @@ describe('agenda', () => {
     expect(mesocycleLabel([...phases])).toBe('Hipertrofia');
     expect(shortDate('2026-11-06')).toBe('06/11/2026');
     expect(shortDate(protocolEnd('2026-11-06', [...phases]))).toBe('11/12/2026');
-    // Plano antigo, sem mesociclo: mostra o nome das fases em sequência.
     expect(
       mesocycleLabel([
         { name: 'Base', focus: 'Técnica.', weeks: 2, endsWithDeload: false },
@@ -226,7 +225,6 @@ describe('sessões', () => {
   it('a referência traz os dois formatos ao lado da zona: ritmo (rua) e velocidade (esteira)', () => {
     const secondsPerKm = { min: 360, max: 405 };
     const both = { pace: '≈ 6:00–6:45/km', treadmill: '≈ 8,9–10,0 km/h' };
-    // Planejado para a rua ou para a esteira, o aluno vê os dois.
     for (const treadmill of [false, true]) {
       expect(
         segmentRow({
@@ -245,7 +243,6 @@ describe('sessões', () => {
         paceReference: { secondsPerKm, treadmill: true },
       }),
     ).toMatchObject(both);
-    // Alvo que já é ritmo: só a velocidade da esteira acrescenta algo.
     const paced = segmentRow({
       type: 'WORK',
       distanceMeters: 1_000,
@@ -254,7 +251,6 @@ describe('sessões', () => {
     });
     expect(paced.pace).toBeUndefined();
     expect(paced.treadmill).toBe('≈ 11,4–12,0 km/h');
-    // Sem referência (aluno sem 5 km), nada aparece.
     const plain = segmentRow({
       type: 'STEADY',
       durationSeconds: 600,

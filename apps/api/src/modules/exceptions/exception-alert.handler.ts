@@ -1,8 +1,3 @@
-/**
- * Avisa a equipe por WhatsApp quando um caso URGENTE ou de ALTA prioridade entra na fila (sinal
- * de segurança, falha de decisão). O texto leva só tipo e prioridade: sem nome nem dado de saúde.
- * Idempotente: o `caseId` é a chave do alerta.
- */
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { PinoLogger } from 'nestjs-pino';

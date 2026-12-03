@@ -1,9 +1,3 @@
-/**
- * Teste de FIDELIDADE À SPEC do fundador (TASK-6.12.3): nenhuma opção pode sumir
- * silenciosamente do vocabulário. Se alguém reduzir um enum "para simplificar o
- * MVP", este arquivo reprova o pipeline — que é exatamente o que o fundador pediu
- * ao rejeitar o mapeamento 9→3.
- */
 import { describe, expect, it } from 'vitest';
 
 import {

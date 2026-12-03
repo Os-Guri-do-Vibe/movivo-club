@@ -1,9 +1,3 @@
-/**
- * Especialistas em tempo real: o treinador e o especialista em saúde e bem-estar leem os dados do
- * dia (check-in, prontidão, carga) assim que eles chegam, não na revisão da semana. Cada leitura
- * pode virar memória do aluno, ajuste da sessão de hoje (treinador, dentro das políticas), alerta
- * para a equipe (bem-estar) e uma conversa curta pela persona.
- */
 import { z } from 'zod';
 
 import { defineAgentTask, type Validator, type Violation } from '../../core/agents/agent-task';
@@ -21,13 +15,10 @@ const checkInDaySchema = z.object({
 });
 
 export const dailyReadingInputSchema = z.object({
-  /** O que acordou o especialista (calculado pelo código). */
   trigger: z.string().max(160),
   today: z.iso.date(),
-  /** Check-ins dos últimos dias, do mais antigo ao mais novo. 1 = pior (dor: 1 = muito dolorido; estresse: 1 = sem estresse). */
   days: z.array(checkInDaySchema).max(7),
   load: loadMetricsViewSchema.nullable(),
-  /** Sessão marcada para hoje que ainda não foi feita. */
   plannedToday: z
     .object({
       title: z.string().max(80),
@@ -35,13 +26,9 @@ export const dailyReadingInputSchema = z.object({
       priority: z.string().max(16),
     })
     .nullable(),
-  /** Últimos 7 dias: sessões previstas e feitas. */
   last7Days: z.object({ planned: z.number().int(), done: z.number().int() }),
-  /** Quantas vezes a MOVIVO já falou sobre isso nos últimos dias (não repetir o assunto). */
   recentOutreach: z.number().int().min(0).max(10),
-  /** O que acordou a leitura: o check-in, um relato do aluno no chat ou o estudo noturno. */
   source: z.enum(['CHECK_IN', 'CHAT', 'NIGHTLY']),
-  /** O que o aluno contou hoje no chat, como dado (kind, nota 1 a 5, quantidade, fase do treino). */
   reportsToday: z
     .array(
       z.object({
@@ -60,21 +47,11 @@ const LEVELS = ['WATCH', 'ACT'] as const;
 
 export const trainingDailySchema = z.object({
   level: z.enum(LEVELS),
-  /** O que o treinador viu, em uma ou duas frases (vai para quem audita e para a memória). */
   reading: z.string().trim().min(10).max(300),
-  /** Encurtar a sessão de hoje (a política limita o quanto). */
   shortenToday: z.boolean(),
-  /**
-   * Recomendação EXPLÍCITA para o treino de hoje, na voz do treinador (ex.: "faça o treino, mas
-   * pare 2 repetições antes da falha nos básicos e corte a última série"). Obrigatória quando o
-   * aluno avisou no chat antes de treinar.
-   */
   recommendation: z.string().trim().min(15).max(300).nullable(),
-  /** Falar com o aluno agora. */
   reachOut: z.boolean(),
-  /** UMA pergunta fácil, se for falar. */
   question: z.string().trim().min(5).max(200).nullable(),
-  /** Fato durável para a memória do aluno (ex.: "treina mal depois de noites curtas"), se houver. */
   memoryNote: z.string().trim().min(10).max(200).nullable(),
 });
 export type TrainingDaily = z.infer<typeof trainingDailySchema>;
@@ -84,7 +61,6 @@ export const wellbeingDailySchema = z.object({
   reading: z.string().trim().min(10).max(300),
   reachOut: z.boolean(),
   question: z.string().trim().min(5).max(200).nullable(),
-  /** Sinal que a equipe de saúde precisa ver (ex.: semanas de sono ruim e humor baixo). */
   escalate: z.boolean(),
   memoryNote: z.string().trim().min(10).max(200).nullable(),
 });
@@ -203,17 +179,12 @@ Como decidir:
   maxCorrectionRounds: 2,
 });
 
-// --- Conversa ------------------------------------------------------------------------------
-
 export const specialistTalkInputSchema = z.object({
   firstName: z.string().max(60).nullable(),
   specialist: z.enum(['TRAINING', 'WELLBEING']),
   reading: z.string().max(300),
-  /** Se o treino de hoje foi encurtado: título e nova duração. */
   shortened: z.object({ title: z.string().max(80), minutes: z.number().int() }).nullable(),
-  /** Recomendação explícita do treinador para o treino de hoje (ou nula). */
   recommendation: z.string().max(300).nullable(),
-  /** O aluno só relatou o dia e nada nos dados pede mudança: acolher, confirmar que anotou. */
   acknowledgeOnly: z.boolean(),
   question: z.string().max(200).nullable(),
 });

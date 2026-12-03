@@ -16,7 +16,6 @@ describe('searchCatalog — autocomplete do editor de protocolo', () => {
   });
 
   it('prioriza quem casa mais termos', () => {
-    // "Prancha Lateral" casa os dois termos; "Prancha" e "Elevação Lateral..." só um.
     const found = names(searchCatalog(catalog, 'prancha lateral', 10));
     expect(found[0]).toBe('Prancha Lateral');
     expect(found).toContain('Prancha');

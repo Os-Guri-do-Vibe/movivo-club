@@ -1,15 +1,3 @@
-/**
- * Assistente de ideias do calendário editorial.
- *
- * PANEL: a pessoa conversa no painel e o Gemini responde (rota dedicada, plano gratuito, só dado
- * de marketing). O histórico inteiro da conversa volta ao modelo a cada mensagem, então o
- * contexto não se perde; cada resposta traz ideias estruturadas que podem ir para o banco de
- * ideias ou virar rascunho.
- *
- * CONNECTOR: a pessoa conversa no Claude ou no ChatGPT, que acessa a MOVIVO pelo conector (MCP).
- * O que o modelo salva e o resumo que ele registra ficam numa conversa CONNECTOR por dia e por
- * autorização, para o histórico do painel mostrar as duas formas.
- */
 import {
   BadRequestException,
   ConflictException,
@@ -54,7 +42,6 @@ import {
 import { buildSocialSystemPrompt, SocialCalendarService } from './social-calendar.service';
 
 const TIMEZONE = 'America/Sao_Paulo' as const;
-/** Mensagens anteriores que voltam ao modelo (as mais recentes). */
 const HISTORY_TURNS = 30;
 const DEFAULT_TITLE = 'Nova conversa';
 
@@ -100,8 +87,6 @@ export class IdeaAssistantService {
     private readonly calendar: SocialCalendarService,
   ) {}
 
-  // --- Leitura ------------------------------------------------------------------------------
-
   async list(archived: boolean): Promise<IdeaChatListResponse> {
     const chats = await this.db.runAsSystem(async (tx) => {
       const rows = await tx
@@ -128,8 +113,6 @@ export class IdeaAssistantService {
     return this.envelope(await this.db.runAsSystem((tx) => this.load(tx, id)));
   }
 
-  // --- Escrita (painel) ---------------------------------------------------------------------
-
   async create(actor: AuthenticatedUser, body: unknown): Promise<IdeaChatDetailResponse> {
     const input = this.parse(ideaChatCreateInputSchema, body ?? {});
     return this.envelope(
@@ -148,10 +131,6 @@ export class IdeaAssistantService {
     );
   }
 
-  /**
-   * Manda uma mensagem e devolve a conversa com a resposta. Falha do Gemini vira uma resposta
-   * marcada como falha (com o motivo), para a pessoa ver o que houve sem perder o que escreveu.
-   */
   async send(id: string, body: unknown): Promise<IdeaChatDetailResponse> {
     const input = this.parse(ideaChatMessageInputSchema, body);
     const { chat, history } = await this.db.runAsSystem(async (tx) => {
@@ -264,7 +243,6 @@ export class IdeaAssistantService {
     );
   }
 
-  /** Exclui a conversa e as mensagens. As ideias já salvas no calendário ficam. */
   async remove(actor: AuthenticatedUser, id: string) {
     await this.db.runAsSystem(async (tx) => {
       const chat = await this.chat(tx, id);
@@ -279,7 +257,6 @@ export class IdeaAssistantService {
     });
   }
 
-  /** Leva uma ideia da conversa para o banco de ideias (IDEA) ou direto como rascunho (DRAFT). */
   async saveIdea(actor: AuthenticatedUser, chatId: string, body: unknown) {
     const input = this.parse(ideaSaveInputSchema, body);
     const { message, idea } = await this.db.runAsSystem(async (tx) => {
@@ -321,9 +298,6 @@ export class IdeaAssistantService {
     });
   }
 
-  // --- Conector (MCP) -----------------------------------------------------------------------
-
-  /** Conversa CONNECTOR do dia para esta autorização (cria se ainda não existir). */
   async connectorChat(
     grantId: string,
     clientName: string,
@@ -374,7 +348,6 @@ export class IdeaAssistantService {
     });
   }
 
-  /** Registra no histórico o que o conector fez (resumo da conversa ou ideias salvas). */
   async logConnector(
     chatId: string,
     role: 'ASSISTANT' | 'TOOL',
@@ -394,7 +367,6 @@ export class IdeaAssistantService {
     });
   }
 
-  /** Ideias recentes das conversas (para o conector retomar o contexto). */
   async recentIdeas(limit = 40): Promise<{ chat: string; at: string; idea: AssistantIdea }[]> {
     const rows = await this.db.runAsSystem((tx) =>
       tx
@@ -430,8 +402,6 @@ export class IdeaAssistantService {
     }
     return out;
   }
-
-  // --- Apoio --------------------------------------------------------------------------------
 
   private async chat(tx: TenantTransaction, id: string): Promise<ChatRow> {
     const [chat] = await tx.select().from(ideaChats).where(eq(ideaChats.id, id));

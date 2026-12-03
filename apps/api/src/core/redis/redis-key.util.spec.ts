@@ -1,8 +1,3 @@
-/**
- * TASK-0.3.4 — o helper de namespacing é a única barreira de isolamento entre titulares
- * no Redis (não há RLS lá). Estes testes existem para que uma regressão nele quebre o
- * build, e não a privacidade de um usuário.
- */
 import { describe, expect, it } from 'vitest';
 
 import { RedisKeyBuilder, RedisKeyError } from './redis-key.util';
@@ -37,7 +32,6 @@ describe('RedisKeyBuilder', () => {
   });
 
   it('rejeita segmento com ":" — impede forjar um nível de namespace', () => {
-    // Sem esta checagem, um segmento controlado pelo usuário alcançaria outro titular.
     expect(() => keys.forUser(USER_A, `ctx:u:${USER_B}:context`)).toThrow(RedisKeyError);
   });
 

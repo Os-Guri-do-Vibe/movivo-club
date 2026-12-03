@@ -37,7 +37,6 @@ const OPTIONAL_COLUMNS = [
 
 const BOM = String.fromCharCode(0xfeff);
 
-/** CSV exportado do Excel costuma vir em Windows-1252; UTF-8 inválido cai para ele. */
 export async function readCsvFile(file: File): Promise<string> {
   const bytes = await file.arrayBuffer();
   let text: string;
@@ -76,7 +75,6 @@ export function KnowledgeTacoPanel({ canImport = false }: { canImport?: boolean 
   const [saving, setSaving] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
-  // Sobe a cada importação concluída: a tabela de conferência recarrega em vez de mostrar a lista antiga.
   const [imports, setImports] = useState(0);
 
   const upload = useCallback(

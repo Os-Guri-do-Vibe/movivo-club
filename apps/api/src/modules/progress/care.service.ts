@@ -1,14 +1,3 @@
-/**
- * Cuidado diário do acompanhamento premium, três rotinas por aluno no relógio local dele:
- *
- *  · 11:00 `daily`: a escada de silêncio (se o aluno some, a MOVIVO sobe um degrau por vez) e,
- *    se ele está ativo, o lembrete do meio da semana do passo combinado;
- *  · 21:00 `nightly`: o estudo da noite, em que os especialistas leem o dia inteiro dele (check-in,
- *    relatos do chat, treino, comida, peso);
- *  · 23:50 `closeDigest`: fecha o estudo do dia, só código.
- *
- * No máximo um contato proativo por dia (porteiro compartilhado com os demais fluxos).
- */
 import { Injectable } from '@nestjs/common';
 import { and, desc, eq, gte, max } from 'drizzle-orm';
 import { PinoLogger } from 'nestjs-pino';
@@ -85,8 +74,6 @@ export class CareService {
     this.logger.setContext(CareService.name);
   }
 
-  // --- 11:00: silêncio e lembrete do combinado -------------------------------------------------
-
   async daily(userId: string, now: Date = new Date()): Promise<CareResult> {
     const { firstName, timezone } = await this.store.loadUser(userId);
     const today = todayIn(timezone, now);
@@ -107,7 +94,6 @@ export class CareService {
     if (level !== null) {
       return this.sendSilence(userId, firstName, today, level, facts, recent, now);
     }
-    // Aluno ativo: o combinado da semana ganha um lembrete no meio do caminho.
     if (facts.daysSilent < stepOf(1).minDays) {
       return this.nudge(userId, firstName, today, now);
     }
@@ -193,7 +179,6 @@ export class CareService {
         );
       }
       if (level >= TEAM_ALERT_FROM_LEVEL) {
-        // Auditoria humana: a equipe vê, os agentes continuam conduzindo.
         await this.db.runAsSystem((tx) =>
           this.pipeline.openCase(tx, {
             userId,
@@ -275,9 +260,6 @@ export class CareService {
     }
   }
 
-  // --- 21:00 e 23:50: o estudo do dia ----------------------------------------------------------
-
-  /** Os especialistas leem o dia inteiro do aluno; silêncio é o padrão quando nada pede conversa. */
   async nightly(userId: string, now: Date = new Date()) {
     return this.specialistDaily.handle(userId, { source: 'NIGHTLY' }, now);
   }
@@ -287,9 +269,6 @@ export class CareService {
     return this.digests.build(userId, todayIn(timezone, now), { isToday: true, now });
   }
 
-  // --- Dados -----------------------------------------------------------------------------------
-
-  /** Dias sem nenhum sinal, o último sinal e o retrato do aluno para o especialista de hábitos. */
   private async silenceFacts(
     tx: TenantTransaction,
     userId: string,
@@ -359,7 +338,6 @@ export class CareService {
       .filter((s): s is { kind: SignalKind; at: Date } => s.at !== null)
       .sort((a, b) => b.at.getTime() - a.at.getTime())[0];
 
-    // O plano que acabou de começar também marca o início: quem nunca engrenou entra na escada.
     const planStart = new Date(`${plan.startsOn}T12:00:00Z`);
     const reference = last && last.at > planStart ? last.at : planStart;
     const referenceDay = todayIn(timezone, reference);
@@ -408,7 +386,6 @@ export class CareService {
     };
   }
 
-  /** O que o aluno já fez desde que o passo foi combinado (só fatos, sem interpretação). */
   private async progressSince(tx: TenantTransaction, userId: string, since: string) {
     const sessions = await tx
       .select({ id: sessionExecutions.id })

@@ -50,7 +50,6 @@ describe('computeSignals', () => {
     expect(
       kinds([week(0), week(1, { checkIn: answered({ intensityFeel: 'Pesado demais' }) })]),
     ).toEqual(['RECOVERY_LOW']);
-    // Check-in antigo não conta: só o da semana revisada.
     expect(kinds([week(0, { checkIn: answered({ energy: 1 }) }), week(1)])).toEqual([]);
   });
 

@@ -1,23 +1,17 @@
 import { Injectable, type MessageEvent, type OnModuleDestroy } from '@nestjs/common';
 import { defer, finalize, interval, map, merge, Observable, Subject, takeUntil, timer } from 'rxjs';
 
-/**
- * Evento da aba "Conversas". Carrega só UUID e metadado — nunca o texto da mensagem: o
- * painel, ao receber, busca o conteúdo pela rota autorizada, sob RLS e auditada.
- */
 export type ConversationEvent =
   | {
       type: 'conversation.message';
       studentId: string;
       direction: 'INBOUND' | 'OUTBOUND';
       at: string;
-      /** Presente quando quem emitiu já entrega a linha ao cliente (envio manual). */
       messageId?: string;
     }
   | { type: 'conversation.attendance'; studentId: string; aiPaused: boolean }
   | { type: 'conversation.read'; studentId: string; unreadCount: number };
 
-/** Tempo real da aba "Conversas" (SSE): mensagem nova e mudança do atendimento automático. */
 @Injectable()
 export class ConversationEventsService implements OnModuleDestroy {
   private readonly events = new Subject<ConversationEvent>();
@@ -48,9 +42,6 @@ export class ConversationEventsService implements OnModuleDestroy {
         map(({ type, ...data }) => ({ type, data }) satisfies MessageEvent),
       );
       const heartbeat = interval(25_000).pipe(map(() => ({ type: 'heartbeat', data: {} })));
-      // ponytail: barramento in-process cobre o MVP single-replica (igual à fila do painel);
-      // Redis Pub/Sub substitui a origem ao escalar, sem mudar o contrato SSE. A conexão
-      // fecha em 5 min e o `EventSource` do navegador reconecta sozinho.
       return merge(updates, heartbeat).pipe(
         takeUntil(timer(5 * 60_000)),
         finalize(() => (this.connections -= 1)),

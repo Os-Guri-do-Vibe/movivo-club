@@ -1,4 +1,3 @@
-/** Persistência da conversa (cifrada) e leitura do titular, sob RLS. */
 import { Injectable } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 
@@ -23,7 +22,6 @@ export class ConversationStore {
     validationPassed?: boolean;
     modelUsed?: string | null;
   }): Promise<void> {
-    // O que a MOVIVO manda sai sem travessão; o que o aluno escreveu fica como veio.
     const text = input.direction === 'OUTBOUND' ? withoutEmDash(input.content) : input.content;
     const content = await this.cipher.encryptText(text);
     await this.db.runAsUser(input.userId, 'USER', (tx) =>
@@ -31,7 +29,6 @@ export class ConversationStore {
         userId: input.userId,
         direction: input.direction,
         origin: input.direction === 'INBOUND' ? 'STUDENT' : 'AGENT',
-        // O turno agregado do aluno é contexto: o painel mostra cada mensagem pelo espelho do webhook.
         hiddenInPanel: input.direction === 'INBOUND',
         content,
         validationPassed: input.validationPassed ?? null,

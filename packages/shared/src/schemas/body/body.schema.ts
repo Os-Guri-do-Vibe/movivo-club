@@ -23,7 +23,6 @@ export const MEASUREMENT_LABELS: Readonly<Record<MeasurementKind, string>> = {
   BODY_FAT_PERCENT: '% de gordura',
 };
 
-/** Unidade fixa por tipo de medida — o servidor nunca converte nem aceita outra. */
 export const MEASUREMENT_UNITS: Readonly<Record<MeasurementKind, 'kg' | 'cm' | '%'>> = {
   WEIGHT: 'kg',
   WAIST: 'cm',
@@ -35,7 +34,6 @@ export const MEASUREMENT_UNITS: Readonly<Record<MeasurementKind, 'kg' | 'cm' | '
   BODY_FAT_PERCENT: '%',
 };
 
-/** Como a medida foi obtida — muda a confiança da leitura. */
 export const measurementMethodSchema = z.enum([
   'SELF_TAPE',
   'SCALE',
@@ -46,7 +44,6 @@ export const measurementMethodSchema = z.enum([
 ]);
 export type MeasurementMethod = z.infer<typeof measurementMethodSchema>;
 
-/** Faixa plausível de cada medida (a mesma que a API aplica e o formulário mostra). */
 export const MEASUREMENT_BOUNDS: Readonly<Record<MeasurementKind, readonly [number, number]>> = {
   WEIGHT: [30, 300],
   WAIST: [40, 250],
@@ -74,11 +71,9 @@ export const measurementInputSchema = z
   );
 export type MeasurementInput = z.infer<typeof measurementInputSchema>;
 
-/** As quatro posições da avaliação corporal: frontal, lado direito, costas e lado esquerdo. */
 export const photoAngleSchema = z.enum(['FRONT', 'RIGHT', 'BACK', 'LEFT']);
 export type PhotoAngle = z.infer<typeof photoAngleSchema>;
 
-/** Verificação de padronização da foto (feita pela visão antes de qualquer análise). */
 export const photoQualitySchema = z.object({
   usable: z.boolean(),
   issues: z.array(
@@ -87,9 +82,6 @@ export const photoQualitySchema = z.object({
 });
 export type PhotoQuality = z.infer<typeof photoQualitySchema>;
 
-// --- Avaliação física completa por foto ---------------------------------------------------
-
-/** Grupos musculares lidos na foto (o braço junta bíceps e tríceps, que a foto não separa). */
 export const physiqueMuscleRegionSchema = z.enum([
   'CHEST',
   'BACK',
@@ -115,7 +107,6 @@ export const PHYSIQUE_MUSCLE_LABELS: Readonly<Record<PhysiqueMuscleRegion, strin
   CALVES: 'Panturrilhas',
 };
 
-/** Grupos do catálogo de exercícios por região lida na foto (o mesmo vocabulário da ênfase). */
 export const PHYSIQUE_CATALOG_GROUPS: Readonly<Record<PhysiqueMuscleRegion, readonly string[]>> = {
   CHEST: ['peito'],
   BACK: ['costas'],
@@ -128,7 +119,6 @@ export const PHYSIQUE_CATALOG_GROUPS: Readonly<Record<PhysiqueMuscleRegion, read
   CALVES: ['panturrilha'],
 };
 
-/** Leitura do desenvolvimento do grupo: ponto forte, equilibrado, a desenvolver ou fora de vista. */
 export const physiqueMuscleStatusSchema = z.enum([
   'STRENGTH',
   'BALANCED',
@@ -137,7 +127,6 @@ export const physiqueMuscleStatusSchema = z.enum([
 ]);
 export type PhysiqueMuscleStatus = z.infer<typeof physiqueMuscleStatusSchema>;
 
-/** Segmentos do alinhamento observados (cabeça e cervical até os pés). */
 export const postureRegionSchema = z.enum([
   'HEAD_NECK',
   'SHOULDERS',
@@ -159,11 +148,6 @@ export const POSTURE_REGION_LABELS: Readonly<Record<PostureRegion, string>> = {
   FEET: 'Pés',
 };
 
-/**
- * Avaliação física visual: grupos musculares (pontos fortes e a desenvolver), observações de
- * postura e simetria, e os destaques. Tudo é leitura de foto, com margem de erro: descreve o que
- * se vê e serve de leitura para a auditoria e para o aluno buscar avaliação profissional; nunca é diagnóstico.
- */
 export const physiqueSchema = z.object({
   muscleGroups: z
     .array(
@@ -178,32 +162,24 @@ export const physiqueSchema = z.object({
     .array(
       z.object({
         region: postureRegionSchema,
-        /** O que se vê, em linguagem descritiva (ex.: "ombros projetados à frente"). */
         finding: z.string().trim().min(8).max(200),
         degree: z.enum(['NONE_VISIBLE', 'MILD', 'NOTABLE']),
-        /** Em quais posições da foto a observação aparece. */
         seenIn: z.array(photoAngleSchema).max(4),
       }),
     )
     .max(7),
-  /** Assimetrias entre os lados, quando a foto deixa ver. */
   symmetry: z.string().trim().min(8).max(200).nullable(),
   strengths: z.array(z.string().trim().min(8).max(160)).max(4),
   attentionPoints: z.array(z.string().trim().min(8).max(160)).max(4),
 });
 export type Physique = z.infer<typeof physiqueSchema>;
 
-/**
- * Resultado da análise visual. Sempre FAIXA + incerteza; observações posturais são só
- * pontos para avaliação profissional, nunca diagnóstico.
- */
 export const bodyAssessmentResultSchema = z.object({
   bodyFatRange: z
     .object({ min: z.number().min(3).max(70), max: z.number().min(3).max(70) })
     .refine((r) => r.min <= r.max)
     .nullable(),
   confidence: z.enum(['LOW', 'MEDIUM']),
-  /** Comparação com a avaliação anterior, quando houver fotos comparáveis. */
   comparison: z
     .object({
       previousAssessmentId: z.uuid(),
@@ -212,7 +188,6 @@ export const bodyAssessmentResultSchema = z.object({
     .nullable(),
   observationsForProfessional: z.array(z.string().trim().min(1).max(200)).max(5),
   limitations: z.array(z.string().trim().min(1).max(200)).min(1).max(5),
-  /** Avaliação física completa (avaliações anteriores à ampliação não trazem). */
   physique: physiqueSchema.optional(),
 });
 export type BodyAssessmentResult = z.infer<typeof bodyAssessmentResultSchema>;

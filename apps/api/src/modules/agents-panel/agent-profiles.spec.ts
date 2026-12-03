@@ -115,7 +115,7 @@ describe('teste da ficha não gasta à toa (sem chamar modelo: o avaliador é de
   it('para ao passar do teto de gasto e não conta como aprovada', async () => {
     const { service, evaluate } = build(() => true, 3);
     const result = await service.test('x', 'staff');
-    expect(evaluate).toHaveBeenCalledTimes(2); // R$ 3 + R$ 3 ≥ teto de R$ 5
+    expect(evaluate).toHaveBeenCalledTimes(2);
     expect(result.passed).toBe(taskIds.length <= 2);
   });
 });

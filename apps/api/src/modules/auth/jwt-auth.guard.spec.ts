@@ -1,6 +1,3 @@
-/**
- * Unit — `JwtAuthGuard`: aciona a estratégia 'jwt' do passport (sem lógica própria).
- */
 import { describe, expect, it } from 'vitest';
 
 import { JwtAuthGuard } from './jwt-auth.guard';

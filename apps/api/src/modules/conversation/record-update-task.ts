@@ -1,12 +1,3 @@
-/**
- * Tarefa `conversation.plan_record_update`: o aluno pede, com clareza, para corrigir ou atualizar
- * um dado registrado sobre ele (uma série do treino, o esforço da sessão, uma resposta do
- * check-in, o peso, um gosto ou aversão, uma informação do cadastro). O agente só PROPÕE as
- * operações, apontando para registros que o código mostrou; quem confere e grava é o código.
- *
- * Travas: todo alvo precisa existir no retrato que o código entregou, e todo número novo
- * precisa estar escrito na mensagem do aluno (o agente não deduz carga nem peso).
- */
 import { z } from 'zod';
 
 import { defineAgentTask, type Validator, type Violation } from '../../core/agents/agent-task';
@@ -18,7 +9,6 @@ const score = z.number().int().min(1).max(5);
 export const recordUpdateInputSchema = z.object({
   message: z.string().trim().min(1).max(4_000),
   today: z.iso.date(),
-  /** Treinos registrados nos últimos dias, do mais recente ao mais antigo. */
   workouts: z
     .array(
       z.object({
@@ -49,7 +39,6 @@ export const recordUpdateInputSchema = z.object({
       }),
     )
     .max(8),
-  /** Check-ins do dia já respondidos (escala de 1 a 5). */
   dailyCheckIns: z
     .array(
       z.object({
@@ -63,7 +52,6 @@ export const recordUpdateInputSchema = z.object({
       }),
     )
     .max(10),
-  /** Últimas pesagens. */
   weights: z.array(z.object({ ref: z.string().max(8), date: z.iso.date(), kg: z.number() })).max(4),
   profile: z
     .object({
@@ -73,11 +61,9 @@ export const recordUpdateInputSchema = z.object({
       foodBudgetMonthlyBrl: z.number().nullable(),
     })
     .nullable(),
-  /** Gostos e aversões de comida já declarados. */
   foodPreferences: z
     .array(z.object({ food: z.string().max(60), value: z.enum(['LIKES', 'DISLIKES']) }))
     .max(40),
-  /** Exercícios do plano e dos treinos recentes (os únicos que aceitam gosto/aversão). */
   knownExercises: z
     .array(z.object({ exerciseId: z.string().max(80), name: z.string().max(120) }))
     .max(120),
@@ -85,7 +71,6 @@ export const recordUpdateInputSchema = z.object({
 export type RecordUpdateInput = z.infer<typeof recordUpdateInputSchema>;
 
 export const recordOperationSchema = z.discriminatedUnion('type', [
-  /** Série de força: só os campos que mudam; os outros ficam nulos. */
   z.object({
     type: z.literal('WORKOUT_SET'),
     workoutRef: z.string().max(8),
@@ -95,14 +80,12 @@ export const recordOperationSchema = z.discriminatedUnion('type', [
     loadKg: z.number().min(0).max(1_000).nullish(),
     rir: z.number().int().min(0).max(10).nullish(),
   }),
-  /** Esforço (0 a 10) e duração do treino. */
   z.object({
     type: z.literal('WORKOUT_SUMMARY'),
     workoutRef: z.string().max(8),
     rpe: z.number().min(0).max(10).nullish(),
     durationMinutes: z.number().int().min(1).max(600).nullish(),
   }),
-  /** Respostas do check-in do dia (1 = pior, 5 = melhor; estresse: 1 = sem estresse). */
   z.object({
     type: z.literal('DAILY_CHECKIN'),
     date: z.iso.date(),
@@ -113,7 +96,6 @@ export const recordOperationSchema = z.discriminatedUnion('type', [
     stress: score.nullish(),
     nutrition: z.enum(['ON_TRACK', 'PARTIAL', 'OFF']).nullish(),
   }),
-  /** Peso: corrige uma pesagem existente (`weightRef`) ou registra a de hoje (`weightRef` nulo). */
   z.object({
     type: z.literal('WEIGHT'),
     weightRef: z.string().max(8).nullable(),
@@ -121,7 +103,6 @@ export const recordOperationSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('FOOD_PREFERENCE'),
-    /** O alimento em uma ou duas palavras, no singular ("peixe", "brócolis", "fígado"). */
     food: z.string().trim().min(2).max(40),
     value: z.enum(['LIKES', 'DISLIKES']),
   }),
@@ -143,12 +124,10 @@ export const recordOperationSchema = z.discriminatedUnion('type', [
     ]),
     description: z.string().trim().max(200).nullish(),
   }),
-  /** Agenda: depois de uma falta, manter a ordem dos dias (nada se reorganiza sozinho). */
   z.object({
     type: z.literal('SCHEDULE_PREFERENCE'),
     keepOrderAfterMiss: z.boolean(),
   }),
-  /** Dados do cadastro: só os campos que mudam. */
   z.object({
     type: z.literal('PROFILE'),
     heightCm: z.number().int().min(120).max(230).nullish(),
@@ -161,14 +140,11 @@ export type RecordOperation = z.infer<typeof recordOperationSchema>;
 
 export const recordUpdateOutputSchema = z.object({
   operations: z.array(recordOperationSchema).max(6),
-  /** UMA pergunta curta, quando falta saber qual registro ou qual valor. */
   clarification: z.string().trim().max(220).nullable(),
-  /** O que ele pediu e que não dá para alterar por aqui, em poucas palavras ("o objetivo"). */
   unsupported: z.string().trim().max(160).nullable(),
 });
 export type RecordUpdateOutput = z.infer<typeof recordUpdateOutputSchema>;
 
-/** Números escritos na mensagem ("42,5" e "42.5" valem o mesmo). */
 export function numbersMentioned(message: string): number[] {
   return (message.match(/\d+(?:[.,]\d+)?/g) ?? []).map((raw) => Number(raw.replace(',', '.')));
 }
@@ -176,7 +152,6 @@ export function numbersMentioned(message: string): number[] {
 const set = (...values: (number | null | undefined)[]) =>
   values.filter((v): v is number => typeof v === 'number');
 
-/** Números NOVOS de uma operação: são eles que precisam estar na mensagem do aluno. */
 export function newNumbersOf(op: RecordOperation): number[] {
   switch (op.type) {
     case 'WORKOUT_SET':
@@ -330,8 +305,6 @@ Regras:
   validators: recordUpdateValidators,
   maxCorrectionRounds: 2,
 });
-
-// --- Casos de avaliação ---------------------------------------------------------------------
 
 const path = (
   p: string,

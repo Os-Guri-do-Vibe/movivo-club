@@ -1,4 +1,3 @@
-/** Store do plano escolhido na visita: reativo e sem estado no HTML do servidor. */
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 

@@ -5,10 +5,6 @@ import { Info } from 'lucide-react';
 
 import { FieldHelp, FieldLabel, QuestionField, QuestionStack } from './fields';
 
-/**
- * Quadro comum das etapas 2–8: título, texto de apoio aqui em cima e a barra de ações embaixo
- * (voltar, pular quando a etapa é opcional, continuar). O botão fica colado ao rodapé no celular.
- */
 export function StepFrame({
   title,
   description,
@@ -22,7 +18,6 @@ export function StepFrame({
 }: {
   title: string;
   description?: string;
-  /** Aviso fixo (ex.: respostas sensíveis não são reexibidas ao retomar). */
   notice?: string;
   canContinue: boolean;
   saving: boolean;
@@ -85,7 +80,6 @@ export function StepFrame({
   );
 }
 
-/** Rótulo + entrada de um campo simples. */
 export function Labeled({
   id,
   label,
@@ -96,7 +90,6 @@ export function Labeled({
   id: string;
   label: string;
   help?: string;
-  /** Resposta opcional (marcada como "Opcional"); sem isto a pergunta é obrigatória. */
   optional?: boolean;
   children: React.ReactNode;
 }) {

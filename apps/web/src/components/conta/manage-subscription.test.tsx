@@ -1,8 +1,3 @@
-/**
- * Testes das ações do portal (US-4.6/4.5): retomar/cancelar. Peak-End sem dark pattern
- * — cancelar exige confirmação, mas está sempre a um toque. `subscription-api`, `next/navigation`
- * e `env` mockados.
- */
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';

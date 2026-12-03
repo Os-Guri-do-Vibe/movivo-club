@@ -37,7 +37,6 @@ import { ExceptionsService } from './exceptions.service';
 
 const listQuerySchema = z.object({
   status: exceptionStatusSchema.optional(),
-  /** `QUEUE` = Fila do Profissional; `ALERTS` = Alertas. Sem o filtro, todos os casos. */
   scope: exceptionScopeSchema.optional(),
 });
 const amendParamsSchema = z.object({
@@ -157,7 +156,6 @@ export class ExceptionsController {
 
   @Post(':id/regenerate')
   @RequireCapabilities(Capability.EXCEPTIONS_RESOLVE)
-  // Cada pedido dispara uma geração completa pelos agentes (custo de modelo): teto por cliente.
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @UseGuards(ThrottlerGuard)
   @ApiOperation({
@@ -170,7 +168,6 @@ export class ExceptionsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() raw: unknown,
   ) {
-    // Do zero: não há orientação a mandar, e um campo a mais é recusado (não ignorado).
     parseBody(regenerateRequestSchema, raw ?? {});
     return this.exceptions.regenerateProtocol(user, id);
   }
@@ -231,7 +228,6 @@ export class ExceptionsController {
   }
 }
 
-/** Emenda do protocolo que o aluno já está usando (fora de qualquer caso da fila). */
 @ApiTags('Admin · Protocolo ativo')
 @ApiBearerAuth('access-token')
 @Controller('control-center/protocols')

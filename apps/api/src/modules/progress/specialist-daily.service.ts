@@ -1,19 +1,3 @@
-/**
- * Especialistas em tempo real. O check-in do dia chega e, no mesmo dia, o treinador e o
- * especialista em saúde e bem-estar leem os números dentro da área de cada um:
- *
- *   sinais do dia (código, sem modelo) → [nada de relevante: silêncio] → o especialista lê →
- *   memória do aluno · ajuste da sessão de hoje (treinador, dentro das políticas) · alerta para
- *   a equipe (bem-estar) → conversa curta pela persona, na hora (a MOVIVO atende 24/7).
- *
- * Os dados do dia vêm de duas fontes que se somam: o check-in e o que o aluno CONTA no chat
- * (relatos viram observações). Quando ele avisa antes do treino ("dormi mal"), o treinador dá a
- * recomendação explícita para a sessão de hoje e esse contexto fica salvo como dado do aluno.
- *
- * No máximo uma conversa iniciada por esses especialistas por dia (exceto quando o aluno só
- * relatou o dia: aí a resposta é sempre devida); o que não vira conversa vira memória, que os
- * demais agentes leem.
- */
 import { createHash } from 'node:crypto';
 
 import { Inject, Injectable } from '@nestjs/common';
@@ -64,7 +48,6 @@ const HISTORY_DAYS = 7;
 
 export interface SpecialistDailyOptions {
   source?: 'CHECK_IN' | 'CHAT' | 'NIGHTLY';
-  /** O aluno só relatou o dia: ele recebe resposta mesmo que os números não peçam nada. */
   replyAlways?: boolean;
 }
 
@@ -78,7 +61,6 @@ export type SpecialistDailyResult =
       reachedOut: boolean;
     };
 
-/** Check-ins e relatos do chat viram uma linha por dia, com o pior valor quando os dois falam da mesma coisa. */
 function mergeDays(
   checkIns: readonly CheckInDay[],
   reports: readonly ObservationView[],
@@ -153,7 +135,6 @@ export class SpecialistDailyService {
     const { firstName, timezone } = await this.store.loadUser(userId);
     const today = todayIn(timezone, now);
 
-    // O estudo do dia se refaz a cada nova informação; falhar aqui nunca impede a leitura.
     await this.refreshDigest(userId, today, now);
 
     const data = await this.db.runAsUser(userId, 'USER', (tx) => this.collect(tx, userId, today));
@@ -242,7 +223,6 @@ export class SpecialistDailyService {
           : null,
       ]);
 
-      // Ajuste da sessão de hoje: o treinador age; a política limita o quanto. Uma vez por dia.
       let shortened: { title: string; minutes: number } | null = null;
       if (training?.shortenToday && data.plannedToday) {
         const shortenMarker = this.keys.forUser(userId, 'specialist-daily', 'shortened', today);
@@ -266,7 +246,6 @@ export class SpecialistDailyService {
         });
       }
 
-      // Memória: o que é durável fica para os demais agentes.
       const notes = [
         training?.memoryNote
           ? { kind: 'ROUTINE' as const, text: training.memoryNote, importance: 2 as const }
@@ -282,7 +261,6 @@ export class SpecialistDailyService {
         );
       }
 
-      // Alerta para a equipe de saúde.
       if (wellbeing?.escalate) {
         await this.db.runAsSystem((tx) =>
           this.pipeline.openCase(tx, {
@@ -302,8 +280,6 @@ export class SpecialistDailyService {
         });
       }
 
-      // Conversa. Quem só relatou o dia sempre recebe resposta; fora isso, no máximo um contato
-      // proativo por dia (o porteiro vale para todos os fluxos da MOVIVO).
       const trainingSpeaks =
         training !== null &&
         (training.reachOut || training.recommendation !== null) &&
@@ -368,8 +344,6 @@ export class SpecialistDailyService {
     }
   }
 
-  // --- Internos ------------------------------------------------------------------------------
-
   private async runSpecialist<T>(run: () => Promise<{ output: T }>): Promise<T | null> {
     try {
       return (await run()).output;
@@ -385,7 +359,6 @@ export class SpecialistDailyService {
     session: { id: string; title: string; minutes: number },
     reading: string,
   ): Promise<{ title: string; minutes: number } | null> {
-    // A política limita a redução automática: a proposta já vem no máximo permitido.
     const limit = (await this.policies.autonomy())?.byAction.SHORTEN_SESSION?.limit ?? 0;
     const targetMinutes = Math.max(10, Math.ceil(session.minutes * (1 - limit / 100)));
     if (limit <= 0 || targetMinutes >= session.minutes) return null;
@@ -415,7 +388,6 @@ export class SpecialistDailyService {
     return outcome.verdict === 'EXECUTE' ? { title: session.title, minutes: targetMinutes } : null;
   }
 
-  /** O aluno só contou como está e nada nos dados pede mudança: anotado, e o treino segue. */
   private async acknowledge(
     userId: string,
     firstName: string | null,

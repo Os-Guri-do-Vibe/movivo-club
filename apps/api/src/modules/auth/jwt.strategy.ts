@@ -1,17 +1,3 @@
-/**
- * `JwtStrategy` — validação do access token RS256 (US-1.4 / TASK-1.4.1 — Sato §9.1).
- *
- * Regras de segurança materializadas:
- *  - **`algorithms: ['RS256']` explícito**: recusa `alg:none` e `HS256`. Sem isto, um
- *    atacante assinaria um token `HS256` usando a chave pública como segredo HMAC — o
- *    ataque clássico de confusão de algoritmo.
- *  - **Seleção de chave por `kid`**: aceita a chave corrente (N) e a anterior (N-1),
- *    permitindo rotação sem downtime (Sato §9.3). `kid` desconhecido ⇒ recusado.
- *  - **Denylist por `jti`**: após validar assinatura/expiração, checa o Redis — um token
- *    revogado por logout/reuse é recusado mesmo dentro da janela de 15min.
- *  - **Sessão persistida obrigatória**: jti/titular/prazo/revogação e papel atual são
- *    conferidos no PostgreSQL em cada operação; cache não concede autenticação.
- */
 import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { ControlCenterRole } from '@movivo/shared';
 import { PassportStrategy } from '@nestjs/passport';
@@ -32,7 +18,6 @@ export interface AuthenticatedUser {
   userId: string;
   role: TenantRole;
   jti: string;
-  /** Preenchido somente após validação criptográfica; usado para limitar streams. */
   expiresAt?: number;
 }
 
@@ -47,11 +32,6 @@ interface JwtPayload {
 export const JWT_STRATEGY = 'jwt';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/**
- * Seleciona a chave pública pelo `kid` do header do token, para o `secretOrKeyProvider`
- * do passport-jwt. Extraído para ser testável isoladamente: `kid` ausente/desconhecido
- * ⇒ recusado (fail-closed), aceitando apenas a chave N e a N-1 registradas.
- */
 export function buildSecretOrKeyProvider(keys: ReadonlyMap<string, string>): SecretOrKeyProvider {
   return (_req: unknown, rawToken: string, done: (err: unknown, key?: string) => void) => {
     try {
@@ -85,15 +65,12 @@ export class JwtStrategy extends PassportStrategy(Strategy, JWT_STRATEGY) {
     const options: StrategyOptionsWithoutRequest = {
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      // Fixa o algoritmo: RS256 e nada mais (recusa alg:none/HS256).
       algorithms: ['RS256'],
-      // A chave é escolhida por `kid` do header (aceita N e N-1 — Sato §9.3).
       secretOrKeyProvider: buildSecretOrKeyProvider(keys),
     };
     super(options);
   }
 
-  /** Passa só depois de assinatura+expiração válidas. Aqui aplicamos a denylist. */
   async validate(payload: JwtPayload): Promise<AuthenticatedUser> {
     const now = Math.floor(Date.now() / 1000);
     if (

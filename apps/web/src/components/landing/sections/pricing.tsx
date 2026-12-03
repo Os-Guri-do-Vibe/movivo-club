@@ -8,10 +8,6 @@ import { SectionIndex } from '../ui/section-index';
 import { PricingPlans } from './pricing-plans';
 import styles from './pricing.module.css';
 
-/**
- * Oferta, direto ao ponto: um plano, o período como única escolha, o preço grande e o CTA.
- * O que está incluso vem logo abaixo, só com os títulos (o detalhe está nas seções acima).
- */
 export function Pricing() {
   return (
     <section

@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * Perfil de Clientes — quem conclui o cadastro na MOVIVO, sob k-anonimato.
- *
- * Seis dimensões em pares simétricos e, no fim, o plano em três momentos: o que a pessoa
- * clicou na página de preços (PostHog), o que escolheu ao abrir o cadastro e o que está
- * contratado hoje (banco da MOVIVO).
- */
 import { Target } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import {

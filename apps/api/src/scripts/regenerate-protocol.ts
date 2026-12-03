@@ -1,24 +1,3 @@
-/**
- * Regera do zero o protocolo (treino OU alimentar) de um caso de revisão da Fila, pela linha de
- * comando. Faz o mesmo que o botão "Regerar" do painel (`ExceptionsService.regenerateProtocol`):
- * recusa a proposta atual sem que chegue ao aluno, encerra o caso (REGENERATION_REQUESTED), audita
- * e pede ao planejamento que refaça aquele protocolo a partir do Estado do Aluno e da estratégia
- * salva, sem usar o rascunho antigo como base.
- *
- *   docker compose exec api node --enable-source-maps dist/scripts/regenerate-protocol.js \
- *     --user <userId> --case <exceptionCaseId> --actor <staffId>
- *
- * Quando usar: o painel exige sessão de profissional; este script serve a quem opera o ambiente
- * (o `--actor` é o profissional que pediu e fica na auditoria). Útil depois de um conserto de
- * dados (ex.: `repair-anamnesis-notes`) que muda o que os agentes recebem.
- *
- * Se o job de uma regeneração já pedida falhou (caso encerrado com REGENERATION_REQUESTED e sem
- * protocolo novo), rodar de novo com os mesmos argumentos só enfileira o job outra vez.
- *
- * Não grava `ExceptionResolved`: o consumidor desse evento enfileiraria um segundo job. O job
- * `regenerate` é enfileirado aqui, com id estável pelo caso (rodar de novo não duplica), e roda
- * no worker da API. Só núcleo e filas: nunca o `AppModule`, que liga os workers.
- */
 import 'reflect-metadata';
 
 import { Module } from '@nestjs/common';
@@ -77,7 +56,6 @@ async function main(): Promise<void> {
         throw new Error(`o caso é ${locked.kind}; só protocolo em revisão (PROTOCOL_REVIEW)`);
       }
       if (locked.status === 'RESOLVED') {
-        // Regeneração já pedida para este caso (o job anterior falhou ou se perdeu): só refaz o job.
         if (locked.resolution?.outcome === 'REGENERATION_REQUESTED') return 'REQUEUE' as const;
         throw new Error('o caso já está resolvido');
       }
@@ -129,8 +107,6 @@ async function main(): Promise<void> {
     });
 
     const job: PlanGenerationJob = { userId, triggerEventId: null, exceptionCaseId: caseId };
-    // O id do job é estável pelo caso (rodar de novo não duplica); ao refazer um job que falhou,
-    // o id muda, senão a fila o trataria como o mesmo job já encerrado.
     const requeue = kind === 'REQUEUE';
     const jobId = await app.get(QueueManager).enqueue(QUEUE.planGeneration, 'regenerate', job, {
       jobId: requeue

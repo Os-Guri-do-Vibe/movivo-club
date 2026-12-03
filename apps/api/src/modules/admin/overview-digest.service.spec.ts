@@ -195,7 +195,6 @@ describe('resumo da Visão Geral', () => {
     const { service, actor, controlCenter } = setup();
     const response = await service.digest(actor as never);
 
-    // O próprio contrato garante quatro números por aba e atalhos para /dashboard.
     expect(() => overviewDigestResponseSchema.parse(response)).not.toThrow();
     expect(response.data.categories.map((category) => category.pillar)).toEqual([
       'STUDENTS',
@@ -204,7 +203,6 @@ describe('resumo da Visão Geral', () => {
       'AI',
       'SYSTEM',
     ]);
-    // `system()` é lido uma vez e repassado para a Visão Geral dos pilares.
     expect(controlCenter.system).toHaveBeenCalledTimes(1);
     expect(controlCenter.overview).toHaveBeenCalledWith(actor, expect.any(Promise));
   });

@@ -1,13 +1,3 @@
-/**
- * `CoreModule` — bloco CORE do C4 nível 3 (`ARQUITETURA.md` §4).
- *
- * Agrega a infraestrutura compartilhada e é o **único** módulo que o `AppModule`
- * precisa importar para que tudo de infra fique disponível. Todos os submódulos são
- * `@Global()`, então os módulos de domínio consomem seus providers por DI sem
- * importar nada — é isso que mantém a árvore acíclica.
- *
- * Fronteira: CORE nunca importa módulo de domínio. A seta aponta sempre para dentro.
- */
 import { Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 

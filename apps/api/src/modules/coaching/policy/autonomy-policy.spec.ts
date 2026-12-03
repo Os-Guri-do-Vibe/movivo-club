@@ -254,7 +254,6 @@ describe('protocolo na fila do profissional', () => {
   const parq = { kind: 'PARQ_POSITIVE', severity: 'URGENT', scope: 'ALL' } as const;
 
   it('nenhum nível publicado libera o protocolo direto: vai para a revisão opcional', () => {
-    // O padrão do sistema ainda traz `AUTO`; a fila é regra do produto, não parâmetro.
     expect(evaluateAction(training, calm, policy).verdict).toBe('ASK');
     expect(
       evaluateAction(nutrition, calm, {

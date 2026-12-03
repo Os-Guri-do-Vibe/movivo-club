@@ -257,7 +257,6 @@ export function DatePicker({
   minDate?: Date;
   maxDate?: Date | null;
   autoComplete?: string;
-  /** Exibida quando a data foi digitada por inteiro, mas não existe ou está fora do intervalo. */
   invalidMessage?: string;
 }) {
   const [today] = React.useState(() => new Date());

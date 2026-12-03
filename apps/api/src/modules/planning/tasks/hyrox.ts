@@ -1,8 +1,3 @@
-/**
- * Tarefa `hyrox.build_block` — o bloco específico de HYROX (estações, corrida comprometida,
- * simulados). A corrida "pura" e a força geral continuam com os outros treinadores; aqui entra
- * o que é próprio da prova: encadear corrida e estação, ritmo de prova e técnica das estações.
- */
 import { z } from 'zod';
 
 import { hyroxStationSchema, type HyroxStation } from '@movivo/shared';
@@ -27,18 +22,14 @@ export const hyroxInputSchema = z.object({
   sessionsPerWeek: z.number().int().min(1).max(5),
   minutesPerSession: z.number().int().min(20).max(180),
   weeksInBlock: z.number().int().min(2).max(12),
-  /** Hoje é semana de simulado segundo a periodicidade da metodologia. */
   simulationDue: z.boolean(),
-  /** Estações com equipamento oficial na academia do aluno; as demais usam alternativa. */
   stationsWithEquipment: z.array(hyroxStationSchema).max(8),
-  /** O que o aluno já faz de corrida por semana (km), para não prescrever volume absurdo. */
   currentWeeklyKm: z.number().min(0).max(300),
   modalityPriority: z.number().int().min(1).max(3),
   professionalInstruction: professionalInstructionSchema,
 });
 export type HyroxInput = z.infer<typeof hyroxInputSchema>;
 
-/** Folga sobre a carga oficial em treino: não se treina muito acima do peso de prova. */
 const TRAINING_LOAD_CEILING = 1.2;
 
 export const hyroxValidators: Validator<HyroxInput, BlockOutput>[] = [
@@ -67,7 +58,6 @@ export const hyroxValidators: Validator<HyroxInput, BlockOutput>[] = [
     return violations;
   },
 
-  // Corrida comprometida, simulado e polimento seguem a metodologia e a fase.
   (input, output, context) => {
     const rules = hyroxRules(context.methodology.HYROX, input.category);
     const violations: Violation[] = [];
@@ -107,7 +97,6 @@ export const hyroxValidators: Validator<HyroxInput, BlockOutput>[] = [
     return violations;
   },
 
-  // Cargas e equipamento das estações.
   (input, output, context) => {
     const rules = hyroxRules(context.methodology.HYROX, input.category);
     const violations: Violation[] = [];

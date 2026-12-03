@@ -1,10 +1,3 @@
-/**
- * Revisão semanal dos especialistas, no domingo à noite (junto da revisão semanal do progresso):
- * às 19:15 do fuso de cada aluno o treinador lê a semana de treino e ajusta o protocolo; às 19:30
- * a nutricionista faz o mesmo com a alimentação. Os horários são espaçados para o aluno receber
- * uma conversa de cada vez. A marca do dia (Redis) torna o disparo idempotente; o trabalho em si
- * roda no worker do acompanhamento.
- */
 import { Inject, Injectable } from '@nestjs/common';
 import { Redis } from 'ioredis';
 import { PinoLogger } from 'nestjs-pino';
@@ -16,7 +9,6 @@ import { QUEUE } from '../jobs/jobs.config';
 import { QueueManager } from '../jobs/queue-manager.service';
 import { loadEligibleStudents, localParts, type ScanOptions } from '../training/eligibility';
 
-/** Domingo (0), um horário local por especialista. */
 const WEEKDAY = 0;
 const RUN_TIMES = { TRAINING_FOLLOW_UP: '19:15', NUTRITION_FOLLOW_UP: '19:30' } as const;
 const MARKER_TTL_SECONDS = 48 * 3_600;

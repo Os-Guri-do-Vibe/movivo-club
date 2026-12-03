@@ -1,4 +1,3 @@
-/** Lê do banco o que as métricas de carga precisam (leitura sob RLS do titular). */
 import { and, asc, eq, gt, gte, inArray, lte } from 'drizzle-orm';
 
 import {
@@ -57,7 +56,6 @@ export async function collectLoadInputs(
     .orderBy(asc(sessionExecutions.performedOn))
     .limit(1);
 
-  // Sessão que a agenda tirou do dia (SKIPPED/MOVED) não é carga prevista.
   const scheduled = await tx
     .select({ date: scheduledSessions.scheduledOn, load: planSessions.estimatedLoad })
     .from(scheduledSessions)

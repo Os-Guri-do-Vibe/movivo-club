@@ -11,7 +11,6 @@ import { CheckInScheduler } from './check-in.scheduler';
 import { CheckInService } from './check-in.service';
 import { EvolutionService } from './evolution.service';
 
-/** Check-in adaptativo semanal e evolução do aluno. */
 @Module({
   imports: [
     CoachingModule,

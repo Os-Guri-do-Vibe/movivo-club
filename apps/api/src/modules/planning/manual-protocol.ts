@@ -1,9 +1,3 @@
-/**
- * Protocolo de treino montado pelo profissional "do zero": um esqueleto válido, com uma sessão de
- * exemplo por modalidade escolhida, que ele ajusta no editor da Fila antes de liberar. Serve para
- * o aluno que pediu outra modalidade (ou combinação) e para quando a geração automática falhou e
- * ainda não há protocolo entregue para editar.
- */
 import type { CoachedModality, PlanSession, TrainingPlanStructure } from '@movivo/shared';
 
 const MODALITY_NAME: Readonly<Record<CoachedModality, string>> = {
@@ -12,17 +6,14 @@ const MODALITY_NAME: Readonly<Record<CoachedModality, string>> = {
   HYROX: 'HYROX',
 };
 
-/** Nome da modalidade em português (código desconhecido vira "outra modalidade"). */
 export function modalityName(modality: string): string {
   return (MODALITY_NAME as Record<string, string>)[modality] ?? 'outra modalidade';
 }
 
-/** Ordem de prioridade estável: a escolhida primeiro, sem repetir. */
 export function uniqueModalities(modalities: readonly CoachedModality[]): CoachedModality[] {
   return [...new Set(modalities)].slice(0, 3);
 }
 
-/** Lista legível ("Musculação e Corrida"). */
 export function modalitiesLabel(modalities: readonly CoachedModality[]): string {
   const names = modalities.map((m) => MODALITY_NAME[m]);
   if (names.length <= 1) return names.join('');
@@ -98,10 +89,6 @@ const HYROX_SESSION: PlanSession = {
   },
 };
 
-/**
- * Esqueleto com as modalidades escolhidas, na ordem de prioridade. Musculação precisa de um
- * exercício do catálogo seguro para o aluno (o primeiro da lista); sem nenhum, ela fica de fora.
- */
 export function manualTrainingSkeleton(
   modalities: readonly CoachedModality[],
   strengthExercise: { id: string; name: string } | null,

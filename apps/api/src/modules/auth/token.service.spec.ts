@@ -1,6 +1,3 @@
-/**
- * Unit — `TokenService` (US-1.4): assinatura RS256, hashing e comparação segura.
- */
 import { generateKeyPairSync } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { describe, expect, it } from 'vitest';
@@ -39,7 +36,6 @@ describe('TokenService.signAccessToken', () => {
     expect(payload.jti).toBe('jti-1');
     expect(issued.jti).toBe('jti-1');
     expect(issued.expiresAt).toBeGreaterThan(Math.floor(Date.now() / 1000));
-    // TTL do access é exatamente 15min (Sato §9.1 / DoD US-1.8) — não só "no futuro".
     expect((payload.exp ?? 0) - (payload.iat ?? 0)).toBe(900);
   });
 

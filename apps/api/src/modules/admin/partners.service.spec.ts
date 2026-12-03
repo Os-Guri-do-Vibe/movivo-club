@@ -166,11 +166,9 @@ describe('PartnersService.distribution', () => {
 
     expect(data.totalBasisPoints).toBe(10_000);
     expect(data.currentValidFrom).toBe('2026-07-22');
-    // O nome atual da pessoa vale na composição vigente.
     expect(data.partners.map((item) => item.name)).toContain('Cahuã Prudente de Sousa Lima');
     const rodrigo = data.people.find((item) => item.id === RODRIGO);
     expect(rodrigo).toMatchObject({ shareBasisPoints: 4000, documentLast4: '8901' });
-    // 12 meses de 48: passou da carência, 25% conquistado.
     expect(rodrigo?.vesting).toMatchObject({
       status: 'VESTING',
       vestedPercent: 25,
@@ -276,7 +274,6 @@ describe('PartnersService.replace', () => {
       ],
     });
     expect(tx.update).toHaveBeenCalled();
-    // 1) pessoa nova, 2) linhas da composição.
     expect(inserted).toHaveLength(2);
     expect(inserted[0]?.values).toMatchObject({ name: 'Maria Nova', joinedOn: '2026-12-01' });
     expect(inserted[1]?.values).toEqual([
@@ -328,7 +325,6 @@ describe('PartnersService.updatePerson', () => {
     });
     expect(cipher.encryptText).toHaveBeenCalledWith('12345678901');
     expect(updates[0]).toMatchObject({ documentLast4: '8901', documentEncrypted: 'cifrado:11' });
-    // Renomear acompanha a composição vigente.
     expect(updates[1]).toEqual({ name: 'Rodrigo Cavalcante de Barros' });
     const changes = JSON.stringify(audit.append.mock.calls[0]?.[1]);
     expect(changes).not.toContain('12345678901');

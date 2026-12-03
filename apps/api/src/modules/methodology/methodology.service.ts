@@ -1,13 +1,3 @@
-/**
- * Estúdio de metodologia: rascunho → teste → publicação, por domínio.
- *
- * Regras:
- *  - os parâmetros obedecem aos limites duros do domínio (`domainParametersSchema`);
- *  - valor fora da faixa plausível só passa com justificativa escrita;
- *  - publicar exige que TODAS as tarefas de agente que usam o domínio passem nos seus casos de
- *    avaliação com o rascunho no lugar da versão publicada;
- *  - publicar substitui a versão anterior na mesma transação e grava `MethodologyPublished`.
- */
 import {
   BadRequestException,
   ConflictException,
@@ -50,7 +40,6 @@ export interface DraftUpdate {
   changeNote: string;
 }
 
-/** Falha do teste com frase já pronta para o profissional. */
 class TestRunError extends Error {}
 
 export interface TestProgress {
@@ -70,7 +59,6 @@ export interface TestEstimate {
   estimatedTotalBrl: number;
   unknownTasks: number;
   suggestedBudgetBrl: number;
-  /** Modelo usado nos testes. */
   model: string | null;
 }
 
@@ -88,31 +76,25 @@ const IDLE_PROGRESS: TestProgress = {
 
 const brl = (value: number) =>
   value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-/** Sem histórico de custo de uma tarefa, assume-se este valor ao sugerir o limite. */
 const UNKNOWN_TASK_BRL = 0.3;
 const MIN_SUGGESTED_BUDGET_BRL = 1;
 
 export interface TestOutcome {
   passed: boolean;
-  /** Tarefas que usam o domínio e foram avaliadas. */
   evaluations: (Pick<EvalRunSummary, 'taskId' | 'passed' | 'casesTotal' | 'casesPassed'> & {
-    /** O que reprovou, em português. */
     failures: string[];
   })[];
-  /** Campos fora da faixa plausível sem justificativa (bloqueiam o teste). */
   unjustified: PlausibilityIssue[];
 }
 
 const OPEN_STATUSES = ['DRAFT', 'TESTING'] as const;
 
-/** Há campo do domínio que a versão ainda não tem (acrescentado depois que ela foi criada)? */
 function lacksFields(defaults: MethodologyParameters, base: MethodologyParameters): boolean {
   return Object.entries(defaults).some(([section, fields]) =>
     Object.keys(fields).some((field) => base[section]?.[field] === undefined),
   );
 }
 
-/** Completa, seção a seção, os campos que a versão de origem ainda não tinha. */
 function withMissingFields(
   defaults: MethodologyParameters,
   base: MethodologyParameters,
@@ -125,13 +107,8 @@ function withMissingFields(
 @Injectable()
 export class MethodologyService {
   private readonly logger = new Logger(MethodologyService.name);
-  /** Andamento dos testes por versão. Em memória: some se a API reiniciar (o rascunho não). */
   private readonly testRuns = new Map<string, TestProgress>();
   private readonly cancelRequests = new Set<string>();
-  /**
-   * Tarefas que já passaram para o conteúdo ATUAL do rascunho. Testar de novo (por exemplo depois
-   * de uma reprovação mais adiante, ou de um cancelamento) não paga outra vez por elas.
-   */
   private readonly passedTasks = new Map<
     string,
     Map<string, { fingerprint: string; summary: EvalRunSummary }>
@@ -162,8 +139,6 @@ export class MethodologyService {
     );
     if (!doc) throw new NotFoundException('Esta versão da metodologia não foi encontrada.');
     if (!(OPEN_STATUSES as readonly string[]).includes(doc.status)) return doc;
-    // Rascunho aberto antes de um campo novo existir: completa com o exemplo do campo e grava,
-    // para que editar, testar e publicar enxerguem o mesmo documento.
     const defaults = exampleParameters(methodologyDomainSpec(doc.domain));
     if (!lacksFields(defaults, doc.parameters)) return doc;
     const [healed] = await this.db.runAsSystem((tx) =>
@@ -176,10 +151,6 @@ export class MethodologyService {
     return healed ?? doc;
   }
 
-  /**
-   * Abre (ou devolve) o rascunho do domínio. Parte da versão `fromVersion` (rollback), da
-   * publicada, ou dos exemplos do domínio quando nada foi publicado ainda.
-   */
   async openDraft(
     domain: MethodologyDomain,
     staffId: string | null,
@@ -212,7 +183,6 @@ export class MethodologyService {
           domain,
           version: (docs[0]?.version ?? 0) + 1,
           status: 'DRAFT',
-          // Versões antigas podem não ter campos acrescentados depois: completa com o exemplo.
           parameters: base
             ? withMissingFields(exampleParameters(spec), base.parameters)
             : exampleParameters(spec),
@@ -250,7 +220,6 @@ export class MethodologyService {
     const [saved] = await this.db.runAsSystem((tx) =>
       tx
         .update(methodologyDocuments)
-        // Qualquer edição invalida um teste anterior: volta para DRAFT.
         .set({
           parameters: parsed.data,
           guidance,
@@ -263,7 +232,7 @@ export class MethodologyService {
         .returning(),
     );
     if (!saved) throw new NotFoundException('Esta versão da metodologia não foi encontrada.');
-    this.testRuns.delete(id); // qualquer edição torna o teste anterior obsoleto
+    this.testRuns.delete(id);
     this.passedTasks.delete(id);
     return saved;
   }
@@ -283,7 +252,6 @@ export class MethodologyService {
     );
   }
 
-  /** Diferença do rascunho em relação à versão publicada. */
   async diff(id: string): Promise<MethodologyChange[]> {
     const doc = await this.get(id);
     const published = await this.published.publishedOf(doc.domain as MethodologyDomain);
@@ -294,12 +262,6 @@ export class MethodologyService {
     );
   }
 
-  /**
-   * Inicia o teste do rascunho: justificativas obrigatórias e avaliação de todas as tarefas que
-   * usam o domínio, com o rascunho no prompt. Aprovado → TESTING (pronto para publicar).
-   * A avaliação usa modelos reais e leva minutos, então corre em segundo plano: quem chamou
-   * acompanha por `testProgress`.
-   */
   async startTest(id: string, staffId: string | null, budgetBrl: number): Promise<TestProgress> {
     const running = this.testRuns.get(id);
     if (running?.state === 'RUNNING') return { ...running };
@@ -325,7 +287,6 @@ export class MethodologyService {
 
     const domain = doc.domain as MethodologyDomain;
     const taskIds = this.registry.tasksUsing(domain);
-    // Antes de gastar chamadas de modelo: tarefa sem casos não tem como ser testada.
     const withoutCases = taskIds.filter((taskId) => this.registry.get(taskId).cases.length === 0);
     if (withoutCases.length > 0) {
       throw new UnprocessableEntityException(this.missingCasesMessage(spec.title, withoutCases));
@@ -343,11 +304,6 @@ export class MethodologyService {
     return { ...progress };
   }
 
-  /**
-   * Mensagem para quando o teste não pode rodar por falta de casos de avaliação. A falha é de
-   * cadastro (não do rascunho): o texto diz isso, lista cada tarefa uma vez, e deixa claro que as
-   * alterações estão salvas e o que a equipe técnica precisa fazer.
-   */
   private missingCasesMessage(domainTitle: string, taskIds: readonly string[]): string {
     const labels = [...new Set(taskIds.map(agentTaskLabel))];
     const several = labels.length > 1;
@@ -362,7 +318,6 @@ export class MethodologyService {
     );
   }
 
-  /** Por que a tarefa reprovou, em português: "Situação: o que se esperava". */
   private failuresOf(summary: EvalRunSummary): string[] {
     const titles = new Map(this.registry.get(summary.taskId).cases.map((c) => [c.id, c.title]));
     return summary.results
@@ -370,7 +325,6 @@ export class MethodologyService {
       .map((result) => {
         const title = titles.get(result.caseId) ?? 'Situação de teste';
         if (result.error) {
-          // Erro técnico do modelo ou da validação: o detalhe fica no log, aqui vai o resumo.
           return result.error.startsWith('saída inválida')
             ? `${title}: o modelo respondeu fora do formato esperado.`
             : `${title}: não foi possível obter a resposta do modelo.`;
@@ -380,10 +334,7 @@ export class MethodologyService {
       });
   }
 
-  /** Custo estimado de cada tarefa: o da última avaliação registrada (`null` se nunca foi avaliada). */
   private async estimateTasks(taskIds: readonly string[]): Promise<TestEstimate['tasks']> {
-    // Só conta testes feitos no modelo barato dos testes: o histórico dos modelos de produção
-    // (muito mais caros) inflaria a estimativa.
     const model = this.evaluation.panelTestModel();
     const rows = await this.db.runAsSystem((tx) =>
       tx
@@ -402,7 +353,6 @@ export class MethodologyService {
     }));
   }
 
-  /** Quanto o teste deve custar, ANTES de chamar qualquer modelo. */
   async estimateTest(id: string): Promise<TestEstimate> {
     const doc = await this.get(id);
     const tasks = await this.estimateTasks(this.registry.tasksUsing(doc.domain));
@@ -418,13 +368,11 @@ export class MethodologyService {
     };
   }
 
-  /** Pede para parar: vale antes da próxima tarefa (a que já está rodando termina). */
   cancelTest(id: string): TestProgress {
     if (this.testRuns.get(id)?.state === 'RUNNING') this.cancelRequests.add(id);
     return this.testProgress(id);
   }
 
-  /** Andamento do último teste deste rascunho (`IDLE` se nenhum foi iniciado desde que a API subiu). */
   testProgress(id: string): TestProgress {
     return { ...(this.testRuns.get(id) ?? IDLE_PROGRESS) };
   }
@@ -453,7 +401,6 @@ export class MethodologyService {
     try {
       for (const task of await this.estimateTasks(taskIds))
         estimates.set(task.taskId, task.estimatedBrl);
-      // Mais baratas primeiro: se algo vai reprovar, que seja antes de pagar a tarefa cara.
       const cost = (taskId: string) => estimates.get(taskId) ?? Number.MAX_SAFE_INTEGER;
       const ordered = [...taskIds].sort((a, b) => cost(a) - cost(b));
       for (const taskId of ordered) {
@@ -467,11 +414,10 @@ export class MethodologyService {
           .digest('hex');
         const cached = reusable.get(taskId);
         if (cached?.fingerprint === fingerprint) {
-          evaluations.push({ ...cached.summary, costBrl: 0 }); // já passou com este conteúdo
+          evaluations.push({ ...cached.summary, costBrl: 0 });
           progress.completed += 1;
           continue;
         }
-        // Não começa uma tarefa que, pela estimativa, estouraria o limite de gasto.
         const estimate = estimates.get(taskId) ?? null;
         if (estimate !== null && progress.spentBrl + estimate > budgetBrl) {
           progress.stoppedReason = `Parei antes de «${agentTaskLabel(taskId)}» para não passar do limite de ${brl(budgetBrl)} (estimativa dela: ${brl(estimate)}).`;
@@ -497,7 +443,6 @@ export class MethodologyService {
           );
         }
         progress.completed += 1;
-        // Reprovou: o rascunho não pode ser publicado de qualquer forma, então não gasta com o resto.
         if (!evaluations[evaluations.length - 1]?.passed) {
           progress.stoppedReason = `O teste parou em «${agentTaskLabel(taskId)}», que reprovou. Não rodei as outras tarefas para não gastar à toa (${brl(progress.spentBrl)} usados até aqui).`;
           break;
@@ -507,8 +452,7 @@ export class MethodologyService {
           break;
         }
       }
-      if (this.testRuns.get(doc.id) !== progress) return; // rascunho editado: teste obsoleto
-      // Parou antes de avaliar tudo (reprovação ou limite de gasto): não vale como aprovado.
+      if (this.testRuns.get(doc.id) !== progress) return;
       const passed = evaluations.every((e) => e.passed) && progress.completed === taskIds.length;
       await this.db.runAsSystem((tx) =>
         tx
@@ -521,7 +465,6 @@ export class MethodologyService {
       );
       progress.outcome = {
         passed,
-        // O painel só precisa do resumo; os resultados completos ficam em `eval_runs`.
         evaluations: evaluations.map((summary) => ({
           taskId: summary.taskId,
           passed: summary.passed,
@@ -549,7 +492,6 @@ export class MethodologyService {
     }
   }
 
-  /** Publica um rascunho aprovado nos testes, substituindo a versão anterior. */
   async publish(id: string, staffId: string): Promise<MethodologyDocument> {
     const published = await this.db.runAsSystem(async (tx) => {
       const [doc] = await tx
@@ -558,8 +500,6 @@ export class MethodologyService {
         .where(eq(methodologyDocuments.id, id));
       if (!doc) throw new NotFoundException('Esta versão da metodologia não foi encontrada.');
       if (doc.status !== 'TESTING') {
-        // Exceção deliberada: a PRIMEIRA versão de um domínio pode ser publicada sem o teste com
-        // os agentes (decisão do fundador). Daí em diante, toda mudança passa pelo teste.
         const [inForce] =
           doc.status === 'DRAFT'
             ? await tx

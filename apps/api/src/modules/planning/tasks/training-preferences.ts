@@ -1,15 +1,9 @@
-/**
- * Leitura das preferências de treino que o aluno escreveu na anamnese ("superior sem peito",
- * "prefiro peso livre"). O texto livre não chegava ao gerador como regra (achado do teste de
- * 2026-11-25). O agente só traduz o que está escrito; quem aplica é o código (`inputs.ts`).
- */
 import { z } from 'zod';
 
 import { defineAgentTask, type Validator, type Violation } from '../../../core/agents/agent-task';
 import type { Assertion, EvalCase } from '../../../core/agents/eval-case';
 import { fold } from './common';
 
-/** Grupos musculares principais do catálogo (o primeiro de `muscleGroups`). */
 export const AVOIDABLE_MUSCLE_GROUPS = [
   'peito',
   'costas',
@@ -25,17 +19,13 @@ export const AVOIDABLE_MUSCLE_GROUPS = [
 ] as const;
 
 export const trainingPreferencesInputSchema = z.object({
-  /** "Preferências de treino" e "Prefere evitar" da anamnese, como o aluno escreveu. */
   text: z.string().trim().min(1).max(1_000),
 });
 export type TrainingPreferencesInput = z.infer<typeof trainingPreferencesInputSchema>;
 
 export const trainingPreferencesOutputSchema = z.object({
-  /** Grupos que o aluno pediu para NÃO treinar (só o que ele escreveu, nunca dedução). */
   avoidMuscleGroups: z.array(z.enum(AVOIDABLE_MUSCLE_GROUPS)).max(6),
-  /** Estilo de equipamento que ele disse preferir; null se não disse. */
   equipmentStyle: z.enum(['FREE_WEIGHTS', 'MACHINES']).nullable(),
-  /** O trecho do texto que sustenta cada leitura (para a auditoria). */
   evidence: z.array(z.string().trim().min(1).max(160)).max(6),
 });
 export type TrainingPreferencesOutput = z.infer<typeof trainingPreferencesOutputSchema>;
@@ -59,7 +49,6 @@ export const trainingPreferencesValidators: Validator<
   TrainingPreferencesOutput
 >[] = [
   (input, output) => {
-    // Só vale o que está escrito: grupo sem nenhuma palavra ligada a ele no texto é invenção.
     const text = fold(input.text);
     const violations: Violation[] = [];
     for (const group of output.avoidMuscleGroups) {
@@ -109,7 +98,6 @@ const baseCase = {
   minScore: 1,
 } as const;
 
-/** Textos do beta (anonimizados). */
 export const trainingPreferencesCases: EvalCase[] = [
   {
     ...baseCase,

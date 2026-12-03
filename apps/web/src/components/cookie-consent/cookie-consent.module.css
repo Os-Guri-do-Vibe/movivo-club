@@ -1,8 +1,6 @@
-/* Banner e preferências de cookies — sempre claros, legíveis sobre qualquer página pública. */
 .banner {
   position: fixed;
   inset-inline: 12px;
-  /* Respeita a barra de gestos do iPhone e o teclado virtual. */
   bottom: max(12px, env(safe-area-inset-bottom));
   z-index: 80;
   display: grid;
@@ -86,7 +84,6 @@
   white-space: nowrap;
   cursor: pointer;
 }
-/* Aceitar e rejeitar com o mesmo peso: nenhuma escolha é empurrada. */
 .primary {
   border: 1px solid #06302a;
   color: #ffffff;
@@ -117,7 +114,6 @@
 }
 
 .dialog {
-  /* O reset de CSS da landing zera a margem do <dialog>: centraliza explicitamente. */
   position: fixed;
   inset: 0;
   margin: auto;
@@ -208,7 +204,6 @@
   justify-content: flex-end;
   gap: 8px;
 }
-/* Celular: botões em coluna, largura toda, o principal por cima. */
 @media (max-width: 479px) {
   .dialogActions {
     flex-direction: column-reverse;

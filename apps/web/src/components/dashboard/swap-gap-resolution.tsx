@@ -1,10 +1,5 @@
 'use client';
 
-/**
- * Troca de exercício sem equivalente seguro no catálogo: a equipe escolhe um exercício seguro
- * para o aluno (a troca entra no protocolo e o aluno recebe o protocolo atualizado) ou
- * adiciona o exercício que falta ao catálogo e escolhe em seguida.
- */
 import { Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
@@ -31,7 +26,6 @@ export function SwapGapResolution({
   const [keys, setKeys] = useState<ReadonlySet<string>>(new Set());
   const [feedback, setFeedback] = useState('');
 
-  // As chaves do catálogo evitam colisão ao criar o exercício novo.
   useEffect(() => {
     if (!adding) return;
     let alive = true;

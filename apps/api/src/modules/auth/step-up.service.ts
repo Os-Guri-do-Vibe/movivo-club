@@ -1,14 +1,3 @@
-/**
- * Reconfirmação de identidade para ações críticas ("modo sudo").
- *
- * Antes de trocar uma chave do sistema, mexer na equipe ou disparar um deploy, a pessoa digita de
- * novo a senha e o código do autenticador. Em troca recebe um token aleatório que vale 5 minutos e
- * só para a mesma sessão (jti) que o pediu. O BFF guarda o token em cookie httpOnly: ele nunca
- * passa pelo JavaScript da página.
- *
- * Proteções: 5 senhas erradas em 15 minutos travam a reconfirmação; o código do autenticador usa o
- * mesmo bloqueio do login; tudo vai para a trilha de autenticação.
- */
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
 import {
@@ -124,7 +113,6 @@ export class StepUpService {
     };
   }
 
-  /** Confere o token da reconfirmação: mesmo usuário e mesma sessão, dentro dos 5 minutos. */
   async assert(actor: AuthenticatedUser, token: string | undefined): Promise<void> {
     if (!token || token.length > 100) throw new StepUpRequiredException();
     const raw = await this.redis.get(this.keys.global('step-up', sha256(token)));

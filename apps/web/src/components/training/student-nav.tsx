@@ -12,10 +12,6 @@ const LINKS = [
 
 type StudentPage = (typeof LINKS)[number]['href'];
 
-/**
- * Para onde cada aba leva. Na página do aluno são as rotas de sempre; a demonstração local troca
- * pelas rotas dela (`/hoje/demo/...`), para navegar entre as abas sem sair da simulação.
- */
 const StudentPathsContext = createContext<Readonly<Record<StudentPage, string>>>({
   '/hoje': '/hoje',
   '/alimentacao': '/alimentacao',
@@ -32,7 +28,6 @@ export function StudentPathsProvider({
   return <StudentPathsContext.Provider value={paths}>{children}</StudentPathsContext.Provider>;
 }
 
-/** Faixa petróleo de ponta a ponta com a logo: a mesma do check-in diário e do acesso por link. */
 function LogoBand() {
   return (
     <header className="flex w-full justify-center bg-petroleo px-6 py-6" aria-label="MOVIVO">
@@ -49,10 +44,6 @@ function LogoBand() {
   );
 }
 
-/**
- * Navegação entre as páginas do aluno (todas usam a mesma sessão do link mágico), no padrão do
- * check-in diário: cartão branco com a aba ativa em petróleo.
- */
 export function StudentNav({ current }: { current: StudentPage }) {
   const paths = useContext(StudentPathsContext);
   return (
@@ -74,11 +65,6 @@ export function StudentNav({ current }: { current: StudentPage }) {
   );
 }
 
-/**
- * Casco das páginas do aluno: sempre claro (a página abre pelo WhatsApp, no celular), faixa com
- * a logo, as abas e uma coluna estreita de leitura. Carregamento e erro usam o mesmo casco, para
- * a página não "piscar" de um layout para outro.
- */
 export function StudentShell({
   current,
   busy = false,
@@ -102,7 +88,6 @@ export function StudentShell({
   );
 }
 
-/** Aviso de erro no padrão das páginas do aluno. */
 export function StudentAlert({ children }: { children: ReactNode }) {
   return (
     <p
@@ -114,14 +99,12 @@ export function StudentAlert({ children }: { children: ReactNode }) {
   );
 }
 
-/** Saudação do topo: "Olá, Ana" em destaque, com o assunto da página logo abaixo. */
 export function StudentGreeting({
   firstName,
   title,
   children,
 }: {
   firstName: string | null;
-  /** Assunto da página ("seu treino"): entra no título para o leitor de tela. */
   title: string;
   children?: ReactNode;
 }) {

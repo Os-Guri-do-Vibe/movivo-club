@@ -1,10 +1,3 @@
-/**
- * Marketing → Calendário editorial → Assistente de ideias. Duas formas de usar:
- *  - PANEL: conversa no painel, respondida pelo Gemini (plano gratuito, só dado de marketing);
- *  - CONNECTOR: a pessoa conversa no Claude ou no ChatGPT, que acessa a MOVIVO pelo conector
- *    (MCP) e registra aqui o que leu e o que salvou.
- * O histórico fica nas duas formas, com arquivar e excluir.
- */
 import { z } from 'zod';
 
 import { controlCenterMetaSchema } from './control-center.schema';
@@ -50,7 +43,6 @@ export type IdeaChatMessage = z.infer<typeof ideaChatMessageSchema>;
 export const ideaChatListResponseSchema = z.object({
   data: z.object({
     chats: z.array(ideaChatSummarySchema),
-    /** O painel tem chave do Gemini configurada. */
     geminiReady: z.boolean(),
     geminiModel: z.string(),
   }),
@@ -84,7 +76,6 @@ export const ideaChatUpdateInputSchema = z.object({
   archived: z.boolean().optional(),
 });
 
-/** Salvar uma ideia da conversa: no banco de ideias (IDEA) ou já como rascunho (DRAFT). */
 export const ideaSaveInputSchema = z.object({
   messageId: z.uuid(),
   index: z.number().int().min(0).max(19),
@@ -96,7 +87,6 @@ export const ideaChatActionResponseSchema = z.object({
   meta: controlCenterMetaSchema,
 });
 
-/** Conector: endereço para colar no Claude/ChatGPT e as autorizações ativas. */
 export const connectorInfoResponseSchema = z.object({
   data: z.object({
     mcpUrl: z.string(),
@@ -115,7 +105,6 @@ export const connectorInfoResponseSchema = z.object({
 });
 export type ConnectorInfoResponse = z.infer<typeof connectorInfoResponseSchema>;
 
-/** Pedido de autorização do conector, mostrado na tela de consentimento do painel. */
 export const connectorConsentInfoSchema = z.object({
   data: z.object({
     clientName: z.string(),

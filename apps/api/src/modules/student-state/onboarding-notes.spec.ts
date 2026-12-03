@@ -24,7 +24,6 @@ const answers = (over: {
     },
   }) as never;
 
-/** Como a projeção gravava antes: tudo junto, cortado em 500 caracteres. */
 const legacyNote = (notes: string[]) => notes.join(' | ').slice(0, 500);
 
 describe('notas de texto livre da anamnese', () => {
@@ -52,7 +51,6 @@ describe('notas de texto livre da anamnese', () => {
 
   it('respostas longas nos outros campos não apagam mais o que o aluno evita', () => {
     const notes = healthNotes(full);
-    // O formato antigo cortava em 500 e a aversão, que vinha por último, sumia.
     expect(legacyNote(notes)).not.toMatch(/Alimentos que evita/);
     const evita = notes.find((note) => note.startsWith('Alimentos que evita:'));
     expect(tokensOf(/alimentos que evita:\s*([^|]+)/i.exec(evita ?? '')?.[1])).toEqual(['mamao']);

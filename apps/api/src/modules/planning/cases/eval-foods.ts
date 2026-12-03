@@ -1,8 +1,3 @@
-/**
- * Alimentos de referência dos casos de avaliação do plano alimentar (valores por 100 g no padrão
- * da TACO). O banco real tem a tabela inteira; os casos usam esta lista fixa para o resultado
- * não depender da base carregada.
- */
 import type { FoodRow } from '../calc/menu';
 
 const row = (

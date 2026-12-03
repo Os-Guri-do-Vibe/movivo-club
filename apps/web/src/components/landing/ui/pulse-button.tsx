@@ -22,9 +22,7 @@ type SharedProps = {
   children: ReactNode;
   variant?: Variant;
   size?: 'default' | 'compact';
-  /** `block`: largura total só no mobile; `full`: sempre largura total. */
   width?: 'auto' | 'block' | 'full';
-  /** Seções claras: borda e hover do secundário ajustados ao fundo Névoa. */
   onLight?: boolean;
   arrow?: boolean;
   className?: string;
@@ -65,13 +63,11 @@ export function ArrowIcon() {
 type PulseLinkProps = SharedProps & {
   href: string;
   event?: LandingEvent;
-  /** `false` quando quem chama já rastreia o clique (com propriedades próprias). */
   trackClick?: boolean;
   onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
   ariaLabel?: string;
 };
 
-/** Link com a pele do Pulse Button. Rotas internas usam `next/link`; âncoras, `<a>`. */
 export function PulseLink({
   href,
   event,
@@ -113,22 +109,13 @@ export function PulseLink({
 
 type TrialCtaProps = SharedProps & {
   event: LandingCtaEvent;
-  /** Plano fixo (cartão da oferta). Sem ele, vale o escolhido nesta visita ou o mensal. */
   plan?: SubscriptionPlanId;
-  /** Complemento só para leitor de tela (ex.: tradução de um rótulo em inglês). */
   srSuffix?: string;
-  /** Rastreamento adicional do chamador (ex.: `pricing_select_*`). */
   onTrack?: () => void;
 };
 
-/** Plano dos CTAs sem período escolhido: o mensal (o período pode ser trocado no checkout). */
 const DEFAULT_TRIAL_PLAN: SubscriptionPlanId = 'MONTHLY';
 
-/**
- * CTA de início do trial: SEMPRE leva direto à anamnese (`/anamnese?plano=ID`, que persiste
- * o plano na sessão). Plano: o fixo do cartão da oferta → o escolhido nesta visita → o mensal.
- * `form_started` (evento de funil da US-1.5) dispara em todo clique, que sempre vai à anamnese.
- */
 export function TrialCta({ event, plan, srSuffix, onTrack, children, ...rest }: TrialCtaProps) {
   const selected = useSelectedPlan();
   const target = plan ?? selected ?? DEFAULT_TRIAL_PLAN;

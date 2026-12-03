@@ -161,7 +161,6 @@ describe('SocialCalendarService.calendar', () => {
     });
     const response = socialCalendarResponseSchema.parse(await service.calendar());
     const { data } = response;
-    // A rede guardada no post vem como está (inclusive removida); a tela resolve nome e logo.
     expect(data.posts[0]).toMatchObject({
       networks: ['INSTAGRAM', 'TIKTOK', 'ORKUT'],
       mediaIds: [MEDIA],

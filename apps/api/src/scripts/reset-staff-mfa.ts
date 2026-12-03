@@ -1,20 +1,3 @@
-/**
- * Zera o 2º fator (TOTP) de uma conta interna — para quem perdeu o aparelho E os códigos de
- * recuperação. É o único caminho de recuperação: não existe endpoint de reset (um endpoint
- * assim seria o elo fraco que o MFA existe para fechar).
- *
- * O que faz, numa transação: limpa segredo/códigos, **revoga todas as sessões** da conta (quem
- * tiver um refresh roubado cai junto) e grava `AUTH_MFA_RESET` na trilha imutável. No próximo
- * login a conta passa pela inscrição de novo (se `AUTH_MFA_REQUIRED=true`).
- *
- * Quem pode rodar: quem já tem acesso à VPS (`deploy`) e à senha da role de migração. Confirme a
- * identidade da pessoa FORA do sistema (ligação/vídeo) antes — este script não verifica nada.
- *
- * Uso (dev):
- *   cd apps/api && pnpm exec tsx src/scripts/reset-staff-mfa.ts <email>
- * Uso (produção, na VPS):
- *   cd /opt/movivo && docker compose run --rm migrate node dist/scripts/reset-staff-mfa.js <email>
- */
 import { userInfo } from 'node:os';
 
 import { and, eq, isNull } from 'drizzle-orm';

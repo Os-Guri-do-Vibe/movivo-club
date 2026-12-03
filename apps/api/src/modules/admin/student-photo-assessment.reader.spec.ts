@@ -1,10 +1,3 @@
-/**
- * Avaliação física por foto na ficha do aluno: corte por capability, autorização das fotos,
- * compatibilidade com avaliação antiga (sem `physique`) e nenhuma imagem no payload.
- *
- * O dublê do banco responde pela PROJEÇÃO pedida (e não pela ordem das consultas), para o
- * teste não quebrar quando a ficha ganhar outras consultas.
- */
 import {
   controlCenterStudentDetailResponseSchema,
   type BodyAssessmentResult,
@@ -58,7 +51,6 @@ const fullResult: BodyAssessmentResult = {
   },
 };
 
-/** Avaliação anterior à avaliação completa: sem `physique`. */
 const legacyResult = {
   bodyFatRange: { min: 20, max: 25 },
   confidence: 'LOW',
@@ -154,7 +146,6 @@ describe('ficha do aluno: avaliação física por foto', () => {
       degree: 'NOTABLE',
       seenIn: ['RIGHT', 'LEFT'],
     });
-    // Avaliação antiga continua abrindo: só o que existe, sem a parte completa.
     expect(photo?.previous).toMatchObject({
       id: PREVIOUS_ID,
       confidence: 'LOW',

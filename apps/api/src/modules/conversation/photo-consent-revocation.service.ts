@@ -1,8 +1,3 @@
-/**
- * Fluxo de revogação da autorização das fotos pelo WhatsApp: pedido → confirmação → revogação.
- * A pendência fica no Redis por 15 minutos, no namespace do aluno. Revogar apaga as fotos
- * (ver `ConsentService.revoke`) e é registrado com `revoked_at`, nunca por DELETE da linha.
- */
 import { Inject, Injectable } from '@nestjs/common';
 import { Redis } from 'ioredis';
 import { PinoLogger } from 'nestjs-pino';
@@ -32,14 +27,12 @@ export class PhotoConsentRevocationService {
     this.logger.setContext(PhotoConsentRevocationService.name);
   }
 
-  /** Resposta pronta quando a mensagem faz parte do fluxo; `null` deixa a conversa seguir normal. */
   async handle(userId: string, text: string): Promise<string | null> {
     const pendingKey = this.keys.forUser(userId, 'privacy', 'photo-revocation-pending');
 
     if ((await this.redis.get(pendingKey)) !== null) {
       const answer = answersConfirmation(text);
       if (answer === null) {
-        // Mudou de assunto: a pendência expira sozinha e nada é apagado sem um "sim".
         await this.redis.del(pendingKey);
         return null;
       }

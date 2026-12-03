@@ -1,9 +1,5 @@
 'use client';
 
-/**
- * Criar e editar post do calendário: redes, formato, data, legenda (com contador por rede e
- * sugestão da IA), hashtags, mídia da biblioteca, responsável e links depois de publicado.
- */
 import { Check, FileText, Film, ImagePlus, Loader2, Sparkles, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -42,9 +38,7 @@ import { isoToLocalInput, localInputToIso, useNetworks } from './social-ui';
 
 export interface PostDraft {
   post?: SocialPost;
-  /** Data sugerida ao criar pelo clique num dia da agenda ("YYYY-MM-DD"). */
   day?: string;
-  /** Começa como ideia (banco de ideias). */
   status?: PostStatus;
   title?: string;
   format?: PostFormat;
@@ -542,7 +536,6 @@ export function PostDialog({
   );
 }
 
-/** Miniatura: imagem de verdade; vídeo e PDF com ícone (não baixa o arquivo inteiro). */
 export function MediaThumb({ asset }: { asset: SocialMediaAsset }) {
   if (asset.mimeType.startsWith('image/')) {
     return (

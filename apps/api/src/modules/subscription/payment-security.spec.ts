@@ -1,17 +1,3 @@
-/**
- * Suíte de segurança de pagamento (US-4.7) — GATE BLOQUEANTE. Consolida os invariantes de
- * qualidade do fluxo de DINHEIRO num arquivo nomeado. Aqui um bug não é resposta ruim: é fraude,
- * cobrança indevida ou receita fantasma.
- *
- * No CI o MockGateway mantém os testes determinísticos; o adaptador Asaas possui suíte
- * própria para assinatura, cobrança, parcelamento e idempotência. Aqui ficam os invariantes
- * compartilhados de contrato, PCI e linguagem.
- *
- * NÃO duplica o que já é verde: a máquina de estados e o `resolveAccess` estão em
- * `subscription-model.spec.ts`; a HMAC válida/tolerância em `mock-gateway.spec.ts`; a idempotência
- * de ativação (event_id SET NX + uniqueIndex) e o isolamento por titular (RLS/IDOR) em
- * `payment-webhook.int-spec.ts` / `subscription.int-spec.ts`. Esta suíte cobre os BURACOS.
- */
 import {
   checkoutPaymentResultSchema,
   subscriptionViewSchema,
@@ -40,7 +26,6 @@ describe('4.7.1 — webhook de pagamento: vetor plantado (T-15) NUNCA ativa', ()
   );
 
   it('assinatura forjada → parseWebhookEvent devolve null (nunca vira ativação)', () => {
-    // T-15: o atacante forja um CHECKOUT_CONFIRMED para ativar uma assinatura falsa.
     expect(gateway.parseWebhookEvent(body, 'deadbeef', ts)).toBeNull();
     expect(gateway.parseWebhookEvent(body, undefined, ts)).toBeNull();
   });
@@ -49,7 +34,6 @@ describe('4.7.1 — webhook de pagamento: vetor plantado (T-15) NUNCA ativa', ()
     const sig = gateway.sign(body, ts);
     const tampered = Buffer.from(body.toString().replace('u1', 'attacker'));
     expect(gateway.parseWebhookEvent(tampered, sig, ts)).toBeNull();
-    // sanidade: o corpo íntegro com a assinatura correta PARSEIA (senão o teste seria vácuo).
     expect(gateway.parseWebhookEvent(body, sig, ts)).not.toBeNull();
   });
 });
@@ -94,7 +78,6 @@ describe('4.7.3 — PCI-boundary: o cartão nunca atravessa a MOVIVO', () => {
         addressNumber: '100',
         phone: '(11) 99999-9999',
       },
-      // Campos que um cliente adulterado poderia tentar enviar: nunca chegam ao serviço.
       card: { holderName: 'PESSOA', number: '4111111111111111', expiryMonth: '12', ccv: '123' },
       installments: 1,
       acceptTerms: true,
@@ -122,7 +105,6 @@ describe('4.7.4 — unit economics sobre o PLAN_CATALOG (determinístico)', () =
       PLAN_CATALOG[p].priceCents / (PLAN_CATALOG[p].periodDays / 30);
     const monthly = perMonth('MONTHLY');
     for (const p of Object.keys(PLAN_CATALOG) as SubscriptionPlan[]) {
-      // Planos mais longos dão desconto por mês; Mensal nunca sai mais barato por mês.
       expect(monthly).toBeGreaterThanOrEqual(perMonth(p));
     }
   });

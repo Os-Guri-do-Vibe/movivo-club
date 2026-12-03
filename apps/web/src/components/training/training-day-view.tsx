@@ -17,7 +17,6 @@ import { useTrainingApi } from './training-api-context';
 
 const WEEKDAY_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
-/** "Quarta-feira, 4 de novembro de 2026": a data do dia escolhido, por extenso. */
 function longDate(date: string): string {
   const label = new Intl.DateTimeFormat('pt-BR', {
     weekday: 'long',
@@ -29,14 +28,12 @@ function longDate(date: string): string {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
-/** Mesma data, uma semana antes (-7) ou depois (+7). */
 function addDays(date: string, days: number): string {
   const value = new Date(`${date}T12:00:00Z`);
   value.setUTCDate(value.getUTCDate() + days);
   return value.toISOString().slice(0, 10);
 }
 
-/** "Semana atual", "Semana passada", "3 semanas atrás", "Próxima semana". */
 function weekContext(weekStart: string, todayWeekStart: string): string {
   const offset = Math.round(
     (Date.parse(`${weekStart}T12:00:00Z`) - Date.parse(`${todayWeekStart}T12:00:00Z`)) /
@@ -48,7 +45,6 @@ function weekContext(weekStart: string, todayWeekStart: string): string {
   return offset < 0 ? `${-offset} semanas atrás` : `Daqui a ${offset} semanas`;
 }
 
-/** Segunda-feira da semana de uma data (a semana do diário vai de segunda a domingo). */
 function mondayOf(date: string): string {
   const day = new Date(`${date}T12:00:00Z`).getUTCDay();
   return addDays(date, day === 0 ? -6 : 1 - day);
@@ -56,13 +52,6 @@ function mondayOf(date: string): string {
 
 const weekdayOf = (date: string) => WEEKDAY_SHORT[new Date(`${date}T12:00:00Z`).getUTCDay()] ?? '';
 
-/**
- * O check-in diário, em etapas (o acesso pelo link vem antes, em `/hoje/acessar`):
- *  2. perguntas de disposição e do dia, uma vez por dia;
- *  3. o treino: "Iniciar", registros da sessão e "Finalizar treino";
- *  4. o questionário pós-treino (PSE, como se sentiu, dor);
- *  5. treino concluído, com o cartão para o Story.
- */
 export function TrainingDayView({ date }: { date?: string }) {
   const api = useTrainingApi();
   const [day, setDay] = useState<TrainingDay | null>(null);
@@ -110,7 +99,6 @@ export function TrainingDayView({ date }: { date?: string }) {
   const viewingToday = day.date === day.today;
   const running = day.selected.find((s) => s.execution?.status === 'IN_PROGRESS');
 
-  // Etapa 4: o questionário ocupa a tela inteira, como no check-in de sempre.
   const closing = finishing ? day.selected.find((s) => s.scheduledSessionId === finishing) : null;
   if (closing?.execution) {
     return (
@@ -128,7 +116,6 @@ export function TrainingDayView({ date }: { date?: string }) {
     );
   }
 
-  // Etapa 2: as perguntas do dia vêm antes do treino (uma vez por dia).
   if (viewingToday && day.hasPlan && day.checkedInToday === false && !checkInLater && !running) {
     return (
       <StudentShell current="/hoje">
@@ -142,10 +129,8 @@ export function TrainingDayView({ date }: { date?: string }) {
     );
   }
 
-  // Treino em andamento trava a navegação entre dias, como antes.
   const locked = Boolean(running);
   const weekStart = day.week[0]?.date ?? day.date;
-  // Antes do primeiro treino agendado não há nada para ver; depois de hoje, só a semana atual.
   const canGoBack = !locked && (!day.firstScheduledOn || weekStart > day.firstScheduledOn);
   const canGoForward = !locked && addDays(day.date, 7) <= day.today;
   const context = weekContext(weekStart, mondayOf(day.today));
@@ -249,7 +234,6 @@ export function TrainingDayView({ date }: { date?: string }) {
             isToday={viewingToday}
             onChanged={() => load(selected)}
             onFinish={async () => {
-              // Os registros mais recentes (séries, números do relógio) entram no questionário.
               await load(selected);
               setFinishing(session.scheduledSessionId);
               window.scrollTo(0, 0);

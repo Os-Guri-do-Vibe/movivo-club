@@ -15,7 +15,6 @@ const ANGLES: readonly PoseAngle[] = ['FRONT', 'RIGHT', 'BACK', 'LEFT'];
 const ACCEPTED = 'image/jpeg,image/png,image/webp';
 const MAX_BYTES = 5 * 1024 * 1024;
 
-/** Fotos escolhidas nesta aba (a prévia); as já enviadas em outra visita não voltam do servidor. */
 export type BodyPhotos = Partial<Record<PoseAngle, File>>;
 
 const CLOTHING_MALE =
@@ -23,7 +22,6 @@ const CLOTHING_MALE =
 const CLOTHING_FEMALE =
   'Biquíni ou shorts e top: assim o profissional enxerga o contorno do corpo.';
 
-/** Orientações das fotos: a roupa de cada sexo vem sempre à vista. */
 function instructions(): string[] {
   const clothing = [`Homens: ${CLOTHING_MALE}`, `Mulheres: ${CLOTHING_FEMALE}`];
   return [
@@ -48,7 +46,6 @@ function PhotoTile({
   angle: PoseAngle;
   sex: PoseGuideSex;
   file: File | undefined;
-  /** Já existe foto desta posição no servidor. */
   sent: boolean;
   busy: boolean;
   error: string | undefined;
@@ -113,10 +110,6 @@ function PhotoTile({
   );
 }
 
-/**
- * Fotos do corpo (frontal, lados e costas), com instruções e a posição de cada uma. O envio só
- * abre depois do consentimento próprio das fotos; cada foto sobe assim que é escolhida.
- */
 export function BodyPhotosField({
   photos,
   sentAngles,
@@ -129,11 +122,9 @@ export function BodyPhotosField({
 }: {
   photos: BodyPhotos;
   sentAngles: readonly PoseAngle[];
-  /** Sexo informado no cadastro: define a roupa sugerida e o corpo do guia. */
   sex: BiologicalSex | null;
   consent: ConsentItemView;
   consentAccepted: boolean;
-  /** Aceita ou retira o consentimento das fotos (retirar apaga as já enviadas). */
   onSetConsent: (accepted: boolean) => Promise<void>;
   onUpload: (angle: PoseAngle, file: File) => Promise<void>;
   onRemove: (angle: PoseAngle) => Promise<void>;
@@ -164,7 +155,6 @@ export function BodyPhotosField({
     try {
       await action();
     } catch (err) {
-      // O 400 das fotos é redigido na API (tamanho, formato, autorização pendente).
       const message = describeAnamnesisError(err, failure, { trustBadRequest: true });
       setErrors((previous) => ({ ...previous, [angle]: message }));
     } finally {
@@ -172,7 +162,6 @@ export function BodyPhotosField({
     }
   }
 
-  /** As fotos escolhidas de uma vez ocupam as posições livres, na ordem das posições. */
   function pickFiles(selected: File[]) {
     setSelectionError(null);
     if (selected.length === 0) return;

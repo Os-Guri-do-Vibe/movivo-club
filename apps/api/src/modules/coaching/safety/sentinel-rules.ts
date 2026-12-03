@@ -1,11 +1,3 @@
-/**
- * Regras determinísticas da sentinela de segurança.
- *
- * Transformam fatos estruturados (relato de dor, PAR-Q, sinal detectado em texto livre) em
- * `SafetySignal` com gravidade e escopo. A gravidade e o escopo de cada tipo de sinal vêm do
- * documento SAFETY publicado; enquanto não houver, valem os padrões conservadores abaixo.
- * O detector sobre texto livre (LLM) só ACRESCENTA tipos de sinal — nunca remove nem rebaixa.
- */
 import type {
   PainReport,
   SafetyScope,
@@ -19,7 +11,6 @@ export interface SentinelParams {
   bySignal: Partial<Record<SafetySignalKind, { severity: SafetySeverity; scope: SafetyScope }>>;
 }
 
-/** Padrões conservadores (sem documento SAFETY publicado). */
 export const DEFAULT_SIGNAL_RULES: Readonly<
   Record<SafetySignalKind, { severity: SafetySeverity; scope: SafetyScope }>
 > = {
@@ -53,7 +44,6 @@ const SEVERITY_RANK: Readonly<Record<SafetySeverity, number>> = {
   EMERGENCY: 3,
 };
 
-/** Gravidade e escopo de um tipo de sinal. A tabela publicada nunca rebaixa uma EMERGÊNCIA. */
 export function ruleFor(
   kind: SafetySignalKind,
   params: SentinelParams | null,
@@ -75,15 +65,9 @@ export function signalOf(
 
 export interface PainHistoryEntry {
   region: string;
-  /** Dia civil (`YYYY-MM-DD`) do relato. */
   day: string;
 }
 
-/**
- * Sinais a partir dos relatos de dor de uma sessão, considerando o histórico da mesma região.
- * Dor ≥ `escalateAt` → dor forte; mesma região relatada em dias distintos cobrindo
- * `persistentDays` → dor persistente.
- */
 export function painSignals(
   reports: readonly PainReport[],
   history: readonly PainHistoryEntry[],
@@ -128,7 +112,6 @@ export function painSignals(
   return dedupeByKind(signals);
 }
 
-/** Um sinal por tipo, ficando o mais grave. */
 export function dedupeByKind(signals: readonly SafetySignal[]): SafetySignal[] {
   const byKind = new Map<SafetySignalKind, SafetySignal>();
   for (const signal of signals) {
@@ -140,7 +123,6 @@ export function dedupeByKind(signals: readonly SafetySignal[]): SafetySignal[] {
   return [...byKind.values()];
 }
 
-/** Converte os parâmetros publicados do documento SAFETY. */
 export function sentinelParamsFrom(
   parameters: Record<string, Record<string, unknown>>,
 ): SentinelParams {

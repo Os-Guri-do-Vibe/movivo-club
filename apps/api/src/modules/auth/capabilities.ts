@@ -4,7 +4,6 @@ import {
   type ControlCenterRole,
 } from '@movivo/shared';
 
-/** Mapa fechado e deny-by-default: papel desconhecido não herda capacidade alguma. */
 export function capabilitiesForRole(
   role: ControlCenterRole | string,
 ): readonly ControlCenterCapability[] {

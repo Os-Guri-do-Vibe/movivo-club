@@ -26,7 +26,6 @@ function tokenize(value: string): string[] {
     .filter((token) => token.length > 1);
 }
 
-/** Fake deterministico usado em dev/CI; a implementacao real pluga na mesma porta. */
 @Injectable()
 export class FakeEmbedding implements EmbeddingPort {
   embed(text: string): Promise<number[]> {

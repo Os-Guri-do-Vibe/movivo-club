@@ -18,7 +18,6 @@ import { ProposalRunner } from './proposal-runner.service';
 import { ProtocolAutoReleaseWorker } from './protocol-auto-release.worker';
 import { ReviewHoldService } from './review-hold.service';
 
-/** Fila de exceções por domínio profissional (CREF, CRN, CRM). */
 @Module({
   imports: [
     AnamnesisModule,
@@ -27,10 +26,8 @@ import { ReviewHoldService } from './review-hold.service';
     ConversationModule,
     DomainEventsModule,
     JobsModule,
-    // Revisão do protocolo (ver, editar) antes da aprovação: o planejamento valida e grava.
     PlanningModule,
     StudentStateModule,
-    // Link do protocolo atualizado que vai ao aluno.
     TrainingModule,
   ],
   controllers: [ExceptionsController, ProtocolAmendmentController, ExceptionsSandboxController],

@@ -1,11 +1,3 @@
-/**
- * Eventos da landing — utilitário central sobre o PostHog já inicializado em
- * `instrumentation-client.ts`.
- *
- * Mesmas garantias do resto do app: sem key válida nada é importado nem enviado, o
- * SDK é carregado sob demanda (fora do caminho crítico) e nenhuma propriedade carrega
- * dado pessoal — só o identificador do evento e, quando existe, o plano escolhido.
- */
 import type { SubscriptionPlanId } from '@movivo/shared';
 
 import { captureEvent } from '@/lib/analytics/posthog';
@@ -48,11 +40,8 @@ export type LandingEvent =
   | LandingCtaEvent
   | PlanSelectEvent
   | SectionViewEvent
-  /** Evento de funil pré-existente (US-1.5): o visitante saiu da landing rumo à anamnese. */
   | 'form_started'
-  /** A pessoa abriu uma pergunta do FAQ (propriedade `item`: id estável da pergunta). */
   | 'faq_item_open'
-  /** Clique no perfil oficial do Instagram (rodapé). */
   | 'footer_instagram_click';
 
 export function planSelectEvent(plan: SubscriptionPlanId): PlanSelectEvent {
@@ -67,6 +56,5 @@ export function trackLandingEvent(
   event: LandingEvent,
   properties?: { plan?: SubscriptionPlanId; item?: string },
 ): void {
-  // Sem chave ou sem consentimento de análise, nada é enviado (ver `lib/analytics/posthog`).
   captureEvent(event, properties);
 }

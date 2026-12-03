@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * Escolher um exercício DO CATÁLOGO (nunca texto livre) para adicionar ou trocar na edição do
- * protocolo. A lista já vem do servidor só com o que é seguro e viável para este aluno (local,
- * nível, contraindicações, rejeições); aqui só se busca por nome e se filtra por grupo muscular
- * e equipamento. O que já está na sessão aparece desabilitado.
- */
 import { Search, Timer } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 
@@ -45,7 +39,6 @@ export function ExercisePicker({
   title: string;
   description?: string;
   options: readonly CatalogOption[];
-  /** Ids que já estão na sessão (aparecem desabilitados). */
   excludeIds?: readonly string[];
   onSelect: (option: CatalogOption) => void;
 }) {

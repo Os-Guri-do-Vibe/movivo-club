@@ -1,13 +1,3 @@
-/**
- * Registro alimentar pelo WhatsApp: o aluno escreve, manda áudio (já transcrito) ou foto; a MOVIVO
- * interpreta, conta (totais pela base de alimentos; o que a base não tem entra por estimativa
- * declarada) e responde com a lista, os números da refeição e do dia e a leitura curta do
- * nutricionista. Qualquer coisa que ele coma conta, esteja ou não no plano.
- *
- * O registro conta na hora: a foto e a estimativa podem errar, então a resposta sempre mostra o
- * que foi anotado e aceita correção de qualquer refeição ("no café foram 3 ovos") ou apagar o
- * registro. Perguntar "quantas calorias tem isso?" é consulta: responde e NÃO registra.
- */
 import { Inject, Injectable } from '@nestjs/common';
 import { Redis } from 'ioredis';
 import { PinoLogger } from 'nestjs-pino';
@@ -45,14 +35,11 @@ import * as msg from './messages';
 import { mealSlotFromText, mentionsYesterday } from './meal-words';
 import { fold, healthRecords } from '../planning/tasks/common';
 
-/** O aluno costuma responder ao lembrete em até 3 horas; depois disso a dica deixa de valer. */
 export const PENDING_MEAL_TTL_SECONDS = 3 * 3_600;
 const LAST_LOG_TTL_SECONDS = 2 * 3_600;
 const PHOTO_CHECK_TTL_SECONDS = 6 * 3_600;
-/** "Comi" depois de uma consulta só vale enquanto a consulta ainda é o assunto. */
 const QUERY_TTL_SECONDS = 30 * 60;
 
-/** Refeição guardada no Redis (texto) como `MealSlot`, ou `null` se não for uma. */
 export function asMealSlot(raw: string | null): MealSlot | null {
   return (mealSlotSchema.options as readonly string[]).includes(raw ?? '')
     ? (raw as MealSlot)
@@ -60,12 +47,10 @@ export function asMealSlot(raw: string | null): MealSlot | null {
 }
 
 export interface FoodChatReply {
-  /** LOGGED = o diário mudou; ANSWERED = só consulta; ASKED = faltou informação. */
   status: 'LOGGED' | 'ASKED' | 'ANSWERED';
   messages: string[];
 }
 
-/** Qual registro o aluno quer corrigir: a refeição que ele citou e se é de ontem. */
 export interface CorrectionTarget {
   meal?: MealSlot | null;
   yesterday?: boolean;
@@ -87,10 +72,6 @@ const planForPrompt = (plan: NutritionPlanStructure | null) =>
 const asLogItems = (items: readonly FoodDraftItem[]): FoodLogItem[] =>
   items.map(({ matchedName: _matched, ...rest }) => rest);
 
-/**
- * Itens que não vieram da TACO: os de composição estimada pelo agente (mesmo os que ele acabou de
- * incluir na base) e os que ficaram sem número nenhum.
- */
 export function outsideTable(items: readonly FoodLogItem[]): {
   estimatedLabels: string[];
   unmatchedLabels: string[];
@@ -118,7 +99,6 @@ export class FoodChatService {
     this.logger.setContext(FoodChatService.name);
   }
 
-  /** O lembrete de refeição marca qual refeição o aluno provavelmente vai registrar. */
   async markPending(userId: string, slot: MealSlot): Promise<void> {
     await this.redis.set(this.pendingKey(userId), slot, 'EX', PENDING_MEAL_TTL_SECONDS);
   }
@@ -129,7 +109,6 @@ export class FoodChatService {
       this.foods.activePlan(userId),
       this.queried(userId),
     ]);
-    // O que o aluno escreveu ("almocei", "lanche da tarde", "ontem") vale mais que o lembrete.
     const stated = mealSlotFromText(text);
     const yesterday = mentionsYesterday(text);
     const draft = await this.foods.draftFromText(
@@ -144,7 +123,6 @@ export class FoodChatService {
       },
     );
     if (draft.items.length === 0) {
-      // O rascunho vazio não serve para nada: não fica pendurado no dia do aluno.
       await this.foods.remove(userId, draft.logId);
       return {
         status: 'ASKED',
@@ -164,7 +142,6 @@ export class FoodChatService {
     caption: string | null,
     now: Date = new Date(),
   ): Promise<FoodChatReply> {
-    // A legenda ("Lanche da tarde", "Almocei isso") vale mais que o lembrete pendente.
     const meal = mealSlotFromText(caption) ?? (await this.pendingMeal(userId));
     const draft = await this.foods.draftFromPhoto(
       userId,
@@ -176,7 +153,6 @@ export class FoodChatService {
       await this.foods.remove(userId, draft.logId);
       return { status: 'ASKED', messages: [msg.FOOD_CLARIFICATION_FALLBACK] };
     }
-    // Estimativa fora do plausível não entra no dia sem o aluno conferir.
     if (
       photoLooksImplausible({
         meal: draft.meal,
@@ -199,11 +175,6 @@ export class FoodChatService {
     return this.finish(userId, draft.logId, draft.meal, asLogItems(draft.items), 'PHOTO', now);
   }
 
-  /**
-   * Resposta à conferência de uma foto com estimativa alta: "sim" registra como estava, "não
-   * comi"/"apaga" descarta, e o que ele disser das quantidades corrige antes de registrar.
-   * `null` = não há conferência pendente, ou a mensagem é sobre outra coisa (segue o fluxo normal).
-   */
   async answerPhotoCheck(
     userId: string,
     text: string,
@@ -240,11 +211,6 @@ export class FoodChatService {
     return this.finish(userId, draft.id, draft.meal, items, 'TEXT', now);
   }
 
-  /**
-   * Consulta por texto ou áudio ("quantas calorias tem uma manga?"): responde os números e NÃO
-   * registra. O que foi consultado fica guardado por alguns minutos: se ele disser "comi", vira
-   * registro sem precisar repetir.
-   */
   async queryText(userId: string, text: string, now: Date = new Date()): Promise<FoodChatReply> {
     const plan = await this.foods.activePlan(userId);
     const reading = await this.foods.readText(userId, { text }, now, { plan: planForPrompt(plan) });
@@ -257,7 +223,6 @@ export class FoodChatService {
     return this.answerQuery(userId, reading, false);
   }
 
-  /** Consulta por foto com legenda de pergunta ("quantas calorias tem isso?"): não registra. */
   async queryPhoto(
     userId: string,
     photo: PhotoInput,
@@ -271,12 +236,6 @@ export class FoodChatService {
     return this.answerQuery(userId, reading, true);
   }
 
-  /**
-   * Correção de um registro pelo chat. O alvo é a refeição que o aluno citou ("no café da manhã
-   * foram 3 ovos", inclusive de ontem); sem citar, o último registro feito pelo chat e, na falta
-   * dele, o mais recente de hoje. Também apaga o registro inteiro ("não comi isso, apaga").
-   * `null` = não há registro para corrigir (quem chama trata como registro novo).
-   */
   async correct(
     userId: string,
     text: string,
@@ -289,8 +248,6 @@ export class FoodChatService {
     const lastChat = async () =>
       (lastId ? await this.foods.find(userId, lastId) : null) ??
       (await this.foods.latestLog(userId, today));
-    // A refeição citada pode ter sido gravada no horário errado ("o almoço" que virou jantar):
-    // sem registro dela, a correção vai no último registro do chat, nunca vira um registro novo.
     const previous =
       target.meal || target.yesterday
         ? ((await this.foods.latestLog(userId, date, target.meal ?? undefined)) ??
@@ -330,11 +287,9 @@ export class FoodChatService {
       };
     }
     const items = asLogItems(reading.items);
-    // A refeição que o aluno citou corrige também o horário do registro.
     const fixedMeal = target.meal ?? reading.meal;
     await this.foods.replaceItems(userId, previous.id, fixedMeal, items);
     await this.redis.set(this.lastKey(userId), previous.id, 'EX', LAST_LOG_TTL_SECONDS);
-    // O dia mostrado é o do registro corrigido (o último do chat pode ser de antes da meia-noite).
     return this.reply(userId, previous.id, fixedMeal, items, 'TEXT', now, {
       corrected: true,
       date: previous.loggedOn,
@@ -348,8 +303,6 @@ export class FoodChatService {
     );
     return { status: 'LOGGED', messages: [waterMessage(ml, total, day.targets?.waterMl ?? null)] };
   }
-
-  // --- Internos ---------------------------------------------------------------------------
 
   private async answerQuery(
     userId: string,
@@ -414,7 +367,6 @@ export class FoodChatService {
     const remaining =
       plan && !otherDay ? trackedSlots(plan).filter((slot) => !loggedSlots.has(slot)) : [];
     const outside = outsideTable(items);
-    // O aviso da tabela sai uma vez por dia (achado: 15 de 22 registros terminavam com ele).
     if (outside.estimatedLabels.length > 0) {
       const noteKey = this.keys.forUser(userId, 'food', 'table-note', day.date);
       const first = (await this.redis.set(noteKey, '1', 'EX', 36 * 3600, 'NX')) !== null;
@@ -477,7 +429,6 @@ export class FoodChatService {
     };
   }
 
-  /** Observação do nutricionista; se o agente falhar, a mensagem segue só com os números. */
   private async comment(userId: string, now: Date, input: FoodLogAckInput): Promise<string | null> {
     try {
       const run = await this.runner.run(foodLogAckTask, input, {
@@ -496,7 +447,6 @@ export class FoodChatService {
     }
   }
 
-  /** Alérgeno declarado na anamnese que aparece no que foi registrado (ex.: amendoim). */
   private async allergenIn(
     userId: string,
     items: readonly FoodLogItem[],
@@ -532,7 +482,6 @@ export class FoodChatService {
     return asMealSlot(raw);
   }
 
-  /** Itens da última consulta sem registro, se ainda for recente. */
   private async queried(userId: string): Promise<{ label: string; grams: number }[] | null> {
     const raw = await this.redis.get(this.queryKey(userId));
     if (!raw) return null;
@@ -548,7 +497,6 @@ export class FoodChatService {
     return this.keys.forUser(userId, 'meal-log', 'pending');
   }
 
-  /** Energia prevista no plano para a refeição (para a trava de plausibilidade da foto). */
   private async plannedKcal(userId: string, meal: MealSlot, now: Date): Promise<number | null> {
     const [day, plan] = await Promise.all([
       this.foods.day(userId, undefined, now),

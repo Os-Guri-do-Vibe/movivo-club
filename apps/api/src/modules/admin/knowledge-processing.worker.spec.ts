@@ -30,35 +30,28 @@ const ORIGINAL = {
   payload: Buffer.from(CONTENT, 'utf8'),
 };
 
-/** Depois do texto extraído: aprovação automática pelo admin + indexação até PUBLISHED. */
 const APPROVE_AND_INDEX = [
-  [], // lock (aprovação)
+  [],
   [{ status: 'READY_FOR_REVIEW', stage: 'REVIEW', error_code: null }],
   [{ uploaded_by: UPLOADER_ID }],
-  [], // insert da revisão APPROVED
-  [], // appendKnowledgeEvent(APPROVED)
-  [], // lock (indexação)
+  [],
+  [],
+  [],
   [{ status: 'APPROVED', stage: 'INDEXING', error_code: null }],
-  [], // appendKnowledgeEvent(INDEXING)
+  [],
   STAGED,
-  [{ title: 'Artigo de teste' }], // título do documento (contexto do embedding)
-  [], // lock (publicação)
+  [{ title: 'Artigo de teste' }],
+  [],
   [{ status: 'INDEXING', stage: 'INDEXING', error_code: null }],
-  [], // insert embedding
-  [{ count: 1 }], // publish_knowledge_document
-  [], // appendKnowledgeEvent(PUBLISHED)
+  [],
+  [{ count: 1 }],
+  [],
 ];
 
 function state(over: Record<string, unknown> = {}) {
   return [{ status: 'QUARANTINED', stage: 'QUEUE', error_code: null, ...over }];
 }
 
-/**
- * `executes` é consumido em ordem por `tx.execute`, em uma única fila compartilhada por
- * todas as chamadas a `db.runAsSystem` (o worker abre várias transações por método —
- * ver comentário equivalente em `knowledge-admin.service.spec.ts`). O item sobressalente
- * repete via `mockImplementation`.
- */
 function makeWorker(
   options: {
     executes?: unknown[][];
@@ -105,16 +98,16 @@ describe('KnowledgeProcessingWorker.process → ingest', () => {
   it('extrai, varre, faz chunk, aprova automaticamente e publica sem revisão humana', async () => {
     const { worker, execute, logger } = makeWorker({
       executes: [
-        [], // lock (transação 1)
-        state({ status: 'QUARANTINED', stage: 'QUEUE' }), // currentKnowledgeState
-        [ORIGINAL], // original + blob
-        [], // appendKnowledgeEvent(PROCESSING/INGESTION)
-        [], // lock (transação 2)
-        state({ status: 'PROCESSING', stage: 'INGESTION' }), // currentKnowledgeState
-        [], // insert extraction
-        [], // insert staged chunk
-        [{ count: 1 }], // verificação de proveniência (1 chunk gerado)
-        [], // appendKnowledgeEvent(READY_FOR_REVIEW/REVIEW)
+        [],
+        state({ status: 'QUARANTINED', stage: 'QUEUE' }),
+        [ORIGINAL],
+        [],
+        [],
+        state({ status: 'PROCESSING', stage: 'INGESTION' }),
+        [],
+        [],
+        [{ count: 1 }],
+        [],
         ...APPROVE_AND_INDEX,
       ],
     });
@@ -135,18 +128,13 @@ describe('KnowledgeProcessingWorker.process → ingest', () => {
 
   it('documento sem original em quarentena falha fechado e registra FAILED', async () => {
     const { worker, execute } = makeWorker({
-      executes: [
-        [], // lock
-        state({ status: 'QUARANTINED', stage: 'QUEUE' }),
-        [], // original ausente
-      ],
-      fallback: [], // recordFailure: lock + state (ambos vazios) → sem estado, não grava novo evento
+      executes: [[], state({ status: 'QUARANTINED', stage: 'QUEUE' }), []],
+      fallback: [],
     });
 
     await expect(worker.process(job('ingest'))).rejects.toThrow(
       'Original de quarentena indisponível.',
     );
-    // As 3 primeiras chamadas são a tentativa; as seguintes são o `recordFailure` do catch.
     expect(execute.mock.calls.length).toBeGreaterThanOrEqual(3);
   });
 
@@ -159,7 +147,6 @@ describe('KnowledgeProcessingWorker.process → ingest', () => {
         state({ status: 'QUARANTINED', stage: 'QUEUE' }),
         [{ ...ORIGINAL, sha256: dirtySha256, payload: Buffer.from(dirty, 'utf8') }],
         [],
-        // recordFailure: lock + estado PROCESSING (não terminal) + appendKnowledgeEvent(FAILED)
         [],
         state({ status: 'PROCESSING', stage: 'INGESTION' }),
         [],
@@ -167,7 +154,7 @@ describe('KnowledgeProcessingWorker.process → ingest', () => {
     });
 
     await expect(worker.process(job('ingest'))).rejects.toBeInstanceOf(Error);
-    expect(logger.error).not.toHaveBeenCalled(); // recordFailure só loga se o próprio registro falhar
+    expect(logger.error).not.toHaveBeenCalled();
     expect(execute).toHaveBeenCalledTimes(7);
   });
 
@@ -197,7 +184,7 @@ describe('KnowledgeProcessingWorker.process → ingest', () => {
         state({ status: 'PROCESSING', stage: 'INGESTION' }),
         [],
         [],
-        [{ count: 0 }], // verificação de proveniência não bate com o número de chunks gerados
+        [{ count: 0 }],
       ],
     });
 
@@ -236,7 +223,7 @@ describe('KnowledgeProcessingWorker.process → ingest', () => {
         [ORIGINAL],
         [],
         [],
-        state({ status: 'READY_FOR_REVIEW', stage: 'REVIEW' }), // outro worker já terminou entre as duas transações
+        state({ status: 'READY_FOR_REVIEW', stage: 'REVIEW' }),
         ...APPROVE_AND_INDEX,
       ],
     });
@@ -250,23 +237,22 @@ describe('KnowledgeProcessingWorker.process → index', () => {
   it('gera embeddings, publica e confirma a contagem exata de chunks', async () => {
     const { worker, execute, embedding, logger } = makeWorker({
       executes: [
-        [], // lock
+        [],
         state({ status: 'APPROVED', stage: 'INDEXING' }),
-        [], // appendKnowledgeEvent(INDEXING/INDEXING)
-        STAGED, // select staged chunks
-        [{ title: 'Artigo de teste' }], // título do documento
-        [], // lock (transação 2)
+        [],
+        STAGED,
+        [{ title: 'Artigo de teste' }],
+        [],
         state({ status: 'INDEXING', stage: 'INDEXING' }),
-        [], // insert embedding
-        [{ count: 1 }], // publish_knowledge_document
-        [], // appendKnowledgeEvent(PUBLISHED/PUBLISHED)
+        [],
+        [{ count: 1 }],
+        [],
       ],
     });
 
     const result = await worker.process(job('index'));
 
     expect(result).toEqual({ status: 'PUBLISHED', chunks: 1 });
-    // O vetor é do trecho COM o cabeçalho do documento; o texto gravado não muda.
     expect(embedding.embedBatch).toHaveBeenCalledWith([`Documento: Artigo de teste\n\n${CONTENT}`]);
     expect(execute).toHaveBeenCalledTimes(10);
     expect(logger.info).toHaveBeenCalledWith(
@@ -343,8 +329,6 @@ describe('KnowledgeProcessingWorker.process → index', () => {
     await expect(worker.process(job('index'))).rejects.toThrow(
       'Provider de embedding devolveu lote incompleto.',
     );
-    // 5 chamadas da tentativa de indexação (inclui o título) + 2 do `recordFailure` do catch em
-    // `process()` (lock + currentKnowledgeState); a transação de gravação nunca abre.
     expect(execute).toHaveBeenCalledTimes(7);
   });
 
@@ -354,8 +338,8 @@ describe('KnowledgeProcessingWorker.process → index', () => {
         [],
         state({ status: 'APPROVED', stage: 'INDEXING' }),
         [],
-        [], // nenhum chunk staged
-        state({ status: 'APPROVED', stage: 'INDEXING' }), // segunda checagem de estado
+        [],
+        state({ status: 'APPROVED', stage: 'INDEXING' }),
       ],
     });
 
@@ -366,8 +350,6 @@ describe('KnowledgeProcessingWorker.process → index', () => {
 
   it('documento já publicado é idempotente e não reprocessa', async () => {
     const { worker, execute, embedding } = makeWorker({
-      // lock + estado (PUBLISHED → staged=[]), depois a checagem extra de
-      // `staged.length === 0` relê o estado (sem lock) e confirma PUBLISHED.
       executes: [
         [],
         state({ status: 'PUBLISHED', stage: 'PUBLISHED' }),
@@ -401,16 +383,13 @@ describe('KnowledgeProcessingWorker — falha registra FAILED sem apagar histór
         state({ status: 'QUARANTINED', stage: 'QUEUE' }),
         [{ ...ORIGINAL, sha256: dirtySha256, payload: Buffer.from(dirty, 'utf8') }],
         [],
-        [], // recordFailure: lock
-        state({ status: 'PROCESSING', stage: 'INGESTION' }), // recordFailure: estado atual não terminal
-        [], // recordFailure: appendKnowledgeEvent(FAILED)
+        [],
+        state({ status: 'PROCESSING', stage: 'INGESTION' }),
+        [],
       ],
     });
 
     await expect(worker.process(job('ingest'))).rejects.toBeInstanceOf(Error);
-    // As 4 primeiras chamadas são a tentativa de ingestão (varredura recusa o conteúdo
-    // no meio do caminho); as 3 seguintes são o `recordFailure` do catch em `process()`
-    // gravando o evento FAILED/INGESTION — nenhuma chamada extra além dessas 7.
     expect(execute).toHaveBeenCalledTimes(7);
   });
 
@@ -419,16 +398,15 @@ describe('KnowledgeProcessingWorker — falha registra FAILED sem apagar histór
       executes: [
         [],
         state({ status: 'QUARANTINED', stage: 'QUEUE' }),
-        [], // original ausente → dispara recordFailure
-        [], // recordFailure: lock
-        state({ status: 'FAILED', stage: 'INGESTION', error_code: 'PROCESSING_FAILED' }), // já FAILED com mesmo código
+        [],
+        [],
+        state({ status: 'FAILED', stage: 'INGESTION', error_code: 'PROCESSING_FAILED' }),
       ],
     });
 
     await expect(worker.process(job('ingest'))).rejects.toThrow(
       'Original de quarentena indisponível.',
     );
-    // recordFailure para de escrever assim que vê o mesmo status/stage/errorCode: sem 6ª chamada.
     expect(execute).toHaveBeenCalledTimes(5);
   });
 
@@ -438,8 +416,8 @@ describe('KnowledgeProcessingWorker — falha registra FAILED sem apagar histór
         [],
         state({ status: 'QUARANTINED', stage: 'QUEUE' }),
         [],
-        [], // recordFailure: lock
-        state({ status: 'PUBLISHED', stage: 'PUBLISHED' }), // estado terminal — recordFailure não sobrescreve
+        [],
+        state({ status: 'PUBLISHED', stage: 'PUBLISHED' }),
       ],
     });
 

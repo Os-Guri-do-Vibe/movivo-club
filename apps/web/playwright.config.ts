@@ -1,10 +1,3 @@
-/**
- * Configuração do Playwright — E2E do frontend (`e2e/*.e2e.ts`: home, anamnese e painel).
- *
- * `webServer` sobe a API simulada (`e2e/mock-dashboard-api.mjs`, porta 3101) e o build de
- * produção do Next na 3000 (`serve:e2e`); localmente reaproveita servidores já no ar, no CI
- * sempre sobe do zero. Só Chromium.
- */
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 3000;

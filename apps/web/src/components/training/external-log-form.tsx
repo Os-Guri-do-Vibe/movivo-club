@@ -13,7 +13,6 @@ import { useTrainingApi } from './training-api-context';
 import { NEUTRAL_INPUT_CLASS as FIELD_CLASS } from './strength-session';
 import { StudentAlert } from './student-nav';
 
-/** Treino fora do plano (outro esporte, sessão avulsa): esforço e minutos bastam. */
 export function ExternalLogForm({ today, onLogged }: { today: string; onLogged: () => void }) {
   const api = useTrainingApi();
   const [modality, setModality] = useState<SessionModality>('EXTERNAL_SPORT');

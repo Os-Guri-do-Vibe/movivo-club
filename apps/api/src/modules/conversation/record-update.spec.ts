@@ -86,7 +86,6 @@ describe('conversation.plan_record_update · validadores', () => {
     expect(await paths({ workoutRef: 'T9' })).toContain('operations.0.workoutRef');
     expect(await paths({ exerciseId: 'agachamento' })).toContain('operations.0.exerciseId');
     expect(await paths({ setNumber: 7 })).toContain('operations.0.setNumber');
-    // A série seguinte à última pode ser acrescentada ("esqueci de marcar a quarta").
     expect(await paths({ setNumber: 4 })).toEqual([]);
   });
 

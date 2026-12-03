@@ -1,13 +1,5 @@
 'use client';
 
-/**
- * Landing do link mágico do treino do dia. Mesma casca de `/anamnese` (achado
- * 2026-09-04, a pedido do fundador): faixa `bg-petroleo` de ponta a ponta com a logo
- * centralizada, página clara (`onboarding-light`) por baixo — nunca mais um cartão
- * flutuando sobre fundo escuro. Tokens semânticos (`bg-primary`, `text-foreground`,
- * `border-destructive`...) em vez de `var(--...)` cru, para ficar igual ao resto do
- * fluxo de onboarding, não uma variação à parte.
- */
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
@@ -16,9 +8,7 @@ import { AccessScreen } from '@/components/training/access-screen';
 export default function TrainingAccessPage() {
   const router = useRouter();
   const [token, setToken] = useState('');
-  // Registro tardio: o link abre o diário no dia do treino (`#token=...&date=AAAA-MM-DD`).
   const [date, setDate] = useState('');
-  // Destino depois do acesso (só páginas do aluno; nunca um endereço vindo do link).
   const [next, setNext] = useState('/hoje');
   const [firstName, setFirstName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -34,11 +24,8 @@ export default function TrainingAccessPage() {
     const requestedNext = hash.get('next') ?? '';
     if (['/hoje', '/alimentacao', '/evolucao', '/check-in', '/reavaliacao'].includes(requestedNext))
       setNext(requestedNext);
-    // React executa Effects duas vezes no Strict Mode de desenvolvimento. Depois da
-    // primeira passagem o fragmento já foi removido; não podemos apagar o token em memória.
     if (value) {
       setToken(value);
-      // So le o nome pra saudacao - nunca consome o token nem bloqueia o fluxo se falhar.
       fetch(`/api/training/access/peek?token=${encodeURIComponent(value)}`, { cache: 'no-store' })
         .then((response) => response.json())
         .then((data: { firstName?: string | null }) => setFirstName(data.firstName ?? ''))
@@ -47,8 +34,6 @@ export default function TrainingAccessPage() {
     history.replaceState(null, '', '/hoje/acessar');
   }, []);
 
-  /** Sessão de 30 dias já trocada neste MESMO navegador (ver `exchangeMagicToken`/`COOKIE`
-   *  em `_lib/bff.ts`) — se existir, o check-in do dia segue mesmo sem gastar o link. */
   async function hasActiveSession(): Promise<boolean> {
     const existing = await fetch('/api/training/day', { cache: 'no-store' });
     return existing.ok;
@@ -73,20 +58,12 @@ export default function TrainingAccessPage() {
       router.replace(workoutPath);
       return;
     }
-    /**
-     * Achado 2026-09-10 (pedido do fundador): o token do link só pode ser trocado UMA
-     * vez. Se o aluno já abriu este MESMO link antes (mesmo sem querer) e fechou tudo,
-     * reabri-lo de novo cai aqui direto — mas o navegador dele já pode ter a sessão de
-     * 30 dias daquela primeira troca. Antes de bloquear o check-in do dia com "link já
-     * usado", confere se já existe sessão válida; só mostra erro se não existir.
-     */
     if (await hasActiveSession()) return router.replace(workoutPath);
     const body = (await response.json().catch(() => null)) as { message?: string } | null;
     setError(body?.message ?? 'Não foi possível abrir este link.');
     setBusy(false);
   }
 
-  /** Link já gasto (ex.: aberto em guia anônima): o novo vai só para o WhatsApp do titular. */
   async function resendLink() {
     setResending(true);
     setResendNotice('');

@@ -28,7 +28,6 @@ import {
 
 const PROTEIN_HIT_RATIO = 0.9;
 
-/** Atualiza microtarefas e marcos da meta ativa a partir dos eventos reais do aluno. */
 @Injectable()
 export class GoalProgressService {
   constructor(private readonly db: TenantDatabase) {}
@@ -71,7 +70,6 @@ export class GoalProgressService {
           updated += 1;
         }
       }
-      // Tarefa semanal que fechou abre a janela da semana corrente (mesmo tipo, título e alvo).
       const thisWeek = mondayOf(today);
       for (const task of tasks) {
         const weekly = Date.parse(task.windowEnd) - Date.parse(task.windowStart) === 6 * 86_400_000;

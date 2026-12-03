@@ -1,9 +1,3 @@
-/**
- * Varredura por minuto do cuidado diário, no relógio local de cada aluno:
- * 11:00 escada de silêncio e lembrete do combinado; 21:00 estudo da noite dos especialistas;
- * 23:50 fecha o estudo do dia (só código). Cada trabalho roda no worker do acompanhamento, uma
- * vez por aluno e dia (marca no Redis).
- */
 import { Inject, Injectable } from '@nestjs/common';
 import { Redis } from 'ioredis';
 import { PinoLogger } from 'nestjs-pino';

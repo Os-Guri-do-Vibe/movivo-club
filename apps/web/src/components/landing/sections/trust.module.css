@@ -1,10 +1,3 @@
-/*
- * Duas colunas iguais a partir de 1200px. Abaixo disso, empilhado como no tablet: em meia
- * coluna de 1024px o cartão ficaria estreito demais para foto e texto lado a lado. Em duas
- * colunas, o texto ganha largura (título em 2 ou 3 linhas, não 5) e o cartão fica mais alto;
- * com as alturas próximas, as colunas se esticam juntas: topo e base alinhados, conteúdo do
- * cartão centralizado nele, sem vão acima ou abaixo.
- */
 .layout {
   display: grid;
   gap: var(--space-12);
@@ -28,7 +21,6 @@
   max-width: 16ch;
 }
 
-/* Em meia coluna, o H2 da página (até 80px) empilharia em 5 linhas: aqui ele acompanha a coluna. */
 @media (min-width: 1200px) {
   .title {
     max-width: none;
@@ -73,7 +65,6 @@
   display: grid;
 }
 
-/* Cartão do Responsável Técnico: foto grande em retrato + informações, ocupando a coluna. */
 .leo {
   --focus-ring: var(--color-pulso);
   display: grid;
@@ -101,11 +92,6 @@
   filter: grayscale(1) contrast(1.05);
 }
 
-/*
- * Duas colunas (≥ 1200px): o cartão estica até a altura da coluna de texto, e a foto acompanha (preenche a
- * altura em vez de boiar em 4:5 no meio do cartão). O `!important` vence o aspect-ratio
- * inline do MediaSlot; a imagem já é `object-fit: cover`.
- */
 @media (min-width: 1200px) {
   .leo {
     align-items: stretch;
@@ -122,7 +108,6 @@
   }
 }
 
-/* Container: o nome escala com a coluna de informações e nunca encosta na borda do cartão. */
 .leoInfo {
   container-type: inline-size;
   display: grid;
@@ -353,7 +338,6 @@
   color: var(--color-text-secondary-dark);
 }
 
-/* Cada bloco abre com um fio e o rótulo; o ritmo interno é o mesmo em todos. */
 .drawerSection {
   display: grid;
   gap: var(--space-4);
@@ -397,7 +381,6 @@
   font-weight: 500;
 }
 
-/* Ponto Pulse cheio = concluída; anel vazado = em andamento (o texto também diz). */
 .drawerDegree {
   display: inline-flex;
   align-items: center;
@@ -456,8 +439,6 @@
   text-wrap: balance;
 }
 
-/* Ciência + Experiência + Prática + Aplicabilidade, empilhados como uma soma: o "+" em
- * Pulso fica numa coluna própria, alinhando as quatro palavras. */
 .drawerPillars {
   display: grid;
   gap: var(--space-1);

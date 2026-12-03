@@ -1,8 +1,3 @@
-/**
- * Check-in do dia: o que os agentes precisam para entender o dia a dia do aluno (disposição,
- * sono, corpo, estresse, ânimo e alimentação). Uma linha por aluno e dia; vem do fechamento do
- * treino ou do toque em um dia de descanso. Dor fica no treino (`session_executions`).
- */
 import { sql } from 'drizzle-orm';
 import {
   check,
@@ -26,19 +21,14 @@ export const dailyCheckIns = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     onDate: date('on_date').notNull(),
-    /** 1 = pior, 5 = melhor (corpo: 1 = muito dolorido, estresse: 1 = sem estresse). */
     energy: smallint('energy'),
     sleep: smallint('sleep'),
     soreness: smallint('soreness'),
     mood: smallint('mood'),
     stress: smallint('stress'),
-    /** Alimentação do dia em relação ao plano: ON_TRACK, PARTIAL ou OFF. */
     nutrition: varchar('nutrition', { length: 10 }),
-    /** Horas dormidas na noite passada, em minutos (perguntas do dia). */
     sleepMinutes: smallint('sleep_minutes'),
-    /** Água registrada no dia (ml), somada a cada registro pelo WhatsApp. */
     waterMl: integer('water_ml'),
-    /** De onde veio: fechamento do treino (`SESSION`) ou dia de descanso (`DAILY`). */
     source: varchar('source', { length: 8 }).notNull(),
     ...timestampColumns,
   },

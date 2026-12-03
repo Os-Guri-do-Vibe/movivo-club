@@ -46,10 +46,8 @@ const MODALITIES: readonly Modality[] = [
   },
 ];
 
-/* Atraso da cortina de cada foto (ms): intervalos que encurtam, nunca um metrônomo. */
 const REVEAL_DELAYS = [0, 140, 240, 300] as const;
 
-/* Para quem é (e não é): quatro de cada lado, comparados linha a linha. */
 const FOR_WHO = [
   'Já começou e parou mais de uma vez, e quer conseguir manter.',
   'Vai começar agora e quer fazer certo desde o primeiro treino.',
@@ -64,10 +62,6 @@ const NOT_FOR = [
   'Tem menos de 18 anos.',
 ] as const;
 
-/**
- * Ato 03 — modalidades, com a fotografia da página (P&B, sangrando no escuro), e para
- * quem a MOVIVO é (e não é). No mobile, os painéis viram uma faixa com rolagem lateral.
- */
 export function Modalities() {
   return (
     <section

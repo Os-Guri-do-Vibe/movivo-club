@@ -141,8 +141,6 @@ describe('WhatsappMirrorWorker.process', () => {
     const { worker, updates, emitMessage, redis } = build();
     await expect(worker.process(job({ fromMe: true }))).resolves.toEqual({ status: 'OK' });
     expect(redis.exists).toHaveBeenCalledWith(apiSentKey(keys, 'WA-1'));
-    // Só deixa de ficar escondida: o horário não vira o da confirmação (~15 s depois), senão a
-    // mensagem pularia para depois da resposta do aluno.
     expect(updates).toEqual([{ hiddenInPanel: false }]);
     expect(emitMessage).toHaveBeenCalledWith(USER_ID, 'OUTBOUND', ROW_ID);
   });

@@ -5,7 +5,6 @@ export interface ParsedActivity {
   sport: 'RUNNING' | 'CYCLING' | 'OTHER';
 }
 
-/** Remove `undefined`, calcula o ritmo médio e valida contra o contrato de métricas. */
 export function finalizeMetrics(
   raw: EnduranceMetrics,
   extra: { sport: ParsedActivity['sport'] },

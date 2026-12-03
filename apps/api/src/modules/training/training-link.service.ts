@@ -12,7 +12,6 @@ import { MAGIC_TTL_MS, TrainingAccessService } from './training-access.service';
 
 const RESEND_WINDOW_SECONDS = 600;
 
-/** Link mágico do dia (curto) e envio por WhatsApp. */
 @Injectable()
 export class TrainingLinkService {
   constructor(
@@ -24,7 +23,6 @@ export class TrainingLinkService {
     @Inject(REDIS_KEY_BUILDER) private readonly keys: RedisKeyBuilder,
   ) {}
 
-  /** URL curta (`/hoje/<código>`) que redireciona para o link mágico completo. */
   async shortUrl(
     userId: string,
     options: {
@@ -59,10 +57,6 @@ export class TrainingLinkService {
     });
   }
 
-  /**
-   * Reenvia um link novo ao WhatsApp do DONO de um link já gasto (ex.: aberto em guia anônima).
-   * O link novo nunca volta na resposta; no máximo um a cada 10 minutos.
-   */
   async resend(rawToken: string): Promise<'SENT' | 'THROTTLED'> {
     const owner = await this.access.findMagicOwner(rawToken);
     if (!owner) throw new GoneException('Link desconhecido ou revogado.');

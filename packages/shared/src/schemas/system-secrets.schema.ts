@@ -1,14 +1,3 @@
-/**
- * Sistema → Integrações & Chaves: as chaves de integração do sistema, trocadas pela tela.
- *
- * Regras de segurança do contrato:
- *  - o valor de um segredo NUNCA trafega da API para a tela: a resposta só diz se está
- *    configurada, de onde vem (painel ou servidor), quando e por quem foi trocada e o resultado
- *    do último teste;
- *  - escrever exige `control_center.system.secrets.write` (só ADMIN) e reconfirmação de
- *    identidade (senha + código do autenticador) nos últimos 5 minutos;
- *  - segredo de infraestrutura (banco, Redis, JWT, cifra, Vault) não é gerenciável pela tela.
- */
 import { z } from 'zod';
 
 import { controlCenterMetaSchema } from './control-center.schema';
@@ -40,15 +29,11 @@ export interface SecretDefinition {
   key: string;
   label: string;
   group: SecretGroup;
-  /** SECRET: nunca exibido. SETTING: ajuste não secreto (exibido normalmente). */
   kind: 'SECRET' | 'SETTING';
   description: string;
-  /** Onde conseguir o valor. */
   where: string;
-  /** Formato esperado (conferido na tela e na API). */
   pattern: string;
   patternHint: string;
-  /** Há um teste de conexão para esta chave. */
   testable: boolean;
 }
 
@@ -104,7 +89,6 @@ export const SECRET_CATALOG: readonly SecretDefinition[] = [
     kind: 'SECRET',
     description: 'Assistente de ideias e sugestões do calendário editorial.',
     where: 'aistudio.google.com → Get API key',
-    // O AI Studio gera o formato novo (AQ.) e contas antigas ainda têm o AIza: os dois valem.
     pattern: '^(?:AIza[0-9A-Za-z_-]{30,}|AQ\\.[0-9A-Za-z_.-]{30,})$',
     patternHint: 'Começa com AQ. ou AIza',
     testable: true,
@@ -292,7 +276,6 @@ export const secretEntrySchema = z.object({
   key: z.string(),
   configured: z.boolean(),
   source: z.enum(['PANEL', 'SERVER', 'MISSING']),
-  /** Só para SETTING (ajuste não secreto). Segredo nunca volta para a tela. */
   value: z.string().nullable(),
   updatedAt: z.string().nullable(),
   updatedByName: z.string().nullable(),
@@ -303,7 +286,6 @@ export type SecretEntry = z.infer<typeof secretEntrySchema>;
 export const systemSecretsResponseSchema = z.object({
   data: z.object({
     entries: z.array(secretEntrySchema),
-    /** Segredos de infraestrutura: só a situação, nunca editáveis pela tela. */
     serverManaged: z.array(z.object({ label: z.string(), configured: z.boolean() })),
     canWrite: z.boolean(),
   }),
@@ -313,7 +295,6 @@ export type SystemSecretsResponse = z.infer<typeof systemSecretsResponseSchema>;
 
 export const secretWriteInputSchema = z.object({
   value: z.string().min(1).max(4096),
-  /** Salva mesmo que o teste de conexão falhe (ex.: provedor fora do ar). */
   skipTest: z.boolean().default(false),
 });
 export type SecretWriteInput = z.input<typeof secretWriteInputSchema>;

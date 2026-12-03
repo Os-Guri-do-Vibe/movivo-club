@@ -1,21 +1,3 @@
-/**
- * Login do conector (MCP) do Claude/ChatGPT: um servidor de autorização OAuth 2.1 mínimo.
- *
- * Fluxo: o app se registra (registro dinâmico, RFC 7591) → manda a pessoa para `/authorize` com
- * PKCE (S256 obrigatório) → a API guarda o pedido e leva a pessoa à tela de consentimento do
- * painel → a pessoa entra (senha + autenticador), reconfirma a identidade e aprova → o app troca
- * o código pelo token (`/token`) e passa a chamar `/mcp` com ele.
- *
- * Proteções:
- *  - destino do login (`redirect_uri`) só nos hosts liberados (`MCP_OAUTH_REDIRECT_HOSTS`) e
- *    exatamente igual ao registrado; HTTPS obrigatório fora de localhost;
- *  - código de uso único, 5 minutos, amarrado ao app, ao destino e ao desafio PKCE;
- *  - tokens opacos de 32 bytes; o banco guarda só o hash SHA-256; acesso vale 1 hora e o de
- *    renovação 30 dias, trocado a cada uso (o antigo deixa de valer);
- *  - escopo único `marketing`; a cada chamada a conta precisa estar ATIVA e ter permissão de
- *    marketing (rebaixar ou desativar corta o acesso na hora);
- *  - autorizar e revogar ficam na auditoria; a pessoa revoga pelo painel quando quiser.
- */
 import {
   BadRequestException,
   ForbiddenException,
@@ -52,7 +34,6 @@ const REQUEST_TTL_SECONDS = 10 * 60;
 const MAX_CLIENTS = 500;
 const MARKETING = [Capability.MARKETING_READ, Capability.MARKETING_WRITE];
 
-/** Erro no formato do OAuth (`{ error, error_description }`). */
 export class OAuthError extends Error {
   constructor(
     readonly error: string,
@@ -111,8 +92,6 @@ export class McpOauthService {
     @Inject(REDIS_KEY_BUILDER) private readonly keys: RedisKeyBuilder,
   ) {}
 
-  // --- Endereços -----------------------------------------------------------------------------
-
   get issuer(): string {
     return this.config.apiPublicUrl.replace(/\/+$/, '');
   }
@@ -125,7 +104,6 @@ export class McpOauthService {
     return `${this.base}/mcp`;
   }
 
-  /** RFC 9728: onde o recurso (`/mcp`) aponta o servidor de autorização. */
   get resourceMetadataUrl(): string {
     return `${this.issuer}/.well-known/oauth-protected-resource/${this.config.globalPrefix}/mcp`;
   }
@@ -140,7 +118,6 @@ export class McpOauthService {
     };
   }
 
-  /** RFC 8414. */
   authorizationServerMetadata() {
     return {
       issuer: this.issuer,
@@ -155,8 +132,6 @@ export class McpOauthService {
       scopes_supported: [MCP_SCOPE],
     };
   }
-
-  // --- Registro dinâmico (RFC 7591) ---------------------------------------------------------
 
   async register(body: unknown) {
     const parsed = registerSchema.safeParse(body);
@@ -174,7 +149,6 @@ export class McpOauthService {
     const clientId = `movivo-${randomUUID()}`;
     const confidential = input.token_endpoint_auth_method !== 'none';
     const secret = confidential ? opaque() : null;
-    // Nome exibido na tela de consentimento: só caracteres visíveis, sem marcação.
     const clientName =
       [...(input.client_name ?? 'App conectado')]
         .filter((char) => char.charCodeAt(0) >= 32 && char !== '<' && char !== '>')
@@ -201,7 +175,6 @@ export class McpOauthService {
     };
   }
 
-  /** HTTPS (ou localhost fora de produção) e host na lista liberada. */
   private assertRedirect(uri: string): URL {
     let url: URL;
     try {
@@ -230,12 +203,6 @@ export class McpOauthService {
     return row ?? null;
   }
 
-  // --- Autorização ---------------------------------------------------------------------------
-
-  /**
-   * Valida o pedido e devolve para onde mandar o navegador: a tela de consentimento do painel,
-   * ou de volta ao app com erro quando o destino é confiável mas o pedido não.
-   */
   async authorize(query: Record<string, unknown>): Promise<string> {
     const get = (key: string) => (typeof query[key] === 'string' ? (query[key] as string) : '');
     const client = await this.client(get('client_id'));
@@ -302,7 +269,6 @@ export class McpOauthService {
     return { request: JSON.parse(raw) as PendingRequest, ttl: Math.max(0, ttl) };
   }
 
-  /** Dados do pedido para a tela de consentimento (sem nada sensível). */
   async consentInfo(actor: AuthenticatedUser, id: string) {
     this.assertMarketing(actor);
     const { request, ttl } = await this.pending(id);
@@ -314,7 +280,6 @@ export class McpOauthService {
     });
   }
 
-  /** Aprovar ou recusar (exige reconfirmação de identidade no controller). */
   async consent(actor: AuthenticatedUser, body: unknown) {
     this.assertMarketing(actor);
     const parsed = strictSafeParse(connectorConsentInputSchema, body);
@@ -349,8 +314,6 @@ export class McpOauthService {
     url.searchParams.set('code', code);
     return this.envelope({ redirectUrl: url.toString() });
   }
-
-  // --- Token ---------------------------------------------------------------------------------
 
   async token(body: Record<string, unknown>, basicAuth: string | undefined) {
     const get = (key: string) => (typeof body[key] === 'string' ? (body[key] as string) : '');
@@ -452,7 +415,6 @@ export class McpOauthService {
     };
   }
 
-  /** RFC 7009: revoga pelo token de acesso ou de renovação. Sempre 200. */
   async revokeToken(body: Record<string, unknown>) {
     const token = typeof body.token === 'string' ? body.token : '';
     if (!token) return {};
@@ -471,9 +433,6 @@ export class McpOauthService {
     return {};
   }
 
-  // --- Uso pelo /mcp -------------------------------------------------------------------------
-
-  /** Confere o token e a conta a cada chamada. `null` = não autorizado. */
   async principal(authorization: string | undefined): Promise<McpPrincipal | null> {
     if (!authorization?.startsWith('Bearer ')) return null;
     const token = authorization.slice(7).trim();
@@ -515,8 +474,6 @@ export class McpOauthService {
     };
   }
 
-  // --- Painel --------------------------------------------------------------------------------
-
   async info(actor: AuthenticatedUser): Promise<ConnectorInfoResponse> {
     const rows = await this.db.runAsSystem((tx) =>
       tx
@@ -547,7 +504,6 @@ export class McpOauthService {
     });
   }
 
-  /** Revoga uma conexão: a própria, ou qualquer uma se for ADMIN. */
   async revokeGrant(actor: AuthenticatedUser, id: string) {
     await this.db.runAsSystem(async (tx) => {
       const [grant] = await tx.select().from(mcpOauthGrants).where(eq(mcpOauthGrants.id, id));

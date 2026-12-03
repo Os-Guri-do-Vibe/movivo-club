@@ -1,11 +1,3 @@
-/**
- * Dublês para testar o motion da landing no jsdom.
- *
- * O jsdom não tem layout nem scroll real, então o GSAP/ScrollTrigger verdadeiros não
- * produzem nada observável aqui. O GSAP falso registra cada tween/ScrollTrigger criado
- * e expõe os `vars` — o teste dispara `onEnter`/`onUpdate`/`onToggle` como o scroll
- * dispararia e verifica o efeito no DOM (atributos, estados, chamadas).
- */
 import { vi } from 'vitest';
 
 import type { GsapApi, MotionConditions } from '@/components/landing/motion/gsap';
@@ -138,7 +130,6 @@ export function createFakeGsap(conditions: MotionConditions = DESKTOP_MOTION) {
   return { api, gsap, ScrollTrigger, triggers, timelines };
 }
 
-/** IntersectionObserver controlável: o teste decide quando um alvo "entra" na tela. */
 export class FakeIntersectionObserver {
   static instances: FakeIntersectionObserver[] = [];
   readonly targets = new Set<Element>();
@@ -178,7 +169,6 @@ export class FakeIntersectionObserver {
   }
 }
 
-/** `matchMedia` que responde por substring da consulta (ex.: `'no-preference'`). */
 export function mockMatchMedia(matches: (query: string) => boolean) {
   return vi.spyOn(window, 'matchMedia').mockImplementation(
     (query: string) =>

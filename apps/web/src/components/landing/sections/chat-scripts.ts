@@ -1,16 +1,3 @@
-/**
- * Conversas ilustrativas da landing. Cada texto da MOVIVO segue, palavra por palavra, o
- * formato que a API envia (fonte entre parênteses); nome, horários, alimentos e números são
- * ilustrativos (e os números batem entre si: porções → totais → dia).
- *
- *  - protocolos prontos: `planning/plan-delivery.service.ts` → `protocolsReadyBubbles` + PDFs
- *  - troca de exercício: `conversation/messages.ts` → `swapScopeQuestion`,
- *    `swapQueuedMessage`, `swapReleasedMessage` + `protocolUpdatedDocument`
- *  - registro por foto: `nutrition/food-chat.ts` → `foodLogMessage` (bolhas separadas)
- *  - link do dia: `training/messages.ts` → `dailyLinkMessage`
- *  - treino encurtado: `conversation/messages.ts` → `shortenedMessage`
- *  - refeição adaptada: `conversation/meal-coach.service.ts` (resposta + lista com totais)
- */
 import { movivoAssets } from '@/lib/landing/assets';
 
 import type { ChatItem } from '../ui/whatsapp';
@@ -29,11 +16,6 @@ const PF_PHOTO = {
   caption: 'almoço',
 } as const;
 
-/*
- * Porções coerentes com a foto e totais somados delas (≈ tabela TACO): 161 + 239 + 22 + 18 +
- * 10 + 4 = 454 kcal; 54 g de proteína, 46 g de carboidrato, 5 g de gordura. O dia soma o café
- * e o lanche anteriores (564 kcal, 32 g de proteína).
- */
 const FOOD_LOG: readonly ChatItem[] = [
   {
     kind: 'text',
@@ -80,7 +62,6 @@ const PROTOCOLS_READY: readonly ChatItem[] = [
   },
 ];
 
-/** Hero: protocolos → troca de exercício → protocolo atualizado → almoço por foto. */
 export const HERO_CHAT: readonly ChatItem[] = [
   { kind: 'day', label: 'Ontem' },
   ...PROTOCOLS_READY,
@@ -122,13 +103,11 @@ export const HERO_CHAT: readonly ChatItem[] = [
   ...FOOD_LOG,
 ];
 
-/** Como funciona · passo 2: o plano chega no WhatsApp. */
 export const PLAN_DELIVERED_CHAT: readonly ChatItem[] = [
   { kind: 'day', label: 'Hoje' },
   ...PROTOCOLS_READY,
 ];
 
-/** Como funciona · passo 3: o dia a dia (treino do dia + almoço por foto). */
 export const DAILY_CHAT: readonly ChatItem[] = [
   { kind: 'day', label: 'Hoje' },
   {
@@ -147,7 +126,6 @@ export const DAILY_CHAT: readonly ChatItem[] = [
   ...FOOD_LOG.slice(0, 2),
 ];
 
-/** Como funciona · passo 4: a vida muda, o plano muda junto. */
 export const ADJUST_CHAT: readonly ChatItem[] = [
   { kind: 'day', label: 'Hoje' },
   {
@@ -176,7 +154,6 @@ export const ADJUST_CHAT: readonly ChatItem[] = [
   },
 ];
 
-/** Nutrição: faltou um ingrediente, a refeição é refeita com o que a pessoa tem. */
 export const MEAL_ADAPT_CHAT: readonly ChatItem[] = [
   { kind: 'day', label: 'Hoje' },
   {

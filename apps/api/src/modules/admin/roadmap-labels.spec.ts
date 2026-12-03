@@ -3,15 +3,6 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-/**
- * US-8.8 — nenhum rótulo de indisponibilidade pode continuar apontando para a Sprint 8
- * depois que a Sprint 8 foi entregue. "Previsto para a Sprint 8" numa tela pós-Sprint 8 é
- * pior que não prometer nada: ensina o fundador a não confiar no que a tela diz.
- *
- * O teste olha só as linhas que efetivamente formam rótulo para o fundador (dependência,
- * previsão, indisponibilidade). Comentário de migration ou de schema citando a sprint em
- * que a tabela nasceu é histórico, não promessa, e continua permitido.
- */
 const LABEL_CONTEXT = /previst[oa]|depende|dependência|indisponí|plannedFor|soon:/i;
 
 const files = readdirSync(__dirname)

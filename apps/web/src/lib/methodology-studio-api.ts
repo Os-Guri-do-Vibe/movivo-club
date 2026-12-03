@@ -1,7 +1,3 @@
-/**
- * Cliente do estúdio de metodologia (painel → BFF → API `control-center/methodology`).
- * O servidor é a autoridade: limites, justificativas e o gate de testes são checados lá.
- */
 import {
   methodologyChangeSchema,
   methodologyDocumentSchema,
@@ -55,7 +51,6 @@ const listOf = <T>(item: Parser<T>): Parser<T[]> => ({
 
 const BASE = '/api/dashboard/control/methodology';
 
-/** Textos próprios do estúdio, mais úteis que os genéricos para estes dois casos. */
 const STUDIO_STATUS_MESSAGE: Readonly<Record<number, string>> = {
   403: 'Seu papel pode ver a metodologia, mas não editar nem publicar.',
   409: 'Esta ação não é possível no estado atual da versão. Atualize a página e confira.',
@@ -154,27 +149,18 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 
 export interface MethodologyTestResult {
   outcome: MethodologyTestOutcome;
-  /** Quanto o teste gastou com modelos de IA (R$). */
   spentBrl: number;
-  /** Por que parou antes de avaliar tudo, quando foi o caso. */
   stoppedReason: string | null;
 }
 
-/** Quanto o teste deve custar, calculado SEM chamar nenhum modelo. */
 export function getTestEstimate(id: string): Promise<MethodologyTestEstimate> {
   return call(`documents/${id}/test/estimate`, methodologyTestEstimateSchema);
 }
 
-/** Pede para parar antes da próxima tarefa (a que está rodando termina). */
 export function cancelTest(id: string): Promise<MethodologyTestProgress> {
   return call(`documents/${id}/test/cancel`, methodologyTestProgressSchema, {});
 }
 
-/**
- * Testa o rascunho com os agentes. O servidor roda o teste em segundo plano (leva minutos, com
- * modelos reais); aqui iniciamos, com o limite de gasto confirmado, e consultamos o andamento
- * até terminar.
- */
 export async function testDraft(
   id: string,
   budgetBrl: number,
@@ -216,7 +202,6 @@ export async function testDraft(
       progress = await call(`documents/${id}/test`, methodologyTestProgressSchema);
       failures = 0;
     } catch (error) {
-      // Uma oscilação de rede não deve derrubar um teste de vários minutos.
       failures += 1;
       if (failures >= MAX_POLL_FAILURES) throw error;
     }

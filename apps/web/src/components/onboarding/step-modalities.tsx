@@ -28,21 +28,18 @@ import { cn } from '@/lib/utils';
 
 const MODALITY_KEYS: CoachedModalityKey[] = ['STRENGTH', 'RUNNING', 'HYROX'];
 
-/** Fotos das modalidades (`public/assets/modalities`). */
 const MODALITY_PHOTOS: Record<CoachedModalityKey, string> = {
   STRENGTH: '/assets/modalities/musculacao.webp',
   RUNNING: '/assets/modalities/corrida.webp',
   HYROX: '/assets/modalities/hyrox.webp',
 };
 
-/** Nome da modalidade no meio de uma frase. */
 export const MODALITY_NAME: Record<CoachedModalityKey, string> = {
   STRENGTH: 'musculação',
   RUNNING: 'corrida',
   HYROX: 'HYROX',
 };
 
-/** O que cada local oferece: é o que define os exercícios possíveis. */
 const VENUE_DESCRIPTIONS: Record<CoachedModalityKey, Partial<Record<TrainingVenue, string>>> = {
   STRENGTH: {
     FULL_GYM: 'Máquinas, cabos, barras e pesos livres.',

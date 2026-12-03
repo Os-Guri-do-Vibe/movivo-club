@@ -1,8 +1,3 @@
-/**
- * Probe do Redis (TASK-0.3.4 / TASK-0.3.6): `PING` através do master descoberto pelo
- * Sentinel, com latência e endereço efetivo do master — o que prova que a descoberta
- * aconteceu de verdade e não que apenas há "um Redis" atendendo.
- */
 import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type { Redis } from 'ioredis';
 
@@ -13,11 +8,6 @@ export interface RedisProbeResult {
   readonly ok: true;
   readonly latencyMs: number;
   readonly masterName: string;
-  /**
-   * Endereço do socket efetivamente conectado. Vem do socket, não da configuração —
-   * é o que prova que a descoberta pelo Sentinel (e o `natMap`, quando a API roda no
-   * host) resolveu de verdade, em vez de termos caído num Redis qualquer.
-   */
   readonly master: string;
   readonly sentinels: readonly string[];
 }
@@ -59,11 +49,6 @@ export class RedisHealthService implements OnModuleInit {
     };
   }
 
-  /**
-   * `host:porta` do socket TCP em uso. `redis.options.host` NÃO serve aqui: em modo
-   * Sentinel o ioredis mantém ali o default (`localhost:6379`) e resolve o master no
-   * connector, então aquele campo reportaria um endereço que nunca foi usado.
-   */
   private connectedPeer(): string {
     const socket = (
       this.redis as unknown as { stream?: { remoteAddress?: string; remotePort?: number } }

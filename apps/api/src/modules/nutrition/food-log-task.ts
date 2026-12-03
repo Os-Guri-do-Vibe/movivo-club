@@ -1,8 +1,3 @@
-/**
- * Tarefa `nutrition.interpret_food_log`: transforma "almocei arroz, feijão e um bife" em itens
- * com porção em gramas. O modelo só interpreta o que o aluno disse; os totais saem da base de
- * alimentos (cálculo no servidor) e nada conta antes de o aluno confirmar.
- */
 import { z } from 'zod';
 
 import { mealSlotSchema } from '@movivo/shared';
@@ -14,11 +9,8 @@ import { outputLanguageViolations } from '../planning/tasks/common';
 export const foodLogInputSchema = z.object({
   text: z.string().trim().min(2).max(500),
   mealHint: mealSlotSchema.nullable(),
-  /** Horário local do registro (HH:mm), para inferir a refeição quando o texto não diz. */
   localTime: z.string().regex(/^\d{2}:\d{2}$/),
-  /** Refeição para a qual a MOVIVO acabou de mandar o lembrete (o aluno costuma responder a ela). */
   pendingMeal: mealSlotSchema.nullish(),
-  /** Cardápio do plano (por refeição, itens da primeira à última opção) para "comi o que estava no plano". */
   plan: z
     .array(
       z.object({
@@ -35,17 +27,12 @@ export const foodLogInputSchema = z.object({
     )
     .max(8)
     .nullish(),
-  /** Correção: o que foi registrado antes. O texto novo corrige esta lista, que volta completa. */
   previous: z
     .object({
       meal: mealSlotSchema,
       items: z.array(z.object({ label: z.string().max(80), grams: z.number() })).max(20),
     })
     .nullish(),
-  /**
-   * O que o aluno acabou de CONSULTAR sem registrar ("quantas calorias tem uma manga?"). Se agora
-   * ele diz que comeu ("comi", "pode registrar"), são estes os itens.
-   */
   queried: z
     .array(z.object({ label: z.string().max(120), grams: z.number() }))
     .max(20)
@@ -58,16 +45,13 @@ export const foodLogOutputSchema = z.object({
   items: z
     .array(
       z.object({
-        /** Nome do alimento no padrão de tabela de composição ("arroz branco cozido"). */
         label: z.string().trim().min(1).max(80),
         grams: z.number().min(1).max(3_000),
         portionSource: z.enum(['DECLARED', 'HOUSEHOLD_MEASURE', 'ESTIMATED']),
       }),
     )
     .max(20),
-  /** Pergunta curta, só quando faltou algo essencial para interpretar. */
   needsClarification: z.string().trim().max(160).nullable(),
-  /** Só em correção ("previous"): o aluno pediu para APAGAR o registro inteiro. */
   discard: z.boolean().nullish(),
 });
 export type FoodLogOutput = z.infer<typeof foodLogOutputSchema>;
@@ -118,8 +102,6 @@ Regras:
   validators,
   maxCorrectionRounds: 2,
 });
-
-// --- Casos de avaliação ---------------------------------------------------------------------
 
 const path = (
   p: string,

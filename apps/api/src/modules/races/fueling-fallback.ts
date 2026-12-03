@@ -1,8 +1,3 @@
-/**
- * Protocolo de reserva, montado pelo código quando o agente de nutrição não entrega uma saída
- * válida: usa o meio das faixas calculadas, só alimentos comuns e passa pelos mesmos
- * validadores. O aluno nunca fica sem protocolo, e o nutricionista revisa na fila do mesmo jeito.
- */
 import {
   ERGOGENIC_LABELS,
   type FuelingLimits,
@@ -31,7 +26,6 @@ export function defaultTargets(limits: FuelingLimits): FuelingTargets {
   };
 }
 
-/** `previous`: no protocolo FINAL, o inicial já ajustado pelos testes (alvos e recursos que ficaram). */
 export function fallbackProtocol(
   limits: FuelingLimits,
   stage: FuelingProtocolStage,
@@ -112,7 +106,6 @@ export function fallbackProtocol(
             : 'Faça tudo como no dia da prova: refeição antes, horários e as mesmas marcas de gel e bebida.',
       });
     });
-    // Todo recurso ergogênico precisa ser testado: se não coube num teste, ele sai.
     const tested = new Set(trials.map((t) => t.ergogenic));
     ergogenics.splice(0, ergogenics.length, ...ergogenics.filter((e) => tested.has(e.kind)));
   }

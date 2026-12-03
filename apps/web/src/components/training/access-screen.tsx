@@ -4,18 +4,12 @@ import { ArrowRight, Dumbbell, LockKeyhole, TrendingUp, Utensils } from 'lucide-
 import Image from 'next/image';
 import type { ReactNode } from 'react';
 
-/** O que o check-in do dia reúne (não é mais só o treino). */
 const INSIDE = [
   { label: 'Treino', icon: Dumbbell },
   { label: 'Alimentação', icon: Utensils },
   { label: 'Evolução', icon: TrendingUp },
 ] as const;
 
-/**
- * Etapa 1 do check-in diário: o acesso pelo link do WhatsApp, sem login nem senha. Mesma casca
- * de `/anamnese`: faixa petróleo com a logo e a página clara por baixo. A lógica (troca do token,
- * novo link) fica na página; aqui só o desenho, para a demonstração usar o mesmo.
- */
 export function AccessScreen({
   firstName,
   busy,
@@ -27,7 +21,6 @@ export function AccessScreen({
   busy: boolean;
   error: string;
   onOpen: () => void;
-  /** Ajuda extra abaixo do erro (pedir um novo link). */
   children?: ReactNode;
 }) {
   return (
@@ -45,7 +38,6 @@ export function AccessScreen({
           />
         </div>
       </header>
-      {/* No celular o botão fica embaixo, perto do polegar; em telas maiores, logo abaixo do texto. */}
       <main className="mx-auto flex w-full max-w-[640px] flex-1 flex-col px-5 pt-8 pb-6 sm:justify-center sm:px-8 sm:py-12">
         <section className="flex flex-1 flex-col items-center justify-center text-center sm:flex-none">
           <LockKeyhole aria-hidden="true" className="mx-auto mb-5 size-10 text-verde-pulso" />

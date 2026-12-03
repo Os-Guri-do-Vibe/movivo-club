@@ -1,10 +1,3 @@
-/**
- * Adaptadores HTTP dos fornecedores de modelo para o `ModelGateway`.
- *
- * O MODELO vem em cada pedido (o tier decide), e as mensagens podem trazer IMAGEM. Usa `fetch` nativo, sem SDK —
- * o confinamento é verificado por `llm-sdk-confinement.spec.ts`. Nenhum adaptador envia
- * `tools`: o modelo nunca recebe ferramenta (ver `llm-no-tool-surface.spec.ts`).
- */
 import {
   type DataClass,
   type GatewayMessage,
@@ -22,9 +15,7 @@ const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
 const ANTHROPIC_VERSION = '2023-06-01';
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
-/** Traduz status HTTP em erro classificado (decide retry × failover × abortar). */
 export function classifyStatus(vendor: ModelVendor, status: number, body: string): VendorError {
-  // Saldo esgotado também chega como 429 (`insufficient_quota`): é a conta, não o ritmo de chamadas.
   if (
     status === 429 &&
     /insufficient_quota|credit_balance|exceeded your current quota/i.test(body)
@@ -32,13 +23,9 @@ export function classifyStatus(vendor: ModelVendor, status: number, body: string
     return new VendorError('AUTH', vendor, '429 saldo ou cota do fornecedor');
   }
   if (status === 429) return new VendorError('RATE_LIMIT', vendor, '429 rate limit');
-  // Credencial inválida, conta sem saldo (402 no DeepSeek) ou sem permissão: o pedido está
-  // certo, quem não atende é a conta do fornecedor — failover, não abortar.
   if (status === 401 || status === 402 || status === 403) {
     return new VendorError('AUTH', vendor, `${status} credencial ou saldo do fornecedor`);
   }
-  // A Anthropic devolve conta sem saldo como 400 ("credit balance is too low"): é a conta, não
-  // o pedido — failover para o próximo fornecedor.
   if (status === 400 && /credit balance|billing|quota|insufficient/i.test(body)) {
     return new VendorError('AUTH', vendor, `${status} saldo ou cota do fornecedor`);
   }
@@ -74,7 +61,6 @@ async function post(
   return res.json();
 }
 
-/** Mensagens no formato Chat Completions (OpenAI e DeepSeek). */
 function chatCompletionsMessages(system: string, messages: GatewayMessage[]) {
   return [
     { role: 'system', content: system },
@@ -106,7 +92,6 @@ function chatCompletionsMessages(system: string, messages: GatewayMessage[]) {
 abstract class BaseVendor implements ModelVendorClient {
   abstract readonly vendor: ModelVendor;
 
-  /** A chave é lida a cada chamada: trocar pelo painel vale sem reiniciar a API. */
   constructor(
     private readonly apiKeySource: SecretSource,
     private readonly healthDataApproved: boolean,
@@ -134,7 +119,6 @@ abstract class BaseVendor implements ModelVendorClient {
   abstract complete(request: VendorRequest, signal: AbortSignal): Promise<VendorResult>;
 }
 
-/** OpenAI Chat Completions. Prompt caching é automático no fornecedor. */
 export class OpenAiVendor extends BaseVendor {
   readonly vendor = 'OPENAI' as const;
 
@@ -146,7 +130,6 @@ export class OpenAiVendor extends BaseVendor {
       {
         model: request.model,
         max_completion_tokens: request.maxOutputTokens,
-        // GPT-6.1 Sol usa raciocínio; a OpenAI rejeita temperature quando ele está ativo.
         ...(!/^gpt-6\.1-sol$/i.test(request.model) ? { temperature: request.temperature } : {}),
         ...(request.json ? { response_format: { type: 'json_object' } } : {}),
         messages: chatCompletionsMessages(request.system, request.messages),
@@ -172,7 +155,6 @@ export class OpenAiVendor extends BaseVendor {
   }
 }
 
-/** DeepSeek (API compatível com Chat Completions). Sem visão; cache automático. */
 export class DeepSeekVendor extends BaseVendor {
   readonly vendor = 'DEEPSEEK' as const;
 
@@ -184,10 +166,6 @@ export class DeepSeekVendor extends BaseVendor {
       {
         model: request.model,
         max_tokens: request.maxOutputTokens,
-        // O modo de raciocínio do DeepSeek não convergia para JSON fechado nos prompts longos
-        // da MOVIVO: fica desligado, salvo numa rota fixada pela operação com esforço explícito.
-        // Com ele ligado a API ignora `temperature`, e o raciocínio conta como saída
-        // (`completion_tokens`, cobrado e limitado por `max_tokens`).
         ...(request.reasoningEffort
           ? { thinking: { type: 'enabled' }, reasoning_effort: request.reasoningEffort }
           : { temperature: request.temperature, thinking: { type: 'disabled' } }),
@@ -218,10 +196,6 @@ export class DeepSeekVendor extends BaseVendor {
   }
 }
 
-/**
- * Anthropic Messages API. `cache_control` no bloco de sistema estável. Não há modo JSON
- * nativo: o pedido de JSON vai no prompt e o chamador valida a saída.
- */
 export class AnthropicVendor extends BaseVendor {
   readonly vendor = 'ANTHROPIC' as const;
 
@@ -271,12 +245,6 @@ export class AnthropicVendor extends BaseVendor {
   }
 }
 
-/**
- * Google Gemini (`generateContent`). Só dado SEM aluno: o plano gratuito do AI Studio pode usar
- * o conteúdo para melhorar os modelos, então `canProcess` recusa dado de saúde sempre, sem
- * atestado que mude isso. Os modelos 3.x não aceitam mais `temperature`, e o raciocínio
- * (thinking) conta como saída: o teto de saída da rota precisa comportar os dois.
- */
 export class GeminiVendor implements ModelVendorClient {
   readonly vendor = 'GEMINI' as const;
 
@@ -349,8 +317,6 @@ export class GeminiVendor implements ModelVendorClient {
   }
 }
 
-// --- Teste de chave (Sistema → Integrações & Chaves) ------------------------------------------
-
 const PROBE_URLS: Record<'DEEPSEEK' | 'OPENAI' | 'ANTHROPIC' | 'GROQ' | 'GEMINI', string> = {
   GEMINI: `${GEMINI_BASE}?pageSize=1`,
   DEEPSEEK: 'https://api.deepseek.com/models',
@@ -359,10 +325,6 @@ const PROBE_URLS: Record<'DEEPSEEK' | 'OPENAI' | 'ANTHROPIC' | 'GROQ' | 'GEMINI'
   GROQ: 'https://api.groq.com/openai/v1/models',
 };
 
-/**
- * Confere se o provedor aceita a chave, listando os modelos (não gera texto, não tem custo).
- * Devolve só o resultado: a chave e a resposta do provedor nunca vão para log nem para a tela.
- */
 export async function probeVendorKey(
   vendor: keyof typeof PROBE_URLS,
   apiKey: string,
@@ -398,10 +360,6 @@ export async function probeVendorKey(
   }
 }
 
-/**
- * Confere se o modelo do Gemini existe para a chave (`models.get`, sem gerar texto). Usado ao
- * trocar o modelo pelo painel.
- */
 export async function probeGeminiModel(
   apiKey: string,
   model: string,

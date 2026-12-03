@@ -1,9 +1,3 @@
-/**
- * Edição manual do protocolo em revisão, sem efeito colateral: reordenar sessões e exercícios,
- * adicionar/trocar/remover exercício do catálogo, adicionar sessão de musculação. Os limites aqui
- * são os do contrato (`@movivo/shared`); a conferência de verdade (segurança do aluno, semana que
- * cabe, metodologia) continua no servidor, que devolve cada problema com o caminho do campo.
- */
 import type {
   NutritionPlanStructure,
   PlanSession,
@@ -22,17 +16,10 @@ export type CatalogOption = Extract<
 >['exerciseOptions'][number];
 
 export const LIMITS = {
-  /** `strengthSessionContentSchema.exercises.max(15)` */
   exercisesPerSession: 15,
-  /** `trainingPlanStructureSchema.sessions.max(14)` */
   sessions: 14,
 } as const;
 
-/* -------------------------------------------------------------------------- */
-/* Listas                                                                     */
-/* -------------------------------------------------------------------------- */
-
-/** Move um item de `from` para `to` (índices fora da lista não mudam nada). */
 export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
   if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) {
     return [...list];
@@ -46,10 +33,6 @@ export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
 const replaceAt = <T>(list: readonly T[], index: number, item: T): T[] =>
   list.map((current, i) => (i === index ? item : current));
 
-/* -------------------------------------------------------------------------- */
-/* Sessões                                                                    */
-/* -------------------------------------------------------------------------- */
-
 export function updateSession(
   structure: TrainingPlanStructure,
   index: number,
@@ -58,7 +41,6 @@ export function updateSession(
   return { ...structure, sessions: replaceAt(structure.sessions, index, session) };
 }
 
-/** Remove a sessão; o plano nunca fica sem nenhuma. */
 export function removeSession(
   structure: TrainingPlanStructure,
   index: number,
@@ -77,7 +59,6 @@ function uniqueKey(structure: TrainingPlanStructure): { key: string; letter: str
   return { key: `STR_${Date.now() % 100_000}`, letter: String(structure.sessions.length + 1) };
 }
 
-/** Sessão de musculação nova, com o primeiro exercício já escolhido do catálogo. */
 export function addStrengthSession(
   structure: TrainingPlanStructure,
   first: CatalogOption,
@@ -97,7 +78,6 @@ export function addStrengthSession(
   const hasStrength = structure.modalityPriorities.some((p) => p.modality === 'STRENGTH');
   return {
     ...structure,
-    // O contrato exige prioridade para toda modalidade com sessão no plano.
     modalityPriorities:
       hasStrength || structure.modalityPriorities.length >= 3
         ? structure.modalityPriorities
@@ -106,7 +86,6 @@ export function addStrengthSession(
   };
 }
 
-/** Pode adicionar sessão de musculação (limite de sessões e de modalidades priorizadas). */
 export function canAddStrengthSession(structure: TrainingPlanStructure): boolean {
   if (structure.sessions.length >= LIMITS.sessions) return false;
   return (
@@ -115,7 +94,6 @@ export function canAddStrengthSession(structure: TrainingPlanStructure): boolean
   );
 }
 
-/** Sessão de corrida ou HYROX nova, com um conteúdo de partida que o profissional ajusta. */
 export function addEnduranceSession(
   structure: TrainingPlanStructure,
   modality: 'RUNNING' | 'HYROX',
@@ -192,11 +170,6 @@ export function canAddEnduranceSession(
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* Exercícios                                                                 */
-/* -------------------------------------------------------------------------- */
-
-/** Prescrição inicial de um exercício escolhido no catálogo (o profissional ajusta em seguida). */
 export function exerciseFrom(option: CatalogOption): StrengthExercise {
   const byTime = option.measurement === 'DURATION';
   return {
@@ -251,7 +224,6 @@ export function addExercise(
   );
 }
 
-/** Troca o exercício mantendo séries, descanso e carga; repetições ↔ tempo segue o catálogo. */
 export function replaceExercise(
   structure: TrainingPlanStructure,
   sessionIndex: number,
@@ -273,7 +245,6 @@ export function replaceExercise(
   );
 }
 
-/** Remove o exercício; a sessão nunca fica vazia. */
 export function removeExercise(
   structure: TrainingPlanStructure,
   sessionIndex: number,
@@ -284,10 +255,6 @@ export function removeExercise(
   );
 }
 
-/**
- * Chave estável de cada exercício na lista (o id do catálogo e a ocorrência dele), para a linha
- * manter o foco ao subir ou descer.
- */
 export function exerciseKeys(exercises: readonly Pick<StrengthExercise, 'exerciseId'>[]): string[] {
   const seen = new Map<string, number>();
   return exercises.map((exercise) => {
@@ -297,11 +264,6 @@ export function exerciseKeys(exercises: readonly Pick<StrengthExercise, 'exercis
   });
 }
 
-/* -------------------------------------------------------------------------- */
-/* Busca no catálogo                                                          */
-/* -------------------------------------------------------------------------- */
-
-/** Valor do filtro de equipamento para "sem equipamento". */
 export const BODYWEIGHT = '__peso_do_corpo__';
 
 export interface CatalogFilter {
@@ -337,7 +299,6 @@ export function catalogFacets(options: readonly CatalogOption[]): {
   };
 }
 
-/** Filtra por nome (sem acento, todas as palavras), grupo muscular e equipamento. */
 export function filterCatalog(
   options: readonly CatalogOption[],
   filter: CatalogFilter,
@@ -358,10 +319,6 @@ export function filterCatalog(
   });
 }
 
-/* -------------------------------------------------------------------------- */
-/* Estado da edição                                                           */
-/* -------------------------------------------------------------------------- */
-
 export function isDirty(
   original: TrainingPlanStructure | NutritionPlanStructure,
   draft: TrainingPlanStructure | NutritionPlanStructure,
@@ -369,10 +326,6 @@ export function isDirty(
   return JSON.stringify(original) !== JSON.stringify(draft);
 }
 
-/**
- * Onde um problema aponta, para mostrar na linha certa: `exercise:0:2`, `session:1`, `meal:3`,
- * `targets:trainingDay`, ou `plan` (o plano inteiro).
- */
 export function issueKey(path: readonly (string | number)[]): string {
   const [head, a, b, c, d] = path;
   if (head === 'sessions' && typeof a === 'number') {
@@ -391,7 +344,6 @@ export interface LocatedIssue {
   message: string;
 }
 
-/** Agrupa os problemas pelo lugar (a ordem de chegada é mantida). */
 export function groupIssues(issues: readonly LocatedIssue[]): Map<string, string[]> {
   const grouped = new Map<string, string[]>();
   for (const issue of issues) {
@@ -402,27 +354,17 @@ export function groupIssues(issues: readonly LocatedIssue[]): Map<string, string
   return grouped;
 }
 
-/* -------------------------------------------------------------------------- */
-/* Semana por dia                                                             */
-/* -------------------------------------------------------------------------- */
-
 export const WEEKDAYS: readonly Weekday[] = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 
-/** Onde cada ocorrência de cada sessão cai: `null` = sem dia (o planejador ainda não encaixou). */
 export type Placement = ReadonlyMap<string, readonly (Weekday | null)[]>;
 
 export interface OccurrenceRef {
   key: string;
-  /** Posição da ocorrência na semana (0 = a primeira). */
   occurrence: number;
 }
 
 const isCoached = (session: PlanSession) => session.content.modality !== 'EXTERNAL_SPORT';
 
-/**
- * Dia de cada ocorrência: o que o profissional marcou (`weekdays`) ou, onde não marcou, o da
- * semana-modelo do planejador. Esporte externo fica fora (os dias dele vêm do perfil do aluno).
- */
 export function placementOf(
   structure: TrainingPlanStructure,
   model: ProtocolWeekModel | undefined,
@@ -444,7 +386,6 @@ export function placementOf(
   );
 }
 
-/** Grava o desenho da semana no protocolo; cada sessão passa a listar os dias das suas ocorrências. */
 function withPlacement(
   structure: TrainingPlanStructure,
   placement: Placement,
@@ -459,16 +400,10 @@ function withPlacement(
   };
 }
 
-/** Quantas ocorrências já estão em cada dia (a sessão `ignore` não conta). */
 function hasSameSessionOn(days: readonly (Weekday | null)[], weekday: Weekday, except: number) {
   return days.some((day, i) => i !== except && day === weekday);
 }
 
-/**
- * Leva uma ocorrência para outro dia. Qualquer mudança de dia FIXA a semana inteira como está
- * hoje: o planejador não rearruma o resto por conta própria depois que o profissional mexe.
- * Devolve `null` quando a mesma sessão já cai nesse dia.
- */
 export function moveOccurrence(
   structure: TrainingPlanStructure,
   model: ProtocolWeekModel | undefined,
@@ -485,7 +420,6 @@ export function moveOccurrence(
   return withPlacement(structure, placement);
 }
 
-/** Troca os dias de duas ocorrências (arrastar uma sessão sobre outra). */
 export function swapOccurrences(
   structure: TrainingPlanStructure,
   model: ProtocolWeekModel | undefined,
@@ -510,18 +444,14 @@ export function swapOccurrences(
 export interface DayItem {
   sessionIndex: number;
   occurrence: number;
-  /** Esporte externo: os dias vêm do perfil do aluno e não se movem aqui. */
   external: boolean;
 }
 
 export interface WeekLayout {
-  /** Sete dias, de segunda a domingo, com as ocorrências de cada um. */
   days: { weekday: Weekday; items: DayItem[] }[];
-  /** Ocorrências sem dia (nova sessão, vezes por semana aumentado, não coube na semana). */
   unplaced: DayItem[];
 }
 
-/** A semana do protocolo por dia, com TODAS as ocorrências (uma sessão 2×/semana aparece 2 vezes). */
 export function weekLayout(
   structure: TrainingPlanStructure,
   model: ProtocolWeekModel | undefined,
@@ -552,7 +482,6 @@ export function weekLayout(
   return { days, unplaced };
 }
 
-/** Mantém `weekdays` coerente quando a frequência semanal muda (nunca mais dias que vezes). */
 export function withFrequency(session: PlanSession, weeklyFrequency: number): PlanSession {
   const weekdays = session.weekdays?.slice(0, weeklyFrequency);
   const { weekdays: _previous, ...rest } = session;

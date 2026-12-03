@@ -1,8 +1,3 @@
-/**
- * Varredura por minuto: às 04:00 do fuso de cada aluno envia o link do dia (só quando há
- * sessão agendada) e fecha o que ficou para trás. A marca do dia (Redis) e o `jobId` do envio
- * tornam o disparo idempotente, inclusive num retry da varredura inteira.
- */
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { and, asc, eq } from 'drizzle-orm';
 import { Redis } from 'ioredis';
@@ -52,8 +47,6 @@ export class TrainingDailyScheduler implements OnModuleInit {
   }
 
   async scan(now = new Date(), options: ScanOptions = {}) {
-    // Execução para alunos específicos não mexe nas sessões da base inteira: a varredura de
-    // todo minuto continua fechando as sessões vencidas de todos.
     const missed = options.userIds?.length ? 0 : await this.schedule.markMissed(now);
     const eligible = await loadEligibleStudents(this.db, options.userIds);
     let sent = 0;

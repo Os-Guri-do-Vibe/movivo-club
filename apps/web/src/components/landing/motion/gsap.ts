@@ -1,8 +1,3 @@
-/**
- * Carregamento do GSAP sob demanda. O motion nunca entra no caminho crítico: o HTML da
- * landing é legível e navegável sem ele, e o GSAP + ScrollTrigger só são baixados depois
- * da hidratação. Um único registro do plugin para a página inteira.
- */
 import type { gsap as Gsap } from 'gsap';
 import type { ScrollTrigger as ScrollTriggerClass } from 'gsap/ScrollTrigger';
 
@@ -17,7 +12,6 @@ export function loadGsap(): Promise<GsapApi> {
   loading ??= Promise.all([import('gsap'), import('gsap/ScrollTrigger')]).then(
     ([core, trigger]) => {
       core.gsap.registerPlugin(trigger.ScrollTrigger);
-      // power4.out ≈ cubic-bezier(0.22, 1, 0.36, 1): a mesma curva forte do CSS (`--ease-out`).
       core.gsap.defaults({ ease: 'power4.out' });
       return { gsap: core.gsap, ScrollTrigger: trigger.ScrollTrigger };
     },
@@ -25,7 +19,6 @@ export function loadGsap(): Promise<GsapApi> {
   return loading;
 }
 
-/** Consultas usadas em `gsap.matchMedia()` — o motion respeita preferência e formato. */
 export const MOTION_QUERIES = {
   motion: '(prefers-reduced-motion: no-preference)',
   reduced: '(prefers-reduced-motion: reduce)',

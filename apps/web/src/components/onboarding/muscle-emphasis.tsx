@@ -9,7 +9,6 @@ import { QuestionMeta, SelectionIndicator, selectionHint } from './fields';
 const REGIONS = Object.keys(MUSCLE_EMPHASIS_LABELS) as MuscleEmphasisRegion[];
 const MAX_REGIONS = 2;
 
-/** Ícones do Icons8 (liberados na CSP só na rota da anamnese). */
 const ICON_URLS: Readonly<Record<MuscleEmphasisRegion, string>> = {
   CHEST: 'https://img.icons8.com/color/100/chest.png',
   BACK: 'https://img.icons8.com/color/100/back-muscles.png',
@@ -22,7 +21,6 @@ const ICON_URLS: Readonly<Record<MuscleEmphasisRegion, string>> = {
   CALVES: 'https://img.icons8.com/color/100/calves.png',
 };
 
-/** Regiões em que o aluno de musculação quer mais ênfase (até 2), com o ícone de cada uma. */
 export function MuscleEmphasisGrid({
   selected,
   onToggle,

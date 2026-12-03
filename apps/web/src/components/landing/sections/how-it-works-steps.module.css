@@ -1,8 +1,3 @@
-/*
- * Como funciona no mobile: barras de passo (Stories) → um celular → o texto do passo.
- * Uma tela de altura no total. Só existe abaixo de 1024px; no desktop vale o palco com scroll.
- */
-
 .steps {
   display: grid;
   justify-items: center;
@@ -15,7 +10,6 @@
   }
 }
 
-/* --- Barras ------------------------------------------------------------------ */
 .bars {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -35,7 +29,6 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Trilho fino centralizado no alvo de toque (24px de altura para o dedo). */
 .bar::before,
 .fill {
   position: absolute;
@@ -62,7 +55,6 @@
   transform: none;
 }
 
-/* Avanço automático: a barra ativa se enche no tempo do passo e pausa fora da tela. */
 @media (prefers-reduced-motion: no-preference) {
   .steps .bar[data-state='active'] .fill {
     transform: scaleX(0);
@@ -83,7 +75,6 @@
   }
 }
 
-/* --- Celular ------------------------------------------------------------------ */
 .stage {
   touch-action: pan-y;
   user-select: none;
@@ -112,7 +103,6 @@
   filter: none;
 }
 
-/* --- Setas ‹ 02 / 04 › -------------------------------------------------------- */
 .controls {
   display: flex;
   align-items: center;
@@ -176,7 +166,6 @@
   color: var(--color-petroleo);
 }
 
-/* --- Texto do passo ------------------------------------------------------------ */
 .copy {
   display: grid;
   justify-items: center;

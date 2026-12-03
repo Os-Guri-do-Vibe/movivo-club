@@ -1,21 +1,3 @@
-/**
- * Cifra de aplicação: novas escritas nunca enviam plaintext/chave ao PostgreSQL.
- * AES-256-GCM local com ID autenticado ou Vault Transit (chave não sai do Vault).
- * Leitura de pgcrypto antigo preservada exclusivamente para migração/restore.
- *
- * ## Envelope para payloads grandes (fotos, PDFs)
- * O Vault Transit rejeita (HTTP 500 "JSON string value exceeds allowed length") qualquer
- * valor de texto acima de 1 MiB no JSON, e o plaintext viaja em base64 — uma foto de celular
- * passa disso. Com provider VAULT, acima de `ENVELOPE_MIN_BYTES` o dado é cifrado LOCALMENTE
- * com uma chave de dado (DEK) aleatória de uso único (AES-256-GCM) e só a DEK, de 32 bytes,
- * vai ao Transit para ser embrulhada. A chave mestra continua sem sair do Vault e o tamanho do
- * dado deixa de importar. Payloads pequenos seguem o caminho de sempre, e a leitura de todos
- * os formatos antigos é preservada.
- *
- * Formato: `movivo:health:env:v1:<n>:<DEK embrulhada, n bytes><iv 12><tag 16><dado cifrado>`.
- * A DEK embrulhada usa o formato pequeno (`vault:vN:…` ou `movivo:health:v1:…`) e todo o
- * cabeçalho entra como AAD, então adulterar a DEK embrulhada invalida a autenticação.
- */
 import { request as httpsRequest } from 'node:https';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
@@ -29,10 +11,6 @@ const PREFIX = 'movivo:health:v1:';
 const TEXT_PREFIX = 'movivo:health:text:v1:';
 const ENVELOPE_PREFIX = 'movivo:health:env:v1:';
 const LEGACY_KEY_ID = 'legacy-derived';
-/**
- * Acima disto (bytes UTF-8 do plaintext) usa envelope. Folga ampla sobre o teto de 1 MiB do
- * JSON do Vault, que vale para o plaintext já em base64 (×1,33): 256 KiB → ~342 KiB no fio.
- */
 export const ENVELOPE_MIN_BYTES = 256 * 1024;
 
 @Injectable()
@@ -43,8 +21,6 @@ export class HealthCipherService {
   ) {}
 
   private localKey(id: string): Buffer {
-    // ponytail: compatibilidade MVP usa o segredo aleatório existente; migrar para
-    // keyring independente ou Vault antes de retirar a chave dos backups legados.
     if (id === LEGACY_KEY_ID) {
       return createHash('sha256').update(this.config.pgcryptoKey).digest();
     }
@@ -57,7 +33,6 @@ export class HealthCipherService {
     throw new Error('Chave indisponível');
   }
 
-  /** CA privada só é confiada neste endpoint, sem ampliar a trust store de outros provedores. */
   private async vaultResponse(url: string, body: string): Promise<Response> {
     const cfg = this.config.healthCipher;
     const options = {
@@ -102,7 +77,6 @@ export class HealthCipherService {
     });
   }
 
-  /** Erros externos e causas nunca atravessam este boundary (podem conter segredos). */
   private async transit(operation: 'encrypt' | 'decrypt', value: string): Promise<string> {
     const cfg = this.config.healthCipher;
     if (!cfg?.vaultAddr || !cfg.vaultToken) throw new Error('Vault indisponível');
@@ -140,7 +114,6 @@ export class HealthCipherService {
     }
   }
 
-  /** Caminho direto: Vault Transit ou AES-256-GCM local. Para payloads que cabem no Transit. */
   private async sealSmall(plaintext: string): Promise<Buffer> {
     if (this.config.healthCipher?.provider === 'VAULT') {
       return Buffer.from(await this.transit('encrypt', Buffer.from(plaintext).toString('base64')));
@@ -156,7 +129,6 @@ export class HealthCipherService {
     return Buffer.concat([Buffer.from(header), iv, cipher.getAuthTag(), encrypted]);
   }
 
-  /** DEK de uso único cifra o dado aqui; só a DEK (32 bytes) passa pelo Transit. */
   private async sealEnvelope(plaintext: string): Promise<Buffer> {
     const dek = randomBytes(32);
     try {
@@ -203,12 +175,10 @@ export class HealthCipherService {
     }
   }
 
-  /** Envelope ASCII para colunas TEXT existentes, sem mudar contratos ou índices. */
   async encryptText(plaintext: string): Promise<string> {
     return TEXT_PREFIX + (await this.encryptHealth(plaintext)).toString('base64');
   }
 
-  /** Plaintext anterior à migração continua legível até a recifra ser verificada. */
   async decryptText(value: string): Promise<string> {
     if (!value.startsWith(TEXT_PREFIX)) return value;
     const encoded = value.slice(TEXT_PREFIX.length);
@@ -218,7 +188,6 @@ export class HealthCipherService {
     return this.decryptHealth(Buffer.from(encoded, 'base64'));
   }
 
-  /** PDF binário cifrado pelo mesmo Transit, preservando formato antigo durante recifra. */
   async encryptBytes(value: Buffer): Promise<Buffer> {
     return this.encryptHealth(value.toString('base64'));
   }
@@ -245,7 +214,6 @@ export class HealthCipherService {
     }
   }
 
-  /** Formatos de payload único: Vault Transit, AES-GCM local e pgcrypto legado. */
   private async openSmall(ciphertext: Buffer): Promise<string> {
     {
       if (ciphertext.subarray(0, 6).toString() === 'vault:') {
@@ -272,8 +240,6 @@ export class HealthCipherService {
           decipher.final(),
         ]).toString('utf8');
       }
-      // pgcrypto OpenPGP inicia com packet header de bit alto. Envelope corrompido
-      // ou formato futuro não pode cair silenciosamente na leitura legada.
       if (!((ciphertext[0] ?? 0) & 0x80)) throw new Error('Formato inválido');
       const rows = (await this.db.execute(
         sql`SELECT pgp_sym_decrypt(${ciphertext}::bytea, ${this.config.pgcryptoKey}) AS plaintext`,

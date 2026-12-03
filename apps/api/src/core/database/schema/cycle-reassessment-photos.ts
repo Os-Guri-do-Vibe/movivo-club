@@ -1,8 +1,3 @@
-/**
- * Fotos da reavaliação de fim de ciclo: as mesmas quatro posições da anamnese, para comparar o
- * começo com o agora. Dado de saúde: o conteúdo vai CIFRADO (`HealthCipherService`) e só existe
- * com o consentimento próprio `BODY_PHOTOS` vigente; revogar apaga as fotos junto.
- */
 import { photoAngleSchema } from '@movivo/shared';
 import { integer, pgTable, unique, uuid, varchar } from 'drizzle-orm/pg-core';
 
@@ -11,7 +6,6 @@ import { PHOTO_FORMATS } from './anamnesis-session-photos';
 import { cycleReassessments } from './cycle-reassessments';
 import { users } from './users';
 
-/** Prefixo do `body_photos.storage_path` que aponta para uma foto guardada aqui. */
 export const REASSESSMENT_PHOTO_PATH_PREFIX = 'reassessment-photo:';
 
 export const cycleReassessmentPhotos = pgTable(
@@ -27,7 +21,6 @@ export const cycleReassessmentPhotos = pgTable(
     angle: varchar('angle', { length: 8 }).notNull(),
     format: varchar('format', { length: 8 }).notNull(),
     sizeBytes: integer('size_bytes').notNull(),
-    /** Imagem cifrada (a cifra recebe o arquivo em base64). */
     content: bytea('content').notNull(),
     ...timestampColumns,
   },

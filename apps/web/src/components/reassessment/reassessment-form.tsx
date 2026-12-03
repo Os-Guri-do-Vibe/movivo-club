@@ -55,7 +55,6 @@ const ANGLES: ReadonlyArray<{ angle: ReassessmentAngle; label: string }> = [
   { angle: 'LEFT', label: 'Lado esquerdo' },
 ];
 
-/** Fotos do corpo: as mesmas posições do cadastro, para a equipe comparar o começo com o agora. */
 function PhotosSection({
   reassessmentId,
   allowed,
@@ -272,10 +271,6 @@ function Notes({
   );
 }
 
-/**
- * Reavaliação de fim de ciclo: perguntas úteis e avaliativas que os agentes cruzam com o começo
- * do acompanhamento para montar o próximo ciclo de treino e de alimentação.
- */
 export function ReassessmentForm() {
   const [view, setView] = useState<CycleReassessmentView | null | undefined>(undefined);
   const [measures, setMeasures] = useState<Partial<Record<MeasurementKind, string>>>({});

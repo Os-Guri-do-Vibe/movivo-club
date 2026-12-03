@@ -10,7 +10,6 @@ import {
   TrainingBffError,
 } from '../../../_lib/bff';
 
-/** Edita uma refeição já registrada (no site ou pelo WhatsApp): itens, porções e refeição. */
 export async function PUT(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
     assertSameOrigin(request);

@@ -128,7 +128,6 @@
 }
 
 .document h1 {
-  /* O título da página já é o H1. O título do Markdown permanece visível como subtítulo. */
   margin-top: 2.5rem;
   font-family: var(--font-cabinet), 'Helvetica Neue', Arial, sans-serif;
   font-size: clamp(1.75rem, 3vw, 2.25rem);

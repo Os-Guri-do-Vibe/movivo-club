@@ -39,10 +39,6 @@ export function Navbar() {
     };
   }, []);
 
-  /*
-   * Âncora dentro do menu: fecha o diálogo primeiro e só rola quando o scroll-lock do
-   * Radix já foi removido. O foco vai para a seção de destino, não de volta ao botão.
-   */
   function handleMenuClick(event: MouseEvent<HTMLElement>) {
     const anchor = (event.target as HTMLElement).closest('a');
     const href = anchor?.getAttribute('href');

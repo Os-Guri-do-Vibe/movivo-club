@@ -1,9 +1,3 @@
-/**
- * Injeção de mensagens de teste no sandbox do WhatsApp (só ambiente local). Monta o mesmo
- * envelope que a EvolutionAPI entrega no webhook e passa pelo mesmo caminho de entrada: a
- * conversa, os agentes e o histórico se comportam como com um aluno real, mas nada sai do
- * ambiente. Fora do sandbox a rota não existe (404).
- */
 import {
   Body,
   Controller,
@@ -75,7 +69,6 @@ export class WhatsappSandboxController {
   ): Promise<{ messageId: string }> {
     const secret = this.config.evolution.webhookToken;
     if (!this.sandbox || !secret) throw new NotFoundException();
-    // Mesmo segredo do webhook: só quem opera o ambiente local injeta mensagens.
     if (!sameToken(token, secret)) throw new ForbiddenException();
     const message = parseBody(sandboxMessageSchema, raw);
     if (!this.sandbox.isSandboxed(message.phone)) {

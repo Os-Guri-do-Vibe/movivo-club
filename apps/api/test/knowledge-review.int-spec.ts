@@ -1,5 +1,4 @@
 import { migrationPostgresTls } from '../src/core/database/postgres-tls';
-/** Gate real do RAG: revisao CREF, publicacao estreita e historico imutavel. */
 import { createHash, randomUUID } from 'node:crypto';
 
 import { sql } from 'drizzle-orm';
@@ -44,11 +43,6 @@ const documentId = randomUUID();
 let uploaderId = '';
 let professionalId = '';
 
-/**
- * `publish_knowledge_document` (Sprint 10) verifica proveniência ponta a ponta — não recebe
- * mais os chunks prontos por parâmetro: exige extração + staged chunks + embeddings já
- * gravados, cada hash conferido contra o conteúdo real (nunca um placeholder arbitrário).
- */
 const DOCUMENT_CONTENT = `Descanso entre séries conforme protocolo: 60 a 90 segundos para hipertrofia. (${RUN})`;
 const DOCUMENT_SHA256 = createHash('sha256').update(DOCUMENT_CONTENT, 'utf8').digest('hex');
 const CHUNK_TEXT = `descanso entre series conforme protocolo ${RUN}`;
@@ -82,7 +76,6 @@ beforeAll(async () => {
 }, 30_000);
 
 afterAll(async () => {
-  // Desativa o revisor criado pela suíte: os documentos e revisões ficam, são histórico imutável.
   await tenant.runAsSystem((tx) =>
     tx.execute(sql`UPDATE staff SET council_active = false WHERE id = ${professionalId}::uuid`),
   );
@@ -101,8 +94,6 @@ describe('documentos RAG no banco', () => {
 
   it('publica exatamente um trecho depois da aprovacao CREF', async () => {
     const published = await tenant.runAsUser(professionalId, 'PROFESSIONAL', async (tx) => {
-      // Proveniência ponta a ponta: extração → staged chunk → embedding, cada hash
-      // conferido contra o conteúdo real (`publish_knowledge_document` recusa placeholder).
       await tx.execute(sql`
         INSERT INTO knowledge_document_events (document_id, sequence, status, stage)
         VALUES (${documentId}::uuid, 1, 'INDEXING', 'STAGING')
@@ -301,7 +292,6 @@ describe('artigo cujo texto extraído difere do arquivo original (PDF/Word)', ()
       `);
     });
 
-    // O que o worker faz: extração, trechos, aprovação do admin que enviou e embedding.
     const published = await tenant.runAsSystem(async (tx) => {
       await tx.execute(sql`
         INSERT INTO knowledge_document_extractions (

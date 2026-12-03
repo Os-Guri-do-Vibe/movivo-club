@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from 'vitest';
 import type { TenantDatabase } from '../../core/database/tenant-database.service';
 import { MarketingInsightsService, suppressSmall } from './marketing-insights.service';
 
-/** `execute` em ordem: funil, ritmo, tempos, origem, mix de planos. */
 function serviceWith(...results: unknown[][]) {
   const queue = [...results];
   const tx = { execute: vi.fn(async () => queue.shift() ?? []) };
@@ -69,13 +68,11 @@ describe('MarketingInsightsService', () => {
     expect(data.pace.at(-1)).toEqual({ date: TODAY, started: 14, submitted: null });
 
     expect(data.medianMinutesToSubmit).toMatchObject({ value: 18.4, status: 'AVAILABLE' });
-    // Quatro pagantes não sustentam mediana publicável.
     expect(data.medianDaysToPaid).toMatchObject({ value: null, status: 'UNAVAILABLE' });
 
     expect(data.referrers).toEqual([{ host: 'instagram.com', count: 30 }]);
     expect(data.suppressedReferrers).toBe(1);
 
-    // Coluna "contratado" tem uma célula 3 → sai inteira (o total voltaria por subtração).
     const monthly = data.planMix.find((row) => row.plan === 'MONTHLY');
     expect(monthly).toMatchObject({ label: 'Mensal', selected: 100, contracted: null });
     expect(data.planMix.find((row) => row.plan === 'QUARTERLY')).toMatchObject({ selected: 0 });

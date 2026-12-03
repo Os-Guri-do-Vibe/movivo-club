@@ -1,7 +1,3 @@
-/**
- * CTAs da landing: todos levam direto à anamnese (`/anamnese?plano=ID`), com o período fixo,
- * o escolhido na visita ou o mensal, e disparam `form_started`.
- */
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

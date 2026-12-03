@@ -1,20 +1,5 @@
 'use client';
 
-/**
- * Kit visual da categoria Marketing do Control Center.
- *
- * Linguagem: a de um painel de analytics de produto — superfícies brancas com hairline, um
- * número grande por bloco, variação contra o período anterior ao lado, listas ranqueadas com
- * a barra atrás do texto e grade simétrica (2 colunas no desktop, sempre pares). Tokens e
- * componentes base são os mesmos do resto do painel (`SectorHeader`, `StatusBadge`,
- * `font-mono` nos números): muda a composição, não o pigmento.
- *
- * Regras de dado que valem em todo bloco:
- *  - `null` é "sem dado" e aparece como "—", nunca como zero;
- *  - contagem suprimida por privacidade aparece como "< 10";
- *  - toda variação diz contra o quê ("vs. 30 dias anteriores");
- *  - cada bloco diz de onde vem o número (PostHog ou banco da MOVIVO).
- */
 import { ArrowDownRight, ArrowUpRight, Info, Minus, PlugZap, TriangleAlert } from 'lucide-react';
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import type { MarketingPeriodDays } from '@movivo/shared';
@@ -24,8 +9,6 @@ import { ChartContainer, ChartTooltip, type ChartConfig } from '@/components/ui/
 import { cn } from '@/lib/utils';
 
 import { FOCUS_RING } from '../control-center-table';
-
-// --- Formatação ---------------------------------------------------------------------------
 
 const integer = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
 const decimal = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
@@ -42,14 +25,12 @@ export function formatDecimal(value: number | null | undefined): string {
   return value === null || value === undefined ? '—' : decimal.format(value);
 }
 
-/** Fração 0–1 → "12,3%". */
 export function formatPercent(value: number | null | undefined): string {
   return value === null || value === undefined || !Number.isFinite(value)
     ? '—'
     : percentFormat.format(value);
 }
 
-/** Segundos → "1 min 14 s" / "48 s". */
 export function formatDuration(seconds: number | null | undefined): string {
   if (seconds === null || seconds === undefined) return '—';
   const total = Math.round(seconds);
@@ -59,7 +40,6 @@ export function formatDuration(seconds: number | null | undefined): string {
   return rest ? `${minutes} min ${rest} s` : `${minutes} min`;
 }
 
-/** Razão segura: `null` quando o denominador é zero ou falta dado. */
 export function ratio(
   numerator: number | null | undefined,
   denominator: number | null | undefined,
@@ -68,7 +48,6 @@ export function ratio(
   return numerator / denominator;
 }
 
-/** `YYYY-MM-DD` → `dd/mm` sem reinterpretar fuso. */
 export function shortDate(date: string): string {
   return `${date.slice(8, 10)}/${date.slice(5, 7)}`;
 }
@@ -79,12 +58,6 @@ export const PERIOD_LABEL: Record<MarketingPeriodDays, string> = {
   90: '90 dias',
 };
 
-// --- Período ------------------------------------------------------------------------------
-
-/**
- * Seletor de período (controle segmentado). Vale para todos os blocos com período da tela;
- * os blocos acumulados dizem "desde o início" no próprio título.
- */
 export function PeriodTabs({
   value,
   onChange,
@@ -123,7 +96,6 @@ export function PeriodTabs({
   );
 }
 
-/** Barra de controles logo abaixo do título: período à esquerda, contexto à direita. */
 export function ControlsBar({ children, aside }: { children?: ReactNode; aside?: ReactNode }) {
   return (
     <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
@@ -132,8 +104,6 @@ export function ControlsBar({ children, aside }: { children?: ReactNode; aside?:
     </div>
   );
 }
-
-// --- Origem do dado -----------------------------------------------------------------------
 
 export type DataSource = 'posthog' | 'movivo';
 
@@ -162,8 +132,6 @@ export function SourceTag({ source }: { source: DataSource }) {
     </span>
   );
 }
-
-// --- Painel -------------------------------------------------------------------------------
 
 export function Panel({
   title,
@@ -214,12 +182,10 @@ export function Panel({
   );
 }
 
-/** Grade simétrica de painéis: uma coluna no celular, duas no desktop. */
 export function PanelGrid({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={cn('mt-4 grid gap-4 lg:grid-cols-2', className)}>{children}</div>;
 }
 
-/** Abas dentro de um painel (ex.: Referências | UTM). */
 export function PanelTabs<T extends string>({
   tabs,
   value,
@@ -258,7 +224,6 @@ export function PanelTabs<T extends string>({
   );
 }
 
-/** Painel com abas: o mesmo cartão alterna entre recortes da mesma pergunta. */
 export function TabbedPanel<T extends string>({
   title,
   description,
@@ -289,12 +254,6 @@ export function TabbedPanel<T extends string>({
   );
 }
 
-// --- Variação -----------------------------------------------------------------------------
-
-/**
- * Variação contra o período anterior. `better: 'down'` inverte o tom (rejeição que cai é bom).
- * Sem base anterior não há porcentagem: aparece "sem base", nunca "+∞%".
- */
 export function Delta({
   current,
   previous,
@@ -306,10 +265,8 @@ export function Delta({
   current: number | null | undefined;
   previous: number | null | undefined;
   better?: 'up' | 'down';
-  /** `points`: diferença em pontos percentuais (para taxas 0–1). */
   mode?: 'relative' | 'points';
   periodDays?: MarketingPeriodDays;
-  /** Rótulo da base de comparação (ex.: "mês passado"). Tem precedência sobre `periodDays`. */
   comparedTo?: string;
 }) {
   const against = comparedTo
@@ -357,8 +314,6 @@ export function Delta({
   );
 }
 
-// --- KPIs ---------------------------------------------------------------------------------
-
 export interface KpiItem {
   id: string;
   label: string;
@@ -366,14 +321,9 @@ export interface KpiItem {
   hint?: string;
   delta?: ReactNode;
   source?: DataSource;
-  /** Com `onSelect` na faixa: `false` deixa este KPI só de leitura (não vira série). */
   selectable?: boolean;
 }
 
-/**
- * Faixa de KPIs num cartão só, colunas iguais separadas por hairline. Quando `selected` e
- * `onSelect` vêm, cada KPI vira um botão que troca a série do gráfico logo abaixo.
- */
 export function KpiStrip({
   items,
   selected,
@@ -460,18 +410,11 @@ export function KpiStrip({
   );
 }
 
-// --- Gráfico de tendência -------------------------------------------------------------------
-
 export interface TrendPoint {
   date: string;
-  /** `null` = suprimido por privacidade (1–9) ou sem dado: o traço é interrompido. */
   value: number | null;
 }
 
-/**
- * Área de uma série só (a série escolhida na faixa de KPIs). Verde escuro no claro e Verde
- * Pulso no escuro — o Verde Pulso puro não tem contraste sobre branco (1,7:1, validado).
- */
 export function TrendArea({
   points,
   unit,
@@ -561,21 +504,14 @@ export function TrendArea({
   );
 }
 
-// --- Lista ranqueada ----------------------------------------------------------------------
-
 export interface BarRow {
   key: string;
   label: string;
   value: number | null;
-  /** Texto de apoio à direita do valor (ex.: "38%"). */
   secondary?: string;
   title?: string;
 }
 
-/**
- * Lista com a barra atrás do texto (o comprimento é o valor). Valor exato sempre visível à
- * direita; a barra nunca é a única leitura.
- */
 export function BarList({
   rows,
   valueLabel,
@@ -587,7 +523,6 @@ export function BarList({
   rows: readonly BarRow[];
   valueLabel: string;
   emptyText?: string;
-  /** Teto da escala; padrão = maior valor da lista. */
   max?: number;
   limit?: number;
   format?: (value: number | null) => string;
@@ -646,22 +581,15 @@ export function BarList({
   );
 }
 
-// --- Funil --------------------------------------------------------------------------------
-
 export interface FunnelStep {
   key: string;
   label: string;
   value: number | null;
   source: DataSource;
-  /** Texto quando `value` é `null` (ex.: "menos de 10" ou "PostHog não configurado"). */
   missing?: string;
   hint?: string;
 }
 
-/**
- * Funil horizontal em colunas iguais. Entre etapas, a taxa de passagem; no rodapé de cada
- * coluna, a conversão acumulada desde a primeira etapa com dado.
- */
 export function FunnelSteps({ steps }: { steps: readonly FunnelStep[] }) {
   const base = steps.find((step) => step.value !== null && step.value > 0)?.value ?? null;
   const top = Math.max(...steps.map((step) => step.value ?? 0), 1);
@@ -720,8 +648,6 @@ export function FunnelSteps({ steps }: { steps: readonly FunnelStep[] }) {
   );
 }
 
-// --- Avisos -------------------------------------------------------------------------------
-
 export function Notice({
   tone,
   title,
@@ -755,7 +681,6 @@ export function Notice({
   );
 }
 
-/** Notas de cobertura recolhidas: disponíveis, sem competir com o número. */
 export function CoverageNotes({ notes }: { notes: readonly string[] }) {
   if (!notes.length) return null;
   return (
@@ -774,7 +699,6 @@ export function CoverageNotes({ notes }: { notes: readonly string[] }) {
   );
 }
 
-/** Estado de carregamento da tela inteira, no formato da grade final. */
 export function MarketingSkeleton() {
   return (
     <div role="status" aria-label="Carregando setor" className="space-y-4">
@@ -788,10 +712,6 @@ export function MarketingSkeleton() {
   );
 }
 
-/**
- * Área da tabela: no desktop a tabela se ajusta à largura disponível (colunas proporcionais,
- * sem rolagem lateral); no celular, onde não cabe, rola para o lado e é alcançável por teclado.
- */
 export function FitTable({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div

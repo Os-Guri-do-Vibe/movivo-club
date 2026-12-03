@@ -4,7 +4,6 @@ import { ForbiddenTopicsUnavailableError } from '../../core/attendance-rules/for
 import * as msg from './messages';
 import { ConversationOrchestrator } from './orchestrator.service';
 
-/** Só a governança (tema proibido e FAQ) é exercitada: o resto do orquestrador fica de fora. */
 function build(overrides: { forbidden?: unknown; faq?: unknown }) {
   const openCase = vi.fn().mockResolvedValue(undefined);
   const orchestrator = Object.create(ConversationOrchestrator.prototype) as Record<string, unknown>;

@@ -1,25 +1,11 @@
-/**
- * Marketing → Calendário editorial: planejar e controlar as publicações nas redes da MOVIVO.
- *
- * Nesta fase a plataforma não publica sozinha (cada rede exige aprovação de app): o post é
- * planejado aqui, publicado no app da rede e o link volta para cá. Rótulos em PT-BR ficam aqui
- * para a tela nunca mostrar código cru.
- */
 import { z } from 'zod';
 
 import { controlCenterMetaSchema } from './control-center.schema';
 
-// --- Redes, formatos, situações e pilares -------------------------------------------------
-
-/**
- * As redes são cadastradas no banco (as principais já vêm prontas e outras podem ser criadas na
- * tela). A chave é estável e em maiúsculas: INSTAGRAM, THREADS, MINHA_REDE.
- */
 export const networkKeySchema = z
   .string()
   .regex(/^[A-Z][A-Z0-9_]{0,29}$/, { error: 'Rede inválida.' });
 
-/** Logos disponíveis (Font Awesome Brands) e o genérico, para redes sem logo conhecido. */
 export const NETWORK_ICONS = [
   'INSTAGRAM',
   'TIKTOK',
@@ -47,15 +33,12 @@ export interface NetworkPreset {
   key: string;
   name: string;
   icon: NetworkIcon;
-  /** Limite de caracteres do texto principal (legenda, post, descrição). */
   captionLimit: number;
-  /** Endereço do perfil a partir do @. */
   profileUrl: ((handle: string) => string) | null;
 }
 
 export const DEFAULT_CAPTION_LIMIT = 2200;
 
-/** Redes conhecidas: usadas para sugerir nome, logo e limite ao cadastrar uma rede nova. */
 export const SOCIAL_NETWORK_PRESETS: readonly NetworkPreset[] = [
   {
     key: 'INSTAGRAM',
@@ -179,7 +162,6 @@ export const SOCIAL_NETWORK_PRESETS: readonly NetworkPreset[] = [
   },
 ];
 
-/** Link do perfil: o informado ou, se a rede for conhecida, montado a partir do @. */
 export function networkProfileUrl(profile: {
   icon: string;
   handle: string | null;
@@ -238,7 +220,6 @@ export const CONTENT_PILLARS = [
 ] as const;
 export type ContentPillar = (typeof CONTENT_PILLARS)[number];
 
-/** Pilares de conteúdo: o "assunto de fundo" de cada post, para equilibrar a agenda. */
 export const CONTENT_PILLAR_LABELS: Record<ContentPillar, string> = {
   EDUCACAO: 'Educação: treino, nutrição e hábitos',
   PRODUTO: 'Produto: como a MOVIVO funciona',
@@ -262,8 +243,6 @@ export const SOCIAL_MEDIA_EXTENSIONS = [
   'pdf',
 ] as const;
 
-// --- Leitura ------------------------------------------------------------------------------
-
 const isoDate = z.iso.date();
 const month = z.string().regex(/^\d{4}-\d{2}$/);
 
@@ -274,14 +253,12 @@ export const socialPostSchema = z.object({
   format: z.enum(POST_FORMATS),
   status: z.enum(POST_STATUSES),
   pillar: z.enum(CONTENT_PILLARS).nullable(),
-  /** Data e hora planejadas (ISO). Ideia não tem data. */
   scheduledAt: z.string().nullable(),
   caption: z.string(),
   hashtags: z.string(),
   notes: z.string(),
   assigneeId: z.uuid().nullable(),
   assigneeName: z.string().nullable(),
-  /** Link do post publicado em cada rede. */
   publishedLinks: z.record(z.string(), z.string()),
   publishedAt: z.string().nullable(),
   mediaIds: z.array(z.uuid()),
@@ -308,7 +285,6 @@ export const brandProfileSchema = z.object({
   url: z.string().nullable(),
   notes: z.string().nullable(),
   position: z.number().int(),
-  /** Rede removida: some da tela, mas os posts antigos continuam com nome e logo. */
   archived: z.boolean(),
 });
 export type BrandProfile = z.infer<typeof brandProfileSchema>;
@@ -331,7 +307,6 @@ export const socialCalendarSchema = z.object({
   profiles: z.array(brandProfileSchema),
   metrics: z.array(socialMetricSchema),
   media: z.array(socialMediaAssetSchema),
-  /** Quem pode ser responsável por um post (equipe de Marketing e ADMIN). */
   team: z.array(z.object({ id: z.uuid(), name: z.string() })),
   aiAvailable: z.boolean(),
 });
@@ -342,8 +317,6 @@ export const socialCalendarResponseSchema = z.object({
   meta: controlCenterMetaSchema,
 });
 export type SocialCalendarResponse = z.infer<typeof socialCalendarResponseSchema>;
-
-// --- Escrita ------------------------------------------------------------------------------
 
 const text = (max: number) =>
   z
@@ -438,7 +411,6 @@ export const socialWriteResponseSchema = z.object({
   meta: controlCenterMetaSchema,
 });
 
-/** Ação rápida: mudar a situação (ex.: marcar como publicado e guardar os links). */
 export const socialPostStatusInputSchema = z.object({
   status: z.enum(POST_STATUSES),
   publishedLinks: z.record(networkKeySchema, z.url({ error: 'Link inválido.' }).max(500)).nullish(),

@@ -1,5 +1,3 @@
-/* Safari do iOS, modo claro. `--pt` = 1 pt da tela (393 pt de largura). */
-
 .browser {
   --pt: calc(100cqw / 393);
   position: absolute;

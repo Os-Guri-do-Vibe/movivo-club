@@ -1,10 +1,3 @@
-/**
- * `domain_events` — transactional outbox dos eventos de domínio.
- *
- * O evento é gravado na MESMA transação da mudança de estado que ele descreve; um relé lê as
- * linhas não publicadas e as entrega às filas. Assim nunca existe estado novo sem evento, nem
- * evento de algo que foi desfeito por rollback. Consumidores deduplicam por `id`.
- */
 import { sql } from 'drizzle-orm';
 import { index, jsonb, pgTable, primaryKey, smallint, uuid, varchar } from 'drizzle-orm/pg-core';
 
@@ -17,7 +10,6 @@ export const domainEvents = pgTable(
   'domain_events',
   {
     id: primaryKeyColumn(),
-    /** Titular afetado; nulo para eventos sem titular (ex.: metodologia publicada). */
     userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
     type: varchar('type', { length: 40 }).notNull(),
     payload: jsonb('payload').$type<DomainEventPayload>().notNull(),
@@ -34,13 +26,6 @@ export const domainEvents = pgTable(
   ],
 );
 
-/**
- * Recibo de processamento: (evento, consumidor). O dispatcher REIVINDICA o recibo antes de
- * chamar o consumidor (`PROCESSING`) e o conclui depois (`DONE`): duas entregas simultâneas do
- * mesmo evento ao mesmo consumidor nunca executam em paralelo. Reivindicação que ficou para trás
- * (processo caiu no meio) pode ser retomada depois do prazo. Falha do consumidor libera a
- * reivindicação para o retry. Sem dado de titular (só ids), por isso fora da RLS.
- */
 export const domainEventReceipts = pgTable(
   'domain_event_receipts',
   {

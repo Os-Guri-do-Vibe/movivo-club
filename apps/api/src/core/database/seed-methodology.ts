@@ -1,10 +1,3 @@
-/**
- * Metodologia de DESENVOLVIMENTO (fictícia) para os agentes funcionarem localmente antes de os
- * profissionais escreverem a versão real no estúdio. Chamada pelo `seed.ts`, que recusa rodar
- * em produção. Idempotente: só publica a versão 1 de domínios que ainda não têm versão.
- *
- * Os valores seguem as faixas plausíveis do domínio; NÃO são a metodologia da MOVIVO.
- */
 import { eq } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 
@@ -47,7 +40,6 @@ const AUTONOMY_DEFAULTS: Record<CoachingActionType, { level: string; limit: numb
   ASK_STUDENT: { level: 'AUTO', limit: 0 },
 };
 
-/** Ajustes sobre os exemplos onde um único exemplo por coluna não faz sentido. */
 const OVERRIDES: Record<string, MethodologyParameters> = {
   STRENGTH: {
     volume: {
@@ -157,7 +149,6 @@ function merge(base: MethodologyParameters, overrides: MethodologyParameters | u
   return merged;
 }
 
-/** Parâmetros da semente de desenvolvimento por domínio (reuso em testes e avaliação). */
 export function devMethodologyParameters(domain: string): MethodologyParameters {
   const spec = METHODOLOGY_DOMAIN_SPECS.find((s) => s.domain === domain);
   if (!spec) throw new Error(`domínio de metodologia desconhecido: ${domain}`);

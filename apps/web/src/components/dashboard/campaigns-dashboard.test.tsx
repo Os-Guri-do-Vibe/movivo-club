@@ -91,7 +91,6 @@ describe('CampaignsDashboard', () => {
     const row = within(table).getByRole('row', { name: /lancamento_agosto/ });
     expect(row).toHaveTextContent('180');
     expect(row).toHaveTextContent('R$ 400,00');
-    // Campanha só no PostHog aparece sem economia (n<10), nunca com zeros.
     const webOnly = within(table).getByRole('row', { name: /so_no_posthog/ });
     expect(webOnly).toHaveTextContent(/Menos de 10 cadastros atribuídos/);
     expect(

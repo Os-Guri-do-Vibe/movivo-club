@@ -1,8 +1,3 @@
-/**
- * Check-ins adaptativos. As perguntas são escolhidas por check-in (só o que pode mudar a
- * próxima decisão) e ficam gravadas junto das respostas — o histórico mostra exatamente o
- * que foi perguntado e por quê. O acesso do aluno é por link mágico (`access_link_tokens`).
- */
 import { index, jsonb, pgTable, varchar } from 'drizzle-orm/pg-core';
 
 import {

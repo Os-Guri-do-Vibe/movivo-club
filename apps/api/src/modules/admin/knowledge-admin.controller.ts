@@ -9,7 +9,6 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-// Tipo `Express.Multer.File` de `@types/multer` (o tsconfig restringe `types`).
 import 'multer';
 import {
   ApiBearerAuth,

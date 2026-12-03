@@ -1,7 +1,3 @@
-/**
- * Fixtures das Provas (ficha do aluno e caso da Fila). Válidas contra `race.schema.ts`: o teste
- * do caso passa a resposta do PUT pelo cliente real, que confere o contrato.
- */
 import {
   fuelingProtocolViewSchema,
   raceViewSchema,

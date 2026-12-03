@@ -1,10 +1,3 @@
-/**
- * Acompanhamento nutricional proativo, toda semana:
- *
- *   semana alimentar em números → especialista de nutrição lê e ajusta o plano (energia ou a
- *   orientação de uma refeição) dentro das políticas → a persona conversa com o aluno, conta o
- *   que viu e propõe um passo pequeno. Sem dados, convida a registrar e pergunta.
- */
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, gte, inArray, lte } from 'drizzle-orm';
 import { Redis } from 'ioredis';
@@ -50,7 +43,6 @@ import { GOAL_DIRECTION } from './weekly-review.service';
 import { loadRaceDays, targetsForDay } from '../races/race-day';
 
 const MARKER_TTL_SECONDS = 10 * 86_400;
-/** Mesmo piso do comando que ajusta a energia do plano. */
 const ENERGY_FLOOR_KCAL = 1_200;
 
 export type NutritionFollowUpResult =
@@ -189,7 +181,6 @@ export class NutritionFollowUpService {
     return { status: 'SENT', readingStatus: reading.status, adjusted: changed.applied };
   }
 
-  /** O especialista ajusta o plano pelas políticas; o que não passa vira só orientação na conversa. */
   private async apply(
     userId: string,
     reading: NutritionFollowUp,
@@ -205,8 +196,6 @@ export class NutritionFollowUpService {
     const { adjustment } = reading;
     if (adjustment.kind === 'NONE') return none;
     if (adjustment.kind === 'REBUILD_PLAN') {
-      // Mudança estrutural e permanente: o plano é refeito pelo mesmo caminho do treino (políticas,
-      // auditoria e fila) e, publicado, o aluno recebe o novo PDF do plano alimentar.
       const result = await this.generation.adjustByInstruction(
         userId,
         'NUTRITION',
@@ -342,7 +331,6 @@ export class NutritionFollowUpService {
     };
   }
 
-  /** Dias desde o último acompanhamento nutricional enviado (a marca semanal anterior). */
   private async daysSinceLast(userId: string, today: string): Promise<number | null> {
     const previous = this.keys.forUser(
       userId,

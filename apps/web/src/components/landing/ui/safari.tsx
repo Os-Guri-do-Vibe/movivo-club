@@ -2,11 +2,6 @@ import type { ReactNode } from 'react';
 
 import styles from './safari.module.css';
 
-/**
- * Safari do iOS (barra de endereço embaixo, padrão desde o iOS 15) dentro do `IPhone`: a
- * página ocupa a tela e a barra translúcida fica por cima, com o domínio e a barra de
- * ferramentas. Decorativo; a página (`children`) continua sendo conteúdo.
- */
 export function SafariScreen({ domain, children }: { domain: string; children: ReactNode }) {
   return (
     <div className={styles.browser}>

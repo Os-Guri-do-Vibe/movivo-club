@@ -36,7 +36,6 @@ import { WorkoutFeedbackService } from './workout-feedback.service';
 import { WeeklyReviewScheduler } from './weekly-review.scheduler';
 import { WeeklyReviewService } from './weekly-review.service';
 
-/** Inteligência longitudinal: revisão semanal do progresso e preferências observadas. */
 @Module({
   imports: [
     AuthModule,

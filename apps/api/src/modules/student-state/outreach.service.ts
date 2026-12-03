@@ -1,11 +1,3 @@
-/**
- * Contatos que a MOVIVO inicia com o aluno (busca ativa, lembrete de compromisso, conversa dos
- * especialistas). Dois papéis:
- *  · porteiro: no máximo UM contato proativo por dia, qualquer que seja o fluxo, para o aluno
- *    sentir cuidado e não cobrança;
- *  · memória do que funcionou: cada contato guarda a abordagem e se o aluno respondeu, e os
- *    agentes leem isso para não repetir o que não deu certo.
- */
 import { Inject, Injectable } from '@nestjs/common';
 import { and, desc, eq, gte, isNull, sql } from 'drizzle-orm';
 import { Redis } from 'ioredis';
@@ -15,7 +7,6 @@ import { TenantDatabase } from '../../core/database/tenant-database.service';
 import { REDIS_CLIENT, REDIS_KEY_BUILDER, type RedisKeyBuilder } from '../../core/redis';
 
 const GATE_TTL_SECONDS = 36 * 3_600;
-/** A resposta conta como resposta ao contato se vier dentro de 72 horas. */
 export const RESPONSE_WINDOW_MS = 72 * 3_600_000;
 
 export interface OutreachView {
@@ -23,7 +14,6 @@ export interface OutreachView {
   level: number | null;
   strategy: string | null;
   sentAt: string;
-  /** Horas até o aluno responder; `null` = ainda sem resposta. */
   respondedAfterHours: number | null;
 }
 
@@ -35,13 +25,11 @@ export class OutreachService {
     @Inject(REDIS_KEY_BUILDER) private readonly keys: RedisKeyBuilder,
   ) {}
 
-  /** `true` para o primeiro fluxo que pede o contato proativo do dia; os demais esperam. */
   async tryAcquireToday(userId: string, localDate: string): Promise<boolean> {
     const key = this.keys.forUser(userId, 'outreach', 'proactive', localDate);
     return (await this.redis.set(key, '1', 'EX', GATE_TTL_SECONDS, 'NX')) !== null;
   }
 
-  /** O fluxo desistiu de falar (sem texto válido, por exemplo): o dia fica livre para outro. */
   async release(userId: string, localDate: string): Promise<void> {
     await this.redis.del(this.keys.forUser(userId, 'outreach', 'proactive', localDate));
   }
@@ -61,7 +49,6 @@ export class OutreachService {
     );
   }
 
-  /** Chamado a cada mensagem do aluno: fecha os contatos recentes que ainda esperavam resposta. */
   async markResponded(userId: string, now: Date = new Date()): Promise<void> {
     await this.db.runAsUser(userId, 'USER', (tx) =>
       tx
@@ -97,7 +84,6 @@ export class OutreachService {
     }));
   }
 
-  /** Taxa de resposta por tipo e abordagem (painel de qualidade). */
   async effectiveness(since: Date) {
     return this.db.runAsSystem((tx) =>
       tx

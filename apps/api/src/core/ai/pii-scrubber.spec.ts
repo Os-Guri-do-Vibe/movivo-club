@@ -1,7 +1,3 @@
-/**
- * Unit — PII Scrubber (US-2.2 / TASK-2.2.1). Prova que nenhum identificador direto
- * escapa e que a lesão é normalizada em rótulo estável.
- */
 import { describe, expect, it } from 'vitest';
 
 import { scrubPII } from './pii-scrubber';
@@ -48,20 +44,11 @@ describe('scrubPII', () => {
     expect(out).toBe('Quero ganhar massa treinando 4x por semana em casa.');
   });
 
-  // Achado 2026-09-08 (decisão do fundador): a heurística de "menção a terceiro" (de/do/da +
-  // Nome Próprio) foi REMOVIDA — o painel de profissionais é de uso interno da MOVIVO, não
-  // precisa desse nível de anonimização, e a heurística disparava em qualquer nome de
-  // exercício composto ("Caminhada de Mala" → "Caminhada de terceiro"), corrompendo tanto o
-  // texto enviado ao LLM quanto a conversa exibida ao profissional.
   it('NÃO mexe mais em menção a terceiro, mesmo composta com "de/do/da" (heurística removida)', () => {
     const out = scrubPII('Segui o conselho do Carlos Souza sobre a Caminhada de Mala.', {});
     expect(out).toBe('Segui o conselho do Carlos Souza sobre a Caminhada de Mala.');
   });
 
-  // Achado 2026-09-10 (bug reportado pelo fundador, reproduzido ao vivo): nome com partícula
-  // ("Rodrigo Cavalcante DE Barros") fazia TODO "de" do texto virar "o usuário" — "a vontade
-  // de ir treinar" saía como "a vontade o usuário ir treinar". Partícula sozinha não é PII (não
-  // identifica ninguém), então não deve ser substituída como token isolado.
   it('não substitui a partícula do nome ("de"/"da"/"do"/"dos"/"das"/"e") como token isolado', () => {
     const user = {
       name: 'Rodrigo Cavalcante de Barros',

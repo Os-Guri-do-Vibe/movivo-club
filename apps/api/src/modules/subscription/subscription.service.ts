@@ -1,11 +1,3 @@
-/**
- * SubscriptionService (US-4.1) — planos por período + máquina de estados governada por eventos
- * do gateway (nunca pelo app arbitrariamente). Idempotência da ativação pela chave
- * `externalSubscriptionId`; transição inválida é rejeitada (`InvalidTransitionError`).
- *
- * NÃO fala com o gateway direto: usa o `PaymentGateway` confinado (US-4.1.2). Preços em
- * centavos inteiros. Tudo sob RLS via o repositório.
- */
 import {
   BadRequestException,
   ConflictException,
@@ -60,12 +52,10 @@ import { CheckoutTokenService } from './checkout-token.service';
 import { SubscriptionRepository } from './subscription.repository';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** O link enviado após a compra cobre inclusive o plano anual completo. */
 const CANCEL_LINK_TTL_MS = 365 * DAY_MS;
 const PAYMENT_LOCK_TTL_MS = 30_000;
 const RELEASE_LOCK = `if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end`;
 
-/** Estado-alvo que cada evento do gateway impõe à assinatura (mapa puro). */
 export function nextStatusForEvent(type: GatewayEventType): SubscriptionStatus {
   switch (type) {
     case 'CHECKOUT_CONFIRMED':
@@ -81,7 +71,6 @@ export function nextStatusForEvent(type: GatewayEventType): SubscriptionStatus {
 
 @Injectable()
 export class SubscriptionService {
-  /** Cartão sempre no Checkout hospedado do Asaas (Sandbox e produção): PAN nunca toca a MOVIVO. */
   private get hostedCard(): boolean {
     return this.config.payment.provider === 'ASAAS';
   }
@@ -96,13 +85,11 @@ export class SubscriptionService {
     @Inject(REDIS_KEY_BUILDER) private readonly keys: RedisKeyBuilder,
     private readonly shortLinks: ShortLinkService,
     private readonly accessLinks: AccessLinkService,
-    /** Cupom de influenciador. Opcional só para os testes antigos que montam o serviço à mão. */
     @Optional() private readonly coupons?: CouponService,
   ) {
     this.logger.setContext(SubscriptionService.name);
   }
 
-  /** Gera/regenera o link individual sem criar cobrança durante o trial. */
   async createCheckoutLink(userId: string): Promise<string> {
     const sub = await this.repo.findByUserId(userId);
     if (!sub) throw new Error('assinatura ausente para gerar checkout');
@@ -111,10 +98,6 @@ export class SubscriptionService {
     return `${site}/assinar/${token}`;
   }
 
-  /**
-   * Link curto e personalizado do checkout (`/checkout/<código>` → `/assinar/<token>`), no
-   * mesmo padrão do link do check-in diário. Expira junto com o token do checkout.
-   */
   async createShortCheckoutLink(userId: string): Promise<string> {
     const sub = await this.repo.findByUserId(userId);
     if (!sub) throw new Error('assinatura ausente para gerar checkout');
@@ -124,11 +107,6 @@ export class SubscriptionService {
     return `${site}/checkout/${code}`;
   }
 
-  /**
-   * Link curto e personalizado do cancelamento (`/cancelar/<código>` → `/conta/<token>`, o
-   * portal onde o próprio titular confirma). O portal e o alias expiram juntos; o link
-   * dura bem mais que o do checkout e cada emissão preserva os links anteriores até expirarem.
-   */
   async createShortCancelLink(userId: string): Promise<string> {
     const site = this.config.whatsapp.publicSiteUrl;
     const { token, expiresAt } = await this.accessLinks.issue(
@@ -141,7 +119,6 @@ export class SubscriptionService {
     return `${site}/cancelar/${code}`;
   }
 
-  /** Dados da mensagem de fim de plano; `null` quando a assinatura sumiu ou o plano é desconhecido. */
   async periodEndedNotice(userId: string): Promise<{
     firstName: string;
     planLabel: string;
@@ -161,7 +138,6 @@ export class SubscriptionService {
     };
   }
 
-  /** Primeiro nome do titular para as mensagens da sequência de conversão. */
   async firstNameFor(userId: string): Promise<string> {
     return (await this.repo.findFirstName(userId)) ?? 'atleta';
   }
@@ -191,7 +167,6 @@ export class SubscriptionService {
     };
   }
 
-  /** Inicia uma operação no Asaas. Plano e preço vêm exclusivamente do contrato persistido. */
   async startCheckoutPayment(
     userId: string,
     body: CreateCheckoutBody,
@@ -210,30 +185,22 @@ export class SubscriptionService {
       throw new ConflictException('já existe um pagamento sendo iniciado para este contrato');
     }
     try {
-      // Releitura depois do lock: uma retentativa vê os IDs persistidos pela primeira chamada.
       let sub = await this.repo.findByUserId(userId);
       if (!sub) throw new Error('assinatura ausente para iniciar pagamento');
       if (sub.status === 'ACTIVE' || sub.status === 'PAUSED') {
         throw new ConflictException('assinatura não aceita um novo pagamento neste estado');
       }
-      // Cancelou com período pago em curso: o que já foi pago não se sobrepõe a uma recompra.
       if (sub.status === 'CANCELED' && this.repurchaseAt(sub)) {
         throw new ConflictException('assinatura cancelada ainda tem acesso pago vigente');
       }
-      // O aluno pode trocar de plano no próprio checkout: o contrato persistido passa a ser o
-      // escolhido (preço e meses vêm do catálogo, nunca do cliente) ANTES de abrir a cobrança.
       const planChanged = body.plan !== undefined && body.plan !== sub.plan;
       if (body.plan !== undefined && planChanged) {
         sub = await this.switchPlan(userId, sub, body.plan);
-        // O cupom acompanha a troca de plano (ou sai, se não vale para o plano novo).
         if (this.coupons) {
           await this.coupons.repriceAfterPlanSwitch(userId);
           sub = (await this.repo.findByUserId(userId)) ?? sub;
         }
       }
-      // Cupom desativado/excluído/vencido depois de aplicado: sai antes de cobrar e o aluno vê
-      // o valor novo na tela. Nunca cobra um desconto que a marca já retirou, e nunca cobra
-      // um valor diferente do que está na tela sem avisar.
       const droppedCoupon = (await this.coupons?.dropIfUnavailable(userId)) ?? null;
       if (droppedCoupon) {
         throw new UnprocessableEntityException({
@@ -241,8 +208,6 @@ export class SubscriptionService {
           message: `O cupom ${droppedCoupon} não está mais disponível. O valor foi atualizado; confira e continue.`,
         });
       }
-      // Cupom aplicado/removido depois da última cobrança aberta: o valor mudou, então a
-      // cobrança anterior não pode ser reaproveitada.
       const priceChanged = (await this.coupons?.consumePriceChanged(userId)) ?? false;
       const spec = PLAN_CATALOG[sub.plan];
       const installments = body.method === 'CARD' ? body.installments : undefined;
@@ -254,9 +219,6 @@ export class SubscriptionService {
         throw new Error('quantidade de parcelas incompatível com o plano');
       }
       const regenerate = body.regenerate === true;
-      // Retentativa do MESMO contrato pendente reaproveita a referência (idempotência no
-      // Asaas). Qualquer outro caso com contrato anterior — Pix regenerado, troca de método,
-      // nova compra depois de expirar — abre contrato novo com tentativa nova.
       const retrying =
         sub.status === 'PENDING_PAYMENT' &&
         sub.paymentMethod === body.method &&
@@ -287,7 +249,6 @@ export class SubscriptionService {
         idempotencyKey: `${sub.id}:${paymentAttempt}`,
         returnUrl: body.method === 'CARD' ? await this.createCheckoutLink(userId) : undefined,
       });
-      // Nova compra depois de EXPIRED/CANCELED: o período antigo não pode vazar para o contrato novo.
       const reopening = sub.status === 'EXPIRED' || sub.status === 'CANCELED';
       await this.repo.patch(userId, sub.id, {
         ...(reopening
@@ -332,7 +293,6 @@ export class SubscriptionService {
     }
   }
 
-  /** Persiste o plano escolhido no checkout, com o snapshot de preço do catálogo vigente. */
   private async switchPlan(
     userId: string,
     sub: SubscriptionRow,
@@ -354,21 +314,15 @@ export class SubscriptionService {
     return { ...sub, ...snapshot };
   }
 
-  /**
-   * Slot da persona do titular (Sprint 11), para as mensagens da sequência de conversão
-   * saírem assinadas pela persona certa. Repassa a leitura sob RLS do repositório.
-   */
   async personaSlotFor(userId: string): Promise<BiologicalSex | null> {
     return this.repo.findBiologicalSex(userId);
   }
 
-  /** Acesso derivado do estado da assinatura (US-4.2.3) — não do app. */
   async getAccess(userId: string): Promise<AccessLevel> {
     const sub = await this.repo.findByUserId(userId);
     return resolveAccess(sub, this.config.payment.pastDueGraceDays);
   }
 
-  /** Cria a assinatura em TRIALING (7 dias sem cartão). Idempotente por titular. */
   async startTrial(userId: string, plan: SubscriptionPlan = 'MONTHLY'): Promise<SubscriptionRow> {
     const existing = await this.repo.findByUserId(userId);
     if (existing) return existing;
@@ -384,7 +338,6 @@ export class SubscriptionService {
       trialStartedAt,
       trialEndsAt: new Date(trialStartedAt.getTime() + TRIAL_DAYS * DAY_MS),
     });
-    // Cadastro que veio por link com `?cupom=` já entra com o desconto aplicado.
     if (this.coupons) {
       await this.coupons.applyFromSignup(userId);
       return (await this.repo.findByUserId(userId)) ?? created;
@@ -392,7 +345,6 @@ export class SubscriptionService {
     return created;
   }
 
-  /** Expira o trial somente depois do instante persistido; segura contra job adiantado/repetido. */
   async expireTrial(userId: string, now: Date = new Date()): Promise<{ status: string }> {
     const current = await this.repo.findByUserId(userId);
     if (!current) return { status: 'NO_SUBSCRIPTION' };
@@ -410,15 +362,10 @@ export class SubscriptionService {
     return { status: 'EXPIRED' };
   }
 
-  /** Lê a assinatura vigente do titular (consumido por US-4.2/4.6). */
   getForUser(userId: string): Promise<SubscriptionRow | null> {
     return this.repo.findByUserId(userId);
   }
 
-  /**
-   * Estado do portal (US-4.6) — plano, status, acesso e próxima cobrança. Sem PII/id do
-   * gateway/dado de cartão. `null` quando o titular não tem assinatura (controller → 404).
-   */
   async getView(userId: string): Promise<SubscriptionView | null> {
     const sub = await this.repo.findByUserId(userId);
     if (!sub) return null;
@@ -438,7 +385,6 @@ export class SubscriptionService {
     };
   }
 
-  /** Cancelado, mas com acesso pago em curso: a recompra só vale depois do fim do período. */
   private repurchaseAt(sub: SubscriptionRow): Date | null {
     return sub.status === 'CANCELED' &&
       resolveAccess(sub, this.config.payment.pastDueGraceDays) === 'FULL' &&
@@ -446,12 +392,6 @@ export class SubscriptionService {
       ? sub.currentPeriodEnd
       : null;
   }
-  /**
-   * Aplica um evento do gateway à máquina de estados. Idempotente (ativação repetida com o
-   * mesmo `externalSubscriptionId` é no-op); transição inválida → `InvalidTransitionError`.
-   * ponytail: read-then-write em txns separadas — a chave `externalSubscriptionId` + o check
-   * de idempotência cobrem a reentrega dupla realista; lock por titular se a contenção crescer.
-   */
   async applyGatewayEvent(event: GatewayEvent): Promise<{ status: string; userId?: string }> {
     const current = event.userId
       ? await this.repo.findByUserId(event.userId)
@@ -461,8 +401,6 @@ export class SubscriptionService {
       return { status: 'NO_SUBSCRIPTION' };
     }
 
-    // Um FAILED antigo não pode derrubar uma confirmação mais nova. A conciliação financeira
-    // continua sendo enfileirada pelo webhook, mas o acesso preserva o estado mais recente.
     if (
       event.type === 'PAYMENT_FAILED' &&
       event.occurredAt &&
@@ -475,9 +413,6 @@ export class SubscriptionService {
       return { status: 'STALE_EVENT', userId: current.userId };
     }
 
-    // Falha, cancelamento ou estorno de um contrato já substituído (Pix regenerado, troca de
-    // método) não pode derrubar o contrato vigente. Dinheiro que entrou (confirmação) passa:
-    // quem pagou o QR antigo pagou de verdade.
     const negative = event.type !== 'CHECKOUT_CONFIRMED' && event.type !== 'AUTHORIZATION_ACTIVE';
     if (negative && !referencesContract(event, current)) {
       this.logger.warn(
@@ -487,7 +422,6 @@ export class SubscriptionService {
       return { status: 'STALE_CONTRACT', userId: current.userId };
     }
 
-    // O estorno que ficou pendente (manual) foi concluído no painel do Asaas: baixa o marcador.
     if (event.type === 'REFUNDED' && current.cancelReason === 'ARREPENDIMENTO_ESTORNO_PENDENTE') {
       await this.repo.patch(current.userId, current.id, { cancelReason: 'ARREPENDIMENTO' });
       this.logger.info(
@@ -497,9 +431,6 @@ export class SubscriptionService {
       return { status: 'IDEMPOTENT', userId: current.userId };
     }
 
-    // Primeira cobrança que não liquidou (Pix vencido, QR do Pix Automático expirado, análise
-    // de risco): não há período pago a preservar, então nada de PAST_DUE com carência — o
-    // estado fica pendente e o webhook manda um novo link.
     if (event.type === 'PAYMENT_FAILED' && current.status === 'PENDING_PAYMENT') {
       this.logger.info(
         { userId: current.userId, event: event.type },
@@ -520,9 +451,6 @@ export class SubscriptionService {
       return { status: 'PLAN_MISMATCH', userId: current.userId };
     }
 
-    // Renovação de contrato recorrente: cada cobrança paga cobre um mês a partir do
-    // vencimento. Pela competência, e não pela chegada, a confirmação atrasada de um mês
-    // antigo (ex.: `PAYMENT_RECEIVED` do cartão, D+30) nunca estende o período de novo.
     if (
       event.type === 'CHECKOUT_CONFIRMED' &&
       current.status === 'ACTIVE' &&
@@ -537,7 +465,6 @@ export class SubscriptionService {
         current.userId,
         current.id,
         {
-          // ACTIVE → ACTIVE: o repositório registra o marco `RENEWED`.
           status: 'ACTIVE',
           currentPeriodStart: event.dueDate ? new Date(event.dueDate) : new Date(),
           currentPeriodEnd: paidThrough,
@@ -551,7 +478,6 @@ export class SubscriptionService {
 
     const target = nextStatusForEvent(event.type);
 
-    // Idempotência da ativação: mesmo externalSubscriptionId já ativo → no-op.
     if (
       event.type === 'CHECKOUT_CONFIRMED' &&
       current.status === 'ACTIVE' &&
@@ -580,11 +506,6 @@ export class SubscriptionService {
     return { status: target, userId };
   }
 
-  /**
-   * Registra o motivo declarado no win-back (US-4.4) em `cancelReason` — insumo de retenção.
-   * Não muda o estado da assinatura (é só a objeção). ponytail: a captura da resposta livre do
-   * usuário no WhatsApp (rotear o inbound → aqui) é o seam; aqui fica a persistência do motivo.
-   */
   async recordWinbackReason(userId: string, reason: string): Promise<{ status: string }> {
     const sub = await this.repo.findByUserId(userId);
     if (!sub) return { status: 'NO_SUBSCRIPTION' };
@@ -593,7 +514,6 @@ export class SubscriptionService {
     return { status: 'RECORDED' };
   }
 
-  /** Cancelamento self-service (US-4.5 usa o fluxo completo; aqui a transição + sync do gateway). */
   async cancel(userId: string, reason?: string): Promise<{ status: string }> {
     const current = await this.repo.findByUserId(userId);
     if (!current) return { status: 'NO_SUBSCRIPTION' };
@@ -601,8 +521,6 @@ export class SubscriptionService {
     if (!canTransition(current.status, 'CANCELED')) {
       throw new InvalidTransitionError(current.status, 'CANCELED');
     }
-    // Parcelado no cartão e Pix à vista já pagos não têm cobrança futura a interromper: o
-    // cancelamento só encerra a relação, e o acesso segue até o fim do período pago.
     if (mayStillCharge(current) && contractIdsOf(current).length > 0) {
       await this.gateway.cancelContract(contractRefsOf(current));
     }
@@ -610,19 +528,12 @@ export class SubscriptionService {
       userId,
       current.id,
       { status: 'CANCELED', canceledAt: new Date(), cancelReason: reason ?? null },
-      // Self-service: quem originou a transição é o próprio titular (US-8.3).
       { actor: 'USER', reason: reason ?? null },
     );
     this.logger.info({ event: 'subscription_cancelled', userId }, 'subscription_cancelled');
     return { status: 'CANCELED' };
   }
 
-  /**
-   * Arrependimento (CDC art. 49): dentro de 7 dias da contratação, devolve o valor pago e encerra
-   * o acesso na hora. Interrompe a cobrança futura ANTES de estornar (nunca devolver dinheiro
-   * de um contrato que ainda cobra). Se o Asaas recusar o estorno (ex.: Pix sem saldo na conta),
-   * o cancelamento vale e o caso fica marcado para estorno manual — ver `cancelReason`.
-   */
   async requestRefund(userId: string, now: Date = new Date()): Promise<RefundResult | null> {
     const current = await this.repo.findByUserId(userId);
     if (!current) return null;
@@ -665,19 +576,12 @@ export class SubscriptionService {
     return { status: outcome };
   }
 
-  /** Link novo do checkout, pedido pelo portal do próprio titular (recompra após o fim do acesso). */
   async issueCheckoutLink(userId: string): Promise<string | null> {
     const sub = await this.repo.findByUserId(userId);
     if (!sub) return null;
     return this.createShortCheckoutLink(userId);
   }
 
-  /**
-   * ACTIVE → EXPIRED quando o período pago acabou sem renovação (varredura de fim de
-   * período). Cobrança única expira no fim exato; contrato recorrente ganha a janela de
-   * graça para o webhook da cobrança do mês chegar. Relê a linha: seguro contra varredura
-   * repetida ou renovação que chegou entre a busca e a execução.
-   */
   async expirePeriod(userId: string, now: Date = new Date()): Promise<{ status: string }> {
     const current = await this.repo.findByUserId(userId);
     if (!current) return { status: 'NO_SUBSCRIPTION' };
@@ -697,11 +601,6 @@ export class SubscriptionService {
     return { status: 'EXPIRED' };
   }
 
-  /**
-   * Troca de contrato: desvincula os IDs antigos ANTES de cancelar no Asaas. O cancelamento
-   * dispara webhooks (`SUBSCRIPTION_DELETED`, `PIX_AUTOMATIC_..._CANCELLED`) que, lidos
-   * contra a linha ainda com os IDs antigos, derrubariam o contrato novo.
-   */
   private async supersede(sub: SubscriptionRow, paymentAttempt: number): Promise<void> {
     await this.repo.patch(sub.userId, sub.id, {
       externalSubscriptionId: null,
@@ -717,15 +616,12 @@ export class SubscriptionService {
       await this.gateway.cancelContract(contractRefsOf(sub));
     } catch (error) {
       if (sub.status === 'EXPIRED' || sub.status === 'CANCELED') {
-        // Contrato já encerrado: falhar aqui só impediria a recompra.
         this.logger.warn(
           { userId: sub.userId, err: error instanceof Error ? error.message : String(error) },
           'cancelamento do contrato expirado falhou — seguindo com a nova compra',
         );
         return;
       }
-      // O contrato antigo segue aberto no Asaas: restaura o vínculo para a próxima tentativa
-      // cancelá-lo antes de abrir outro (nunca duas cobranças abertas ao mesmo tempo).
       await this.repo.patch(sub.userId, sub.id, {
         externalSubscriptionId: sub.externalSubscriptionId,
         externalPaymentId: sub.externalPaymentId,
@@ -739,7 +635,6 @@ export class SubscriptionService {
     }
   }
 
-  /** Pausa self-service (offboarding-pausa, US-4.5): mantém histórico, suspende cobrança. */
   async pause(userId: string): Promise<{ status: string }> {
     const current = await this.repo.findByUserId(userId);
     if (!current) return { status: 'NO_SUBSCRIPTION' };
@@ -762,7 +657,6 @@ export class SubscriptionService {
     return { status: 'PAUSED' };
   }
 
-  /** Retomada self-service (US-4.5): PAUSED→ACTIVE (transição já válida em `canTransition`). */
   async resume(userId: string): Promise<{ status: string }> {
     const current = await this.repo.findByUserId(userId);
     if (!current) return { status: 'NO_SUBSCRIPTION' };
@@ -774,7 +668,6 @@ export class SubscriptionService {
     return { status: 'ACTIVE' };
   }
 
-  /** Campos a gravar por evento. CHECKOUT_CONFIRMED atacha plano/preço/período/provedor. */
   private patchFor(
     event: GatewayEvent & { userId: string },
     target: SubscriptionStatus,
@@ -784,8 +677,6 @@ export class SubscriptionService {
       const plan = event.plan ?? current.plan;
       const catalog = PLAN_CATALOG[plan];
       const now = new Date();
-      // Reativação do MESMO contrato de cobrança única (ex.: PAST_DUE → ACTIVE) não ganha um
-      // período novo: o aluno pagou o período uma vez só.
       const keepsPeriod =
         !isRecurringContract(current) &&
         current.currentPeriodEnd !== null &&
@@ -793,8 +684,6 @@ export class SubscriptionService {
       return {
         status: 'ACTIVE',
         plan,
-        // O contrato já aceito é imutável: uma futura edição do catálogo não reprecifica
-        // assinatura existente durante o webhook assíncrono.
         priceCents: current.priceCents,
         monthlyPriceCents: current.monthlyPriceCents ?? catalog.monthlyCents,
         totalPriceCents: current.totalPriceCents ?? current.priceCents,
@@ -809,9 +698,7 @@ export class SubscriptionService {
         externalPriceId: event.externalPriceId,
         termsVersion: event.termsVersion,
         termsAcceptedAt: event.termsVersion ? now : undefined,
-        // MOCK (dev) não é um provedor fiscal real → deixa nulo; real grava ASAAS.
         paymentProvider: this.gateway.name === 'MOCK' ? null : this.gateway.name,
-        // PAST_DUE/PAUSED reativam o mesmo contrato; os demais abrem uma contratação nova.
         ...(current.status === 'PAST_DUE' || current.status === 'PAUSED'
           ? {}
           : { activatedAt: now }),
@@ -829,8 +716,6 @@ export class SubscriptionService {
         status: 'CANCELED',
         canceledAt: now,
         cancelReason: event.type === 'REFUNDED' ? 'refund' : null,
-        // Estorno devolve o dinheiro, então encerra o período pago junto. Cancelamento do
-        // contrato (autorização revogada, assinatura removida) mantém o que já foi pago.
         ...(event.type === 'REFUNDED' ? { currentPeriodEnd: now } : {}),
       };
     }
@@ -838,20 +723,10 @@ export class SubscriptionService {
   }
 }
 
-/**
- * O Asaas ainda pode cobrar este contrato? Cobrança pendente sempre; contrato recorrente
- * (assinatura mensal no cartão, Pix Automático) enquanto existir; sem forma de pagamento
- * persistida (linha anterior à coluna) assume que sim, por segurança.
- */
 function mayStillCharge(sub: SubscriptionRow): boolean {
   return sub.status === 'PENDING_PAYMENT' || sub.paymentMethod === null || isRecurringContract(sub);
 }
 
-/**
- * Referência a cancelar no Asaas pela forma de pagamento. Depois da ativação,
- * `externalSubscriptionId` também guarda o id do parcelamento/cobrança (chave única da
- * ativação): mandá-lo para `DELETE /subscriptions` daria 404 e travaria o cancelamento.
- */
 function contractRefsOf(sub: SubscriptionRow): ExternalContractRefs {
   switch (sub.paymentMethod) {
     case 'PIX_AUTOMATIC':
@@ -876,7 +751,6 @@ function contractRefsOf(sub: SubscriptionRow): ExternalContractRefs {
   }
 }
 
-/** Só repassa ao navegador links https de domínios do Asaas (nunca uma URL arbitrária do banco). */
 function hostedUrlOf(sub: Pick<SubscriptionRow, 'checkoutUrl'>): string | undefined {
   if (!sub.checkoutUrl) return undefined;
   try {

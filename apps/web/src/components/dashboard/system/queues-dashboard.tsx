@@ -1,10 +1,5 @@
 'use client';
 
-/**
- * Sistema → Filas & Jobs: o trabalho em segundo plano (respostas da IA, envios de WhatsApp,
- * geração de plano, conciliação de pagamento...). Mostra quanto espera, roda e falha em cada
- * fila, e deixa reprocessar ou descartar o que falhou, além de pausar uma fila.
- */
 import { Layers, Pause, Play, RotateCcw, Trash2 } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import type { FailedJob, SystemOps, SystemQueue } from '@movivo/shared';
@@ -178,8 +173,6 @@ export function QueuesDashboard({ canOperate = false }: { canOperate?: boolean }
 }
 
 function Summary({ data }: { data: SystemOps }) {
-  // A fila "dead-letter" é só o registro das falhas definitivas (cópia das falhas): não entra
-  // na soma do que está esperando para rodar.
   const working = data.queues.filter((queue) => queue.name !== DEAD_LETTER);
   const sum = (key: 'waiting' | 'active' | 'delayed' | 'failed') =>
     working.reduce((total, queue) => total + queue[key], 0);

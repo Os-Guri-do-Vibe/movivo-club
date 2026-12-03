@@ -1,4 +1,3 @@
-/** Eventos da landing: nomes estáveis e nenhum envio sem chave ou sem consentimento. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { capture, init, optIn, env } = vi.hoisted(() => ({

@@ -1,7 +1,3 @@
-/**
- * Totais de uma refeição a partir da base de alimentos — cálculo determinístico. A IA nunca
- * calcula nutriente: ela só identifica itens e porções, que o aluno confirma.
- */
 import { createHash } from 'node:crypto';
 
 import type { FoodLogItem, NutrientTotals, NutrientsPer100g } from '@movivo/shared';
@@ -27,7 +23,6 @@ export function computeTotals(
   };
   for (const item of items) {
     const known = item.foodItemId ? foods.get(item.foodItemId) : undefined;
-    // Fora da base: vale a composição estimada do item (sem micronutrientes); sem ela, fica de fora.
     const per100: NutrientsPer100g | undefined =
       known ?? (item.estimatedPer100g ? { ...item.estimatedPer100g, micros: {} } : undefined);
     if (!per100) {
@@ -57,7 +52,6 @@ export function computeTotals(
   };
 }
 
-/** Palavras de ligação que não identificam alimento ("peito de frango" busca "peito" e "frango"). */
 const STOPWORDS: ReadonlySet<string> = new Set([
   'de',
   'da',
@@ -74,7 +68,6 @@ const STOPWORDS: ReadonlySet<string> = new Set([
   'uma',
 ]);
 
-/** Termos de busca de um nome de alimento: sem acento, sem palavras de ligação, no máximo `max`. */
 export function searchTerms(query: string, max = 5): string[] {
   return searchName(query)
     .split(' ')
@@ -82,7 +75,6 @@ export function searchTerms(query: string, max = 5): string[] {
     .slice(0, max);
 }
 
-/** Forma de busca: minúsculas, sem acento, espaços simples. */
 export function searchName(name: string): string {
   return name
     .normalize('NFD')
@@ -93,11 +85,6 @@ export function searchName(name: string): string {
     .trim();
 }
 
-/**
- * Nome com que um alimento estimado pelo agente entra na base: só o que um nome de alimento tem
- * (letras, números e pontuação simples), em até 80 caracteres e com a primeira letra maiúscula.
- * A base é global: nada que pareça dado pessoal ou instrução entra. `null` = não serve.
- */
 export function aiFoodName(label: string): string | null {
   const clean = label
     .normalize('NFC')
@@ -107,12 +94,10 @@ export function aiFoodName(label: string): string | null {
     .slice(0, 80)
     .trim();
   if (clean.length < 3 || !/\p{L}{2}/u.test(clean)) return null;
-  // Telefone, e-mail ou CPF não são alimento.
   if (/\d{5,}/.test(clean.replaceAll(/[ .-]/g, ''))) return null;
   return clean.charAt(0).toUpperCase() + clean.slice(1);
 }
 
-/** Código estável do alimento estimado (o mesmo nome sempre dá o mesmo código). */
 export function aiFoodCode(key: string): string {
   return createHash('sha256').update(key).digest('hex').slice(0, 16);
 }

@@ -1,12 +1,3 @@
-/**
- * Peças compartilhadas pelas seções da Base de Conhecimento (artigos, TACO, FAQ, segurança e
- * histórico), para que todas falem a mesma língua visual das telas de agentes: cartão de borda fina,
- * números em fonte mono e nada de cor onde não há o que resolver.
- *
- * Tudo aqui responde à largura do PRÓPRIO painel (container query, o `@container` do shell) e não
- * à da janela: com a barra lateral aberta, um MacBook 14" tem ~1160px de painel, bem menos que os
- * 1512px que o breakpoint de janela enxerga.
- */
 import type { ReactNode } from 'react';
 
 import type { KnowledgeDocumentStatus, KnowledgeDocumentView } from '@/lib/control-center-api';
@@ -14,7 +5,6 @@ import { cn } from '@/lib/utils';
 
 import type { StatusTone } from './control-center-table';
 
-/** Título de uma seção, com a frase que explica para que ela serve e as ações à direita. */
 export function PanelHeader({
   id,
   title,
@@ -44,13 +34,10 @@ export function PanelHeader({
 export interface Stat {
   label: string;
   value: string;
-  /** Ponto coral ao lado do rótulo: só quando há algo a resolver. Zero é um estado calmo. */
   alert?: boolean;
-  /** Valor em texto (uma data, por exemplo), que não cabe no corpo grande dos contadores. */
   text?: boolean;
 }
 
-/** Até quatro números lado a lado num único cartão, separados por filetes. */
 export function StatStrip({ stats, className }: { stats: readonly Stat[]; className?: string }) {
   return (
     <dl
@@ -101,7 +88,6 @@ export function formatBytes(bytes: number): string {
   return `${number.format(bytes / (1024 * 1024))} MB`;
 }
 
-/** O que ainda está sendo extraído/indexado: a lista se atualiza sozinha enquanto houver. */
 export const IN_PROGRESS: readonly KnowledgeDocumentStatus[] = [
   'QUARANTINED',
   'QUEUED',
@@ -110,7 +96,6 @@ export const IN_PROGRESS: readonly KnowledgeDocumentStatus[] = [
   'INDEXING',
 ];
 
-/** Situação de um artigo em palavras de gente, com o tom do selo que a acompanha. */
 export function documentStatus(document: Pick<KnowledgeDocumentView, 'status'>): {
   tone: StatusTone;
   label: string;

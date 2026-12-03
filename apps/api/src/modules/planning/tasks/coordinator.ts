@@ -1,11 +1,3 @@
-/**
- * Tarefa `coordination.review_protocol` — o coordenador dos especialistas.
- *
- * Lê o protocolo inteiro (estratégia, treino e alimentação) junto do Estado do Aluno e devolve
- * um parecer estruturado: o que cada área observa, os conflitos entre as partes (resolvidos pela
- * hierarquia segurança > medicina > recuperação > nutrição > modalidades > preferências) e, se
- * preciso, UMA instrução de ajuste por parte. Não reescreve nada: quem refaz é o especialista.
- */
 import { z } from 'zod';
 
 import {
@@ -21,7 +13,6 @@ import { isIntense } from '../calc/load';
 import { sessionLines } from '../plan-pdf';
 import { outputLanguageViolations } from './common';
 
-/** Ordem de precedência quando duas áreas divergem (a primeira prevalece). */
 export const COORDINATION_HIERARCHY = [
   'SAFETY',
   'MEDICAL',
@@ -153,7 +144,6 @@ Regras:
   maxCorrectionRounds: 2,
 });
 
-/** Resumo compacto do protocolo para o coordenador (o código monta, o modelo só lê). */
 export function coordinatorInputOf(
   strategy: CoordinatorInput['strategy'],
   training: TrainingPlanStructure,

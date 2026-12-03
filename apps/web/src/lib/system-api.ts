@@ -1,7 +1,3 @@
-/**
- * Sistema → operação. Leitura pelo BFF genérico; ações de fila passam pela lista de
- * caminhos liberados em `control-mutation-path.ts` e exigem `SYSTEM_OPERATE` no backend.
- */
 import {
   auditOverviewResponseSchema,
   cicdActionResponseSchema,
@@ -50,8 +46,6 @@ export function setQueuePaused(queue: string, paused: boolean) {
   );
 }
 
-// --- Integrações & Chaves -----------------------------------------------------------------
-
 export function getSystemSecrets(signal?: AbortSignal) {
   return call('GET', 'system/secrets', systemSecretsResponseSchema, undefined, signal);
 }
@@ -60,12 +54,9 @@ export function testSecret(key: string) {
   return call('POST', `system/secrets/${key}/test`, secretActionResponseSchema, {});
 }
 
-/** Troca a chave. Pede reconfirmação (o BFF repassa o token do cookie httpOnly). */
 export function setSecret(key: string, input: SecretWriteInput) {
   return call('PUT', `system/secrets/${key}`, secretActionResponseSchema, input);
 }
-
-// --- CI/CD --------------------------------------------------------------------------------
 
 export function getCicd(signal?: AbortSignal) {
   return call('GET', 'system/cicd', cicdResponseSchema, undefined, signal);
@@ -90,8 +81,6 @@ export function dispatchDeploy(ref = 'main') {
     ref,
   });
 }
-
-// --- Administração (equipe) ---------------------------------------------------------------
 
 export function getStaff(signal?: AbortSignal) {
   return call('GET', 'staff', staffListResponseSchema, undefined, signal);
@@ -120,12 +109,10 @@ export function getPrivacyOverview(signal?: AbortSignal) {
   return call('GET', 'compliance/overview', privacyOverviewResponseSchema, undefined, signal);
 }
 
-/** Desconecta o WhatsApp da instância da Evolution (a API pede reconfirmação). */
 export function logoutWhatsapp() {
   return call('POST', 'integration/whatsapp/logout', controlCenterIntegrationResponseSchema, {});
 }
 
-/** Alunos para uma execução manual de script (busca por nome, até 20). */
 export function searchScriptTargets(query: string, signal?: AbortSignal) {
   const params = new URLSearchParams();
   if (query.trim()) params.set('q', query.trim());

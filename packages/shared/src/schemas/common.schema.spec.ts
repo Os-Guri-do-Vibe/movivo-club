@@ -1,10 +1,3 @@
-/**
- * Testes dos schemas/enums compartilhados (US-0.8, Mariana).
- *
- * `@movivo/shared` é a fonte única do contrato entre back e front. Estes testes travam
- * o comportamento que ambos os lados assumem — se um schema mudar sem querer, o CI pega
- * aqui antes de qualquer app quebrar. É lógica pura e isomórfica: roda sem infra.
- */
 import { describe, expect, it } from 'vitest';
 
 import { SubscriptionStatus } from '../enums';

@@ -1,11 +1,3 @@
-/**
- * `AppConfigService` — única porta de acesso à configuração validada.
- *
- * Não usamos `@nestjs/config` de propósito: o `ConfigService` dele faz fallback para
- * `process.env` em tempo de leitura, o que reabriria a porta para um segredo entrar
- * por env direta sem passar pelo contrato `*_FILE` + Zod. Aqui a configuração é
- * imutável, tipada e resolvida uma única vez no boot.
- */
 import { Injectable } from '@nestjs/common';
 
 import { type AppConfig } from './env.schema';
@@ -19,7 +11,6 @@ export interface DatabaseConfig {
   readonly password: string;
   readonly ssl: boolean;
   readonly sslCa: string | undefined;
-  /** Sempre `false`: PgBouncer transaction mode proíbe prepared statements. */
   readonly prepare: false;
   readonly poolMax: number;
   readonly connectTimeoutSeconds: number;
@@ -30,20 +21,12 @@ export interface JwtConfig {
   readonly keyId: string;
   readonly privateKey: string;
   readonly publicKey: string;
-  /** Chave pública N-1 por `kid`, para aceitar tokens da rotação anterior. */
   readonly previousPublicKey: { readonly keyId: string; readonly key: string } | undefined;
-  /** TTLs na sintaxe do jsonwebtoken (`'15m'`, `'30d'`). */
   readonly accessTtl: string;
   readonly refreshTtl: string;
-  /** TTL do refresh em segundos, derivado de `refreshTtl` (cookie maxAge / expiração). */
   readonly refreshTtlSeconds: number;
 }
 
-/**
- * Converte `15m`/`30d`/`3600s` em segundos. Aceita só o subconjunto que usamos
- * (s/m/h/d) — falhar cedo num formato inesperado é melhor que um `NaN` silencioso
- * virar cookie sem expiração.
- */
 export function parseDurationSeconds(value: string): number {
   const match = /^(\d+)([smhd])$/.exec(value.trim());
   if (!match) throw new Error(`Duração inválida: "${value}". Use N seguido de s|m|h|d.`);
@@ -57,18 +40,15 @@ export interface LlmConfig {
   readonly primaryModel: string;
   readonly fallbackModel: string;
   readonly secondaryFallbackModel: string;
-  /** Modelo (DeepSeek) dos testes do painel. */
   readonly evalModel: string;
   readonly maxTokens: number;
   readonly timeoutMs: number;
   readonly userDailyMessageLimit: number;
   readonly dailyCostAlertBrl: number;
   readonly usdBrlRate: number;
-  /** Chaves opcionais: `undefined` em dev/CI sem segredo. Segredos redigidos no snapshot. */
   readonly deepseekApiKey: string | undefined;
   readonly openaiApiKey: string | undefined;
   readonly anthropicApiKey: string | undefined;
-  /** Gemini: só dado sem aluno (o adaptador recusa dado de saúde). */
   readonly geminiApiKey: string | undefined;
   readonly geminiModel: string;
   readonly geminiFallbackModel: string;
@@ -78,38 +58,20 @@ export interface LlmConfig {
 }
 
 export interface WhatsappConfig {
-  /** Base pública dos links enviados por WhatsApp. */
   readonly publicSiteUrl: string;
-  /** Destino do alerta de fila do profissional; `undefined` = alerta desligado. */
   readonly staffQueueAlertPhone: string | undefined;
 }
 
 export interface EvolutionConfig {
   readonly baseUrl: string;
-  /** `undefined` em dev/CI sem segredo → painel mostra "não configurado". Segredo redigido. */
   readonly apiKey: string | undefined;
-  /**
-   * Segredo do webhook de ENTRADA (US-3.1-EVO), separado da `apiKey` de propósito.
-   * `undefined` → todo inbound da EvolutionAPI é descartado fail-closed. Segredo redigido.
-   */
   readonly webhookToken: string | undefined;
 }
 
-/**
- * Config da transcrição de áudio da IA (STT) — cascata (ADR-009, revisão
- * 2026-09-14): OpenAI é a perna PRIMÁRIA de produção, Groq é o FALLBACK automático, em
- * produção e local (`createAudioTranscription`, `core/audio/audio.module.ts`, monta as
- * duas pernas configuradas nessa ordem). Cada uma tem chave e gate de HEALTH próprios —
- * nenhuma "escolhe" a outra, as duas coexistem sempre que estiverem configuradas.
- */
 export interface AudioTranscriptionConfig {
-  /** Reaproveita `OPENAI_API_KEY`; `undefined` em dev/CI sem segredo. Segredo redigido. */
   readonly openaiApiKey: string | undefined;
-  /** Atestado separado de `llm.openaiHealthDataApproved` — ver `env.schema.ts`. */
   readonly openaiHealthDataApproved: boolean;
-  /** `undefined` sem segredo — a cascata segue funcionando só com a perna OpenAI. Segredo redigido. */
   readonly groqApiKey: string | undefined;
-  /** Gate PRÓPRIO, simétrico ao da OpenAI — cascata nunca contorna o gate de nenhuma perna. */
   readonly groqHealthDataApproved: boolean;
   readonly maxDurationSeconds: number;
   readonly timeoutMs: number;
@@ -121,7 +83,6 @@ export interface PaymentConfig {
   readonly asaasApiKey: string | undefined;
   readonly asaasWebhookSecret: string | undefined;
   readonly timeoutMs: number;
-  /** Dias de graça do `PAST_DUE` antes de restringir o acesso (US-4.2.3). */
   readonly pastDueGraceDays: number;
 }
 
@@ -147,7 +108,6 @@ export interface AvatarStorageConfig {
   readonly uploadMaxBytes: number;
 }
 
-/** Chaves e ajustes que o painel pode trocar. Segredo de infraestrutura fica fora de propósito. */
 export const PANEL_MANAGED_KEYS = [
   'DEEPSEEK_API_KEY',
   'ANTHROPIC_API_KEY',
@@ -175,11 +135,6 @@ export type PanelManagedKey = (typeof PANEL_MANAGED_KEYS)[number];
 
 @Injectable()
 export class AppConfigService {
-  /**
-   * Valores definidos pelo painel (Sistema → Integrações & Chaves), já decifrados, só em
-   * memória. Têm prioridade sobre o arquivo de segredo/variável de ambiente e valem só para as
-   * chaves de `PANEL_MANAGED_KEYS` (banco, Redis, JWT e cifra nunca são trocados pela tela).
-   */
   private readonly overrides = new Map<string, string>();
   private readonly config: AppConfig;
 
@@ -192,7 +147,6 @@ export class AppConfigService {
     });
   }
 
-  /** Aplica (ou remove, com `null`) um valor definido pelo painel. */
   setPanelOverride(key: PanelManagedKey, value: string | null): void {
     if (!(PANEL_MANAGED_KEYS as readonly string[]).includes(key)) {
       throw new Error(`chave não gerenciável pelo painel: ${key}`);
@@ -201,14 +155,12 @@ export class AppConfigService {
     else this.overrides.set(key, value);
   }
 
-  /** De onde vem o valor em uso: painel, servidor (arquivo/ambiente) ou ausente. */
   sourceOf(key: PanelManagedKey): 'PANEL' | 'SERVER' | 'MISSING' {
     if (this.overrides.has(key)) return 'PANEL';
     const value = (this.raw as Record<string, unknown>)[key];
     return value === undefined || value === null || value === '' ? 'MISSING' : 'SERVER';
   }
 
-  /** Valor efetivo de uma chave gerenciável (para teste de conexão). Nunca vai para log. */
   managedValue(key: PanelManagedKey): string | undefined {
     const value = (this.config as Record<string, unknown>)[key];
     return typeof value === 'string' && value !== '' ? value : undefined;
@@ -269,10 +221,6 @@ export class AppConfigService {
     };
   }
 
-  /**
-   * Chave simétrica do `pgcrypto` (US-1.1 / Sato §7.3). Segredo: já é mascarada em
-   * `redactedSnapshot()` (via `SECRET_KEYS`) e nunca deve ser logada por quem a consome.
-   */
   get pgcryptoKey(): string {
     return this.config.PGCRYPTO_KEY;
   }
@@ -292,7 +240,6 @@ export class AppConfigService {
     };
   }
 
-  /** Config do JWT RS256 (US-1.4 / Sato §9.1). As chaves são segredos redigidos no snapshot. */
   get jwt(): JwtConfig {
     const previous =
       this.config.JWT_PUBLIC_KEY_PREVIOUS && this.config.JWT_KEY_ID_PREVIOUS
@@ -310,12 +257,10 @@ export class AppConfigService {
     };
   }
 
-  /** MFA das contas internas (TOTP). */
   get mfa(): { readonly required: boolean; readonly issuer: string } {
     return { required: this.config.AUTH_MFA_REQUIRED, issuer: this.config.AUTH_MFA_ISSUER };
   }
 
-  /** Config da camada de IA (US-2.2 / ADR-005-R2). Chaves são segredos redigidos no snapshot. */
   get llm(): LlmConfig {
     return {
       primaryModel: this.config.LLM_PRIMARY_MODEL,
@@ -339,7 +284,6 @@ export class AppConfigService {
     };
   }
 
-  /** Config pública do WhatsApp. */
   get whatsapp(): WhatsappConfig {
     return {
       publicSiteUrl: this.config.PUBLIC_SITE_URL,
@@ -347,9 +291,6 @@ export class AppConfigService {
     };
   }
 
-  /**
-   * Config da EvolutionAPI. `apiKey` é segredo redigido.
-   */
   get evolution(): EvolutionConfig {
     return {
       baseUrl: this.config.EVOLUTION_API_URL,
@@ -358,7 +299,6 @@ export class AppConfigService {
     };
   }
 
-  /** Config da transcrição de áudio da IA (US audio). Chaves são segredos redigidos. */
   get audioTranscription(): AudioTranscriptionConfig {
     return {
       openaiApiKey: this.config.OPENAI_API_KEY,
@@ -370,12 +310,10 @@ export class AppConfigService {
     };
   }
 
-  /** Base pública da própria API (callback de provedor externo). Nunca é o `apps/web`. */
   get apiPublicUrl(): string {
     return this.config.API_PUBLIC_URL;
   }
 
-  /** Strava: `null` quando não configurado (integração desligada). Segredos redigidos. */
   get strava(): {
     readonly clientId: string;
     readonly clientSecret: string;
@@ -391,10 +329,6 @@ export class AppConfigService {
       : null;
   }
 
-  /**
-   * Leitura do PostHog pelo painel de Marketing: `null` quando falta a chave pessoal ou o
-   * projeto (painel mostra "não configurado"). A chave é segredo e nunca sai daqui para log.
-   */
   get posthog(): {
     readonly personalApiKey: string;
     readonly projectId: string;
@@ -410,7 +344,6 @@ export class AppConfigService {
       : null;
   }
 
-  /** Envio de e-mail (Resend). `apiKey` nula = envio desligado. Segredo nunca vai para log. */
   get email(): {
     readonly apiKey: string | null;
     readonly from: string;
@@ -423,7 +356,6 @@ export class AppConfigService {
     };
   }
 
-  /** GitHub Actions (Sistema → CI/CD). `null` = não configurado. Token nunca vai para log. */
   get github(): { readonly token: string; readonly repository: string } | null {
     const { GITHUB_TOKEN, GITHUB_REPOSITORY } = this.config;
     return GITHUB_TOKEN && GITHUB_REPOSITORY
@@ -431,7 +363,6 @@ export class AppConfigService {
       : null;
   }
 
-  /** Grafana Cloud via OTLP. `null` = não configurado. Token nunca vai para log. */
   get grafana(): {
     readonly endpoint: string;
     readonly instanceId: string;
@@ -447,13 +378,10 @@ export class AppConfigService {
       : null;
   }
 
-  /** Endereço público do site (links de afiliado, checkout). */
-  /** Painel interno (tela de autorização do conector MCP). */
   get adminPanelUrl(): string {
     return (this.config.ADMIN_PANEL_URL ?? this.config.PUBLIC_SITE_URL).replace(/\/+$/, '');
   }
 
-  /** Conector (MCP): hosts aceitos como destino do login. */
   get mcpRedirectHosts(): readonly string[] {
     const hosts = this.config.MCP_OAUTH_REDIRECT_HOSTS.split(',')
       .map((host) => host.trim().toLowerCase())
@@ -465,12 +393,6 @@ export class AppConfigService {
     return this.config.PUBLIC_SITE_URL.replace(/\/+$/, '');
   }
 
-  /** Config do RAG: liga/desliga e piso de similaridade, top-K e candidatos da busca. */
-  /** Pré-visualização de cartões sem treino gravado (só a demonstração local). */
-  /**
-   * Prefixo dos números do sandbox do WhatsApp (só dígitos), ou `null` desligado. Nunca liga em
-   * produção, mesmo que a variável apareça lá por engano.
-   */
   get whatsappSandboxPrefix(): string | null {
     const prefix = this.config.WHATSAPP_SANDBOX_PHONE_PREFIX;
     if (!prefix || this.config.APP_ENV === 'production') return null;
@@ -507,12 +429,10 @@ export class AppConfigService {
     };
   }
 
-  /** Diretório da mídia (áudio/imagem) das conversas do WhatsApp — cifrada, disco da VPS (MVP). */
   get conversationMediaDir(): string {
     return this.config.CONVERSATION_MEDIA_DIR;
   }
 
-  /** Foto de perfil das contas internas do dashboard — disco persistente da VPS (MVP). */
   get avatarStorage(): AvatarStorageConfig {
     return {
       uploadDir: this.config.AVATAR_UPLOAD_DIR,
@@ -520,18 +440,11 @@ export class AppConfigService {
     };
   }
 
-  /**
-   * URL pública e absoluta da foto de perfil a partir do nome do arquivo salvo
-   * (`staff.avatar_path`), ou `null` quando a conta não tem avatar. Usada tanto por
-   * `GET /auth/me` (header do dashboard) quanto por `GET /account/profile` (tela Minha
-   * Conta) — centralizada aqui para as duas rotas nunca divergirem na montagem da URL.
-   */
   avatarUrl(avatarPath: string | null): string | null {
     if (!avatarPath) return null;
     return `${this.apiPublicUrl}/${this.globalPrefix}/account/avatar/${avatarPath}`;
   }
 
-  /** Config de pagamento (US-4.1). Chaves são segredos redigidos no snapshot. */
   get payment(): PaymentConfig {
     return {
       provider: this.config.PAYMENT_PROVIDER,
@@ -557,13 +470,6 @@ export class AppConfigService {
     };
   }
 
-  /**
-   * Snapshot seguro para log de boot e diagnóstico.
-   *
-   * Segredos são omitidos **por construção** (a partir de `SECRET_KEYS`), não por
-   * disciplina de quem escreve o código — exigência de `docs/SECURITY.md` §2.1.10. Nunca
-   * exponha este objeto em `/health`: ele é para log interno de boot.
-   */
   redactedSnapshot(): Record<string, unknown> {
     const secretKeys: readonly string[] = SECRET_KEYS;
     const snapshot: Record<string, unknown> = {};

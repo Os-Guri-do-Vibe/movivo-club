@@ -1,20 +1,6 @@
-/**
- * Texto do RAG: o que se calcula SOBRE o texto antes de buscar ou de entregar ao modelo. Só funções
- * puras, sem banco nem rede, para testar sem infraestrutura.
- */
-
 export const fold = (value: string): string =>
   value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-/* -------------------------------------------------------------------------- */
-/* Contexto do trecho                                                          */
-/* -------------------------------------------------------------------------- */
-
-/**
- * Metadados que o profissional escreve no topo do documento (Markdown ou texto), uma linha por
- * campo: `Tipo: meta-análise`, `Ano: 2023`, `Domínio: força, hipertrofia`, `População: adultos`.
- * Os campos desconhecidos (Autores, Periódico, DOI) são aceitos e ignorados.
- */
 export interface DocumentMeta {
   type: string | null;
   year: string | null;
@@ -63,7 +49,6 @@ export function parseDocumentMeta(text: string): DocumentMeta {
   return meta;
 }
 
-/** Cabeçalho que situa um trecho dentro do documento: é o "contexto" do contextual retrieval. */
 export function contextHeader(title: string, meta: DocumentMeta): string {
   const kind = [meta.type, meta.year].filter(Boolean).join(', ');
   return [
@@ -75,22 +60,8 @@ export function contextHeader(title: string, meta: DocumentMeta): string {
     .join('\n');
 }
 
-/**
- * O que se envia para calcular o embedding: o cabeçalho do documento + o trecho. Só o vetor muda;
- * o texto guardado e verificado por hash (`knowledge_staged_chunks`) continua exatamente o mesmo.
- */
 export const contextualizeChunk = (header: string, text: string): string => `${header}\n\n${text}`;
 
-/* -------------------------------------------------------------------------- */
-/* Consulta                                                                    */
-/* -------------------------------------------------------------------------- */
-
-/**
- * Contexto fixo que acompanha a pergunta SÓ no vetor, para os assuntos em que a pergunta coloquial
- * não se parece com o texto formal do artigo. Mensagem de motivação ("parei de treinar, tô sem
- * vontade") não usa as palavras de hábitos, retomada e constância, e sem isso a busca trazia
- * documentos de recuperação e de treino híbrido. O texto é fixo: nunca carrega dado do aluno.
- */
 export const QUERY_HINTS = {
   MOTIVATION: 'Assunto: hábitos, motivação, constância e retomada da rotina de treino.',
 } as const;
@@ -98,12 +69,6 @@ export type QueryHint = keyof typeof QUERY_HINTS;
 
 const LEXICAL_TERM_LIMIT = 12;
 
-/**
- * Pergunta → consulta textual no formato `websearch_to_tsquery`: os termos unidos por `or`, para
- * que uma pergunta inteira ("quantas séries de costas por semana?") encontre o trecho que tem só
- * parte das palavras. As palavras sem significado ("de", "por") o Postgres descarta sozinho. Sem
- * termos úteis devolve `''`, e a busca textual simplesmente não participa.
- */
 export function lexicalQuery(question: string): string {
   const terms = question
     .toLowerCase()
@@ -112,15 +77,6 @@ export function lexicalQuery(question: string): string {
   return [...new Set(terms)].slice(0, LEXICAL_TERM_LIMIT).join(' or ');
 }
 
-/* -------------------------------------------------------------------------- */
-/* Entrega ao modelo                                                           */
-/* -------------------------------------------------------------------------- */
-
-/**
- * O texto do trecho entra na tarefa como DADO dentro de `<dados>`: sem `<` e `>`, ninguém fecha a
- * tag nem abre uma nova. (A varredura do upload já recusa instruções dirigidas a agentes; isto é a
- * segunda camada.)
- */
 export function sanitizeEvidenceText(text: string): string {
   return text
     .replace(/[<>]/g, ' ')
@@ -129,10 +85,6 @@ export function sanitizeEvidenceText(text: string): string {
     .trim();
 }
 
-/**
- * Os melhores trechos, no máximo `perDocument` por documento: três trechos do mesmo artigo repetem
- * a mesma ideia e tiram o lugar de outra fonte. `ranked` já vem do mais para o menos relevante.
- */
 export function pickDiverse<T extends { documentId: string | null }>(
   ranked: readonly T[],
   topK: number,

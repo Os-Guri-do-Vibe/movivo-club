@@ -8,15 +8,10 @@ import { methodologyDocuments } from '../../core/database/schema';
 import { TenantDatabase } from '../../core/database/tenant-database.service';
 import { renderMethodology } from './methodology-render';
 
-/**
- * API e workers rodam em processos separados: uma publicação só invalida o cache do processo
- * que publicou, então os demais enxergam a versão nova em até este tempo.
- */
 const CACHE_TTL_MS = 60_000;
 
 type PublishedDocument = typeof methodologyDocuments.$inferSelect;
 
-/** Versão PUBLICADA de cada domínio, renderizada para o prompt dos agentes. */
 @Injectable()
 export class PublishedMethodologyReader implements PublishedMethodology {
   private cache: { at: number; docs: Map<string, PublishedDocument> } | null = null;

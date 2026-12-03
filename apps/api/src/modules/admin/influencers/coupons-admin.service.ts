@@ -1,8 +1,3 @@
-/**
- * Marketing → Cupons de desconto: todos os cupons num lugar só, os da própria marca (campanhas
- * e promoções, sem influenciador) e os de influenciadores. Criar e editar ficam aqui; o
- * checkout aplica qualquer um deles do mesmo jeito (`CouponService`).
- */
 import {
   BadRequestException,
   ConflictException,
@@ -140,7 +135,6 @@ export class CouponsAdminService {
     await this.db.runAsSystem(async (tx) => {
       const current = await this.findLive(tx, couponId);
       const requested = input.influencerId ?? null;
-      // Manter o dono atual vale mesmo se ele foi excluído; trocar exige influenciador ativo.
       const influencerId =
         requested === current.influencerId ? requested : await this.ownerOf(tx, requested);
       await this.uniqueGuard(() =>
@@ -161,17 +155,10 @@ export class CouponsAdminService {
     return this.list();
   }
 
-  /**
-   * Ativa ou desativa. Desativar tira o cupom do checkout na hora; quem já aplicou e ainda não
-   * pagou perde o desconto ao pagar (`CouponService.dropIfUnavailable`); quem já pagou mantém o
-   * preço contratado.
-   */
   async setActive(actor: AuthenticatedUser, couponId: string, active: boolean) {
     await this.db.runAsSystem(async (tx) => {
       const coupon = await this.findLive(tx, couponId);
       if (active && coupon.influencerId) {
-        // Cupom de influenciador excluído não volta a valer enquanto for dele: a venda iria para
-        // quem não é mais parceiro. O caminho é passar o cupom para a marca (Editar).
         const [owner] = await tx
           .select({ name: influencers.name, archivedAt: influencers.archivedAt })
           .from(influencers)
@@ -196,11 +183,6 @@ export class CouponsAdminService {
     return this.list();
   }
 
-  /**
-   * Exclui. Cupom nunca usado é apagado de vez. Cupom com qualquer uso (inclusive removido pelo
-   * aluno) fica marcado como excluído: some da lista e do checkout, o código fica livre para
-   * um cupom novo e o histórico de vendas e comissões continua conferível.
-   */
   async remove(actor: AuthenticatedUser, couponId: string) {
     await this.db.runAsSystem(async (tx) => {
       const coupon = await this.findLive(tx, couponId);
@@ -229,7 +211,6 @@ export class CouponsAdminService {
     return this.list();
   }
 
-  /** Cupom que ainda existe (não excluído). */
   private async findLive(tx: TenantTransaction, couponId: string) {
     const [coupon] = await tx
       .select()
@@ -240,7 +221,6 @@ export class CouponsAdminService {
     return coupon;
   }
 
-  /** Dono do cupom: influenciador ativo, ou `null` para cupom da marca. */
   private async ownerOf(tx: TenantTransaction, influencerId: string | null) {
     if (!influencerId) return null;
     const [row] = await tx

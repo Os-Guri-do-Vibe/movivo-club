@@ -1,4 +1,3 @@
-/** Leitura da evolução do aluno: metas, medidas ao longo do tempo e treinos concluídos. */
 import { Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, gte, inArray } from 'drizzle-orm';
 
@@ -29,7 +28,6 @@ import { addDays, mondayOf } from '../planning/calc/week-planner';
 import { todayIn } from '../planning/plan-generation.service';
 
 const WEEKS = 8;
-/** Quanto do histórico entra na constância e na progressão dos treinos. */
 const HISTORY_DAYS = 120;
 
 export interface EvolutionView {
@@ -40,7 +38,6 @@ export interface EvolutionView {
   tasks: { title: string; target: number; progress: number; windowEnd: string; status: string }[];
   measurements: Record<string, { on: string; value: number }[]>;
   weeks: { weekStart: string; sessions: number; load: number }[];
-  /** Constância, últimas semanas, progressão por modalidade, recordes e previsões. */
   progress: StudentProgress;
 }
 
@@ -134,7 +131,6 @@ export class EvolutionService {
     });
   }
 
-  /** Os registros do histórico que alimentam a constância e a progressão dos treinos. */
   private async progressOf(
     tx: Parameters<Parameters<TenantDatabase['runAsUser']>[2]>[0],
     userId: string,
@@ -180,7 +176,6 @@ export class EvolutionService {
           .from(executionSets)
           .where(inArray(executionSets.executionId, ids))
       : [];
-    // Nome do exercício como estava no treino do aluno.
     const planIds = [
       ...new Set(executions.map((e) => e.planSessionId).filter(Boolean)),
     ] as string[];
@@ -220,7 +215,6 @@ export class EvolutionService {
     });
   }
 
-  /** Medidas informadas pelo aluno (opcionais). */
   async addMeasurements(userId: string, items: readonly MeasurementInput[]): Promise<number> {
     if (items.length === 0) return 0;
     await this.db.runAsUser(userId, 'USER', (tx) =>

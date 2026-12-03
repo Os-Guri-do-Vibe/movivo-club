@@ -1,9 +1,3 @@
-/**
- * Read-model da Fila do Profissional: um item por aluno, com uma linha por caso (protocolo de
- * treino, protocolo alimentar, troca de exercício, ajuste, geração que falhou). Os casos de
- * `exception_cases` continuam um por proposta; aqui só se agrupa e se traduz para leitura rápida.
- * Nada aqui decide: as regras de obrigatória/opcional vêm prontas do servidor.
- */
 import {
   ACTION_TYPE_NAMES,
   actionTypeName,
@@ -26,16 +20,9 @@ export type QueueLineKind =
 export interface QueueLine {
   item: ExceptionListItem;
   kind: QueueLineKind;
-  /** O que está pendente, em poucas palavras ("Protocolo de treino"). */
   title: string;
-  /** Obrigatória: o aluno só recebe depois de um profissional liberar (sem envio automático). */
   mandatory: boolean;
-  /**
-   * 🔄 Regerar o protocolo INTEIRO, do zero: publicação de treino/alimentar ou geração que
-   * falhou. Nunca para troca de exercício nem ajuste (esses têm a tela do caso).
-   */
   canRegenerate: boolean;
-  /** Rótulo do lápis: o que a tela do caso permite fazer. `null` quando não há o que editar. */
   editLabel: string | null;
 }
 
@@ -43,15 +30,10 @@ export interface QueueStudentGroup {
   studentId: string;
   studentName: string;
   lines: QueueLine[];
-  /** Alguma linha obrigatória: o item vai para "Revisão obrigatória". */
   mandatory: boolean;
-  /** Prazo mais próximo entre as linhas opcionais (o do cabeçalho do item). */
   nextReleaseAt: string | null;
-  /** Caso mais antigo do aluno (idade do item). */
   oldestAt: string;
-  /** Caso usado para abrir a anamnese do aluno (a leitura fica na auditoria desse caso). */
   anamnesisCaseId: string;
-  /** Somente leitura para o papel em todas as linhas. */
   readOnly: boolean;
 }
 
@@ -131,7 +113,6 @@ export function toQueueLine(item: ExceptionListItem): QueueLine {
     item,
     kind,
     title: lineTitle(item, kind),
-    // Sem urgência (caso antigo) conta como obrigatória: nada sai sem um profissional.
     mandatory: item.reviewUrgency !== 'OPTIONAL',
     canRegenerate:
       item.canResolve &&
@@ -142,7 +123,6 @@ export function toQueueLine(item: ExceptionListItem): QueueLine {
 
 const time = (iso: string) => new Date(iso).getTime();
 
-/** Um item por aluno. Dentro do item: treino, alimentar, depois o resto; o mais antigo antes. */
 export function groupQueueByStudent(items: readonly ExceptionListItem[]): QueueStudentGroup[] {
   const byStudent = new Map<string, ExceptionListItem[]>();
   for (const item of items) {
@@ -180,10 +160,6 @@ export function groupQueueByStudent(items: readonly ExceptionListItem[]): QueueS
   });
 }
 
-/**
- * As duas seções da Fila: obrigatória (qualquer linha que espera o profissional; o mais antigo
- * primeiro) e opcional (tudo será liberado sozinho; o prazo mais próximo primeiro).
- */
 export function splitQueue(groups: readonly QueueStudentGroup[]): {
   mandatory: QueueStudentGroup[];
   optional: QueueStudentGroup[];
@@ -201,7 +177,6 @@ export function splitQueue(groups: readonly QueueStudentGroup[]): {
   return { mandatory, optional };
 }
 
-/** Iniciais para o avatar ("Ana Souza" → "AS"). */
 export function initialsOf(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   const first = parts.at(0)?.charAt(0) ?? '';
@@ -209,7 +184,6 @@ export function initialsOf(name: string): string {
   return `${first}${last}`.toLocaleUpperCase('pt-BR') || '?';
 }
 
-/** Tempo até a liberação, curto ("1 h 42 min", "8 min"); `null` quando o prazo já passou. */
 export function timeLeft(autoReleaseAt: string, now: Date = new Date()): string | null {
   const minutes = Math.ceil((time(autoReleaseAt) - now.getTime()) / 60_000);
   if (minutes <= 0) return null;
@@ -224,7 +198,6 @@ const clock = new Intl.DateTimeFormat('pt-BR', {
   timeZone: 'America/Sao_Paulo',
 });
 
-/** Frase do prazo para o relógio e para o leitor de tela. */
 export function releaseSentence(autoReleaseAt: string, now: Date = new Date()): string {
   const left = timeLeft(autoReleaseAt, now);
   return left
@@ -232,13 +205,8 @@ export function releaseSentence(autoReleaseAt: string, now: Date = new Date()): 
     : 'Prazo encerrado: liberando ao aluno agora (com o caso aberto, espera você terminar)';
 }
 
-/* -------------------------------------------------------------------------- */
-/* Detalhes e auditoria: o texto longo da IA, organizado em seções.            */
-/* -------------------------------------------------------------------------- */
-
 const ACTION_NAME: Readonly<Record<string, string>> = ACTION_TYPE_NAMES;
 
-/** Nome da ação em português ("publicar o protocolo de treino"); código desconhecido vira frase. */
 export function actionName(type: string): string {
   return type in ACTION_NAME
     ? actionTypeName(type)
@@ -248,15 +216,12 @@ export function actionName(type: string): string {
 const LEVEL_NAME = AUTONOMY_LEVEL_NAMES;
 
 export interface ReasonLine {
-  /** Frase em português claro. */
   text: string;
-  /** Código técnico original, só para auditoria (ex.: `PUBLISH_TRAINING_PLAN = AUTO`). */
   code?: string;
 }
 
 const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase('pt-BR') + text.slice(1);
 
-/** "política de autonomia v1: PUBLISH_TRAINING_PLAN = AUTO" → frase humana + código à parte. */
 export function humanizeReason(reason: string): ReasonLine {
   const policy = /^política de autonomia v(\d+): ([A-Z_]+) = ([A-Z_]+)/.exec(reason);
   if (policy) {
@@ -283,11 +248,8 @@ export interface LabeledLine {
 }
 
 export interface ProposalSections {
-  /** Justificativa da IA, uma ideia por item. */
   rationale: string[];
-  /** Leitura postural por foto, região a região. */
   posture: LabeledLine[];
-  /** Parecer do agente coordenador. */
   coordinator: string[];
 }
 
@@ -296,7 +258,6 @@ const COORDINATOR_PREFIX = /^Coordenador:\s*/;
 
 const trimEnd = (text: string) => text.trim().replace(/[.;]\s*$/, '');
 
-/** Separa a justificativa da IA em seções com rótulo (nunca um parágrafo corrido). */
 export function splitRationale(lines: readonly string[]): ProposalSections {
   const sections: ProposalSections = { rationale: [], posture: [], coordinator: [] };
   for (const raw of lines) {
@@ -318,10 +279,6 @@ export function splitRationale(lines: readonly string[]): ProposalSections {
   return sections;
 }
 
-/**
- * Resumo de uma geração que falhou → frase principal + cada problema numa linha, já em português
- * (a etapa do agente e os campos traduzidos; vale também para os casos gravados no formato antigo).
- */
 export function splitFailure(summary: string): { headline: string; problems: string[] } {
   return splitAgentFailure(summary);
 }

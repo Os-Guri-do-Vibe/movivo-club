@@ -290,7 +290,7 @@ describe('Continuar só habilita com o essencial', () => {
     );
     expect(screen.getByLabelText('Qual esporte você pratica?')).toBeInTheDocument();
     await user.click(screen.getByLabelText('Qual esporte você pratica?'));
-    await user.tab(); // o erro só aparece depois de sair do campo
+    await user.tab();
     expect(screen.getByText('Informe qual é o esporte.')).toBeInTheDocument();
     rerender(
       <StepRoutine
@@ -349,7 +349,6 @@ describe('Continuar só habilita com o essencial', () => {
       ).toBeTruthy();
       return element;
     });
-    // Quantos treinos fazer é decisão da MOVIVO: não há pergunta de quantidade.
     expect(screen.queryByText(/quantos treinos por semana/i)).not.toBeInTheDocument();
     await user.click(days);
     for (const day of [
@@ -456,7 +455,6 @@ describe('Continuar só habilita com o essencial', () => {
     );
     expect(screen.queryByText('Como você prefere dividir os treinos?')).not.toBeInTheDocument();
     expect(screen.queryByText('E o esforço?')).not.toBeInTheDocument();
-    // Perguntas de sim ou não: o campo de texto só aparece com "sim".
     for (const question of [
       'Tem algum jeito de treinar que você prefere?',
       'Tem algum exercício que você prefere evitar só por não gostar?',
@@ -696,7 +694,6 @@ describe('etapa de corpo', () => {
     }
     expect(screen.getAllByRole('img', { name: /posição da foto/i })).toHaveLength(4);
     expect(screen.getByLabelText('Cintura').parentElement).toHaveTextContent('cm');
-    // Seis medidas, em duas colunas simétricas: a de quadril é a dos glúteos e não há pescoço.
     for (const label of ['Cintura', 'Glúteos', 'Peitoral', 'Braço', 'Coxa', 'Panturrilha']) {
       expect(screen.getByLabelText(label)).toBeInTheDocument();
     }

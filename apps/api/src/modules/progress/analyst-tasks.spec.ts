@@ -46,7 +46,7 @@ describe('analistas do acompanhamento', () => {
 
   it('limita as leituras a uma por sinal recebido, mais uma geral (sem alarmar à toa)', async () => {
     const spike = recoveryCases.find((c) => c.id === 'pico-de-carga-com-boa-recuperacao');
-    const calm = spike?.input as AnalystInput; // um único sinal: no máximo 2 leituras
+    const calm = spike?.input as AnalystInput;
     const run = async (output: FollowUpAnalysis) =>
       (
         await Promise.all(

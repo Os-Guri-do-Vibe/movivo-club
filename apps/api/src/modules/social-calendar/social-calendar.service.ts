@@ -1,13 +1,3 @@
-/**
- * Marketing → Calendário editorial.
- *
- * Planejar e controlar as publicações nas redes da MOVIVO: posts com rede, formato, data,
- * legenda, mídia e responsável; perfis da marca; números mensais de cada rede; biblioteca de
- * mídia e sugestões da IA (legenda, hashtags, ideias de pauta).
- *
- * A plataforma não publica sozinha nesta fase (cada rede exige aprovação de app): o post é
- * publicado no app da rede e o link é guardado aqui. Toda escrita é auditada.
- */
 import { createHash } from 'node:crypto';
 
 import {
@@ -95,7 +85,6 @@ function decodeFilename(raw: string): string {
   return decoded.includes('�') ? raw : decoded;
 }
 
-/** Contexto fixo da marca para a IA. Sem dado de aluno, sem PII. */
 export function buildSocialSystemPrompt(): string {
   const cheapest = Math.min(...SUBSCRIPTION_PLANS.map((plan) => plan.monthlyCents));
   const price = (cheapest / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 });
@@ -127,8 +116,6 @@ export class SocialCalendarService {
     private readonly gateway: ModelGateway,
     private readonly config: AppConfigService,
   ) {}
-
-  // --- Leitura ------------------------------------------------------------------------------
 
   async calendar(): Promise<SocialCalendarResponse> {
     const data = await this.db.runAsSystem(async (tx) => {
@@ -231,7 +218,6 @@ export class SocialCalendarService {
     };
   }
 
-  /** As sugestões do calendário usam só o Gemini (plano gratuito): basta a chave dele. */
   private async aiAvailable(): Promise<boolean> {
     return Boolean(this.config.llm.geminiApiKey);
   }
@@ -267,8 +253,6 @@ export class SocialCalendarService {
       updatedAt: post.updatedAt.toISOString(),
     };
   }
-
-  // --- Posts --------------------------------------------------------------------------------
 
   async createPost(actor: AuthenticatedUser, body: unknown) {
     const input = this.parse(socialPostInputSchema, body);
@@ -392,10 +376,6 @@ export class SocialCalendarService {
     return row;
   }
 
-  /**
-   * Redes do post: precisam estar cadastradas e ativas (uma rede removida só continua num post
-   * que já a tinha) e o texto precisa caber no limite de cada uma.
-   */
   private async checkNetworks(
     tx: TenantTransaction,
     networks: readonly string[],
@@ -457,9 +437,6 @@ export class SocialCalendarService {
     }
   }
 
-  // --- Perfis e números ---------------------------------------------------------------------
-
-  /** Cadastra uma rede nova (ou reativa uma removida com a mesma chave). */
   async createNetwork(actor: AuthenticatedUser, body: unknown) {
     const input = this.parse(brandProfileInputSchema, body);
     const handle = input.handle.replace(/^@/, '').trim() || null;
@@ -539,7 +516,6 @@ export class SocialCalendarService {
           updatedAt: new Date(),
         })
         .where(eq(socialProfiles.network, network));
-      // A rede é a chave do perfil (texto); o registro aponta para quem alterou.
       await this.log(
         tx,
         actor,
@@ -557,7 +533,6 @@ export class SocialCalendarService {
     return this.envelope({ network });
   }
 
-  /** Remove a rede da tela. Posts antigos continuam com nome e logo; os números ficam. */
   async archiveNetwork(actor: AuthenticatedUser, network: string) {
     await this.db.runAsSystem(async (tx) => {
       const current = await this.network(tx, network);
@@ -624,8 +599,6 @@ export class SocialCalendarService {
     });
     return this.envelope({ network: input.network, month: input.month });
   }
-
-  // --- Mídia --------------------------------------------------------------------------------
 
   async uploadMedia(actor: AuthenticatedUser, file: UploadedMedia | undefined, body: unknown) {
     if (!file?.buffer?.byteLength) throw new BadRequestException('Envie um arquivo.');
@@ -712,8 +685,6 @@ export class SocialCalendarService {
     return this.envelope({ id });
   }
 
-  // --- IA -----------------------------------------------------------------------------------
-
   async suggest(body: unknown) {
     const input = this.parse(socialAiSuggestInputSchema, body);
     if (input.kind === 'CAPTION' && !input.topic && !input.caption) {
@@ -754,7 +725,6 @@ export class SocialCalendarService {
         system: SYSTEM_PROMPT,
         messages: [{ role: 'user', content: `${context}\n\n${task}` }],
         json: true,
-        // Rota dedicada do Gemini (plano gratuito): ideias e legendas não gastam os tiers pagos.
         routeOverrides: geminiRoutes(this.config),
       });
       text = result.text;
@@ -790,8 +760,6 @@ export class SocialCalendarService {
       return null;
     }
   }
-
-  // --- Apoio --------------------------------------------------------------------------------
 
   private log(
     tx: TenantTransaction,
@@ -833,7 +801,6 @@ export class SocialCalendarService {
   }
 }
 
-/** "Minha Rede" → "MINHA_REDE" (chave estável da rede, sem acento). */
 export function networkKeyFrom(name: string): string {
   const key = name
     .normalize('NFD')

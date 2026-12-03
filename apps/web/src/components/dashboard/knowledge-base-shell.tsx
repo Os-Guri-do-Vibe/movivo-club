@@ -17,7 +17,6 @@ import { StatStrip } from './knowledge-ui';
 
 const BASE = '/dashboard/ia/base-conhecimento';
 
-/** Disparado pelas seções após mudar a base, para o resumo do topo não ficar defasado. */
 export const KNOWLEDGE_CHANGED_EVENT = 'movivo:knowledge-changed';
 const SECTIONS = [
   { href: `${BASE}/documentos`, label: 'Artigos', icon: Files },
@@ -92,7 +91,6 @@ export function KnowledgeBaseShell({ children }: { children: React.ReactNode }) 
   const markUpdated = useCallback(() => setUpdatedAt(new Date()), []);
   const nav = useRef<HTMLElement>(null);
 
-  // No celular as abas rolam: a seção atual precisa estar à vista quando a página abre.
   useEffect(() => {
     const current = nav.current?.querySelector('[aria-current="page"]');
     current?.scrollIntoView?.({ block: 'nearest', inline: 'center' });

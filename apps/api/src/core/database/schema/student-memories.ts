@@ -1,10 +1,3 @@
-/**
- * Memória do aluno: o que os agentes sabem sobre ele além dos números (rotina, o que o motiva,
- * barreiras, contexto de vida, jeito de conversar, marcos). Cada linha é um fato curto, dele e só
- * dele; a leitura sempre filtra por `user_id` e roda sob FORCE RLS. O texto é cifrado
- * (`HealthCipherService`) porque pode conter dado de saúde. Fato que deixa de valer ganha
- * `retired_at` em vez de ser apagado: o histórico mostra como o acompanhamento evoluiu.
- */
 import { index, pgTable, smallint, varchar } from 'drizzle-orm/pg-core';
 
 import {
@@ -46,15 +39,11 @@ export const studentMemories = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     kind: varchar('kind', { length: 16 }).notNull(),
-    /** O fato, em uma frase (cifrado). Nunca logar conteúdo. */
     content: bytea('content').notNull(),
-    /** 1 = detalhe, 2 = relevante, 3 = essencial para o acompanhamento. */
     importance: smallint('importance').notNull().default(2),
     origin: varchar('origin', { length: 16 }).notNull(),
     recordedAt: eventTimestamp('recorded_at').notNull().defaultNow(),
-    /** Última vez que um agente usou o fato no contexto. */
     lastUsedAt: eventTimestamp('last_used_at'),
-    /** O fato deixou de valer (mudou, foi corrigido pelo aluno ou ficou velho). */
     retiredAt: eventTimestamp('retired_at'),
     ...timestampColumns,
   },

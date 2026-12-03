@@ -1,8 +1,3 @@
-/**
- * Memória do aluno (escrita e leitura do curador). Tudo roda sob a sessão RLS do próprio aluno e
- * o texto é cifrado: um fato nunca aparece para outro aluno nem em claro no banco. Contexto de
- * saúde só é gravado com consentimento de saúde ativo.
- */
 import { Injectable } from '@nestjs/common';
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 
@@ -26,7 +21,6 @@ export class StudentMemoryService {
     private readonly consent: HealthConsentService,
   ) {}
 
-  /** Fatos ativos com id (para o curador decidir o que reforçar ou aposentar). */
   async active(userId: string): Promise<ActiveMemory[]> {
     const consented = await this.consent.hasActiveForUser(userId);
     const rows = await this.db.runAsUser(userId, 'USER', (tx) =>

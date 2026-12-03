@@ -1,7 +1,3 @@
-/**
- * Calendário editorial → Assistente de ideias (Gemini no painel ou conector do Claude/ChatGPT).
- * Escritas passam pela lista de caminhos liberados do BFF (`control-mutation-path.ts`).
- */
 import {
   connectorConsentInfoSchema,
   connectorConsentResponseSchema,

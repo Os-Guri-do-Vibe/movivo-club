@@ -6,7 +6,6 @@ import { AppConfigService } from '../../core/config';
 import { users, trainingAccessTokens } from '../../core/database/schema';
 import { TenantDatabase } from '../../core/database/tenant-database.service';
 
-/** Exportado para quem encurta o link (`ShortLinkService`) casar o TTL do alias com o token. */
 export const MAGIC_TTL_MS = 48 * 60 * 60 * 1000;
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -25,10 +24,6 @@ export class TrainingAccessService {
     private readonly config: AppConfigService,
   ) {}
 
-  /**
-   * `options.date` faz o link abrir o diário naquele dia (registro tardio); sem ele, abre hoje.
-   * Vai no fragmento, com o token: nunca chega ao servidor nem a log de acesso.
-   */
   async createMagicLink(
     userId: string,
     options: { date?: string; path?: string; next?: string } = {},
@@ -47,11 +42,6 @@ export class TrainingAccessService {
     return `${this.config.whatsapp.publicSiteUrl}${options.path ?? '/hoje/acessar'}#token=${token}${date}${next}`;
   }
 
-  /**
-   * Invalida os links ainda não usados do aluno, para que o novo seja o único válido (troca de
-   * exercício no mesmo dia, reenvio a pedido). O acesso de quem já abriu o link (token `SESSION`,
-   * 30 dias) não muda: ele é o login do navegador, não o link.
-   */
   async revokePendingMagicLinks(userId: string): Promise<number> {
     const revoked = await this.db.runAsSystem((tx) =>
       tx
@@ -101,12 +91,6 @@ export class TrainingAccessService {
     return sessionToken;
   }
 
-  /**
-   * Le o primeiro nome do dono do link sem consumir o token (mesma validacao do
-   * `exchange`, so que SELECT em vez de UPDATE). Usado so para personalizar a tela
-   * de acesso antes do aluno tocar em "Abrir meu treino" - falha em silencio
-   * (retorna null) para nunca bloquear o fluxo real de autenticacao.
-   */
   async peekFirstName(rawToken: string): Promise<string | null> {
     if (!/^[A-Za-z0-9_-]{43}$/.test(rawToken)) return null;
     const hash = tokenHash(rawToken);
@@ -129,7 +113,6 @@ export class TrainingAccessService {
     return row?.name?.trim().split(/\s+/)[0] || null;
   }
 
-  /** Dono do magic link mesmo já consumido ou expirado (só revogado não conta); serve ao reenvio. */
   async findMagicOwner(rawToken: string): Promise<{
     userId: string;
     name: string | null;

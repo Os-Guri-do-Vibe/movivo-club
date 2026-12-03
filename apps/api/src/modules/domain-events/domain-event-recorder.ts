@@ -10,17 +10,11 @@ import { domainEvents } from '../../core/database/schema';
 import type { TenantTransaction } from '../../core/database/tenant-database.service';
 
 export interface DomainEventInput {
-  /** Titular afetado; `null` para eventos sem titular (ex.: metodologia publicada). */
   userId: string | null;
   type: DomainEventType;
   payload: DomainEventPayload;
 }
 
-/**
- * Grava um evento de domínio DENTRO da transação de quem mudou o estado (outbox). Não publica
- * nada: o relé (`OutboxRelay`) entrega depois do commit. Quem grava e quer entrega imediata
- * chama `OutboxRelay.flushSoon()` depois que a transação terminou.
- */
 @Injectable()
 export class DomainEventRecorder {
   async record(tx: TenantTransaction, event: DomainEventInput): Promise<string> {

@@ -1,13 +1,5 @@
 'use client';
 
-/**
- * Conferência da TACO importada: todos os alimentos da base numa tabela que se busca, filtra por
- * categoria e ordena por qualquer coluna. Os macros ficam sempre à vista; os micronutrientes entram
- * por um botão, para a tabela não virar uma faixa de 17 colunas.
- *
- * Responde à largura do PRÓPRIO painel: a partir de `@2xl` é uma tabela (com o nome do alimento
- * fixo na rolagem horizontal); abaixo disso, cada alimento vira um cartão com os mesmos números.
- */
 import { ChevronDown, Columns3, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import type { TacoCatalogFood, TacoFoodsResponse } from '@movivo/shared';
@@ -40,11 +32,8 @@ const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 
 interface Column {
   key: string;
-  /** Cabeçalho da tabela: curto, para caber sem rolagem lateral (a unidade fica no título). */
   label: string;
-  /** Nome completo da coluna (leitor de tela e dica ao passar o mouse). */
   title: string;
-  /** Rótulo curto dos cartões, onde não há cabeçalho de coluna. */
   short: string;
   value: (food: TacoCatalogFood) => number | null;
 }
@@ -95,7 +84,6 @@ const micro = (key: string, label: string, title: string): Column => ({
   value: (food) => food.per100g.micros[key] ?? null,
 });
 
-/** Micronutrientes em mg (a unidade está na legenda da tabela). */
 const MICROS: readonly Column[] = [
   micro('calcium_mg', 'Cálcio', 'Cálcio (mg)'),
   micro('magnesium_mg', 'Magnésio', 'Magnésio (mg)'),
@@ -107,7 +95,6 @@ const MICROS: readonly Column[] = [
   micro('cholesterol_mg', 'Colest.', 'Colesterol (mg)'),
 ];
 
-/** Números com menos folga lateral: a tabela inteira cabe sem rolagem horizontal. */
 const NUM = cn(TD_NUM, 'px-2.5');
 const SELECT = cn(
   'w-full cursor-pointer appearance-none rounded-md border border-input bg-background pr-10 pl-3 text-label',
@@ -115,7 +102,6 @@ const SELECT = cn(
   FOCUS_RING,
 );
 
-/** Seta própria do select, com folga da borda (a nativa encosta no canto). */
 function SelectArrow() {
   return (
     <ChevronDown
@@ -149,7 +135,6 @@ function sortFoods(foods: readonly TacoCatalogFood[], sort: Sort, columns: reado
     }
     const x = column.value(a);
     const y = column.value(b);
-    // "Não analisado" fica sempre no fim, qualquer que seja o sentido da ordenação.
     if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
     return sign * (x - y);
   });
@@ -157,10 +142,8 @@ function sortFoods(foods: readonly TacoCatalogFood[], sort: Sort, columns: reado
 
 const STICKY = 'sticky left-0 z-10 bg-card';
 
-/** Número de exibição: o código interno dos estimados pela IA (um hash) não ajuda a equipe. */
 const shownCode = (food: TacoCatalogFood) => (/^\d+$/.test(food.code) ? food.code : NO_VALUE);
 
-/** Selo de um complemento: valores de outra fonte, não da TACO. */
 function OriginBadge({ origin }: { origin: string }) {
   return (
     <span
@@ -172,7 +155,6 @@ function OriginBadge({ origin }: { origin: string }) {
   );
 }
 
-/** Ordenação dos cartões (sem cabeçalho de coluna): o essencial, com o sentido que mais ajuda. */
 const SORT_OPTIONS: ReadonlyArray<{ key: string; label: string; direction: SortDirection }> = [
   { key: 'code', label: 'Ordem da tabela', direction: 'asc' },
   { key: 'name', label: 'Nome (A–Z)', direction: 'asc' },
@@ -186,14 +168,11 @@ export function TacoFoodsTable({
   canEdit = false,
   onChanged,
 }: {
-  /** Pode criar, editar e excluir alimentos (mesma permissão da importação). */
   canEdit?: boolean;
-  /** Avisa o painel para atualizar os totais e as categorias. */
   onChanged?: () => void;
 } = {}) {
   const load = useCallback((signal?: AbortSignal) => getTacoFoods(signal), []);
   const { data, error, forbidden, loading, refresh, setData } = useControlCenterResource(load);
-  // `undefined` = fechado; `null` = alimento novo.
   const [editing, setEditing] = useState<TacoCatalogFood | null | undefined>(undefined);
   const [notice, setNotice] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -552,7 +531,6 @@ export function TacoFoodsTable({
   );
 }
 
-/** Editar e excluir, em ícones, na linha do alimento. */
 function FoodActions({
   food,
   onEdit,

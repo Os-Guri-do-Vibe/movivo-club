@@ -1,13 +1,3 @@
-/**
- * Gateway de modelos: configuração dos tiers e registro de cada chamada.
- *
- * `model_tiers` é configuração global (sem titular): qual modelo atende cada capacidade, em
- * que ordem de failover. Trocar uma linha muda o modelo em produção sem deploy — por isso a
- * troca passa pelos casos de avaliação antes (gate do M2/M10).
- *
- * `model_runs` registra TODA chamada (sucesso ou falha) com tarefa, tier, modelo, versão do
- * prompt, tokens, custo e latência. Nunca guarda o prompt em claro: só hashes e tamanhos.
- */
 import {
   boolean,
   index,
@@ -37,7 +27,6 @@ export const modelTiers = pgTable(
   {
     id: primaryKeyColumn(),
     tier: varchar('tier', { length: 16 }).notNull(),
-    /** Ordem de failover dentro do tier (1 = primeiro). */
     position: smallint('position').notNull(),
     vendor: varchar('vendor', { length: 16 }).notNull(),
     model: varchar('model', { length: 80 }).notNull(),
@@ -60,7 +49,6 @@ export const modelRuns = pgTable(
   'model_runs',
   {
     id: primaryKeyColumn(),
-    /** Titular da chamada; nulo em execuções sem aluno (avaliação, metodologia). */
     userId: userIdColumn().references(() => users.id, { onDelete: 'cascade' }),
     taskId: varchar('task_id', { length: 60 }).notNull(),
     promptVersion: varchar('prompt_version', { length: 64 }).notNull(),
@@ -69,7 +57,6 @@ export const modelRuns = pgTable(
     model: varchar('model', { length: 80 }),
     dataClass: varchar('data_class', { length: 16 }).notNull(),
     status: varchar('status', { length: 16 }).notNull(),
-    /** Posição da rota que respondeu (ou que falhou por último). */
     attempt: smallint('attempt').notNull(),
     tokensInput: integer('tokens_input').notNull().default(0),
     tokensCached: integer('tokens_cached').notNull().default(0),
@@ -77,7 +64,6 @@ export const modelRuns = pgTable(
     costBrl: numeric('cost_brl', { precision: 10, scale: 5, mode: 'number' }).notNull().default(0),
     latencyMs: integer('latency_ms').notNull().default(0),
     errorCode: varchar('error_code', { length: 40 }),
-    /** Hashes e tamanhos do prompt — correlação sem guardar conteúdo. */
     inputSnapshot: jsonb('input_snapshot').$type<Record<string, string | number>>().notNull(),
     createdAt: eventTimestamp('created_at').notNull().defaultNow(),
   },

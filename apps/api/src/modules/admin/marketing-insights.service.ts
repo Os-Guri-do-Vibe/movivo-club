@@ -1,18 +1,3 @@
-/**
- * Insights de aquisição que só o banco da MOVIVO conhece (painel de Marketing).
- *
- * O PostHog vê o navegador: visita, clique, rolagem. Ele não sabe se a pessoa **concluiu** o
- * cadastro, se entrou em trial, se **pagou**, qual plano contratou de fato nem quanto tempo levou
- * até converter. Isso mora aqui, na mesma janela de período do painel de Tráfego, para o funil
- * completo fechar numa conta só.
- *
- * Regras herdadas do pilar Marketing:
- *  - só cadastros novos (`flow = 'INITIAL'`): a anamnese complementar de quem já é aluno não é
- *    aquisição;
- *  - k-anonimato: contagem entre 1 e 9 nunca sai como número (vira `UNAVAILABLE`/`null`), e uma
- *    coluna inteira sai do ar quando a célula pequena seria recomponível por subtração;
- *  - só agregados: nenhum id, telefone ou data individual deixa a query.
- */
 import { Injectable } from '@nestjs/common';
 import {
   SUBSCRIPTION_PLANS,
@@ -51,7 +36,6 @@ function toNumber(value: unknown): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-/** `null` para 1–9; zero e ≥10 passam. */
 export function suppressSmall(value: number): number | null {
   return value > 0 && value < MINIMUM_SEGMENT_SIZE ? null : value;
 }
@@ -93,7 +77,6 @@ export class MarketingInsightsService {
     };
   }
 
-  /** Funil da coorte do período e do período anterior, numa leitura só. */
   private async funnel(tx: TenantTransaction, days: number): Promise<Data['funnel']> {
     const rows = await tx.execute<Record<string, string | number | null>>(sql`
       with cohort as (
@@ -135,7 +118,6 @@ export class MarketingInsightsService {
     };
   }
 
-  /** Cadastros abertos (por dia de abertura) e enviados (por dia de envio), dia a dia. */
   private async pace(tx: TenantTransaction, days: number): Promise<Data['pace']> {
     const rows = await tx.execute<{ kind: string; day: string; total: number }>(sql`
       select 'started' as kind,
@@ -254,11 +236,6 @@ export class MarketingInsightsService {
     };
   }
 
-  /**
-   * Plano escolhido ao abrir o cadastro (coorte do período) contra o plano das assinaturas
-   * em trial ou ativas hoje. Uma coluna com qualquer célula entre 1 e 9 sai inteira: o total
-   * de cadastros é publicado no funil, então uma célula isolada voltaria por subtração.
-   */
   private async planMix(tx: TenantTransaction, days: number): Promise<PlanMixRow[]> {
     const rows = await tx.execute<{ kind: string; plan: string; total: number }>(sql`
       select 'selected' as kind, a.selected_plan::text as plan, count(*)::int as total

@@ -1,9 +1,3 @@
-/*
- * Ato 01. Papel Névoa, tipografia como imagem. A metade de cima identifica o problema
- * (lista editorial numerada, sem cartões); a de baixo é o momento de assinatura: três
- * palavras em corpo de cartaz que se alinham com o scroll.
- */
-
 .manifesto {
   padding-bottom: var(--section-pad-compact);
 }
@@ -76,14 +70,12 @@
   color: var(--color-grafite);
 }
 
-/* O único acento coral desta tela: a desculpa riscada. */
 .strike {
   text-decoration-line: line-through;
   text-decoration-color: var(--color-coral);
   text-decoration-thickness: 0.08em;
 }
 
-/* --- Assinatura: uma estratégia só ------------------------------------------ */
 .solution {
   margin-top: clamp(96px, 14vw, 224px);
   overflow-x: clip;
@@ -121,7 +113,6 @@
   line-height: 1;
   letter-spacing: -0.04em;
   color: var(--color-petroleo);
-  /* Marcação Verde Pulso por trás do texto: o sinal de "resolvido". */
   background: linear-gradient(
     transparent 62%,
     var(--color-pulso-64) 62%,
@@ -156,11 +147,6 @@
   gap: var(--space-10);
 }
 
-/*
- * Três colunas que dividem as mesmas linhas (subgrid): número, título e descrição. O título
- * mais longo define a altura da linha de todos, o traço fica na base dessa linha e as
- * descrições começam na mesma altura nas três colunas.
- */
 @media (min-width: 768px) {
   .pillars {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -184,7 +170,6 @@
   color: var(--color-text-secondary-light);
 }
 
-/* O título ocupa a linha inteira; o traço sutil na base separa do texto explicativo. */
 .pillarTitle {
   padding-bottom: var(--space-4);
   border-bottom: var(--border-light);
@@ -200,7 +185,6 @@
   padding-top: var(--space-1);
 }
 
-/* A partir de 3 colunas, cada palavra do título numa linha: os três títulos com 2 linhas. */
 @media (min-width: 768px) {
   .pillarTitleLine {
     display: block;

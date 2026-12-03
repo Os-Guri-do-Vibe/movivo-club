@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * Campanhas & Experimentos.
- *
- * Cada campanha (o nome que vai no link) é uma célula de experimento: o PostHog diz quantas pessoas a campanha
- * trouxe ao site no período; o banco da MOVIVO diz quantas viraram cadastro, conversão e
- * receita, e quanto custou (CAC/ROAS/LTV). A tela não altera nada nas plataformas de mídia.
- */
 import { FlaskConical } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import {
@@ -51,7 +44,6 @@ const monthFormat = new Intl.DateTimeFormat('pt-BR', {
   year: 'numeric',
   timeZone: 'UTC',
 });
-/** O PostHog grava início/fim do experimento como meia-noite UTC: a data é o dia em UTC. */
 const dateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'UTC' });
 
 const SIGNAL: Record<CampaignEconomics['signal'], { label: string; tone: StatusTone }> = {
@@ -112,7 +104,6 @@ export function CampaignsDashboard({ canWrite = false }: { canWrite?: boolean })
   const webCampaigns = webData?.breakdowns?.utmCampaigns ?? [];
   const hasWeb = webData?.breakdowns != null;
 
-  // União: campanha com cadastros publicáveis + campanha que só aparece no PostHog.
   const visitorsByCampaign = new Map(
     webCampaigns.map((row) => [row.value.trim().toLowerCase(), row.visitors]),
   );

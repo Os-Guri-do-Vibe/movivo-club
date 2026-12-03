@@ -1,8 +1,3 @@
-/**
- * Leitor de `.gpx`: distância (haversine), tempo, ganho de elevação e FC média a partir dos
- * pontos da trilha. Sem biblioteca de XML: o arquivo vem do aluno, então a leitura é por padrão
- * restrito e recusa DOCTYPE/ENTITY (expansão de entidade) e arquivos grandes demais.
- */
 import { finalizeMetrics, type ParsedActivity } from './metrics';
 
 export class GpxParseError extends Error {}
@@ -10,9 +5,7 @@ export class GpxParseError extends Error {}
 const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_POINTS = 200_000;
 const EARTH_RADIUS_M = 6_371_000;
-/** Variação de elevação menor que isto é ruído de GPS e não conta como subida. */
 const ELEVATION_NOISE_M = 3;
-/** Pausas longas entre pontos não entram no tempo em movimento. */
 const MAX_GAP_SECONDS = 60;
 
 interface Point {

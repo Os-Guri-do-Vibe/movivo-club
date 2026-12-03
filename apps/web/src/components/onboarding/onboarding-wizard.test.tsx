@@ -119,7 +119,6 @@ async function completeParq(user: UserEvent) {
   await user.click(screen.getByRole('button', { name: 'Finalizar avaliação' }));
 }
 
-/** Aluno que já existia: o cadastro não existe, as etapas 2..N-1 já foram salvas. */
 const complementary = (done: number[]): SessionView => ({
   ...SESSION,
   flow: 'COMPLEMENTARY',
@@ -359,7 +358,6 @@ describe('OnboardingWizard — anamnese complementar', () => {
     expect(
       screen.getByText(/a MOVIVO decide quantos treinos de corrida fazem sentido/),
     ).toBeInTheDocument();
-    // O esporte salvo na etapa 3 antiga reaparece já respondido, no topo da semana.
     expect(
       within(screen.getByRole('group', { name: /pratica algum esporte por fora/ })).getByRole(
         'radio',
@@ -456,11 +454,9 @@ describe('OnboardingWizard — anamnese complementar', () => {
     );
 
     expect(await screen.findByText('Quer registrar o seu ponto de partida?')).toBeInTheDocument();
-    // Etapa opcional: "Continuar" já vem habilitado e, sem medidas, só segue (nada é salvo).
     expect(screen.queryByRole('button', { name: 'Pular esta etapa' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Continuar' }));
     expect(patchStep).not.toHaveBeenCalledWith('tok', 8, expect.anything());
-    // O PAR-Q é a última parte: só depois dele a anamnese é enviada.
     expect(await screen.findByText('Última parte: sua segurança')).toBeInTheDocument();
     expect(submitAnamnesis).not.toHaveBeenCalled();
     await completeParq(user);

@@ -37,7 +37,6 @@ const MAX_PHOTO_BYTES = 6 * 1024 * 1024;
 const dateSchema = z.iso.date();
 const queryTextSchema = z.string().trim().min(2).max(60);
 
-/** Registro alimentar do aluno (mesma credencial de sessão da página de treino). */
 @ApiTags('Alimentação')
 @Controller('nutrition')
 @UseGuards(ThrottlerGuard)

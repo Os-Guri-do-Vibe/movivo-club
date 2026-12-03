@@ -11,10 +11,6 @@ import {
   STEP_UP_MAX_AGE_SECONDS,
 } from '../_lib/bff';
 
-/**
- * Reconfirmação para ações críticas: senha + código do autenticador. A API devolve um token de 5
- * minutos preso à sessão; aqui ele vira cookie httpOnly e a página recebe só a validade.
- */
 export async function POST(request: NextRequest) {
   try {
     assertTrustedMutation(request);
@@ -55,7 +51,6 @@ export async function POST(request: NextRequest) {
   }
 }
 
-/** Encerra a reconfirmação antes do prazo (ex.: ao sair da tela de chaves). */
 export async function DELETE(request: NextRequest) {
   try {
     assertTrustedMutation(request);

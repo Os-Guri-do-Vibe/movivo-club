@@ -1,7 +1,3 @@
-/**
- * `@RequireStepUp()`: a rota só roda com a reconfirmação válida (senha + código há menos de 5
- * minutos, na mesma sessão). Use depois do `JwtAuthGuard`, que coloca o usuário na requisição.
- */
 import {
   applyDecorators,
   CanActivate,

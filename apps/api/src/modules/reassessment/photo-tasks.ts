@@ -1,9 +1,3 @@
-/**
- * Comparação visual de fim de ciclo: início × agora, posição a posição. A visão descreve o que se
- * VÊ mudar (definição, volume, postura) em linguagem respeitosa e dá, no máximo, uma FAIXA de
- * gordura corporal com a incerteza que ela tem; nunca diagnostica. O resultado vira contexto
- * para a análise do ciclo e para o profissional, não um veredito.
- */
 import { z } from 'zod';
 
 import { photoAngleSchema, physiqueSchema } from '@movivo/shared';
@@ -13,7 +7,6 @@ import { PHYSIQUE_READING_RULES, physiqueViolations } from '../body-assessment/p
 import { fold, outputLanguageViolations } from '../planning/tasks/common';
 
 export const photoComparisonInputSchema = z.object({
-  /** Ordem das imagens enviadas: para cada posição, a de início e depois a de agora. */
   order: z
     .array(z.object({ angle: photoAngleSchema, when: z.enum(['START', 'NOW']) }))
     .min(2)
@@ -24,21 +17,15 @@ export const photoComparisonInputSchema = z.object({
 export type PhotoComparisonInput = z.infer<typeof photoComparisonInputSchema>;
 
 export const photoComparisonSchema = z.object({
-  /** As fotos permitem comparar (corpo inteiro, luz e distância parecidas)? */
   comparable: z.boolean(),
-  /** O que se vê mudar, em frases curtas e respeitosas (vazio quando não dá para comparar). */
   visibleChanges: z.array(z.string().trim().min(8).max(200)).max(5),
-  /** Faixa da gordura corporal AGORA; nunca um número único. `null` quando não dá para estimar. */
   bodyFatRange: z
     .object({ min: z.number().min(3).max(70), max: z.number().min(3).max(70) })
     .refine((r) => r.min <= r.max)
     .nullable(),
   confidence: z.enum(['LOW', 'MEDIUM']),
-  /** Pontos de postura ou simetria só para avaliação profissional. */
   observationsForProfessional: z.array(z.string().trim().min(8).max(200)).max(4),
-  /** Por que a leitura tem margem de erro (luz, ângulo, roupa, distância). */
   limitations: z.array(z.string().trim().min(8).max(200)).min(1).max(4),
-  /** Avaliação física completa AGORA (grupos musculares, postura e simetria). */
   physique: physiqueSchema,
 });
 export type PhotoComparison = z.infer<typeof photoComparisonSchema>;

@@ -17,12 +17,9 @@ import { parseTacoCsv, tacoImplausibility } from '../catalog/foods/taco-csv';
 import { AuditService } from './audit.service';
 
 const TIMEZONE = 'America/Sao_Paulo' as const;
-/** Quantos problemas listar na recusa: o bastante para achar a coluna errada, sem despejar o arquivo. */
 const MAX_REPORTED_PROBLEMS = 5;
-/** Prefixo do código dos alimentos criados no painel: aparecem com o selo "Equipe". */
 const TEAM_ORIGIN = 'Equipe';
 
-/** Importação e consulta da TACO pelo painel (Base de Conhecimento → TACO). */
 @Injectable()
 export class TacoAdminService {
   constructor(
@@ -35,11 +32,6 @@ export class TacoAdminService {
     return this.envelope(await this.summary(null));
   }
 
-  /**
-   * Todos os alimentos ativos da base: os da TACO e os complementos (`origin`), na ordem da
-   * planilha (pelo número). São ~600 linhas, então a tela ordena, filtra e pagina no navegador,
-   * sem uma consulta por clique.
-   */
   async listFoods(): Promise<TacoFoodsResponse> {
     const rows = await this.db.runAsSystem((tx) =>
       tx
@@ -59,7 +51,6 @@ export class TacoAdminService {
       .flatMap(({ source, sourceCode, teamEditedAt, ...rest }) => {
         if (!sourceCode) return [];
         const food = { ...rest, editedByTeam: teamEditedAt !== null };
-        // Complemento: o código vem prefixado pela fonte (`USDA-458`).
         const dash = source === 'TACO' ? -1 : sourceCode.indexOf('-');
         return [
           dash > 0
@@ -123,7 +114,6 @@ export class TacoAdminService {
     return this.envelope(await this.summary({ imported, skipped: parsed.skipped }));
   }
 
-  /** Alimento novo, criado pela equipe: entra na base com o selo "Equipe" e um número próprio. */
   async createFood(actor: AuthenticatedUser, body: unknown): Promise<TacoFoodsResponse> {
     const input = this.parseFood(body);
     await this.db.runAsSystem(async (tx) => {
@@ -160,10 +150,6 @@ export class TacoAdminService {
     return this.listFoods();
   }
 
-  /**
-   * Edita um alimento da base, da TACO ou não. Vale para as próximas refeições e planos; o que já
-   * foi entregue não muda. A reimportação da planilha não desfaz a edição.
-   */
   async updateFood(
     actor: AuthenticatedUser,
     id: string,
@@ -198,11 +184,6 @@ export class TacoAdminService {
     return this.listFoods();
   }
 
-  /**
-   * Exclui o alimento da base que os agentes usam (sai das buscas e das próximas refeições). É
-   * lógico: planos e registros antigos que já o usam continuam íntegros, e a reimportação da TACO
-   * não o traz de volta.
-   */
   async deleteFood(actor: AuthenticatedUser, id: string): Promise<TacoFoodsResponse> {
     await this.db.runAsSystem(async (tx) => {
       const [row] = await tx

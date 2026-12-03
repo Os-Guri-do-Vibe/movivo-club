@@ -11,16 +11,8 @@ import { WorkerFactory } from '../jobs/worker.factory';
 import { DomainEventHandlers, type DomainEvent } from './domain-event-handlers';
 import type { DomainEventJob } from './outbox-relay';
 
-/** Quanto tempo uma reivindicação sem conclusão vale antes de poder ser retomada. */
 const CLAIM_LEASE_SECONDS = 300;
 
-/**
- * Entrega cada evento a todos os consumidores registrados para o tipo. O consumidor é
- * reivindicado antes de rodar (duas entregas simultâneas não executam em paralelo) e concluído
- * depois. Se falha, a reivindicação é liberada e o job falha: o retry da fila reentrega só a
- * quem não terminou. Se o processo cai no meio, a reivindicação vence e o retry assume —
- * entrega ao menos uma vez, então todo consumidor continua precisando ser idempotente.
- */
 @Injectable()
 export class DomainEventDispatcher implements OnModuleInit {
   constructor(
@@ -52,7 +44,6 @@ export class DomainEventDispatcher implements OnModuleInit {
       try {
         await handler.handle(event);
       } catch (error) {
-        // Libera a reivindicação: o retry da fila reentrega só a quem não terminou.
         await this.release(event.id, handler.name);
         throw error;
       }
@@ -77,10 +68,6 @@ export class DomainEventDispatcher implements OnModuleInit {
     };
   }
 
-  /**
-   * Reivindica (evento, consumidor). Devolve `false` se outro despacho já concluiu ou ainda está
-   * processando dentro do prazo. Reivindicação vencida (processo caiu) é retomada.
-   */
   private async claim(eventId: string, consumer: string): Promise<boolean> {
     const rows = await this.db.runAsSystem((tx) =>
       tx

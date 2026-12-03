@@ -1,9 +1,3 @@
-/**
- * Pré-preenchimento da anamnese COMPLEMENTAR a partir da anamnese antiga (3 etapas) de quem já
- * é aluno. Só a parte COMUM: saúde e PAR-Q são respondidos de novo (dado de saúde não volta ao
- * cliente, e refazê-los atualiza a triagem). Transitório: sai junto com as colunas antigas da
- * sessão, depois da campanha de corte.
- */
 import { z } from 'zod';
 
 import {
@@ -48,7 +42,6 @@ const SLOT = {
   VARIES: 'ANY',
 } as const;
 
-/** Ênfase da anamnese antiga → regiões atuais (bíceps e tríceps viraram "Braço"). */
 function muscleEmphasisFrom(s: AnamnesisStructured): MuscleEmphasisRegion[] {
   const regions = s.emphasis.flatMap((region): MuscleEmphasisRegion[] => {
     if (region === 'FULL_BODY') return [];
@@ -84,7 +77,6 @@ function routineFrom(s: AnamnesisStructured) {
   };
 }
 
-/** Blocos comuns pré-preenchidos (podem estar incompletos: o aluno revisa e salva cada etapa). */
 export function legacyPrefill(dataBlock1: unknown, dataBlock3: unknown): Record<string, unknown> {
   const blocks: Record<string, unknown> = {};
   const registration = onboardingStep1Schema.safeParse(dataBlock1);
@@ -114,8 +106,6 @@ export function legacyPrefill(dataBlock1: unknown, dataBlock3: unknown): Record<
   return blocks;
 }
 
-// --- Etapas salvas antes do local por modalidade, do teto por dias e do esporte na semana ---
-
 const savedModalitiesSchema = z.object({
   modalities: z.array(
     z.looseObject({ modality: coachedModalitySchema, venue: trainingVenueSchema.optional() }),
@@ -123,7 +113,6 @@ const savedModalitiesSchema = z.object({
   venues: z.array(trainingVenueSchema),
 });
 
-/** Etapa 3 antiga (lista global `venues`): cada modalidade herda o local mais completo da lista. */
 export function withModalityVenues(block: Record<string, unknown>): Record<string, unknown> {
   const saved = savedModalitiesSchema.safeParse(block);
   if (!saved.success) return block;
@@ -142,7 +131,6 @@ const savedRoutineSchema = z.object({
   maxSessionsPerWeek: z.number(),
 });
 
-/** Etapa 4 antiga: os treinos por semana passam a caber nos dias marcados. */
 export function withSessionsWithinDays(block: Record<string, unknown>): Record<string, unknown> {
   const saved = savedRoutineSchema.safeParse(block);
   if (!saved.success) return block;
@@ -152,11 +140,6 @@ export function withSessionsWithinDays(block: Record<string, unknown>): Record<s
 
 type Block = Record<string, unknown> | undefined;
 
-/**
- * Etapa 3 antiga: o esporte externo era respondido junto das modalidades e agora é parte da
- * semana (etapa 4). Leva o da etapa 3 para a 4 quando a 4 ainda não tem o campo (a 4 sempre
- * ganha) e tira da 3, para não aparecer duas vezes. Sem etapa 4 salva, nada muda nela.
- */
 export function withExternalSportsInWeek(
   modalities: Block,
   routine: Block,

@@ -1,13 +1,3 @@
-/**
- * Testes do `Button` do design system "O Pulso" (US-0.8, Mariana).
- *
- * O Button é a prova viva do pipeline de design system (US-0.5). Aqui garantimos o
- * contrato de comportamento e acessibilidade — não a aparência:
- *  - renderiza um <button> nativo por padrão (semântica e teclado corretos de graça);
- *  - `asChild` delega no elemento filho (padrão de link do shadcn/ui);
- *  - as variantes aplicam classes distintas (o mapa de Sofia §15 não regride para uma só);
- *  - `disabled` desabilita de fato.
- */
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 

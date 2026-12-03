@@ -1,6 +1,5 @@
 'use client';
 
-/** Exame enviado pelo aluno: o que a IA leu, o que comentou com ele e o arquivo original. */
 import { useState } from 'react';
 
 import type { MedicalExamView } from '@movivo/shared';

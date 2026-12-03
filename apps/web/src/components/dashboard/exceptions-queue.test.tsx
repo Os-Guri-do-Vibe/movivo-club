@@ -49,7 +49,6 @@ describe('ExceptionsQueue', () => {
     expect(row).toHaveTextContent('Urgente');
     expect(row).toHaveTextContent('Médico');
     expect(row).toHaveTextContent('há 3 h');
-    // Nada de código: o sinal sai em português.
     expect(row).toHaveTextContent('Dor no peito (emergência)');
     expect(row.textContent).not.toMatch(/CHEST_PAIN|EMERGENCY/);
     expect(

@@ -1,8 +1,3 @@
-/**
- * Grava o snapshot de cada treino concluído (disposição do dia × desempenho × última vez que o
- * aluno fez a mesma sessão) e o devolve ao especialista que dá o retorno pós-treino. Idempotente
- * por execução.
- */
 import { Injectable } from '@nestjs/common';
 import { and, desc, eq, lt } from 'drizzle-orm';
 
@@ -40,7 +35,6 @@ export interface SessionSnapshotView {
   readiness: SnapshotReadiness;
   performance: SessionPerformance;
   comparison: SnapshotComparison;
-  /** As últimas vezes que fez a mesma sessão, da mais recente para a mais antiga. */
   history: Array<{ date: string; performance: SessionPerformance; readiness: SnapshotReadiness }>;
 }
 
@@ -51,7 +45,6 @@ export class SessionSnapshotService {
     private readonly observations: ObservationService,
   ) {}
 
-  /** Cria o snapshot se a execução terminou e ainda não tem um. Devolve `false` se não aplicável. */
   async capture(userId: string, executionId: string): Promise<boolean> {
     const [execution] = await this.db.runAsUser(userId, 'USER', (tx) =>
       tx
@@ -188,7 +181,6 @@ export class SessionSnapshotService {
     });
   }
 
-  /** O snapshot desta execução com o histórico da mesma sessão; `null` se ainda não existe. */
   async view(userId: string, executionId: string): Promise<SessionSnapshotView | null> {
     return this.db.runAsUser(userId, 'USER', async (tx) => {
       const [row] = await tx
@@ -225,7 +217,6 @@ export class SessionSnapshotService {
     });
   }
 
-  /** Últimas sessões do aluno (qualquer tipo), para o acompanhamento semanal do treinador. */
   async recent(userId: string, limit = 8) {
     const rows = await this.db.runAsUser(userId, 'USER', (tx) =>
       tx

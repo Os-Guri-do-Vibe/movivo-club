@@ -8,16 +8,11 @@ import { CHECK_IN_KEYS, CheckInFields, EMPTY_CHECK_IN } from './check-in-fields'
 import { StudentAlert } from './student-nav';
 import { useTrainingApi } from './training-api-context';
 
-/**
- * Etapa 2 do check-in diário: antes do treino (ou no dia de descanso), as perguntas de disposição
- * e do dia. Uma vez por dia; os especialistas leem assim que chega e o treino do dia já considera.
- */
 export function DailyCheckInStep({
   training,
   onDone,
   onSkip,
 }: {
-  /** Há treino hoje: o botão leva ao treino; sem treino, só registra o dia. */
   training: boolean;
   onDone: () => void;
   onSkip: () => void;

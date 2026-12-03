@@ -36,12 +36,10 @@ export const CONVERSATIONS_LIST_LIMIT = 500;
 export const MESSAGES_PAGE_DEFAULT = 50;
 export const MESSAGES_PAGE_MAX = 100;
 
-/** Foto de perfil muda pouco; "sem foto" expira antes para o aluno que a coloca depois. */
 const PHOTO_TTL_SECONDS = 6 * 60 * 60;
 const NO_PHOTO_TTL_SECONDS = 60 * 60;
 const NO_PHOTO = '';
 
-/** O painel só encaminha foto hospedada pelo WhatsApp/Meta — nunca uma URL arbitrária. */
 const PHOTO_HOST_SUFFIXES = ['.whatsapp.net', '.whatsapp.com', '.fbcdn.net'] as const;
 
 export function isWhatsappPhotoUrl(value: string): boolean {
@@ -56,7 +54,6 @@ export function isWhatsappPhotoUrl(value: string): boolean {
   }
 }
 
-/** `media` da mensagem para o painel; `null` quando a mensagem é só texto. */
 function mediaOf(row: {
   messageType: string;
   mediaStatus: 'PENDING' | 'READY' | 'FAILED' | null;
@@ -72,14 +69,6 @@ function mediaOf(row: {
   };
 }
 
-/**
- * Aba "Conversas" do Control Center: histórico de WhatsApp (`conversations`) e, quando o
- * profissional pausa o atendimento automático, a conversa manual com o aluno.
- * O corpo da mensagem é dado de saúde (LGPD Art. 11), então o corte é no servidor — o
- * controller exige `STUDENTS_READ` + `STUDENTS_HEALTH_READ` (e `CONVERSATIONS_WRITE` para
- * pausar/escrever), a leitura roda sob a RLS do ator (profissional só enxerga titular com
- * consentimento de saúde ativo) e cada abertura, pausa e envio fica na trilha de auditoria.
- */
 @Injectable()
 export class ConversationsService {
   constructor(
@@ -96,10 +85,8 @@ export class ConversationsService {
     private readonly mediaStorage: ConversationMediaStorage,
   ) {}
 
-  /** Alunos com ao menos uma mensagem, da conversa mais recente para a mais antiga. */
   async list(actor: AuthenticatedUser) {
     const lastMessageAt = sql<Date | string>`max(${conversations.createdAt})`;
-    // Mensagem do aluno (a de feedback 👍/👎 é SYSTEM e não conta) recebida depois do ponteiro de leitura.
     const unreadCount = sql<number>`count(*) filter (where ${conversations.direction} = 'INBOUND' and ${conversations.messageType} <> 'SYSTEM' and (${users.conversationReadAt} is null or date_trunc('milliseconds', ${conversations.createdAt}) > ${users.conversationReadAt}))::int`;
     const rows = await this.db.runAsUser(actor.userId, actor.role, async (tx) => {
       const found = await tx
@@ -146,14 +133,6 @@ export class ConversationsService {
     });
   }
 
-  /**
-   * Uma página do histórico, em ordem cronológica. `before` (ISO) pagina para trás a partir
-   * da mensagem mais antiga já carregada. `after` (ISO) devolve só o que chegou desde então
-   * (inclusive o próprio instante, o cliente deduplica por id) — é o que o tempo real usa
-   * para trazer mensagem nova sem recarregar a conversa inteira. `id` devolve só aquela
-   * mensagem: a digitada no celular entra no painel ~15 s depois, com o horário real (anterior à
-   * última já exibida), e o tempo real a busca pelo id do aviso para encaixá-la no lugar certo.
-   */
   async messages(
     actor: AuthenticatedUser,
     studentId: string,
@@ -219,11 +198,8 @@ export class ConversationsService {
     });
 
     const hasMore = loaded.rows.length > pageSize;
-    // `after` já vem em ordem cronológica; as demais chegam da mais nova para a mais antiga.
     const slice = loaded.rows.slice(0, pageSize);
     const page = after ? slice : slice.reverse();
-    // Decifra fora da transação (o `HealthCipherService` usa o cliente do core). Uma
-    // mensagem ilegível não derruba a conversa inteira.
     const messages = await Promise.all(
       page.map(async (row) => ({
         id: row.id,
@@ -246,15 +222,10 @@ export class ConversationsService {
     });
   }
 
-  /**
-   * Pausa (`paused: true`) ou reativa o atendimento automático de um aluno.
-   * Idempotente. Pausado, a mensagem do aluno só é registrada e o profissional responde.
-   */
   async setAiAttendance(actor: AuthenticatedUser, studentId: string, input: unknown) {
     const { paused } = this.parse(controlCenterConversationAiAttendanceInputSchema, input);
     await this.requireStudent(actor, studentId);
     const changed = await this.attendance.setPaused(studentId, paused);
-    // Avisa as outras telas abertas (e outros profissionais) para refletirem o estado novo.
     if (changed) this.conversationEvents.emitAttendance(studentId, paused);
     await this.db.runAsUser(actor.userId, actor.role, (tx) =>
       this.audit.append(tx, {
@@ -269,12 +240,6 @@ export class ConversationsService {
     return this.envelope({ studentId, aiPaused: paused });
   }
 
-  /**
-   * Envia ao WhatsApp do aluno uma mensagem escrita à mão. Só com o atendimento automático
-   * pausado (impede a IA e o profissional de responderem ao mesmo tempo) e com o
-   * consentimento de saúde vigente. A linha entra no histórico já, para o painel não esperar
-   * a entrega; o conteúdo vai cifrado e a auditoria guarda só o tamanho, nunca o texto.
-   */
   async sendMessage(actor: AuthenticatedUser, studentId: string, input: unknown) {
     const { text } = this.parse(controlCenterConversationSendInputSchema, input);
     await this.requireStudent(actor, studentId);
@@ -335,12 +300,6 @@ export class ConversationsService {
     });
   }
 
-  /**
-   * Marca a conversa como lida até `upTo` (a última mensagem que o profissional viu; sem ele,
-   * agora). O ponteiro é único e só avança. Devolve a contagem DEPOIS de marcar — maior que
-   * zero se chegou mensagem nova entre a leitura e a marca. Não é auditado: não expõe dado,
-   * só move um ponteiro de leitura.
-   */
   async markRead(actor: AuthenticatedUser, studentId: string, input: unknown) {
     const { upTo } = this.parse(controlCenterConversationReadInputSchema, input);
     await this.requireStudent(actor, studentId);
@@ -367,20 +326,16 @@ export class ConversationsService {
             ne(conversations.messageType, 'SYSTEM'),
             or(
               isNull(users.conversationReadAt),
-              // `created_at` tem microssegundos; o `upTo` do navegador chega em milissegundos.
-              // Sem truncar, a última mensagem lida continuaria "não lida" por frações de ms.
               sql`date_trunc('milliseconds', ${conversations.createdAt}) > ${users.conversationReadAt}`,
             ),
           ),
         ),
     );
     const unreadCount = row?.unread ?? 0;
-    // Zera o selo nas outras telas abertas (o ponteiro é compartilhado).
     this.conversationEvents.emitRead(studentId, unreadCount);
     return this.envelope({ studentId, unreadCount });
   }
 
-  /** 404 quando o aluno não existe ou está fora do escopo (RLS) do ator. */
   private async requireStudent(actor: AuthenticatedUser, studentId: string): Promise<void> {
     const [student] = await this.db.runAsUser(actor.userId, actor.role, (tx) =>
       tx
@@ -400,11 +355,6 @@ export class ConversationsService {
     return result.data;
   }
 
-  /**
-   * O arquivo (áudio/imagem) de uma mensagem, decifrado. Mesma autorização do texto (RLS do
-   * ator + consentimento de saúde vigente do titular) e cada abertura vai para a auditoria.
-   * O tipo vem do que o servidor validou ao guardar, nunca do cliente.
-   */
   async media(actor: AuthenticatedUser, studentId: string, messageId: string) {
     const row = await this.db.runAsUser(actor.userId, actor.role, async (tx) => {
       const [found] = await tx
@@ -442,7 +392,6 @@ export class ConversationsService {
     return { bytes, mimeType: row.mediaMime };
   }
 
-  /** Foto de perfil do WhatsApp do aluno, ou `null`. Cacheada: a lista pede uma por linha. */
   async photoUrl(actor: AuthenticatedUser, studentId: string): Promise<{ url: string | null }> {
     const phone = await this.db.runAsUser(actor.userId, actor.role, async (tx) => {
       const [row] = await tx

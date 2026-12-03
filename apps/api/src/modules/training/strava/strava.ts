@@ -1,12 +1,8 @@
-/**
- * Strava (regras puras): comandos do WhatsApp, atividade → registro de treino e mensagens.
- */
 import { enduranceMetricsSchema, type EnduranceMetrics } from '@movivo/shared';
 import { z } from 'zod';
 
 export const STRAVA_DISCONNECT_PHRASE = 'DESCONECTAR STRAVA';
 
-/** Só os campos usados; o resto da atividade (nome, mapa, fotos) nunca é lido. */
 export const stravaActivitySchema = z.object({
   id: z.number().int().positive(),
   sport_type: z.string().max(40),
@@ -22,7 +18,6 @@ export const stravaActivitySchema = z.object({
 });
 export type StravaActivity = z.infer<typeof stravaActivitySchema>;
 
-/** Evento do webhook do Strava (não assinado: só serve de gatilho para buscar na API). */
 export const stravaEventSchema = z.object({
   object_type: z.enum(['activity', 'athlete']),
   object_id: z.number().int().positive(),
@@ -51,7 +46,6 @@ export function parseStravaCommand(text: string): StravaCommand | null {
 const RUNNING = new Set(['Run', 'TrailRun', 'VirtualRun']);
 const STRENGTH = new Set(['WeightTraining']);
 
-/** Métricas válidas: valor fora do contrato fica de fora em vez de derrubar o registro. */
 function metricsOf(activity: StravaActivity, running: boolean): EnduranceMetrics {
   const distance = activity.distance && activity.distance > 0 ? activity.distance : undefined;
   const candidate: Record<string, number | undefined> = {

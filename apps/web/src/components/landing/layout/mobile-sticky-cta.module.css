@@ -37,7 +37,6 @@
   }
 }
 
-/* Transparência reduzida no sistema: material sólido. */
 @media (prefers-reduced-transparency: reduce) {
   .bar {
     background: var(--color-bg-deep);

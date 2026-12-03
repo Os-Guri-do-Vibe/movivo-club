@@ -225,7 +225,6 @@ describe('Caso de protocolo — leitura', () => {
     expect(screen.getByText('Emagrecimento')).toBeVisible();
     expect(screen.getByText('168 cm')).toBeVisible();
     expect(screen.getByText('Feminino')).toBeVisible();
-    // Os mesmos campos da revisão da v1: mesociclo e o período do protocolo.
     expect(await screen.findByText('Hipertrofia')).toBeVisible();
     expect(screen.getByText('06/11/2026')).toBeVisible();
     expect(screen.getByText('11/12/2026')).toBeVisible();
@@ -234,7 +233,6 @@ describe('Caso de protocolo — leitura', () => {
     }
     expect(screen.queryByText(/Entrada na Fila|Estratégia de treino/)).toBeNull();
     expect(api.getExceptionAnamnesis).toHaveBeenCalledWith(ID, expect.anything());
-    // A situação fica só na barra de decisão; o card do aluno é limpo.
     expect(
       within(decisionBar()).getByText('Revisão opcional · libera automaticamente em 1 h 42 min'),
     ).toBeInTheDocument();
@@ -266,7 +264,6 @@ describe('Caso de protocolo — leitura', () => {
     const panel = await screen.findByRole('complementary', { name: 'Detalhes e auditoria' });
     await userEvent.click(within(panel).getByRole('button', { name: /Detalhes e auditoria/ }));
 
-    // "Por que este protocolo" abre por padrão, com as primeiras linhas e "Ver mais".
     const why = within(panel).getByRole('button', { name: /Por que este protocolo/ });
     expect(why).toHaveAttribute('aria-expanded', 'true');
     expect(
@@ -300,7 +297,6 @@ describe('Caso de protocolo — leitura', () => {
     expect(reasons).toHaveTextContent(
       'Política de autonomia (versão 1): publicar o protocolo de treino é automático.',
     );
-    // O código técnico só aparece aqui, pequeno e separado.
     expect(within(reasons).getByText('PUBLISH_TRAINING_PLAN = AUTO').tagName).toBe('CODE');
 
     await userEvent.click(within(panel).getByRole('button', { name: /Trilha de decisões/ }));

@@ -11,17 +11,9 @@ import styles from './how-it-works-steps.module.css';
 
 type Act = { label: string; title: string; text: string };
 
-/** Tempo de cada passo no avanço automático (ms). */
 const STEP_MS = 6500;
-/** Deslocamento horizontal mínimo para contar como "deslizar" (px). */
 const SWIPE_MIN = 40;
 
-/**
- * Como funciona no mobile: UM celular, como no desktop, em vez de quatro empilhados. Barras
- * no estilo dos Stories mostram os quatro passos; o passo avança sozinho enquanto a seção
- * está na tela (pausa fora dela), e a pessoa pode tocar numa barra, usar as setas ‹ › ou
- * deslizar o celular para trocar. Com movimento reduzido, não avança sozinho.
- */
 export function HowItWorksSteps({
   acts,
   screens,
@@ -50,7 +42,6 @@ export function HowItWorksSteps({
     return () => observer.disconnect();
   }, []);
 
-  // Avanço automático: um passo por STEP_MS, só com a seção na tela.
   useEffect(() => {
     if (!autoplay || !visible) return;
     const id = window.setTimeout(() => setActive((current) => (current + 1) % count), STEP_MS);

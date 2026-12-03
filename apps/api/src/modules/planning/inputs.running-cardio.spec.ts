@@ -30,7 +30,6 @@ const windowOf = (weekday: 'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT', maxMin
   maxMinutes,
 });
 
-/** O aluno do relato: emagrecer, hipertrofia e correr melhor, na academia, `minutes` min por dia. */
 const rodrigo = (
   modalities: ModalityExperience[],
   secondary = ['HYPERTROPHY', 'RUNNING_PERFORMANCE'],
@@ -101,12 +100,10 @@ describe('treino de corrida estruturado', () => {
         'AEROBIC_INTERVALS',
       ]),
     );
-    // Esteira (academia) entra; trilha e areia, que pedem rua, não.
     expect(types).toContain('TREADMILL_RUN');
     expect(types).not.toContain('TRAIL_RUN');
     expect(types).not.toContain('SAND_RUN');
     expect(types).not.toContain('DOWNHILL_RUN');
-    // Nível e fase: nada de VO₂máx, velocidade máxima ou treino de prova para o iniciante na base.
     for (const blocked of [
       'VO2MAX_INTERVALS',
       'TOP_SPEED',
@@ -115,11 +112,9 @@ describe('treino de corrida estruturado', () => {
     ]) {
       expect(types).not.toContain(blocked);
     }
-    // Sem prova marcada, nada de ritmo de prova nem simulado.
     for (const blocked of ['RACE_SIMULATION', 'RACE_PACE_RUN', 'RACE_PACE_REPEATS']) {
       expect(types).not.toContain(blocked);
     }
-    // Treino de HYROX é do bloco de HYROX.
     expect(types).not.toContain('HYROX_TRANSITION');
   });
 
@@ -181,11 +176,9 @@ describe('cardio da musculação (OMS)', () => {
         otherCardio: { runningSessions: 3, externalMinutesPerWeek: 0 },
       },
     );
-    // Perder gordura: meta de 200 min/semana; 3 corridas de 40 min cobrem 120; faltam 80.
     expect(input?.cardio).toMatchObject({
       targetMinutes: 200,
       coveredMinutes: 120,
-      // 60 min por sessão: 40 ficam para a força, então cabem 20 min de cardio por sessão.
       weeklyMinutes: 40,
       perSessionMinutes: { min: 10, max: 20 },
       leftoverMinutes: 40,
@@ -218,7 +211,6 @@ describe('cardio da musculação (OMS)', () => {
       },
     );
     expect(input?.cardio).toBeUndefined();
-    // Meta de 200 min (emagrecer) − 120 min das corridas = 80 min fora da academia.
     expect(input?.dailyActivityMinutes).toBe(80);
   });
 
@@ -238,7 +230,6 @@ describe('cardio da musculação (OMS)', () => {
 
 describe('meta da prova no bloco de corrida', () => {
   it('meta muito mais rápida que a projeção pelo 5 km não guia o plano', () => {
-    // 5 km em 37:30 projeta ~1h18 nos 10 km; 45 min seria 42% mais rápido.
     expect(plausibleTarget(45 * 60, 10_000, 37 * 60 + 30)).toBeNull();
   });
 

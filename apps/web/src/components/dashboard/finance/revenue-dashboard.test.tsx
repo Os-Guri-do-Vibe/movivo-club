@@ -128,7 +128,6 @@ describe('RevenueDashboard', () => {
       within(kpis).getByRole('button', { name: /Cancelamentos em novembro/ }),
     ).toHaveTextContent('50% dos pagantes do início do mês');
     const health = screen.getByRole('region', { name: 'Saúde da base' });
-    // 2 de 5 testes viraram assinatura; com 10% de cancelamento ao mês, fica ~10 meses.
     expect(health).toHaveTextContent('40%');
     expect(health).toHaveTextContent('Fica em média 10 meses');
   });

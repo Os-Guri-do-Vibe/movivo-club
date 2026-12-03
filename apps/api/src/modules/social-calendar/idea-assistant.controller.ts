@@ -1,7 +1,3 @@
-/**
- * Calendário editorial → Assistente de ideias (histórico de conversas). Ler exige
- * `MARKETING_READ`; conversar, salvar, arquivar e excluir exigem também `MARKETING_WRITE`.
- */
 import {
   Body,
   Controller,

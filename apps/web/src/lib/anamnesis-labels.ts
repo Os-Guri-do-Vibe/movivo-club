@@ -1,12 +1,3 @@
-/**
- * Leitura da anamnese para a equipe: transforma as respostas gravadas (chaves e códigos) no que
- * o aluno viu no formulário, em PT-BR, na mesma ordem e nas mesmas etapas.
- *
- * Fonte dos textos: as listas do próprio formulário (`components/onboarding/anamnesis-options`)
- * e os rótulos do `@movivo/shared`. Nada aqui inventa tradução nova para o que o formulário já
- * diz. Campo ou valor que ainda não tem rótulo (resposta nova no futuro) nunca aparece cru:
- * vira texto legível (`foo_bar` → "Foo bar") como último recurso.
- */
 import {
   ageInYears,
   DECLARED_GOAL_LABELS,
@@ -49,28 +40,18 @@ import {
 import { WEEKDAY_ITEMS } from '@/components/onboarding/weekday-items';
 import { formatPhone } from '@/lib/phone-mask';
 
-// --- Modelo de leitura ------------------------------------------------------------------------
-
 export type AnswerValue =
-  /** Resposta curta. `muted`: o aluno pulou uma pergunta opcional dentro de um bloco. */
   | { kind: 'text'; text: string; tone?: 'risk' | 'muted' }
-  /** Texto livre do aluno, preservado (quebras de linha incluídas). */
   | { kind: 'paragraph'; text: string }
-  /** Escolha múltipla. */
   | { kind: 'chips'; items: string[] }
-  /** Pares curtos alinhados (região → intensidade, dia → horário, medida → valor). */
   | { kind: 'pairs'; items: { label: string; value: string; tone?: 'risk' }[] }
-  /** Blocos repetidos (cada modalidade, cada esporte, a prova marcada). */
   | { kind: 'groups'; items: AnswerGroup[] };
 
 export interface AnswerRow {
   id: string;
-  /** Pergunta, como o aluno leu (ou forma curta equivalente). */
   label: string;
   value: AnswerValue | null;
-  /** Explicação da opção escolhida, como o formulário mostrou. */
   note?: string;
-  /** Complemento escrito pelo aluno (ex.: o detalhe de um "Sim" no PAR-Q). */
   detail?: string;
 }
 
@@ -83,18 +64,14 @@ export interface AnswerSection {
   step: number;
   anchor: string;
   title: string;
-  /** Etapa com dado de saúde (PAR-Q, dores, condições, alergias). */
   sensitive: boolean;
   rows: AnswerRow[];
-  /** Perguntas opcionais que o aluno deixou em branco (a tela esconde por padrão). */
   unanswered: AnswerRow[];
-  /** Etapa sem respostas (ex.: medidas opcionais): o porquê, em vez de uma seção vazia. */
   skippedNote?: string;
 }
 
 export interface AttentionItem {
   id: string;
-  /** `attention`: PAR-Q "Sim" e alergia grave. O resto é informação para achar rápido. */
   tone: 'attention' | 'neutral';
   title: string;
   detail?: string;
@@ -106,14 +83,10 @@ export interface AnamnesisReading {
   flowLabel: string;
   submittedLabel: string | null;
   attention: AttentionItem[];
-  /** PAR-Q sem nenhum "Sim" (`null` se a etapa não veio). */
   parqClear: boolean | null;
   sections: AnswerSection[];
 }
 
-// --- Rótulos ----------------------------------------------------------------------------------
-
-/** Títulos das etapas para quando a etapa não veio na leitura (o servidor manda os dele). */
 const STEP_TITLES: Readonly<Record<number, string>> = {
   1: 'Cadastro',
   2: 'Objetivos',
@@ -128,7 +101,6 @@ const STEP_TITLES: Readonly<Record<number, string>> = {
 
 const SENSITIVE_STEPS = new Set([5, 6, 7, 9]);
 
-/** Como a medida foi obtida (o formulário grava sempre fita métrica; os demais vêm de outros fluxos). */
 export const MEASUREMENT_METHOD_LABELS: Readonly<Record<MeasurementMethod, string>> = {
   SELF_TAPE: 'Fita métrica, pelo próprio aluno',
   SCALE: 'Balança',
@@ -138,7 +110,6 @@ export const MEASUREMENT_METHOD_LABELS: Readonly<Record<MeasurementMethod, strin
   ESTIMATED: 'Estimativa',
 };
 
-/** Campos de versões anteriores do formulário, para não caírem no rótulo genérico. */
 const LEGACY_KEY_LABELS: Readonly<Record<string, string>> = {
   venues: 'Locais de treino',
   monthsPracticing: 'Tempo de prática',
@@ -151,7 +122,6 @@ const WEEKDAY_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
   WEEKDAY_ITEMS.map((item) => [item.value, item.label]),
 );
 
-/** Valores sem ambiguidade, para campos que só chegam pelo caminho genérico. */
 const GENERIC_VALUE_LABELS: Readonly<Record<string, string>> = {
   ...TRAINING_LOCATION_LABELS,
   ...SESSION_MODALITY_LABELS,
@@ -160,15 +130,9 @@ const GENERIC_VALUE_LABELS: Readonly<Record<string, string>> = {
 
 const PARQ_DECLARATION_COUNT = PARQ_DECLARATIONS.length;
 
-// --- Formatação -------------------------------------------------------------------------------
-
 const numberFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 const brlFormat = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
-/**
- * Último recurso para chave ou código sem rótulo: `FOO_BAR`, `foo_bar` e `fooBar` viram
- * "Foo bar". Nunca devolve SNAKE_CASE.
- */
 export function humanize(code: string): string {
   const words = code
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
@@ -178,7 +142,6 @@ export function humanize(code: string): string {
   return words ? words.charAt(0).toLocaleUpperCase('pt-BR') + words.slice(1) : code;
 }
 
-/** Parece um código (`FAT_LOSS`, `HIGH`, `foo_bar`), e não um texto do aluno? */
 function looksLikeCode(value: string): boolean {
   return /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$/.test(value) || /^[a-z]+(_[a-z0-9]+)+$/.test(value);
 }
@@ -201,13 +164,11 @@ export function formatNumber(value: number): string {
   return numberFormat.format(value);
 }
 
-/** `2026-03-15` → `15/03/2026`, sem `Date` (o fuso não muda o dia). */
 export function formatIsoDate(value: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   return match ? `${match[3]}/${match[2]}/${match[1]}` : value;
 }
 
-/** Data e hora do envio: `03/11/2026 às 14:20`. */
 export function formatDateTime(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
@@ -218,7 +179,6 @@ export function formatDateTime(value: string): string {
   return `${day} às ${time}`;
 }
 
-/** Tempo de prova: `28:30` ou `1:25:00`. */
 export function formatRaceTime(totalSeconds: number): string {
   const s = Math.round(totalSeconds);
   const hours = Math.floor(s / 3600);
@@ -229,7 +189,6 @@ export function formatRaceTime(totalSeconds: number): string {
   return hours > 0 ? `${hours}:${mm}:${ss}` : `${minutes}:${ss}`;
 }
 
-/** Duração: `45 min`, `1 h`, `1 h 30 min`. */
 export function formatMinutes(total: number): string {
   const rounded = Math.round(total);
   const hours = Math.floor(rounded / 60);
@@ -238,15 +197,12 @@ export function formatMinutes(total: number): string {
   return minutes === 0 ? `${hours} h` : `${hours} h ${minutes} min`;
 }
 
-/** Horas de sono: `7,5` → `7 h 30 min por noite`. */
 export function formatSleep(hours: number): string {
   return `${formatMinutes(hours * 60)} por noite`;
 }
 
 const plural = (n: number, one: string, many: string) =>
   `${formatNumber(n)} ${n === 1 ? one : many}`;
-
-// --- Leitura segura do JSON -------------------------------------------------------------------
 
 type Data = Record<string, unknown>;
 
@@ -260,7 +216,6 @@ const asArray = (value: unknown): unknown[] | undefined =>
   Array.isArray(value) ? value : undefined;
 const asObjects = (value: unknown): Data[] => (asArray(value) ?? []).filter(isObject);
 
-/** Lê campos de um objeto e lembra quais foram usados; o resto vira linha genérica. */
 class FieldReader {
   private readonly used = new Set<string>();
   constructor(private readonly data: Data) {}
@@ -271,7 +226,6 @@ class FieldReader {
   has(key: string): boolean {
     return this.data[key] !== undefined;
   }
-  /** Marca como lido sem usar (versões internas, campos derivados). */
   skip(...keys: string[]): void {
     for (const key of keys) this.used.add(key);
   }
@@ -281,8 +235,6 @@ class FieldReader {
     );
   }
 }
-
-// --- Valores --------------------------------------------------------------------------------
 
 const text = (value: string | undefined, tone?: 'risk' | 'muted'): AnswerValue | null =>
   value ? { kind: 'text', text: value, ...(tone ? { tone } : {}) } : null;
@@ -295,7 +247,6 @@ const yesNo = (value: unknown): AnswerValue | null =>
   typeof value === 'boolean' ? { kind: 'text', text: value ? 'Sim' : 'Não' } : null;
 const NOT_INFORMED: AnswerValue = { kind: 'text', text: 'Não informou', tone: 'muted' };
 
-/** Valor de um campo sem regra própria: decide o formato pelo tipo. */
 export function genericValue(value: unknown): AnswerValue | null {
   if (value === null || value === undefined) return null;
   if (typeof value === 'boolean') return yesNo(value);
@@ -343,7 +294,6 @@ function genericRows(data: Data | [string, unknown][], prefix: string): AnswerRo
   });
 }
 
-/** Linhas de uma seção: respondidas e as opcionais deixadas em branco. */
 class Rows {
   readonly rows: AnswerRow[] = [];
   readonly unanswered: AnswerRow[] = [];
@@ -357,7 +307,6 @@ class Rows {
     const row: AnswerRow = { id: `${this.prefix}.${key}`, label, value, ...extra };
     (value ? this.rows : this.unanswered).push(row);
   }
-  /** Pergunta que só aparece em certos casos: sem resposta, não entra nem como "em branco". */
   addIf(key: string, label: string, value: AnswerValue | null, extra?: Pick<AnswerRow, 'note'>) {
     if (value) this.add(key, label, value, extra);
   }
@@ -371,8 +320,6 @@ const groupRows = (prefix: string, build: (rows: Rows) => void): AnswerRow[] => 
   build(rows);
   return rows.rows;
 };
-
-// --- Etapas -----------------------------------------------------------------------------------
 
 interface Context {
   strengthSelected: boolean;
@@ -461,7 +408,6 @@ function goals(r: FieldReader, rows: Rows) {
     'Prova ou competição com data marcada',
     isObject(event) ? { kind: 'groups', items: [targetEventGroup(event)] } : text('Não'),
   );
-  // O texto livre é gravado fora do objetivo (bloco cifrado); anamneses antigas o tinham dentro.
   const motivation = r.get('motivation') ?? goal.get('motivation');
   rows.add('motivation', 'O que fez procurar acompanhamento agora', paragraph(motivation));
   rows.rest(goal);
@@ -607,7 +553,6 @@ function modalities(r: FieldReader, rows: Rows) {
     'Modalidades com a MOVIVO',
     list.length > 0 ? { kind: 'groups', items: list.map(modalityGroup) } : null,
   );
-  // Anamnese antiga: o esporte externo vinha aqui (o servidor o leva para a semana).
   externalSportsRow(rows, r.get('externalSports'));
   const venues = asArray(r.get('venues'));
   if (venues) {
@@ -706,7 +651,6 @@ function preferences(r: FieldReader, rows: Rows, ctx: Context) {
     );
   }
   rows.rest(prefs);
-  // Perguntas de sim ou não com texto: o formulário só grava o texto quando a resposta é "Sim".
   rows.add(
     'trainingPreferences',
     'Jeito de treinar que prefere',
@@ -823,7 +767,7 @@ function nutrition(r: FieldReader, rows: Rows) {
     'Orçamento mensal com alimentação',
     budget === undefined ? null : text(brlFormat.format(budget)),
   );
-  r.skip('mealsPerDay'); // É a quantidade de refeições marcadas: o aluno responde uma pergunta só.
+  r.skip('mealsPerDay');
   const meals = asArray(r.get('usualMeals')) ?? [];
   rows.add(
     'usualMeals',
@@ -965,8 +909,6 @@ function parqRows(r: FieldReader, rows: Rows): { yes: { id: ParqQuestionId; deta
   return { yes };
 }
 
-// --- Pontos de atenção ------------------------------------------------------------------------
-
 const capitalize = (s: string) => (s ? s.charAt(0).toLocaleUpperCase('pt-BR') + s.slice(1) : s);
 
 function attentionOf(
@@ -1074,8 +1016,6 @@ function attentionOf(
   }
   return items.map((item) => ({ ...item, title: capitalize(item.title) }));
 }
-
-// --- Montagem ---------------------------------------------------------------------------------
 
 const BUILDERS: Readonly<Record<number, (r: FieldReader, rows: Rows, ctx: Context) => void>> = {
   1: registration,

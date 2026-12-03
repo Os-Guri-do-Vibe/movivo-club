@@ -1,10 +1,5 @@
 'use client';
 
-/**
- * Evolução do aluno na ficha da Base de Alunos: o que os agentes veem (carga, razão aguda:crônica,
- * monotonia, strain, prontidão, medidas, força, dor e memória) para a equipe auditar o
- * acompanhamento. Dado de saúde: só abre para quem tem a capability e a leitura fica auditada.
- */
 import type { StudentEvolution } from '@movivo/shared';
 import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts';
 import { useCallback } from 'react';
@@ -67,11 +62,6 @@ function Tile({ label, value, hint }: { label: string; value: string; hint?: str
   );
 }
 
-/*
- * Os registros do aluno nos gráficos em Verde Pulso (#25E27E). Variáveis de tema em tempo de
- * execução (`--verde-pulso`, `--chart-4`): as `--color-*` do `@theme inline` não existem no
- * navegador, então não servem como cor de série.
- */
 const SERIES_COLOR = 'var(--verde-pulso)';
 
 function LineCard({

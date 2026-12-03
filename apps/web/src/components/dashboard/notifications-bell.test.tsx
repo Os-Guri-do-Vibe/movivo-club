@@ -70,7 +70,6 @@ const ALERTS = [
     actionType: null,
     studentName: 'Carla Dias',
     summary: 'O aluno pediu revisão humana pelo WhatsApp.',
-    // Antes do último "marcar como lidas": não é nova.
     createdAt: '2026-11-27T09:00:00.000Z',
   }),
 ];
@@ -112,14 +111,11 @@ describe('NotificationsBell', () => {
 
     const alerts = within(panel).getByRole('region', { name: /Alertas/ });
     expect(within(alerts).getByText('Sinal de segurança · Bruno Lima')).toBeVisible();
-    // Nada de código: o resumo sai em português.
     expect(alerts.textContent).toContain('Dor no peito (emergência)');
     expect(alerts.textContent).not.toMatch(/CHEST_PAIN/);
-    // O que chegou depois do último "marcar como lidas" vem marcado como novo.
     expect(within(alerts).getByText('Sinal de segurança · Bruno Lima').textContent).toMatch(
       /^Nova: /,
     );
-    // O que já foi lido não aparece: o painel é caixa de entrada, não a fila inteira.
     expect(within(alerts).queryByText('Aluno pediu revisão · Carla Dias')).toBeNull();
   });
 
@@ -136,7 +132,6 @@ describe('NotificationsBell', () => {
     );
     expect(within(panel).getByText('Tudo lido')).toBeVisible();
     expect(within(panel).getByRole('button', { name: 'Marcar todas como lidas' })).toBeDisabled();
-    // O painel fica limpo, com atalho para onde os casos abertos continuam.
     expect(within(panel).getByText('Nenhuma notificação nova')).toBeVisible();
     expect(within(panel).queryByText('Protocolo de treino de Ana Souza')).toBeNull();
     expect(within(panel).queryByText('Sinal de segurança · Bruno Lima')).toBeNull();

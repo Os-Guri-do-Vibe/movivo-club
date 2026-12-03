@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * Sino do cabeçalho: abre o painel de notificações, dividido como o próprio painel da equipe —
- * Fila do Profissional (protocolos e trocas para revisar) e Alertas (segurança, exames, pedidos).
- * O painel é uma caixa de entrada: mostra só o que chegou desde o último "Marcar todas como lidas"
- * (guardado na conta, vale em qualquer aparelho). Marcar tudo como lido limpa o painel; os casos
- * continuam abertos na Fila do Profissional e em Alertas, onde são tratados.
- */
 import { humanizeCaseSummary, type ExceptionListItem } from '@movivo/shared';
 import { Bell, CheckCheck, ChevronRight, ClipboardCheck, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
@@ -19,7 +12,6 @@ import { cn } from '@/lib/utils';
 
 import { useExceptionsSummary, useExceptionsSummaryActions } from './exceptions-summary';
 
-/** Quantas notificações por seção antes do "Ver todos". */
 const PER_SECTION = 5;
 
 interface Notification {
@@ -94,7 +86,6 @@ export function NotificationsBell() {
     triggerRef.current?.focus();
   }, []);
 
-  // Ao abrir: as listas e o número na hora, sem esperar a próxima rodada.
   useEffect(() => {
     if (!open) return;
     void load();

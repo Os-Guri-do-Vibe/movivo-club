@@ -1,7 +1,3 @@
-/**
- * Conversa do WhatsApp no caso de troca de exercício (Fila do Profissional): as mensagens até a
- * abertura do caso e as respostas logo depois, decifradas, com a leitura na auditoria.
- */
 import { describe, expect, it, vi } from 'vitest';
 
 import { ExceptionsService } from './exceptions.service';
@@ -45,7 +41,6 @@ function serviceWith(before: unknown[], after: unknown[]) {
 
 describe('conversa do caso de troca', () => {
   it('devolve as mensagens em ordem, marca as posteriores ao caso e audita a leitura', async () => {
-    // "antes" chega da mais nova para a mais antiga (desc); "depois", em ordem.
     const { service, audit } = serviceWith(
       [row(2, 'OUTBOUND', 3), row(1, 'INBOUND', 2)],
       [row(3, 'INBOUND', 6)],

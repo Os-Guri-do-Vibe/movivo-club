@@ -59,7 +59,6 @@
   color: var(--color-grafite);
 }
 
-/* Cinco blocos, simétricos: 2 × 2 e o quinto (revisão semanal) como destaque na largura toda. */
 @media (min-width: 768px) {
   .features li:last-child {
     grid-column: 1 / -1;

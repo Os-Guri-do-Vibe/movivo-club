@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { controlCenterMetaSchema } from './control-center.schema';
 import { nutrientsPer100gSchema } from './nutrition/nutrition.schema';
 
-/** Teto do CSV da TACO enviado pelo painel (a tabela inteira tem ~600 linhas, bem abaixo disso). */
 export const MAX_TACO_CSV_CHARS = 1_500_000;
 
 export const importTacoSchema = z.object({
@@ -18,7 +17,6 @@ export const tacoCatalogResponseSchema = z.object({
     otherCount: z.number().int().nonnegative(),
     lastImportedAt: z.iso.datetime().nullable(),
     categories: z.array(z.object({ name: z.string(), count: z.number().int().positive() })),
-    /** Resultado da importação que acabou de rodar; `null` numa simples consulta. */
     lastImport: z
       .object({ imported: z.number().int().nonnegative(), skipped: z.number().int().nonnegative() })
       .nullable(),
@@ -27,25 +25,17 @@ export const tacoCatalogResponseSchema = z.object({
 });
 export type TacoCatalogResponse = z.infer<typeof tacoCatalogResponseSchema>;
 
-/** Um alimento da base como está guardado: o que o painel mostra na tabela de conferência. */
 export const tacoFoodSchema = z.object({
   id: z.string().min(1),
-  /** Número do alimento na planilha oficial da TACO (ou o número que o complemento ocupa nela). */
   code: z.string().min(1).max(32),
-  /** Quem publica os valores quando NÃO é a TACO (um complemento: USDA, Embrapa...); `null` na TACO. */
   origin: z.string().min(1).max(32).nullable(),
   name: z.string().min(1).max(200),
   category: z.string().min(1).max(80),
   per100g: nutrientsPer100gSchema,
-  /** A equipe criou ou alterou este alimento no painel (a reimportação da TACO não o sobrescreve). */
   editedByTeam: z.boolean().default(false),
 });
 export type TacoCatalogFood = z.infer<typeof tacoFoodSchema>;
 
-/**
- * Alimento criado ou editado pela equipe (Base de Conhecimento → TACO). Vale para um alimento novo
- * e para os da própria TACO. Os valores passam pela mesma checagem de plausibilidade da importação.
- */
 export const tacoFoodInputSchema = z
   .object({
     name: z.string().trim().min(2).max(200),

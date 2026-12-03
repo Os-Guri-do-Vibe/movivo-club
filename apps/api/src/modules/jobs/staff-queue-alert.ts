@@ -2,11 +2,6 @@ import { QUEUE } from './jobs.config';
 import { type QueueManager } from './queue-manager.service';
 import { type WhatsappOutboundJob } from './whatsapp-outbound.contract';
 
-/**
- * Avisa a equipe, por WhatsApp, que um caso urgente entrou na fila de exceções. O texto leva só
- * o tipo e a prioridade, sem dado de saúde nem o nome do aluno: o conteúdo se vê no painel.
- * Melhor esforço: falhar aqui nunca pode desfazer o caso. `caseId` é a chave de idempotência.
- */
 export async function enqueueStaffQueueAlert(
   queues: QueueManager,
   logger: { warn(obj: object, msg: string): void },

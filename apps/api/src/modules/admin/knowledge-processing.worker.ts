@@ -99,7 +99,6 @@ export class KnowledgeProcessingWorker implements OnModuleInit {
     });
     if (!loaded.row) return { status: loaded.terminal ?? 'ALREADY_PROCESSED' };
 
-    // O original é conferido contra o hash gravado no upload; o texto extraído tem hash próprio.
     const originalSha256 = createHash('sha256').update(loaded.row.payload).digest('hex');
     if (originalSha256 !== loaded.row.sha256) throw new Error('Hash do original não confere.');
     const spec = articleFormatOf(loaded.row.original_filename);
@@ -158,13 +157,10 @@ export class KnowledgeProcessingWorker implements OnModuleInit {
       { event: 'knowledge_ingestion_ready', documentId: input.documentId, chunks: chunks.length },
       'texto extraído; publicação direta',
     );
-    // Artigos científicos não passam por revisão: quem enviou (admin) já responde pela
-    // publicação. A aprovação fica registrada para a função de publicação conferir.
     await this.approveUploader(input.documentId);
     return this.index(input);
   }
 
-  /** Registra a aprovação automática pelo administrador que enviou o artigo. */
   private async approveUploader(documentId: string): Promise<void> {
     await this.db.runAsSystem(async (tx) => {
       await lockKnowledgeDocument(tx, documentId);
@@ -227,8 +223,6 @@ export class KnowledgeProcessingWorker implements OnModuleInit {
       throw new Error('Nenhum chunk canônico disponível para indexação.');
     }
 
-    // Contexto do documento no vetor (contextual retrieval): título do cadastro + o que o
-    // profissional escreveu no topo do arquivo (tipo, ano, domínio), lido do primeiro trecho.
     const title = await this.db.runAsSystem(async (tx) => {
       const rows = (await tx.execute(
         sql`SELECT title FROM knowledge_documents WHERE id = ${input.documentId}::uuid`,
@@ -237,7 +231,6 @@ export class KnowledgeProcessingWorker implements OnModuleInit {
     });
     const header = contextHeader(title, parseDocumentMeta(staged[0]?.chunk_text ?? ''));
 
-    // Chamada externa/custosa deliberadamente fora da transação de aprovação/publicação.
     const vectors = await this.embedding.embedBatch(
       staged.map((chunk) => contextualizeChunk(header, chunk.chunk_text)),
     );

@@ -1,18 +1,9 @@
-/**
- * "Hoje quero fazer o treino B", "troca o treino de hoje pra sexta", "hoje vou treinar peito":
- * qual treino da semana e para qual dia (determinístico; o modelo só extrai as palavras).
- *
- * Achado do teste com as conversas do beta (2026-11-25): esse era o pedido mais comum (Gustavo
- * 9×, Igor, Gisele, Gabriel) e caía em "Em quais dias você consegue treinar?" ou numa
- * reorganização da semana inteira que tirava justamente o treino pedido.
- */
 import { normalizeForMatch } from '../../core/attendance-rules/text-normalize';
 
 export interface WeekSession {
   scheduledSessionId: string;
   planSessionKey: string;
   title: string;
-  /** YYYY-MM-DD */
   date: string;
   slot: 'MORNING' | 'AFTERNOON' | 'EVENING' | 'ANY';
 }
@@ -33,7 +24,6 @@ function addDays(iso: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Dia de destino a partir de hoje: "hoje", "amanhã", "depois de amanhã" ou o dia da semana. */
 export function resolveDay(text: string | null | undefined, today: string): string | null {
   if (!text) return null;
   const t = normalizeForMatch(text);
@@ -47,7 +37,6 @@ export function resolveDay(text: string | null | undefined, today: string): stri
   return null;
 }
 
-/** Sinônimos de grupo para casar "peito", "perna", "superior" com o título da sessão. */
 const GROUP_WORDS: ReadonlyArray<[RegExp, RegExp]> = [
   [/\bperna|\binferior|\bquadr|\bleg/, /perna|inferior|quadr|gluteo|posterior|lower|legs/],
   [/\bsuperior|\bupper/, /superior|upper|peito|costas|ombro/],
@@ -67,10 +56,6 @@ export type SessionMatch =
   | { kind: 'AMBIGUOUS'; options: WeekSession[] }
   | { kind: 'NONE' };
 
-/**
- * O treino citado. Ordem: letra da sessão ("treino B"), dia da semana ("o de quinta", "o de
- * hoje") e, por último, o grupo ("superior", "peito"). Só sessões ainda planejadas da semana.
- */
 export function resolveSession(
   mention: string | null | undefined,
   week: readonly WeekSession[],
@@ -118,7 +103,6 @@ export function resolveSession(
 
 const WEEKDAY_NAME = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 
-/** "hoje", "amanhã" ou o dia da semana ("sexta"). */
 export function dayLabel(date: string, today: string): string {
   if (date === today) return 'hoje';
   if (date === addDays(today, 1)) return 'amanhã';

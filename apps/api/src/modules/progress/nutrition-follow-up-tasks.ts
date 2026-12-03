@@ -1,10 +1,3 @@
-/**
- * Acompanhamento nutricional proativo: toda semana o especialista de nutrição lê a semana
- * alimentar do aluno (registros × meta, refeições que somem, como ele diz que está, peso, carga de
- * treino, o que se sabe dele) e age: ajusta a meta de energia ou a orientação de uma refeição
- * dentro dos limites das políticas. A persona conta ao aluno, em conversa, o que viu e um passo
- * pequeno. Sem dado, ela pergunta e convida a registrar.
- */
 import { z } from 'zod';
 
 import { mealSlotSchema } from '@movivo/shared';
@@ -19,7 +12,6 @@ import {
 } from '../student-state/commitments';
 import { toneViolations } from './tasks';
 
-/** Passo máximo de energia por ajuste: correção gradual, nunca salto. */
 export const MAX_ENERGY_STEP_KCAL = 250;
 
 const nutritionWeekSchema = z.object({
@@ -42,7 +34,6 @@ const nutritionWeekSchema = z.object({
     firstKg: z.number().nullable(),
     lastKg: z.number().nullable(),
     slopeKgPerWeek: z.number().nullable(),
-    /** Pesagens das últimas 8 semanas (check-in de domingo), da mais antiga à mais nova. */
     history: z.array(z.object({ date: z.iso.date(), kg: z.number() })).max(8),
     lastChangeKg: z.number().nullable(),
     daysSinceLast: z.number().int().nullable(),
@@ -50,7 +41,6 @@ const nutritionWeekSchema = z.object({
 });
 
 export const nutritionFollowUpInputSchema = z.object({
-  /** Refeições que o plano prevê (e o aluno costuma fazer). */
   planSlots: z.array(mealSlotSchema).max(8),
   targets: z.object({
     trainingDayKcal: z.object({ min: z.number(), max: z.number() }),
@@ -58,22 +48,17 @@ export const nutritionFollowUpInputSchema = z.object({
     proteinG: z.number(),
     fiberG: z.number(),
   }),
-  /** Menor meta de energia permitida (piso de segurança): o ajuste nunca passa dele. */
   energyFloorKcal: z.number(),
   goalDirection: z.enum(['LOSE', 'GAIN', 'MAINTAIN', 'NONE']),
   week: nutritionWeekSchema,
-  /** Carga de treino da semana (energia gasta muda com ela). */
   loadMetrics: loadMetricsViewSchema.nullable(),
-  /** Última orientação enviada sobre alimentação, para não repetir. */
   daysSinceLastFollowUp: z.number().int().nullable(),
-  /** Passos combinados com o aluno que vencem agora: reavalie cada um com os dados da semana. */
   openCommitments: z.array(openCommitmentSchema).max(3),
 });
 export type NutritionFollowUpInput = z.infer<typeof nutritionFollowUpInputSchema>;
 
 export const nutritionFollowUpSchema = z.object({
   status: z.enum(['ON_TRACK', 'NEEDS_ADJUSTMENT', 'NEEDS_DATA']),
-  /** Leituras específicas da semana (o que está bom, o que falta), com números. */
   findings: z
     .array(
       z.object({
@@ -90,7 +75,6 @@ export const nutritionFollowUpSchema = z.object({
       }),
     )
     .max(4),
-  /** Ajuste que o especialista faz agora no plano (ou nenhum). */
   adjustment: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('NONE') }),
     z.object({
@@ -107,16 +91,12 @@ export const nutritionFollowUpSchema = z.object({
     }),
     z.object({
       kind: z.literal('REBUILD_PLAN'),
-      /** Instrução objetiva para refazer a estrutura do plano alimentar de forma permanente. */
       instruction: z.string().trim().min(20).max(900),
       reason: z.string().trim().min(10).max(240),
     }),
   ]),
-  /** Um passo pequeno e concreto para a próxima semana. */
   nextStep: z.string().trim().min(10).max(240),
-  /** Pergunta simples para o aluno responder (opcional). */
   question: z.string().trim().max(200).nullable(),
-  /** Reavaliação dos passos combinados antes (um item por compromisso em aberto). */
   commitmentReview: commitmentReviewSchema,
 });
 export type NutritionFollowUp = z.infer<typeof nutritionFollowUpSchema>;
@@ -126,7 +106,6 @@ export const nutritionFollowUpValidators: Validator<NutritionFollowUpInput, Nutr
     const violations: Violation[] = [];
     const { adjustment } = output;
     if (adjustment.kind === 'ENERGY') {
-      // Piso de segurança: o único limite fixo. Quando e quanto ajustar é decisão do nutricionista.
       const floor = Math.min(input.targets.trainingDayKcal.min, input.targets.restDayKcal.min);
       if (floor + adjustment.deltaKcal < input.energyFloorKcal) {
         violations.push({
@@ -209,16 +188,12 @@ Regras: 1. Leituras específicas, com números da semana. 2. "nextStep" é UM pa
   maxCorrectionRounds: 2,
 });
 
-// --- Comunicação ---------------------------------------------------------------------------
-
 export const nutritionTalkInputSchema = z.object({
   firstName: z.string().max(60).nullable(),
   followUp: nutritionFollowUpSchema.omit({ adjustment: true }),
-  /** O que mudou no plano agora (vazio quando nada mudou). */
   changed: z.object({
     energyDeltaKcal: z.number().int().nullable(),
     mealSlot: mealSlotSchema.nullable(),
-    /** A estrutura do plano foi refeita e o aluno recebe o novo PDF. */
     rebuilt: z.boolean(),
   }),
 });

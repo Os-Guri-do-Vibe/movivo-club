@@ -1,13 +1,8 @@
 import type { MealOption } from '@movivo/shared';
 
-/** Líquidos que o aluno mede em ml (leite, bebida vegetal, suco). */
 const LIQUID =
   /^(leite(?!,? (condensado|em p[oó]))|bebida|suco|[aá]gua|caldo|vitamina|refresco|caf[eé]|ch[aá])\b/i;
 
-/**
- * Quantidade como o aluno mede: unidades inteiras para o que se conta ("3 ovos"), ml para
- * líquido ("250 ml") e gramas para o resto ("150 g"). Uma medida só, sem misturar.
- */
 export function quantityLabel(entry: {
   grams: number;
   name?: string;

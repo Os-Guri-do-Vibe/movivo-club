@@ -1,4 +1,3 @@
-/** Grava o check-in do dia (uma linha por aluno e dia); respostas novas completam as anteriores. */
 import { and, eq } from 'drizzle-orm';
 
 import type { DailyCheckIn } from '@movivo/shared';
@@ -35,7 +34,6 @@ export async function saveDailyCheckIn(
     .select()
     .from(dailyCheckIns)
     .where(and(eq(dailyCheckIns.userId, userId), eq(dailyCheckIns.onDate, onDate)));
-  // Resposta nova completa a anterior: o que já foi dito no dia não se perde.
   const merged = {
     energy: checkIn.energy ?? existing?.energy ?? null,
     sleep: checkIn.sleep ?? existing?.sleep ?? null,
@@ -54,7 +52,6 @@ export async function saveDailyCheckIn(
     });
 }
 
-/** Soma `ml` à água do dia (registro pelo WhatsApp); devolve o total do dia. */
 export async function addWaterToDay(
   tx: TenantTransaction,
   userId: string,

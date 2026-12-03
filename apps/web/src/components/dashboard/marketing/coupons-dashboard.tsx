@@ -1,9 +1,5 @@
 'use client';
 
-/**
- * Marketing → Cupons de desconto: todos os cupons num lugar só. Cupom da própria marca
- * (campanhas e promoções) ou de um influenciador; o checkout aplica qualquer um deles.
- */
 import { Pencil, Plus, Search, TicketPercent, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useMemo, useState } from 'react';
@@ -63,7 +59,6 @@ function plansText(coupon: CouponListItem): string {
     .join(', ');
 }
 
-/** Colunas da tabela, com a largura de cada uma (somam 100%). */
 const COLUMNS = [
   { key: 'code', label: 'Cupom', width: '11%' },
   { key: 'owner', label: 'De quem é', width: '12%' },
@@ -76,7 +71,6 @@ const COLUMNS = [
   { key: 'actions', label: '', width: '16%' },
 ] as const;
 
-/** Célula padrão das tabelas de Marketing: mesmo respiro em todas as colunas. */
 const CELL = 'px-3 py-2.5 align-middle';
 
 type OwnerFilter = 'ALL' | 'BRAND' | 'INFLUENCER';
@@ -245,8 +239,6 @@ export function CouponsDashboard({ canWrite = false }: { canWrite?: boolean }) {
         ) : (
           <div className="overflow-hidden rounded-xl border border-border">
             <FitTable label="Cupons, área rolável">
-              {/* Larguras fixas e proporcionais: a tabela cabe na tela sem rolar para o lado no
-                  desktop, e cada coluna fica do mesmo tamanho em todas as linhas. */}
               <table className="w-full min-w-[54rem] table-fixed text-sm lg:min-w-0">
                 <colgroup>
                   {COLUMNS.map((column) => (
@@ -421,7 +413,6 @@ export function CouponsDashboard({ canWrite = false }: { canWrite?: boolean }) {
   );
 }
 
-/** Interruptor Ativo/Desativado da tabela: muda na hora se o cupom vale no checkout. */
 function CouponSwitch({
   code,
   active,
@@ -431,7 +422,6 @@ function CouponSwitch({
 }: {
   code: string;
   active: boolean;
-  /** Dono excluído: não reativa enquanto o cupom for dele (passe para a marca em Editar). */
   locked?: boolean;
   pending: boolean;
   onToggle: () => void;

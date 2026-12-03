@@ -1,17 +1,3 @@
-/**
- * Tarefa `running.build_block` — um bloco de corrida.
- *
- * Quem escolhe corrida na anamnese quer treino ESTRUTURADO, periodizado e específico, não só
- * cardio: a semana tem um estímulo de qualidade, um longão e a base leve que os sustenta, e cada
- * sessão é um treino do catálogo MOVIVO (fartlek, subidas, limiar, intervalado, longão progressivo…)
- * escolhido para o nível e a fase da preparação. O código decide os papéis da semana e a lista de
- * treinos elegíveis; o agente escolhe e monta.
- *
- * O volume parte do que o aluno corre HOJE e cresce no máximo o permitido; a distribuição de
- * intensidade (muito leve, pouco qualidade), o longão e o ritmo são checados contra a
- * metodologia publicada. Nada de ritmo sem base: o alvo sai da zona, do ritmo ou da PSE, e o
- * ritmo nunca é mais rápido do que o aluno sustenta.
- */
 import { z } from 'zod';
 
 import {
@@ -40,11 +26,9 @@ import {
   professionalInstructionSchema,
 } from './common';
 
-/** Treino do catálogo MOVIVO que o aluno pode receber agora (já filtrado em código). */
 export const runningWorkoutOptionSchema = z.object({
   type: runningWorkoutTypeSchema,
   label: z.string().min(1).max(80),
-  /** Classe do treino: a que a metodologia e a agenda enxergam. */
   kind: runningSessionKindSchema,
   intensity: z.enum(['EASY', 'MODERATE', 'HARD', 'NEUROMUSCULAR']),
   stimulus: z.string().min(1).max(400),
@@ -58,14 +42,11 @@ export const runningWorkoutOptionSchema = z.object({
 export const runningInputSchema = z.object({
   level: z.enum(['BEGINNER', 'INTERMEDIATE', 'ADVANCED']),
   goal: z.enum(['RACE', 'PERFORMANCE', 'FITNESS']),
-  /** Fase da periodização, decidida em código (pela prova ou pelo nível e volume do aluno). */
   phase: runningPhaseSchema,
   sessionsPerWeek: z.number().int().min(1).max(6),
   minutesPerSession: z.number().int().min(20).max(240),
   weeksInBlock: z.number().int().min(2).max(12),
-  /** Quanto o aluno corre por semana hoje (km). 0 = está começando. */
   currentWeeklyKm: z.number().min(0).max(300),
-  /** Melhor 5 km recente, em segundos (ancora os ritmos). */
   recent5kSeconds: z.number().int().min(600).max(7_200).nullable(),
   race: z
     .object({
@@ -75,31 +56,23 @@ export const runningInputSchema = z.object({
     })
     .nullable(),
   modalityPriority: z.number().int().min(1).max(3),
-  /** Onde o aluno corre: define esteira, rua ou pista e o que cabe. */
   venue: trainingVenueSchema,
-  /** Está começando a correr (≤ 3 km/semana, iniciante): base aeróbia, sem qualidade. */
   starter: z.boolean(),
-  /** Papéis da semana, um por ocorrência: o esqueleto que a semana precisa cumprir. */
   weekRoles: z
     .array(z.enum(['QUALITY', 'LONG', 'EASY', 'SUPPORT']))
     .min(1)
     .max(6),
-  /** Catálogo de treinos elegíveis para o nível, a fase, o local e a existência de prova. */
   workouts: z.array(runningWorkoutOptionSchema).min(1).max(40),
   professionalInstruction: professionalInstructionSchema,
 });
 export type RunningInput = z.infer<typeof runningInputSchema>;
 
 const EASY_KINDS = ['EASY', 'RECOVERY', 'LONG', 'PROGRESSIVE'];
-/** Com poucas corridas, uma sessão de qualidade pesa mais na semana: tolera menos tempo leve. */
 const EASY_SHARE_SLACK_FEW_SESSIONS = 15;
 const EASY_SHARE_SLACK = 5;
-/** Sem base (≤ 3 km/semana), o volume semanal total é limitado em minutos. */
 const STARTER_WEEKLY_MINUTES_CAP = 120;
-/** Ritmo fácil ≈ 25% mais lento que o ritmo de 5 km. */
 const EASY_PACE_FACTOR = 1.25;
 
-/** Distância e tempo estimados de um trecho (usa o ritmo de referência quando só há tempo). */
 function segmentVolume(segment: RunningSegment, easySecondsPerKm: number) {
   const repeat = segment.repeat ?? 1;
   if (segment.distanceMeters !== undefined) {
@@ -151,7 +124,6 @@ export const runningValidators: Validator<RunningInput, BlockOutput>[] = [
     return violations;
   },
 
-  // Cada sessão é um treino do catálogo MOVIVO, coerente com a classe, o terreno e o aluno.
   (input, output) => {
     const violations: Violation[] = [];
     const options = new Map(input.workouts.map((w) => [w.type, w]));
@@ -205,7 +177,6 @@ export const runningValidators: Validator<RunningInput, BlockOutput>[] = [
     return violations;
   },
 
-  // A semana cumpre o esqueleto: sessão de qualidade, longão e variedade de estímulos.
   (input, output) => {
     const violations: Violation[] = [];
     const required = requiredRoleCounts(input.weekRoles);
@@ -242,7 +213,6 @@ export const runningValidators: Validator<RunningInput, BlockOutput>[] = [
     return violations;
   },
 
-  // Volume semanal, longão e sessões de qualidade contra a metodologia.
   (input, output, context) => {
     const rules = runningRules(context.methodology.RUNNING, input.level);
     const easyPace = easySecondsPerKm(input);
@@ -264,7 +234,6 @@ export const runningValidators: Validator<RunningInput, BlockOutput>[] = [
       if (EASY_KINDS.includes(session.content.kind)) {
         easySeconds += volume.seconds * session.weeklyFrequency;
       } else {
-        // Em sessões de qualidade, só aquecimento, trote e desaquecimento contam como leve.
         for (const segment of session.content.segments) {
           if (['WARMUP', 'COOLDOWN', 'RECOVERY'].includes(segment.type)) {
             easySeconds += segmentVolume(segment, easyPace).seconds * session.weeklyFrequency;
@@ -299,7 +268,6 @@ export const runningValidators: Validator<RunningInput, BlockOutput>[] = [
     if (
       rules.longRunMaxSharePct !== null &&
       weeklySeconds > 0 &&
-      // Só se aplica quando a participação máxima é alcançável com a quantidade de sessões.
       100 / input.sessionsPerWeek < rules.longRunMaxSharePct &&
       (longestSeconds / weeklySeconds) * 100 > rules.longRunMaxSharePct
     ) {
@@ -330,7 +298,6 @@ export const runningValidators: Validator<RunningInput, BlockOutput>[] = [
     return violations;
   },
 
-  // Ritmos plausíveis: nenhum alvo mais rápido do que o aluno sustenta (ancorado no 5 km).
   (input, output) => {
     if (!input.recent5kSeconds) return [];
     const fastest = (input.recent5kSeconds / 5) * 0.9;
@@ -349,7 +316,6 @@ export const runningValidators: Validator<RunningInput, BlockOutput>[] = [
     return violations;
   },
 
-  // Chegando perto da prova (polimento) o volume não sobe e a sessão-chave existe.
   (input, output) => {
     const violations: Violation[] = [];
     if (input.race && input.race.weeksToRace <= 2 && input.phase !== 'TAPER') {
@@ -401,6 +367,5 @@ Regras de montagem:
   input: runningInputSchema,
   output: blockOutputSchema,
   validators: runningValidators,
-  // Texto longo demais é o erro mais comum de um prompt mais rico: uma rodada a mais de correção.
   maxCorrectionRounds: 3,
 });

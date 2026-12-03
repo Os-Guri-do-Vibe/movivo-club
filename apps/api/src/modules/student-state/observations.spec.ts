@@ -44,7 +44,6 @@ describe('observações do aluno', () => {
     ]);
     expect(merged.sleep).toBe(2);
     expect(merged.stress).toBe(5);
-    // Um "dormi bem" depois não apaga o "dormi mal" de antes.
     expect(mergeObservationScales(merged, [obs({ kind: 'SLEEP', score: 5 })]).sleep).toBe(2);
   });
 

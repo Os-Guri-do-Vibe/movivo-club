@@ -19,17 +19,8 @@ import { TrialCta } from '../ui/pulse-button';
 
 import styles from './pricing.module.css';
 
-/**
- * Selo do período recomendado pelo catálogo (`isDefault`). Texto factual: sem "mais
- * popular"/"mais vendido" enquanto não houver base de alunos que o sustente.
- */
 const FEATURED_LABEL = 'Recomendado';
 
-/**
- * O cartão da oferta. O período é a única escolha (rádios nativos em forma de segmentos,
- * acessíveis por teclado); o preço grande e a linha de cobrança mudam juntos; o CTA leva o
- * período escolhido à anamnese pelo fluxo existente (`/anamnese?plano=ID`).
- */
 export function PricingPlans() {
   const defaultPlan = LANDING_PLANS.find((plan) => plan.isDefault) ?? LANDING_PLANS[0];
   const [selectedId, setSelectedId] = useState<SubscriptionPlanId | undefined>(defaultPlan?.id);
@@ -79,7 +70,6 @@ export function PricingPlans() {
           <span className={styles.currency} aria-hidden="true">
             R$
           </span>
-          {/* `key`: o número remonta a cada troca de período e entra com a transição do CSS. */}
           <strong key={selected.id} className={styles.amount} aria-hidden="true">
             {formatAmount(selected.monthlyEquivalentCents)}
           </strong>

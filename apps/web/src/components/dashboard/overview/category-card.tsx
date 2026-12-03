@@ -1,10 +1,5 @@
 'use client';
 
-/**
- * Cartão de categoria da Visão Geral ("Leads Management" da referência): abas com as telas da
- * categoria, uma barra de distribuição e quatro números, cada um atalho para a tela de destino.
- * Toda aba tem a mesma forma, então os cartões ficam do mesmo tamanho lado a lado.
- */
 import type {
   ControlCenterPillarState,
   ControlCenterPillarSummary,
@@ -237,10 +232,6 @@ export function CategoryCard({
 
 const STATE_ORDER: Record<ControlCenterPillarState, number> = { CRITICAL: 0, ATTENTION: 1, OK: 2 };
 
-/**
- * O semáforo de todas as categorias num cartão do mesmo tamanho dos outros: o que pede ação
- * primeiro, com o motivo que o próprio servidor escreveu e o atalho para resolver.
- */
 export function AttentionCard({
   pillars,
   icons,

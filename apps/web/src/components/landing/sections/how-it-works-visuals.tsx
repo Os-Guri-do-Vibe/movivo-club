@@ -7,12 +7,6 @@ import { WhatsAppScreen } from '../ui/whatsapp';
 import { ADJUST_CHAT, DAILY_CHAT, PLAN_DELIVERED_CHAT } from './chat-scripts';
 import styles from './how-it-works-visuals.module.css';
 
-/*
- * As quatro telas do "Como funciona", em ordem: anamnese → plano entregue → dia a dia →
- * ajuste. A anamnese reproduz a página real (`/anamnese`, etapa 2 de 9, com os mesmos
- * textos, cores e fonte); as conversas usam os textos reais do produto (`chat-scripts.ts`).
- */
-
 const RESULT_OPTIONS = [
   {
     label: 'Estética e composição corporal',

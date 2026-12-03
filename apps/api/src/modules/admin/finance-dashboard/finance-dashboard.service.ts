@@ -1,24 +1,3 @@
-/**
- * Financeiro do painel interno: **Receita & Assinaturas** e **Resultado & Projeção**.
- *
- * ## Quem conta como pagante
- * Assinatura que já foi paga alguma vez (`activated_at`) e não terminou: ativa, em atraso
- * (`PAST_DUE`) ou aguardando a renovação (`PENDING_PAYMENT`). Quem está só no teste grátis
- * não é pagante, e teste que acabou sem pagar não é cancelamento (nunca foi receita).
- *
- * ## Receita recorrente mensal (MRR) mês a mês
- * Reconstruída a partir das datas de cada assinatura: entrou em `activated_at` e saiu em
- * `canceled_at` (cancelada) ou na última atualização (expirada/pausada). O valor é o preço
- * mensal contratado (`monthly_price_cents`, já com cupom). O ponto do mês corrente é "hoje".
- *
- * ## Recebido e resultado
- * Recebido = `payments` sem as falhas (falha não move dinheiro), com estorno entrando negativo.
- * Custos = despesas lançadas + investimento em anúncios + taxa do meio de pagamento
- * (bruto − líquido de cada pagamento). Resultado = recebido − custos.
- *
- * O nome do aluno aparece nas listas que pedem ação (decisão do fundador, 2026-11-29): quem
- * tem acesso ao Financeiro precisa saber quem cobrar ou chamar.
- */
 import { Injectable } from '@nestjs/common';
 import {
   ExpenseCategory,
@@ -46,7 +25,6 @@ const LIST_LIMIT = 50;
 const RECENT_PAYMENTS = 30;
 const EXPENSE_LIMIT = 200;
 
-/** Assinatura que já pagou e segue valendo. Alias `s` obrigatório. */
 const PAYING = sql`(s.activated_at is not null and s.status in ('ACTIVE', 'PAST_DUE', 'PENDING_PAYMENT', 'TRIALING'))`;
 
 type Row = Record<string, unknown>;
@@ -68,8 +46,6 @@ const percent = (part: number, whole: number) =>
 @Injectable()
 export class FinanceDashboardService {
   constructor(private readonly db: TenantDatabase) {}
-
-  // --- Receita & Assinaturas --------------------------------------------------------------
 
   async revenue(): Promise<RevenueDashboardResponse> {
     const data = await this.db.runAsSystem(async (tx) => {
@@ -299,7 +275,6 @@ export class FinanceDashboardService {
           plan: text(row.plan),
           method: text(row.payment_method),
           status: String(row.status),
-          // Falha não move dinheiro (grava 0): mostra o valor que se tentou cobrar.
           amountCents: failed ? int(row.price_cents) : amount,
           feeCents: failed ? 0 : Math.abs(amount - int(row.net_amount_cents)),
         };
@@ -368,8 +343,6 @@ export class FinanceDashboardService {
       'Recebido = pagamentos que entraram no mês, já descontados estornos. Pagamento que falhou não entra.',
     ]);
   }
-
-  // --- Resultado & Projeção ---------------------------------------------------------------
 
   async result(): Promise<ResultDashboardResponse> {
     const data = await this.db.runAsSystem(async (tx) => {
@@ -544,9 +517,6 @@ export class FinanceDashboardService {
     ]);
   }
 
-  // --- Blocos compartilhados ----------------------------------------------------------------
-
-  /** Pagantes, novos e cancelados por mês (12 meses, o corrente até agora). */
   private async subscriptionMonths(tx: TenantTransaction) {
     const result = rows(
       await tx.execute(sql`
@@ -598,7 +568,6 @@ export class FinanceDashboardService {
     }));
   }
 
-  /** Recebido bruto e líquido por mês (estornos negativos, falhas fora). */
   private async paymentMonths(tx: TenantTransaction) {
     const result = rows(
       await tx.execute(sql`

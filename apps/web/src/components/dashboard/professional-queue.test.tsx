@@ -167,9 +167,7 @@ describe('Fila do Profissional', () => {
       'Protocolo de treino',
       'Protocolo alimentar',
     ]);
-    // O cabeçalho mostra o prazo mais próximo (o do alimentar).
     expect(within(card).getByText('Liberação automática em 42 min')).toBeVisible();
-    // Cada linha tem o seu prazo à vista e o relógio com a frase completa.
     const first = lines[0] as HTMLElement;
     const second = lines[1] as HTMLElement;
     expect(within(first).getByText('Revisão opcional · libera em 1 h 42 min')).toBeVisible();
@@ -222,7 +220,6 @@ describe('Fila do Profissional', () => {
     expect(within(ana).getByText('Falha ao gerar o protocolo alimentar')).toBeVisible();
     expect(within(ana).getByText('Protocolo de treino')).toBeVisible();
     expect(within(ana).getByText('Falhou · nada foi enviado ao aluno')).toBeVisible();
-    // A falha regera (sem lápis nem relógio) e o protocolo de treino também tem o 🔄.
     expect(within(ana).getAllByRole('button', { name: 'Regerar protocolo' })).toHaveLength(2);
     expect(
       within(ana).getAllByRole('button', { name: 'Prazo da liberação automática' }),
@@ -234,7 +231,6 @@ describe('Fila do Profissional', () => {
       'href',
       '/dashboard/fila/99999999-9999-4999-8999-999999999999',
     );
-    // Troca de exercício não pede ajuste aos agentes (só protocolo inteiro).
     expect(within(bruno).queryByRole('button', { name: 'Pedir ajuste aos agentes' })).toBeNull();
     expect(within(optional).queryByText('Ana Souza')).toBeNull();
   });
@@ -297,7 +293,6 @@ describe('Fila do Profissional', () => {
       `/dashboard/fila/${TRAINING_ID}`,
     );
 
-    // Detalhes abertos = tela de revisão aberta: a trava segura o envio que vencer.
     await waitFor(() => expect(holdCalls(TRAINING_ID)).toHaveLength(1));
     expect(JSON.parse(String(holdCalls(TRAINING_ID)[0]?.[1]?.body))).toEqual({ active: true });
 
@@ -338,7 +333,6 @@ describe('Fila do Profissional', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: /Detalhes e auditoria/ }));
     expect(await screen.findByText('O que aconteceu')).toBeVisible();
-    // Etapa e campos em português: nada de id de agente nem caminho cru.
     expect(screen.getByText(/“Musculação: montar o bloco de treino”/)).toBeVisible();
     expect(screen.getByText('Sessão 1: vazio')).toBeVisible();
     expect(screen.getByText('Sessões da semana: acima do limite')).toBeVisible();

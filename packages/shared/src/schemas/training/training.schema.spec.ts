@@ -196,7 +196,6 @@ describe('ritmo de referência', () => {
     expect(treadmillSpeedKmh(405)).toBe(8.9);
     expect(treadmillSpeedLabel(range)).toBe('8,9–10,0 km/h');
     expect(treadmillSpeedLabel({ min: 300, max: 300 })).toBe('12,0 km/h');
-    // Os dois formatos sempre: o aluno pode fazer o mesmo treino na rua ou na esteira.
     for (const treadmill of [false, true]) {
       expect(paceReferenceParts({ secondsPerKm: range, treadmill })).toEqual({
         pace: '6:00–6:45/km',

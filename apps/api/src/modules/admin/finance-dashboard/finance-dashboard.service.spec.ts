@@ -40,7 +40,6 @@ const subscriptionMonths = [
     canceled: 0,
     churned_mrr: 0,
   },
-  // Novembro: entrou 1 (7.590), saiu 1 (6.790) e um cupom acabou (+500).
   {
     month: '2026-11',
     mrr: 16080,
@@ -112,12 +111,10 @@ describe('FinanceDashboardService.revenue', () => {
       receivedLastMonthCents: 7990,
       refundsThisMonthCents: -7990,
       canceledThisMonth: 1,
-      // 1 cancelado sobre 2 pagantes no fim de outubro.
       churnRatePercent: 50,
       trialsEndedLast90d: 5,
       trialsConvertedLast90d: 2,
     });
-    // Ponte: 14.780 + 7.590 − 6.790 + ajuste = 16.080 → ajuste de 500 (cupom que acabou).
     expect(data.movement).toEqual({
       startMrrCents: 14780,
       newMrrCents: 7590,
@@ -133,7 +130,6 @@ describe('FinanceDashboardService.revenue', () => {
       userId: USER,
       attempts: 2,
     });
-    // Falha não move dinheiro: a linha mostra o valor que se tentou cobrar, sem taxa.
     expect(data.recentPayments[0]).toMatchObject({ amountCents: 22770, feeCents: 0 });
   });
 
@@ -231,7 +227,6 @@ describe('FinanceDashboardService.result', () => {
       reversed: false,
       generated: false,
     });
-    // Outubro é mês fechado com receita e custo: a projeção tem base.
     expect(data.projection.status).toBe('AVAILABLE');
     expect(data.projection.basisMonths).toEqual(['2026-10']);
   });

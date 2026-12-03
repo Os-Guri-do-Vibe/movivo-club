@@ -1,10 +1,5 @@
 'use client';
 
-/**
- * Sistema → Compliance & Privacidade: consentimentos por finalidade, quem leu dados de saúde,
- * controles de proteção verificados ao vivo e eventos sensíveis. Só agregados e metadados:
- * nenhum conteúdo de saúde, IP ou user-agent chega à tela.
- */
 import { CONSENT_TYPE_LABELS, type PrivacyOverviewResponse } from '@movivo/shared';
 import { LockKeyhole } from 'lucide-react';
 import { useCallback } from 'react';

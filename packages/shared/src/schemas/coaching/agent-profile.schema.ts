@@ -1,8 +1,3 @@
-/**
- * Ficha do agente: quem é cada especialista de IA da MOVIVO e como trabalha, em markdown
- * (como a ficha de um subagente). Versionada; só ADMIN edita, e só vai ao ar depois de passar
- * nos casos de avaliação de todas as tarefas do agente. Entra no prompt antes do papel da tarefa.
- */
 import { z } from 'zod';
 
 export const agentProfileKeySchema = z.enum([
@@ -22,16 +17,13 @@ export const agentProfileKeySchema = z.enum([
 ]);
 export type AgentProfileKey = z.infer<typeof agentProfileKeySchema>;
 
-/** Persona que conversa com o aluno no WhatsApp: uma para o público feminino, outra para o masculino. */
 export type PersonaKey = Extract<AgentProfileKey, 'PERSONA_FEMALE' | 'PERSONA_MALE'>;
 
-/** Nome e artigo (concordância nas mensagens fixas). Decisão do fundador (v1, 04/09/2026). */
 export const PERSONAS: Readonly<Record<PersonaKey, { name: string; article: 'a' | 'o' }>> = {
   PERSONA_FEMALE: { name: 'Mariana', article: 'a' },
   PERSONA_MALE: { name: 'Leonardo', article: 'o' },
 };
 
-/** Persona pelo sexo informado na anamnese; sem a informação, a feminina. */
 export function personaOf(biologicalSex: string | null | undefined): PersonaKey {
   return biologicalSex === 'MALE' ? 'PERSONA_MALE' : 'PERSONA_FEMALE';
 }
@@ -52,7 +44,6 @@ export const AGENT_PROFILE_LABELS: Readonly<Record<AgentProfileKey, string>> = {
   PERSONA_MALE: 'Persona masculina (Leonardo)',
 };
 
-/** Tarefas que cada ficha alimenta (o teste da ficha roda os casos de todas elas). */
 export const AGENT_PROFILE_TASKS: Readonly<Record<AgentProfileKey, readonly string[]>> = {
   COORDINATOR: ['coordination.review_protocol'],
   STRATEGY: ['goals.define_strategy'],
@@ -74,7 +65,6 @@ export const AGENT_PROFILE_TASKS: Readonly<Record<AgentProfileKey, readonly stri
     'medical.answer_question',
     'medical.cycle_care',
   ],
-  // As personas valem para quem fala com o aluno; `agentOfTask` continua devolvendo COMMUNICATION.
   PERSONA_FEMALE: ['conversation.answer_question'],
   PERSONA_MALE: ['conversation.answer_question'],
 };
@@ -104,7 +94,6 @@ Sou ${article} ${name}, persona de inteligência artificial da MOVIVO que conver
 ${LIMITS}`;
 }
 
-/** Ponto de partida do primeiro rascunho de cada ficha. */
 export const AGENT_PROFILE_STARTERS: Readonly<Record<AgentProfileKey, string>> = {
   COORDINATOR: `## Quem sou
 Coordeno os especialistas da MOVIVO para que treino e alimentação formem UM protocolo coerente para a pessoa.
@@ -211,7 +200,6 @@ export const agentProfileStatusSchema = z.enum([
   'DISCARDED',
 ]);
 
-/** Tamanho da ficha em caracteres. O texto inteiro entra no prompt de toda tarefa do agente. */
 export const AGENT_PROFILE_MIN_CHARS = 80;
 export const AGENT_PROFILE_MAX_CHARS = 20_000;
 
@@ -264,7 +252,6 @@ export const agentProfileTestResponseSchema = z.object({
 });
 export type AgentProfileTestResult = z.infer<typeof agentProfileTestResponseSchema>['data'];
 
-/** O que cada tarefa de agente faz, em palavras do dia a dia (o id técnico não diz nada ao profissional). */
 export const AGENT_TASK_LABELS: Readonly<Record<string, string>> = {
   'coordination.review_protocol': 'Coordenador: revisar o protocolo',
   'goals.define_strategy': 'Estratégia: definir o objetivo',
@@ -335,7 +322,6 @@ export const AGENT_TASK_LABELS: Readonly<Record<string, string>> = {
   'vision.compare_body_photos': 'Visão: comparar fotos do corpo',
 };
 
-/** Nome legível da tarefa; sem tradução, cai no nome do agente e, por fim, em um texto neutro. */
 export function agentTaskLabel(taskId: string): string {
   const known = AGENT_TASK_LABELS[taskId];
   if (known) return known;
@@ -343,7 +329,6 @@ export function agentTaskLabel(taskId: string): string {
   return key ? AGENT_PROFILE_LABELS[key] : 'Tarefa interna dos agentes';
 }
 
-/** Função de cada agente em uma frase, para a lista do painel (o profissional não lê o id da tarefa). */
 export const AGENT_PROFILE_ROLES: Readonly<Record<AgentProfileKey, string>> = {
   COORDINATOR: 'Revisa o protocolo inteiro e resolve conflitos entre treino e alimentação',
   STRATEGY: 'Define o objetivo e o caminho realista de cada aluno',
@@ -360,7 +345,6 @@ export const AGENT_PROFILE_ROLES: Readonly<Record<AgentProfileKey, string>> = {
   PERSONA_MALE: 'Conversa com os alunos pelo WhatsApp',
 };
 
-/** Título dos agentes sem nome próprio, na lista do painel: a função, clara e em português. */
 const AGENT_PROFILE_TITLES: Readonly<Record<Exclude<AgentProfileKey, PersonaKey>, string>> = {
   COORDINATOR: 'Coordenador do Protocolo',
   STRATEGY: 'Especialista em Estratégia',
@@ -375,14 +359,12 @@ const AGENT_PROFILE_TITLES: Readonly<Record<Exclude<AgentProfileKey, PersonaKey>
   MEDICAL: 'Especialista em Exames e Saúde',
 };
 
-/** Nome do agente na lista: as personas têm nome próprio; os demais, o título da função. */
 export function agentDisplayName(agent: AgentProfileKey): string {
   return agent === 'PERSONA_FEMALE' || agent === 'PERSONA_MALE'
     ? PERSONAS[agent].name
     : AGENT_PROFILE_TITLES[agent];
 }
 
-/** Como a lista do painel agrupa os agentes: quem fala com o aluno primeiro, depois os especialistas. */
 export const AGENT_PROFILE_GROUPS: ReadonlyArray<{
   id: 'personas' | 'specialists';
   label: string;

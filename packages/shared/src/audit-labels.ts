@@ -1,10 +1,4 @@
-/**
- * Nome em português de cada ação e de cada tipo de registro da trilha de auditoria. O código
- * técnico continua gravado no banco; a tela mostra este texto. `audit-labels.spec.ts` (API)
- * falha se o código gravar uma ação nova sem entrada aqui.
- */
 export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
-  // Acesso e identidade
   AUTH_LOGIN: 'Entrou no painel',
   AUTH_LOGIN_FAILED: 'Tentativa de login recusada',
   AUTH_LOGOUT: 'Saiu do painel',
@@ -18,7 +12,6 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   AUTH_STEP_UP_FAILED: 'Reconfirmação de identidade recusada',
   AUDIT_LOG_VIEWED: 'Consultou a auditoria',
 
-  // Alunos e dados de saúde
   HEALTH_DATA_VIEWED: 'Leu dados de saúde de um aluno',
   STUDENTS_LIST_VIEWED: 'Abriu a lista de alunos',
   STUDENT_DETAIL_VIEWED_WITH_HEALTH: 'Abriu a ficha do aluno com dados de saúde',
@@ -28,7 +21,6 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   COACH_ATTENDANCE_PAUSED: 'Pausou o atendimento da IA para um aluno',
   COACH_ATTENDANCE_RESUMED: 'Retomou o atendimento da IA para um aluno',
 
-  // Fila do Profissional e protocolos
   'exception.claim': 'Assumiu um item da Fila',
   'exception.approve': 'Aprovou um item da Fila',
   'race_fueling.edit': 'Editou o protocolo de suplementação de uma prova',
@@ -45,7 +37,6 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   'protocol.manual_draft': 'Criou um protocolo manualmente',
   'protocol.modalities_requested': 'Pediu protocolo para novas modalidades',
 
-  // IA e conhecimento
   'agent_profile.publish': 'Publicou o perfil de um agente',
   'ai.tier.save': 'Alterou os modelos de IA',
   'ai_guardrail.publish': 'Publicou uma regra de segurança da IA',
@@ -78,7 +69,6 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   'food.delete': 'Apagou um alimento',
   'taco.import': 'Importou a Tabela TACO',
 
-  // Marketing
   'marketing.coupon.create': 'Criou um cupom',
   'marketing.coupon.update': 'Editou um cupom',
   'marketing.coupon.activate': 'Ativou um cupom',
@@ -110,7 +100,6 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   'connector.authorize': 'Conectou o Claude ou o ChatGPT ao marketing',
   'connector.revoke': 'Desconectou um app do marketing',
 
-  // Financeiro e sócios
   'finance.expense.create': 'Lançou uma despesa',
   'finance.expense.reverse': 'Estornou uma despesa',
   'finance.expense.materialize_recurring': 'Lançou as despesas recorrentes',
@@ -122,7 +111,6 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   'company_document.download': 'Baixou um documento da empresa',
   'company_document.delete': 'Apagou um documento da empresa',
 
-  // Sistema e equipe
   'system.secret.set': 'Trocou uma chave do sistema',
   'system.secret.test': 'Testou uma chave do sistema',
   'system.secret.remove': 'Removeu uma chave do sistema',
@@ -200,10 +188,6 @@ const PREFIX_LABELS: Readonly<Record<string, string>> = {
   knowledge: 'Base de Conhecimento',
 };
 
-/**
- * Texto da ação. Sem tradução (ação nova que escapou do teste), monta algo legível a partir do
- * código em vez de mostrar o código cru.
- */
 export function auditActionLabel(action: string): string {
   const known = AUDIT_ACTION_LABELS[action];
   if (known) return known;

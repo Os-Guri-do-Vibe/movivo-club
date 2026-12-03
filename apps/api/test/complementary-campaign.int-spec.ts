@@ -1,8 +1,4 @@
 import { migrationPostgresTls } from '../src/core/database/postgres-tls';
-/**
- * Campanha da anamnese complementar contra o Postgres real: convida só quem está ativo, ainda
- * não aceitou o texto vigente, não revogou o consentimento e não tem convite válido.
- */
 import 'reflect-metadata';
 
 import { readFileSync } from 'node:fs';
@@ -84,7 +80,6 @@ beforeAll(async () => {
   app = moduleRef.createNestApplication({ logger: false });
   await app.init();
   campaign = app.get(ComplementaryCampaignService);
-  // Sem fila de verdade: o que importa aqui é QUEM é convidado e COM QUE texto.
   vi.spyOn(app.get(QueueManager), 'enqueue').mockImplementation(async (queue, _name, data) => {
     enqueued.push({ queue, data: data as unknown as Record<string, unknown> });
     return 'job';

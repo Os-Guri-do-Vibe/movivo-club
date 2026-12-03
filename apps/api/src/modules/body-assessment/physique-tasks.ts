@@ -1,10 +1,3 @@
-/**
- * Avaliação física completa por foto (`vision.assess_physique`): a leitura que alimenta o primeiro
- * protocolo. A partir das posições padronizadas (frente, lados e costas), descreve os grupos
- * musculares (pontos fortes e a desenvolver), dá uma FAIXA de gordura corporal e registra
- * observações de postura e simetria, da cabeça aos pés. Tudo é leitura visual com margem de erro:
- * descreve o que se vê e deixa a confirmação para o profissional; nunca diagnostica.
- */
 import { z } from 'zod';
 
 import {
@@ -19,12 +12,10 @@ import { defineAgentTask, type Validator, type Violation } from '../../core/agen
 import { fold, outputLanguageViolations } from '../planning/tasks/common';
 
 export const physiqueInputSchema = z.object({
-  /** Ordem das imagens enviadas. */
   order: z
     .array(z.object({ angle: photoAngleSchema }))
     .min(1)
     .max(4),
-  /** Contexto do aluno (sem nome nem foto de rosto): ajuda a ler o que importa para ele. */
   profile: z.object({
     ageYears: z.number().int().min(14).max(100).nullable(),
     biologicalSex: z.string().max(16).nullable(),
@@ -32,36 +23,26 @@ export const physiqueInputSchema = z.object({
     weightKg: z.number().nullable(),
     goal: z.string().max(80).nullable(),
     modalities: z.array(z.string().max(30)).max(3),
-    /** Rotina em uma frase (dias disponíveis, esporte externo). */
     routine: z.string().max(200).nullable(),
-    /** Queixa ou desconforto que o aluno relatou, em suas palavras resumidas. */
     complaint: z.string().max(300).nullable(),
   }),
 });
 export type PhysiqueInput = z.infer<typeof physiqueInputSchema>;
 
 export const physiqueOutputSchema = z.object({
-  /** As fotos permitem uma leitura confiável (corpo inteiro, luz, distância e pose)? */
   analyzable: z.boolean(),
-  /** Faixa da gordura corporal; nunca um número único. `null` quando não dá para estimar. */
   bodyFatRange: z
     .object({ min: z.number().min(3).max(70), max: z.number().min(3).max(70) })
     .refine((r) => r.min <= r.max)
     .nullable(),
   confidence: z.enum(['LOW', 'MEDIUM']),
   physique: physiqueSchema,
-  /** Por que a leitura tem margem de erro (luz, ângulo, roupa, distância). */
   limitations: z.array(z.string().trim().min(8).max(200)).min(1).max(4),
 });
 export type PhysiqueOutput = z.infer<typeof physiqueOutputSchema>;
 
-/** Julgamento estético e termos pejorativos nunca entram, nem na leitura para o profissional. */
 const HARSH = /\b(obes|gord[ao]\b|magro demais|flacid|desproporcional|feio|feia|horrivel)/;
 
-/**
- * Nome de condição clínica não é observação visual: a foto mostra o alinhamento, não a causa. A
- * leitura descreve ("ombros projetados à frente", "joelhos para dentro") e o profissional conclui.
- */
 const CLINICAL_LABEL =
   /\b(escolios|hernia|artrose|artrite|tendinit|bursit|condromalac|sindrome|lesao|hipercifose|hiperlordose|patolog)/;
 
@@ -134,7 +115,6 @@ export const physiqueValidators: Validator<PhysiqueInput, PhysiqueOutput>[] = [
   (_input, output) => outputLanguageViolations(output),
 ];
 
-/** Regras de leitura compartilhadas com a comparação de fim de ciclo. */
 export const PHYSIQUE_READING_RULES = `Avaliação física (campo "physique"):
 a) "muscleGroups": para cada grupo que a foto deixa ver (peitoral, costas, ombros, braços, abdômen e core, quadríceps, posterior de coxa, glúteos, panturrilhas), diga o status: STRENGTH (ponto forte: bem desenvolvido para este aluno), BALANCED, TO_DEVELOP (a desenvolver: menos desenvolvido que o conjunto) ou NOT_ASSESSABLE (não dá para ver). Uma nota curta e objetiva por grupo. Compare o grupo com o conjunto do próprio corpo e com o nível de treino dele, não com um padrão ideal.
 b) "posture": observe, nas posições enviadas, cabeça e cervical, ombros, coluna torácica, coluna lombar, pelve, joelhos e pés. Para cada segmento, descreva o que VÊ (ex.: "cabeça projetada à frente", "ombro direito mais elevado", "pelve inclinada para a frente", "joelhos para dentro", "arco do pé mais baixo"), o grau (NONE_VISIBLE, MILD ou NOTABLE) e em quais posições aparece. Segmento sem alteração visível entra como NONE_VISIBLE; segmento que a foto não mostra, fica de fora. Só descreva: NUNCA nomeie doença, condição clínica nem causa, e não conclua por uma foto. Alterações de alinhamento são percepções por foto, para a pessoa levar a um profissional de saúde (a MOVIVO não faz avaliação presencial). Use NOTABLE só para alteração marcante e visível em mais de uma posição; o que for discreto é MILD.

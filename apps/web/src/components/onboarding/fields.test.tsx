@@ -78,7 +78,6 @@ describe('ChoiceGroup', () => {
     const legend = screen.getByText('Pergunta de escolha');
     expect(label.className).toBe(legend.className);
     expect(label).toHaveClass('text-body', 'font-semibold', 'text-foreground');
-    // Título → resposta: 12px nos dois tipos de pergunta; a ajuda fica colada ao título.
     expect(label.parentElement?.parentElement).toHaveClass('gap-3');
     expect(screen.getByText('Ajuda da pergunta')).toHaveAttribute('data-field-help');
     expect(screen.getByRole('radio', { name: 'Alfa' }).parentElement).toHaveClass('mt-3');

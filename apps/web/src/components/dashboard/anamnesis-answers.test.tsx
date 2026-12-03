@@ -108,7 +108,6 @@ describe('AnamnesisAnswersButton', () => {
       within(dialog).getByText(/Anamnese complementar · Enviada em 01\/11\/2026/),
     ).toBeVisible();
     expect(within(dialog).getByText(/a leitura fica registrada na auditoria/)).toBeVisible();
-    // Nenhum código técnico na tela.
     expect(dialog.textContent).not.toMatch(/FAT_LOSS|HYPERTROPHY|AESTHETICS|secondary|emphasis/);
 
     await userEvent.keyboard('{Escape}');
@@ -211,7 +210,6 @@ describe('AnamnesisAnswersContent', () => {
     expect(within(parq).getByText('Desmaiei uma vez em jejum')).toBeVisible();
     expect(within(parq).getByText('Aceitou as 3 declarações')).toBeVisible();
 
-    // O atalho leva o foco ao título da etapa.
     await userEvent.click(within(attention).getByRole('button', { name: /tontura/ }));
     expect(within(parq).getByRole('heading', { name: 'PAR-Q' })).toHaveFocus();
   });

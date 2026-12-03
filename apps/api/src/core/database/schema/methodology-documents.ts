@@ -1,11 +1,3 @@
-/**
- * `methodology_documents` — metodologia da MOVIVO por domínio, escrita pelos profissionais no
- * estúdio, versionada e publicada só depois de passar nos casos de avaliação.
- *
- * Ciclo: DRAFT → TESTING (testes aprovados) → PUBLISHED → SUPERSEDED. No máximo uma versão
- * publicada por domínio (índice único parcial). Rollback = nova versão copiando uma antiga,
- * que também passa pelos testes.
- */
 import { sql } from 'drizzle-orm';
 import {
   index,
@@ -41,20 +33,16 @@ export const methodologyDocuments = pgTable(
     version: integer('version').notNull(),
     status: varchar('status', { length: 16 }).notNull().default('DRAFT'),
     parameters: jsonb('parameters').$type<MethodologyParameters>().notNull(),
-    /** Orientações em texto livre por tema (`guidance` do domínio). */
     guidance: jsonb('guidance').$type<Record<string, string>>().notNull(),
-    /** Justificativa de cada valor fora da faixa plausível (caminho → texto). */
     justifications: jsonb('justifications')
       .$type<Record<string, string>>()
       .notNull()
       .default(sql`'{}'::jsonb`),
     changeNote: text('change_note').notNull(),
-    /** Execuções da avaliação que aprovaram a versão (ids de `eval_runs`). */
     evalRunIds: jsonb('eval_run_ids')
       .$type<string[]>()
       .notNull()
       .default(sql`'[]'::jsonb`),
-    /** Nulo só na versão semeada pelo ambiente de desenvolvimento. */
     createdBy: uuid('created_by').references(() => staff.id, { onDelete: 'restrict' }),
     publishedBy: uuid('published_by').references(() => staff.id, { onDelete: 'restrict' }),
     publishedAt: eventTimestamp('published_at'),

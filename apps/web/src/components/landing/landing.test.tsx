@@ -1,9 +1,3 @@
-/**
- * Landing inteira em jsdom: estrutura semântica e guardrails de linguagem.
- *
- * WebGL, GSAP e observers ficam inertes no jsdom — é exatamente o cenário "sem JS de
- * motion": todo o conteúdo precisa estar presente e legível mesmo assim.
- */
 import { render, screen, within } from '@testing-library/react';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
@@ -15,12 +9,6 @@ import { anamnesisHref } from '@/lib/landing/pricing';
 import { Landing } from './landing';
 import { loadGsap } from './motion/gsap';
 
-/*
- * O runtime e as seções pedem o GSAP por `import()` dinâmico e não esperam a resposta.
- * Sem aguardar aqui, num runner lento o import termina depois de o ambiente do arquivo
- * ser desmontado e o Vitest acusa `EnvironmentTeardownError` (o CI falha com os testes
- * verdes). É a mesma promessa que os componentes já iniciaram.
- */
 afterAll(() => loadGsap());
 
 describe('Landing', () => {
@@ -45,7 +33,6 @@ describe('Landing', () => {
       'perguntas-frequentes',
       'comecar',
     ]);
-    // Blocos fundidos continuam com âncora e `section_view` próprios.
     for (const [id, view] of [
       ['a-solucao', 'solution'],
       ['whatsapp', 'whatsapp'],
@@ -60,14 +47,13 @@ describe('Landing', () => {
     const hero = screen.getByRole('region', { name: /Largou o treino e a dieta de novo/ });
     const thread = within(hero).getByRole('list', { name: /Conversa ilustrativa com a MOVIVO/ });
     const text = thread.textContent ?? '';
-    // Mesmo formato das mensagens que a API envia (ver `sections/chat-scripts.ts`).
-    expect(text).toMatch(/seu protocolo de treino e dieta estão prontos\./); // protocolsReadyBubbles
+    expect(text).toMatch(/seu protocolo de treino e dieta estão prontos\./);
     expect(text).toMatch(/protocolo-de-treino-ana-souza\.pdf/);
     expect(text).toMatch(
       /Você quer fazer essa troca só no treino de hoje, ou quer que eu atualize/,
     );
     expect(text).toMatch(/Protocolo de treino atualizado: substitui a versão anterior\./);
-    expect(text).toMatch(/Registrei seu almoço:/); // foodLogMessage
+    expect(text).toMatch(/Registrei seu almoço:/);
     expect(text).toMatch(/Essa refeição teve:\s*Calorias: 454 kcal/);
     expect(within(hero).getByRole('img', { name: /Foto do almoço/ })).toBeInTheDocument();
     expect(hero).toHaveTextContent('Conversa ilustrativa');
@@ -108,11 +94,9 @@ describe('Landing', () => {
     const planLinks = [...document.querySelectorAll('a[href^="/anamnese?plano="]')].map((link) =>
       link.getAttribute('href'),
     );
-    // Hero vai com o mensal; a oferta começa no período recomendado pelo catálogo.
     expect(new Set(planLinks)).toEqual(
       new Set(['/anamnese?plano=MONTHLY', '/anamnese?plano=SEMIANNUAL']),
     );
-    // Os demais CTAs também vão direto à anamnese (mensal, trocável no checkout).
     const whatsappCta = document.querySelector('[data-analytics-event="whatsapp_start_trial"]');
     expect(whatsappCta).toHaveAttribute('href', '/anamnese?plano=MONTHLY');
   });
@@ -132,7 +116,6 @@ describe('Landing', () => {
     const { container } = render(<Landing />);
     const faq = container.querySelector('#perguntas-frequentes');
     expect(faq?.querySelectorAll('details')).toHaveLength(buildFaq().length);
-    // Conteúdo no DOM mesmo com as perguntas fechadas: é o que buscadores e IAs leem.
     expect(faq?.textContent).toMatch(
       /acompanhamento de treino e alimentação que acontece no WhatsApp/,
     );

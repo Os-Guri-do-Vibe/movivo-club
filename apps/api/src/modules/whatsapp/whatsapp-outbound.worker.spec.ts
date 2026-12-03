@@ -22,23 +22,17 @@ const USER_ID = '11111111-1111-4111-8111-111111111111';
 
 interface Deps {
   staffPhone?: string;
-  /** Telefones das contas ADMIN e profissionais ativas (a consulta da equipe). */
   staffAccounts?: string[];
-  /** Simula falha ao listar as contas da equipe. */
   staffLookupFails?: boolean;
-  /** Alunos (conta `USER`) com esses telefones — quem da equipe também é aluno. */
   studentAccounts?: { id: string; phone: string }[];
   phone?: string | null;
   name?: string | null;
   markerExists?: boolean;
   consentActive?: boolean;
-  /** Linhas gravadas em `conversations` (histórico da aba "Conversas"). */
   inserted?: { table: unknown; values: unknown }[];
-  /** Simula falha na gravação do histórico. */
   insertFails?: boolean;
 }
 
-/** tx falso: a linha de `users` carrega telefone e nome juntos (cada leitura projeta o que quer). */
 function makeTx(deps: Deps) {
   const chain = {
     select: () => chain,
@@ -86,7 +80,6 @@ function makeWorker(deps: Deps = {}) {
     ),
     runAsSystem: vi.fn((cb: (tx: unknown) => Promise<unknown>) => cb(staffTx)),
   } as unknown as TenantDatabase;
-  // Marcadores gravados de verdade: uma nova tentativa do mesmo job enxerga o que já saiu.
   const markers = new Set<string>();
   const redis = {
     exists: vi.fn((key: string) => Promise.resolve(deps.markerExists || markers.has(key) ? 1 : 0)),
@@ -280,7 +273,6 @@ describe('WhatsappOutboundWorker.process', () => {
 
     const keys = vi.mocked(redis.set).mock.calls.map(([key]) => String(key));
     expect(new Set(keys).size).toBe(2);
-    // Telefone não vai para o Redis: a chave leva só um hash curto do número.
     expect(keys.some((key) => key.includes('5511'))).toBe(false);
   });
 
@@ -385,7 +377,6 @@ describe('WhatsappOutboundWorker.process', () => {
       'Treino',
       'treino.pdf',
     );
-    // O texto e cada PDF: tudo o que saiu aparece no painel.
     expect(inserted).toHaveLength(3);
   });
 
@@ -429,12 +420,10 @@ describe('WhatsappOutboundWorker.process', () => {
     await expect(worker.process(delivery)).rejects.toThrow('500');
     expect(send).toHaveBeenCalledTimes(3);
 
-    // Retry do BullMQ: as 3 bolhas já foram; só os PDFs saem agora.
     await worker.process(delivery);
     expect(send).toHaveBeenCalledTimes(3);
     expect(sendDocumentFile).toHaveBeenCalledTimes(3);
 
-    // Uma terceira execução (duplicata) não manda mais nada.
     expect(await worker.process(delivery)).toEqual({ status: 'ALREADY_SENT' });
     expect(send).toHaveBeenCalledTimes(3);
     expect(sendDocumentFile).toHaveBeenCalledTimes(3);

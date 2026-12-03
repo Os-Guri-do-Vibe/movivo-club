@@ -87,7 +87,6 @@ describe('convite', () => {
       status: 'INVITED',
     });
     expect(result.data.inviteLink).toMatch(/^https:\/\/movivo\.com\.br\/convite\/[\w-]{40,}$/);
-    // Só o hash do token fica guardado.
     const token = result.data.inviteLink?.split('/').pop() ?? '';
     expect([...store.keys()].some((key) => key.includes(token))).toBe(false);
   });

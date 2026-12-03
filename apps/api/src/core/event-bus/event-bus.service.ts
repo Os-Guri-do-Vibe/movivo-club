@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 
 type Handler = (payload: unknown) => Promise<unknown>;
 
-/** Barramento in-process minimo para dominios sem arestas entre modulos. */
 @Injectable()
 export class DomainEventBus {
   private readonly handlers = new Map<string, Handler>();

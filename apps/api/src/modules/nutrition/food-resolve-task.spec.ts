@@ -83,7 +83,6 @@ describe('nutrition.resolve_food', () => {
     expect(await violationsOf({ items: [{ index: 0, foodItemId: null, estimate }] }, beer)).toEqual(
       [],
     );
-    // O mesmo desvio em alimento sem álcool é erro.
     const juice: FoodResolveInput = { items: [{ index: 0, label: 'suco verde', candidates: [] }] };
     expect(
       (

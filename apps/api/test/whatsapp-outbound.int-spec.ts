@@ -1,15 +1,4 @@
 import { migrationPostgresTls } from '../src/core/database/postgres-tls';
-/**
- * Integração do outbound WhatsApp (US-2.5) contra o stack Docker, com um **fake transport**
- * (sem rede/sem conta EvolutionAPI) injetado no lugar do `WHATSAPP_TRANSPORT`.
- *
- * Prova:
- *   (boot)         o AppModule sobe SEM credencial EvolutionAPI (chave opcional);
- *   (confirmação)  submit da anamnese enfileira e o worker envia a confirmação (liberado);
- *   (cuidado)      PAR-Q de risco recebe a variante de cuidado (sem prometer plano);
- *
- * Pré-requisito: `pnpm run infra:up` + `db:migrate`.
- */
 import 'reflect-metadata';
 
 import { readFileSync } from 'node:fs';
@@ -38,16 +27,13 @@ const apiRoot = process.cwd();
 const RUN = Date.now().toString().slice(-8);
 const ORIGIN = { ip: '203.0.113.55', userAgent: 'vitest/whatsapp-outbound' };
 
-/** Fake transport: grava os envios em memória, sem rede. */
 const sent: OutboundMessage[] = [];
 const fakeTransport: WhatsappTransport = {
   hasCredentials: () => true,
   async send(message) {
     sent.push(message);
   },
-  async sendTemplate() {
-    // Não exercido por este spec (fluxo de confirmação/entrega, sem template de OTP).
-  },
+  async sendTemplate() {},
 };
 
 let app: INestApplication;
@@ -85,8 +71,6 @@ async function submitAnamnesis(riskIds: string[] = []) {
     })),
     ORIGIN,
   );
-  // Este teste é do OUTBOUND, não do OTP: a posse do número é carimbada direto (o
-  // fluxo do código tem cobertura própria em anamnesis.int-spec.ts).
   await adminClient`
     UPDATE anamnesis_sessions SET phone_e164 = ${phoneNumber}, phone_verified_at = now()
       WHERE token = ${token}`;
@@ -159,15 +143,12 @@ describe('outbound WhatsApp — confirmação no submit (US-2.5)', () => {
     const msg = await waitFor(() =>
       sent.find((m) => m.to === to && /seu processo na MOVIVO já começou/i.test(m.text)),
     );
-    // Exceção deliberada ao guardrail de menção ao CREF nesta mensagem específica
-    // (`message-templates.ts`, achado 2026-08-18, a pedido do fundador).
     expect(msg.text).not.toMatch(/CREF/);
   }, 30_000);
 
   it('PAR-Q de risco recebe a variante de cuidado (sem prometer plano)', async () => {
     const { phone: to } = await submitAnamnesis(['Q2']);
     const msg = await waitFor(() => sent.find((m) => m.to === to && /revisar/i.test(m.text)));
-    // variante de cuidado não promete o plano
     expect(msg.text).not.toMatch(/seu processo na MOVIVO já começou/i);
   }, 30_000);
 });

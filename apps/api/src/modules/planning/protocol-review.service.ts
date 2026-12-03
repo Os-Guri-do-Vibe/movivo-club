@@ -1,10 +1,3 @@
-/**
- * Revisão do protocolo na fila: o profissional vê o rascunho inteiro (com a simulação da primeira
- * semana) e pode editá-lo à mão antes de aprovar. A edição passa pelas mesmas travas
- * determinísticas da geração (exercícios seguros para o aluno, semana que cabe, limites da
- * metodologia de nutrição, guardrails de linguagem); o volume de treino fica a critério dele.
- * Quem pode agir no caso é decidido pela fila de exceções, não aqui.
- */
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 
@@ -72,7 +65,6 @@ export function protocolKindOf(action: PublishPlanAction): 'TRAINING' | 'NUTRITI
   return action.type === 'PUBLISH_TRAINING_PLAN' ? 'TRAINING' : 'NUTRITION';
 }
 
-/** Estrutura validada, pronta para substituir a do rascunho. */
 export type ValidatedProtocol =
   | { kind: 'TRAINING'; structure: TrainingPlanStructure }
   | { kind: 'NUTRITION'; structure: NutritionPlanStructure };
@@ -87,7 +79,6 @@ export class ProtocolReviewService {
     private readonly foods: FoodCandidatesService,
   ) {}
 
-  /** Nome de cada exercício do catálogo (id desconhecido fica de fora). */
   exerciseNames(ids: readonly string[]): Record<string, string> {
     const names: Record<string, string> = {};
     for (const id of ids) {
@@ -97,7 +88,6 @@ export class ProtocolReviewService {
     return names;
   }
 
-  /** Exercícios de força seguros e viáveis para o aluno: o que a equipe pode escolher numa troca. */
   async swapOptions(userId: string, now: Date = new Date()) {
     const { view } = await this.readState(userId, now);
     return viableStrengthExercises(view, levelOf(view, 'STRENGTH'), this.catalog.getAll())
@@ -105,7 +95,6 @@ export class ProtocolReviewService {
       .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
   }
 
-  /** Protocolo ativo do aluno como ação de publicação (base da emenda); `null` se não há. */
   async activeAction(
     userId: string,
     kind: 'TRAINING' | 'NUTRITION',
@@ -123,10 +112,6 @@ export class ProtocolReviewService {
       : { type: 'PUBLISH_NUTRITION_PLAN', planId: active.id };
   }
 
-  /**
-   * Protocolo do caso; `canEdit` vem da fila (caso aberto, proposta pendente, conselho certo).
-   * Na emenda (`amend`) o protocolo é o ativo e a edição vale para ele.
-   */
   async view(
     userId: string,
     action: PublishPlanAction,
@@ -140,8 +125,6 @@ export class ProtocolReviewService {
     const { view, today } = await this.readState(userId, now);
     const base = {
       planId: plan.id,
-      // V que o aluno vê: o entregue, ou o que este rascunho vai ganhar quando for liberado
-      // (regerar ou editar antes do envio não muda o número).
       version:
         plan.deliveredVersion ??
         (await this.db.runAsSystem((tx) =>
@@ -157,7 +140,6 @@ export class ProtocolReviewService {
             studentMessage: strategy.studentMessage,
           }
         : null,
-      // A aprovação ativa o rascunho a partir do dia em que é liberado.
       startsOn: plan.status === 'ACTIVE' ? plan.startsOn : today,
     };
     if (kind === 'NUTRITION') {
@@ -188,8 +170,6 @@ export class ProtocolReviewService {
     const weekStart = mondayOf(today);
     const week = scheduleWeek(structure.sessions, schedule, weekStart, today);
     const byKey = new Map(structure.sessions.map((s) => [s.key, s]));
-    // Semana-base (sem o corte do dia de início): o desenho que as semanas seguintes repetem e que
-    // o PDF do aluno mostra — a mesma conta (`baseWeekOf`).
     const model = baseWeekOf(structure.sessions, schedule, weekStart);
     return {
       kind,
@@ -239,7 +219,6 @@ export class ProtocolReviewService {
     };
   }
 
-  /** Confere a edição contra o aluno e a metodologia; erro 400 com cada problema em PT-BR. */
   async validate(
     userId: string,
     action: PublishPlanAction,
@@ -282,7 +261,6 @@ export class ProtocolReviewService {
       const catalog = this.catalog.getAll();
       return {
         kind: 'TRAINING',
-        // O profissional pode ter mudado a zona de um trecho: o ritmo de referência é recalculado.
         structure: withPaceReferences(
           {
             ...request.structure,
@@ -305,7 +283,6 @@ export class ProtocolReviewService {
     if (!base) {
       throw new ConflictException('Faltam dados do aluno para conferir o plano alimentar.');
     }
-    // Só alimentos da base: o servidor recalcula nutrientes e trocas a partir do id.
     const input = {
       ...base,
       foods: await this.foods.byIds(foodIdsOf(request.structure)),
@@ -321,7 +298,6 @@ export class ProtocolReviewService {
     return { kind: 'NUTRITION', structure: rebuilt.structure };
   }
 
-  /** Grava a estrutura editada no rascunho (só enquanto ele ainda é rascunho). */
   async replaceDraft(
     tx: TenantTransaction,
     userId: string,
@@ -360,7 +336,6 @@ export class ProtocolReviewService {
     if (updated.length === 0) throw new ConflictException('O protocolo não está mais em revisão.');
   }
 
-  /** Exercício de força só do catálogo, seguro para o aluno e medido do jeito certo. */
   private strengthViolations(structure: TrainingPlanStructure, view: StateView): Violation[] {
     const viable = new Map(
       viableStrengthExercises(view, levelOf(view, 'STRENGTH'), this.catalog.getAll()).map((e) => [
@@ -432,10 +407,6 @@ export class ProtocolReviewService {
   }
 }
 
-/**
- * Opções do catálogo para trocar ou adicionar exercício na edição, em ordem alfabética, com o que
- * a busca da tela filtra (grupos musculares e equipamento, como cadastrados no painel Exercícios).
- */
 export function exerciseOptionsOf(
   exercises: readonly Pick<
     CatalogExercise,

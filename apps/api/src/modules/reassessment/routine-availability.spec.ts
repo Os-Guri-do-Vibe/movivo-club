@@ -41,8 +41,8 @@ describe('availabilityFromRoutine', () => {
     );
     expect(result?.constraint.maxSessionsPerWeek).toBe(3);
     expect(result?.constraint.windows).toEqual([
-      { weekday: 'MON', slot: 'MORNING', maxMinutes: 60 }, // já existia
-      { weekday: 'WED', slot: 'ANY', maxMinutes: 90 }, // dia novo: tempo mais longo que ele já tinha
+      { weekday: 'MON', slot: 'MORNING', maxMinutes: 60 },
+      { weekday: 'WED', slot: 'ANY', maxMinutes: 90 },
       { weekday: 'THU', slot: 'EVENING', maxMinutes: 75 },
     ]);
   });

@@ -4,10 +4,6 @@ import { authenticatedBackendFetch, BffError, errorResponse } from '../../../../
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-/**
- * Download de documento da empresa: repassa os bytes e o nome do arquivo vindos da API
- * (que confere a permissão, decifra, confere o hash e audita o download).
- */
 export async function GET(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await context.params;

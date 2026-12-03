@@ -1,11 +1,3 @@
-/**
- * `WorkerFactory` — criação padronizada de workers (US-1.7 / TASK-1.7.2).
- *
- * Todo worker de fila nasce por aqui, herdando: concorrência/lock/rate-limit de §6, o
- * backoff customizado da fila, log estruturado por job (com correlation id), o hook de
- * DLQ na falha terminal e o registro para drenagem graciosa no shutdown. As sprints
- * futuras só fornecem o processor (a lógica de negócio) — nunca reconfiguram isto.
- */
 import { Inject, Injectable } from '@nestjs/common';
 import { type ConnectionOptions, type Job, type Processor, Worker } from 'bullmq';
 import { PinoLogger } from 'nestjs-pino';
@@ -42,9 +34,6 @@ export class WorkerFactory {
   create<T = unknown>(name: QueueName, processor: Processor<T>): Worker<T> {
     const spec = QUEUE_REGISTRY[name];
     const worker = new Worker<T>(name, processor, {
-      // Cast: `RedisOptions` do ioredis não tem a assinatura de índice que o `RedisOptions`
-      // PRÓPRIO do bullmq 6.x exige — mesma opção de conexão em runtime, só divergência de
-      // declaração de tipos entre os dois pacotes (achado 2026-08-18, migração do bullmq 6.x).
       connection: buildBullConnection(this.config) as ConnectionOptions,
       prefix: bullPrefix(this.config),
       concurrency: spec.concurrency,
@@ -55,8 +44,6 @@ export class WorkerFactory {
       settings: { backoffStrategy: (attemptsMade: number) => backoffDelay(name, attemptsMade) },
     });
 
-    // Sem um listener de 'error', um erro da conexão (ex.: blip do Redis, ou o fecho da
-    // conexão bloqueante no shutdown) vira unhandled rejection e derruba o processo.
     worker.on('error', (err) => {
       this.logger.warn({ queue: name, err: err.message }, 'erro de conexão do worker');
     });
@@ -94,7 +81,6 @@ export class WorkerFactory {
     await this.dlq.handle(record);
   }
 
-  /** Fecha os workers, drenando os jobs em voo antes de encerrar (SIGTERM). */
   async closeAll(): Promise<void> {
     await Promise.all(this.workers.map((w) => w.close()));
     this.workers.length = 0;

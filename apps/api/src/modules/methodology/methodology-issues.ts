@@ -1,17 +1,10 @@
-/**
- * Traduz os erros de validação (Zod) do estúdio de metodologia para frases que o profissional
- * entende: o nome do campo como aparece na tela, e o motivo em português.
- */
 import type { DomainSpec, FieldSpec } from '@movivo/shared';
 
 export interface ReadableIssue {
-  /** Caminho técnico do campo (`secao.campo.linha.coluna`), útil para destacar na tela. */
   path: string;
-  /** Frase pronta para exibir: "Duração de um bloco por fase · Adaptação: não foi preenchido." */
   message: string;
 }
 
-/** Forma mínima de um erro do Zod 4 que a tradução lê. */
 export interface RawIssue {
   code: string;
   path: readonly PropertyKey[];
@@ -31,7 +24,6 @@ function unitOf(field: FieldSpec | undefined): string {
   return '';
 }
 
-/** Percorre seção → campo → linha → coluna e devolve os nomes legíveis e o campo final. */
 function locate(spec: DomainSpec | undefined, path: readonly PropertyKey[]) {
   const names: string[] = [];
   let field: FieldSpec | undefined;
@@ -71,7 +63,6 @@ function locate(spec: DomainSpec | undefined, path: readonly PropertyKey[]) {
 function reasonOf(issue: RawIssue, unit: string): string {
   switch (issue.code) {
     case 'invalid_type':
-      // O Zod 4 não devolve o valor recebido no erro; só a mensagem ("..., received undefined").
       return issue.input === undefined && /received undefined$/.test(issue.message)
         ? 'não foi preenchido'
         : 'está em um formato que não é aceito (confira se é um número)';
@@ -84,7 +75,6 @@ function reasonOf(issue: RawIssue, unit: string): string {
     case 'unrecognized_keys':
       return `traz informações que não existem aqui${issue.keys?.length ? ` (${issue.keys.join(', ')})` : ''}`;
     case 'custom':
-      // As regras próprias do domínio (ex.: mínimo maior que o máximo) já vêm em português.
       return issue.message.replace(/\.$/, '').replace(/^./, (c) => c.toLowerCase());
     default:
       return 'não é um valor válido';
@@ -114,10 +104,6 @@ const BODY_FIELD_LABEL: Readonly<Record<string, string>> = {
   fromVersion: 'Versão de origem',
 };
 
-/**
- * Erros do corpo da requisição de edição: os valores ficam em `parameters` (traduzidos pelo
- * domínio) e os demais campos têm nome próprio na tela.
- */
 export function readableBodyIssues(
   spec: DomainSpec | undefined,
   issues: readonly RawIssue[],

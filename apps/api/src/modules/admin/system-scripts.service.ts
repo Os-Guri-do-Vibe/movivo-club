@@ -1,13 +1,3 @@
-/**
- * `SystemScriptsService` — painel "Sistema → Scripts".
- *
- * Lista os crons/rotinas/scripts do catálogo e executa à força os que podem rodar pelo painel.
- *
- * Execução de um CRON: enfileira um job extra (`manual-…`, `force: true`) na MESMA fila do
- * scheduler. O agendamento registrado por `upsertJobScheduler` não é lido nem alterado — a
- * execução manual é só mais um job, consumido pelo worker de sempre (retry, DLQ e limites
- * de concorrência incluídos), sem rodar varredura pesada dentro da requisição HTTP.
- */
 import {
   BadRequestException,
   ConflictException,
@@ -49,10 +39,8 @@ import {
 
 const TIMEZONE = 'America/Sao_Paulo' as const;
 
-/** Quantos jobs recentes de cada fila olhar atrás de execuções manuais. */
 const RECENT_JOBS = 100;
 
-/** Quantas execuções manuais mostrar no histórico. */
 const HISTORY_LIMIT = 25;
 
 const SCRIPT_RUN_ACTION = 'system.script.run';
@@ -65,7 +53,6 @@ interface ManualJobData {
   manual: true;
   scriptId: string;
   requestedBy: string;
-  /** Só estes alunos; ausente = toda a base elegível. */
   userIds?: string[];
 }
 
@@ -75,9 +62,7 @@ type LastRun = NonNullable<ControlCenterScript['lastRun']>;
 
 interface QueueSnapshot {
   manual: Map<string, LastRun>;
-  /** Última execução automática por `schedulerId`. */
   auto: Map<string, LastRun>;
-  /** Próximo disparo por `schedulerId`. */
   next: Map<string, string>;
 }
 
@@ -124,7 +109,6 @@ export class SystemScriptsService {
     return this.envelope({ scripts, history, actorId: actor.userId });
   }
 
-  /** Execuções manuais da trilha de auditoria, as mais recentes primeiro. */
   private async history(): Promise<ControlCenterScriptHistoryItem[]> {
     const rows = await this.db.runAsSystem((tx) =>
       tx
@@ -192,10 +176,6 @@ export class SystemScriptsService {
     return this.envelope(result);
   }
 
-  /**
-   * Alunos para escolher numa execução manual: busca por nome, no máximo 20, com a marca de
-   * quem passa nas regras das varreduras. Só nome e id: nada de contato ou dado de saúde.
-   */
   async targets(
     actor: AuthenticatedUser,
     rawQuery: unknown,
@@ -316,12 +296,6 @@ export class SystemScriptsService {
     }
   }
 
-  /**
-   * O que uma fila de cron mostra agora: a execução manual mais recente de cada script, a
-   * última automática de cada scheduler e o próximo disparo agendado. Concluídas ficam 1h no
-   * Redis e falhas 7 dias (`resolveJobOptions`): fora disso o painel mostra "sem execução
-   * recente", sem inventar histórico.
-   */
   private async queueSnapshot(queueName: CronScript['queue']): Promise<QueueSnapshot> {
     const queue = this.queues.get(queueName);
     const jobs = await queue.getJobs(
@@ -350,7 +324,6 @@ export class SystemScriptsService {
     });
     const manual = new Map<string, LastRun>();
     for (const [scriptId, entry] of latestManual) {
-      // Só scripts desta fila: um id de outro cron aqui seria job antigo ou mal endereçado.
       const labels = labelsById.get(scriptId);
       if (labels) manual.set(scriptId, toRun(entry, labels));
     }
@@ -429,7 +402,6 @@ export class SystemScriptsService {
     };
   }
 
-  /** Trilha imutável: quem forçou a execução de qual script, e quando. */
   private async recordAudit(
     actor: AuthenticatedUser,
     script: ScriptDefinition,

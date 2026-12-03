@@ -1,22 +1,3 @@
-/**
- * Catálogo do painel "Sistema → Scripts": toda rotina agendada e todo script do repositório.
- *
- * Três famílias:
- *  - `CRON`: varreduras agendadas no BullMQ (`upsertJobScheduler`). O botão enfileira um job
- *    extra na MESMA fila, com `force: true` — o agendamento padrão não é tocado.
- *  - `ROUTINE`: rotinas internas (timer em memória ou acionamento manual) que rodam dentro
- *    do processo da API; o botão executa na hora.
- *  - `TERMINAL`: scripts de linha de comando (precisam de argumento, acesso à VPS/Docker ou
- *    são destrutivos). Ficam listados para o mapa ser completo, mas NÃO executam pelo painel;
- *    os que pedem argumento têm `params`, e o painel monta o comando pronto para copiar.
- *  - `HOST_TIMER`: agendamentos do systemd na VPS (backup, certificados, limpeza). Rodam no
- *    servidor, fora da API: o painel mostra a agenda e o comando para disparar na mão.
- *
- * Crons e rotinas com `targetable` aceitam uma lista de alunos na execução manual: a varredura
- * passa só por eles (as regras de elegibilidade continuam valendo).
- *
- * `system-scripts.catalog.spec.ts` falha se surgir um cron ou script novo fora desta lista.
- */
 import { QUEUE, type QueueName } from '../jobs/jobs.config';
 
 interface ScriptBase {
@@ -25,35 +6,27 @@ interface ScriptBase {
   description: string;
 }
 
-/** Como o painel pede cada argumento de um script de terminal. */
 export interface TerminalParam {
-  /** Trecho exato do comando que o valor substitui (ex.: `<telefone>`, `[--user <aluno>]`). */
   token: string;
   label: string;
   hint?: string;
-  /** STUDENT abre a busca de alunos; ACTOR usa a conta de quem está no painel. */
   kind: 'STUDENT' | 'ACTOR' | 'UUID' | 'PHONE' | 'EMAIL' | 'TEXT' | 'CHOICE' | 'FLAG';
   required: boolean;
-  /** Como o valor entra no comando; `{}` é o valor. Padrão: só o valor. */
   template?: string;
   options?: readonly string[];
 }
 
 interface Targetable {
-  /** Aceita uma lista de alunos na execução manual. */
   targetable?: boolean;
 }
 
 export interface CronScript extends ScriptBase, Targetable {
   kind: 'CRON';
-  /** Fila BullMQ do scheduler e o `schedulerId` passado a `upsertJobScheduler`. */
   queue: QueueName;
   schedulerId: string;
-  /** Padrão cron + fuso, como registrado no scheduler (usado pelo teste de deriva). */
   cron: string;
   schedule: string;
   runEffect: string;
-  /** Rótulo de cada campo do retorno do scan, para o resumo da última execução. */
   resultLabels: Readonly<Record<string, string>>;
 }
 
@@ -65,7 +38,6 @@ export interface RoutineScript extends ScriptBase, Targetable {
 
 export interface TerminalScript extends ScriptBase {
   kind: 'TERMINAL';
-  /** Caminho relativo à raiz do repositório. */
   file: string;
   command: string;
   notRunnableReason: string;
@@ -74,7 +46,6 @@ export interface TerminalScript extends ScriptBase {
 
 export interface HostTimerScript extends ScriptBase {
   kind: 'HOST_TIMER';
-  /** Arquivo `.timer` do systemd no repositório. */
   file: string;
   schedule: string;
   command: string;
@@ -710,10 +681,6 @@ const CONTAINER_ENTRYPOINTS = [
   'infra/postgres/init/02-roles.sh',
 ] as const;
 
-/**
- * Scripts de entrada de container (TLS, Nginx, roles do Postgres): rodam sozinhos quando o
- * container sobe e não são comandos de operador. Ficam fora do catálogo de propósito.
- */
 export const INFRA_ENTRYPOINTS: readonly string[] = CONTAINER_ENTRYPOINTS;
 
 export const INFRA_SCRIPTS: readonly TerminalScript[] = [

@@ -15,10 +15,8 @@ import {
 } from './default-articles';
 import { EMBEDDING_DIMENSIONS } from './schema/vector';
 
-/** Vitest roda a partir de `apps/api`, a mesma raiz que o `migrate.ts` usa. */
 const API_ROOT = process.cwd();
 const ARTICLES_DIR = resolve(defaultKnowledgeDir(API_ROOT), 'articles');
-/** Limite de envio pelo painel (KNOWLEDGE_UPLOAD_MAX_BYTES): o padrão não pode passar do que a equipe pode enviar. */
 const UPLOAD_MAX_BYTES = 524_288;
 
 describe('artigos padrão da Base de Conhecimento (assets/knowledge)', () => {
@@ -30,7 +28,7 @@ describe('artigos padrão da Base de Conhecimento (assets/knowledge)', () => {
     expect(files.length).toBeGreaterThanOrEqual(48);
   });
 
-  it('só Markdown de artigo na pasta (as referências ficam em docs/, fora do RAG)', () => {
+  it('só Markdown de artigo na pasta (as referências ficam fora do repositório e do RAG)', () => {
     for (const file of files) {
       expect(file, file).toMatch(/^[a-z0-9-]+\.md$/);
       expect(file, file).not.toMatch(/referencias/i);
@@ -70,7 +68,6 @@ describe('artigos padrão da Base de Conhecimento (assets/knowledge)', () => {
       const meta = parseDocumentMeta(text);
       expect(meta.domains.length, `${file}: falta "Domínio:" no cabeçalho`).toBeGreaterThan(0);
       expect(meta.population, `${file}: falta "População:" no cabeçalho`).not.toBeNull();
-      // O texto vira dado no prompt: `<` e `>` sairiam de qualquer jeito, melhor nem existirem.
       expect(text, file).not.toMatch(/[<>]/);
     }
   });

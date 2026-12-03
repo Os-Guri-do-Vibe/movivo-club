@@ -1,8 +1,3 @@
-/**
- * TASK-0.3.2 — a promessa "o app não sobe sem env obrigatória, com mensagem clara"
- * precisa ser executável. Estes testes cobrem o schema; a prova ponta a ponta (boot
- * real falhando) está no README de execução da US-0.3.
- */
 import { describe, expect, it } from 'vitest';
 
 import { envSchema, formatEnvError } from './env.schema';

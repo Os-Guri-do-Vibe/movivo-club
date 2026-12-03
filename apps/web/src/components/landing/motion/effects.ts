@@ -1,23 +1,8 @@
-/**
- * Efeitos por seção (quase todos ligados ao scroll). Cada efeito recebe o GSAP já carregado, a raiz da seção e
- * as condições de mídia; tudo o que cria é revertido pelo `gsap.matchMedia()` do hook.
- *
- * Regras comuns (NADA SE MOVE SEM MOTIVO):
- *  - movimento reduzido → nenhum scrub, nenhum pin: o HTML já está no estado final;
- *  - nada de scroll hijacking: só `scrub` sobre o scroll nativo, sem pin prolongado;
- *  - mobile recebe versões mais curtas e sem sticky longo.
- */
 import type { MotionSetup } from './use-gsap';
 
 type EffectApi = Parameters<MotionSetup>[0];
 type Effect = (api: EffectApi) => void | (() => void);
 
-/**
- * Assinatura da página (O problema → A MOVIVO): as três partes, desalinhadas como
- * chegam hoje (treino de um lado, dieta de outro, acompanhamento nenhum), se alinham numa
- * coluna só enquanto o bloco atravessa a tela. Só transform/opacity, scrub sobre o scroll
- * nativo, sem pin. Sem movimento (ou no HTML puro) as linhas já estão alinhadas.
- */
 function converge({ gsap, root, conditions }: EffectApi) {
   if (!conditions.motion) return;
   const stage = root.querySelector<HTMLElement>('[data-converge]');
@@ -25,7 +10,6 @@ function converge({ gsap, root, conditions }: EffectApi) {
   const result = root.querySelector<HTMLElement>('[data-converge-result]');
   if (!stage || !words.length) return;
 
-  // Deslocamento de cada linha em % da própria largura (alternando os lados).
   const spread = conditions.desktop ? [-34, 30, -18] : [-14, 12, -8];
   const timeline = gsap.timeline({
     defaults: { ease: 'none' },
@@ -49,22 +33,13 @@ function converge({ gsap, root, conditions }: EffectApi) {
   }
 }
 
-/**
- * Modalidades: os quatro painéis entram alinhados e, enquanto a faixa sobe na tela,
- * Corrida e Treino híbrido se elevam juntos até o desnível final (alternado com
- * Musculação e HYROX). Sem o efeito (mobile,
- * movimento reduzido, sem JS), o desnível vem pronto do CSS (`translate`). Scrub, sem pin.
- */
 function lift({ gsap, root, conditions }: EffectApi) {
   if (!conditions.motion || !conditions.desktop) return;
   const panels = gsap.utils.toArray<HTMLElement>('[data-lift]', root);
   const rail = root.firstElementChild;
   if (!panels.length || !rail) return;
-  // Deslocamento final real (o `translate` do CSS já em px), ex.: "0px -57.6px".
   const lifted = getComputedStyle(panels[0] as HTMLElement).translate.split(' ')[1] ?? '';
   const offset = Math.abs(parseFloat(lifted)) || 56;
-  // O GSAP incorpora o `translate` do CSS ao próprio transform: o caminho é explícito, do
-  // alinhado (0) ao desnível final (-offset).
   gsap.fromTo(
     panels,
     { translate: 'none', y: 0 },
@@ -76,10 +51,6 @@ function lift({ gsap, root, conditions }: EffectApi) {
   );
 }
 
-/**
- * How it works: o ato em leitura define o visual ativo. Roda também com movimento
- * reduzido (é estado, não animação — a troca vira instantânea pelo CSS).
- */
 function howItWorks({ ScrollTrigger, root, conditions }: EffectApi) {
   const layout = root.querySelector<HTMLElement>('[data-how-layout]');
   const acts = Array.from(root.querySelectorAll<HTMLElement>('[data-act]'));
@@ -112,10 +83,6 @@ function howItWorks({ ScrollTrigger, root, conditions }: EffectApi) {
   };
 }
 
-/**
- * Ritmo do acompanhamento: a linha Pulse avança com o scroll (horizontal no desktop,
- * vertical no mobile) e cada etapa acende quando a linha a alcança. Sem pin.
- */
 function adaptive({ gsap, root, conditions }: EffectApi) {
   if (!conditions.motion) return;
   const track = root.querySelector<HTMLElement>('[data-track-fill]')?.parentElement;
@@ -171,10 +138,6 @@ function adaptive({ gsap, root, conditions }: EffectApi) {
   };
 }
 
-/**
- * Rodapé: a assinatura "movivo" em vidro surge quando entra na tela. A transição
- * (opacidade + escala) é do CSS, na curva orgânica; o efeito só marca o momento.
- */
 function footer({ ScrollTrigger, root, conditions }: EffectApi) {
   if (!conditions.motion) return;
   const word = root.querySelector<HTMLElement>('[data-footer-glass]');

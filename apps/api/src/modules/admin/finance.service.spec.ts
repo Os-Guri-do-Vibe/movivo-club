@@ -24,11 +24,6 @@ function thenable(rows: unknown[]) {
   return chain;
 }
 
-/**
- * `tx` mínimo: `select` devolve as fixtures em ordem, `insert` captura os valores gravados.
- * O objetivo é provar as regras de negócio da escrita (sinal do estorno, períodos
- * materializados, auditoria); a imutabilidade no banco é provada no int-spec.
- */
 function financeWith(...selects: unknown[][]) {
   const inserted: unknown[] = [];
   const select = vi.fn();
@@ -141,9 +136,9 @@ describe('FinanceService (US-8.4)', () => {
 
     const result = await service.materializeRecurring(ACTOR, '2026-08-13');
 
-    // Mãe = 31/05. Filhas: 30/06 (junho não tem 31), 31/07. Agosto ainda não venceu.
-    expect((inserted[0] as unknown[]).map((row) => (row as { occurredOn: string }).occurredOn)) //
-      .toEqual(['2026-06-30', '2026-07-31']);
+    expect(
+      (inserted[0] as unknown[]).map((row) => (row as { occurredOn: string }).occurredOn),
+    ).toEqual(['2026-06-30', '2026-07-31']);
     expect(result.data.created).toBe(2);
   });
 
@@ -188,7 +183,6 @@ describe('FinanceService (US-8.4)', () => {
     });
 
     expect(inserted[0]).toMatchObject({ model: 'gpt-4.1', validFrom: '2026-09-01' });
-    // `numeric` viaja como string para não perder precisão no driver.
     expect(inserted[0]).toMatchObject({ inputPricePer1kCents: '0.25' });
     expect(audit.append).toHaveBeenCalledWith(
       expect.anything(),
@@ -197,11 +191,6 @@ describe('FinanceService (US-8.4)', () => {
   });
 });
 
-/**
- * Gate mensurável da DoD da US-8.4: **0 endpoints de edição de valor de despesa**.
- * Vale contra a metadata real do Nest, não contra o texto do arquivo — um `@Put`
- * adicionado por engano em qualquer refactor quebra este teste.
- */
 describe('FinanceController — superfície de escrita', () => {
   it('não expõe nenhuma rota PUT/PATCH/DELETE: correção é estorno, nunca edição', () => {
     const prototype = FinanceController.prototype as unknown as Record<string, unknown>;

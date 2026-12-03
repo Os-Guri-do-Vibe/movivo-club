@@ -1,10 +1,3 @@
-/**
- * Rotas do conector (MCP):
- *  - `/mcp`: o protocolo, chamado pelo Claude/ChatGPT com o token do conector;
- *  - `/oauth/*`: registro do app, autorização, token e revogação (públicas, com limite de taxa);
- *  - `control-center/connector/*`: consentimento e conexões, no painel (sessão da equipe).
- * Os endereços de descoberta (`/.well-known/*`) ficam na raiz e são registrados em `main.ts`.
- */
 import {
   Body,
   Controller,
@@ -76,7 +69,6 @@ export class McpController {
     return res.status(200).json(result);
   }
 
-  /** Sem stream do servidor para o cliente nesta versão. */
   @Get()
   stream(@Res() res: Response) {
     res.setHeader('Allow', 'POST');

@@ -1,9 +1,3 @@
-/**
- * Integração — exame recebido no WhatsApp. Pré-requisito: `pnpm run infra:up`, com o contêiner
- * `movivo-api` parado. O modelo é falso; o que se prova com Postgres real: arquivo cifrado em
- * repouso, leitura e comentário gravados cifrados, contexto de saúde (EXAM) para os agentes,
- * caso MEDICAL_EXAM no domínio do médico e a mensagem cautelosa ao aluno.
- */
 import 'reflect-metadata';
 
 import { type INestApplication } from '@nestjs/common';

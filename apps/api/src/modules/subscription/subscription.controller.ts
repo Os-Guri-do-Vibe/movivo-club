@@ -1,4 +1,3 @@
-/** Portal e checkout validam credenciais opacas revogáveis no banco, nunca IDs de titulares. */
 import {
   Body,
   Controller,
@@ -61,7 +60,6 @@ export class SubscriptionController {
     @Optional() private readonly coupons?: CouponService,
   ) {}
 
-  /** Estado do portal de gestão (US-4.6) — sem PII/dado de cartão. Sem assinatura → 404. */
   @Get(':token')
   @Header('Referrer-Policy', 'no-referrer')
   @ApiOperation({
@@ -84,7 +82,6 @@ export class SubscriptionController {
     return view;
   }
 
-  /** Resumo autoritativo: o token resolve o titular e o plano; a URL não leva preço editável. */
   @Get('checkout/:token')
   @Header('Referrer-Policy', 'no-referrer')
   @ApiOperation({
@@ -101,7 +98,6 @@ export class SubscriptionController {
     return summary;
   }
 
-  /** Aplica cupom de influenciador ao contrato e devolve o checkout já com o desconto. */
   @Post('checkout/:token/coupon')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Header('Referrer-Policy', 'no-referrer')
@@ -127,7 +123,6 @@ export class SubscriptionController {
     return summary;
   }
 
-  /** Tira o cupom e volta ao preço de tabela. */
   @Post('checkout/:token/coupon/remove')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Header('Referrer-Policy', 'no-referrer')
@@ -142,7 +137,6 @@ export class SubscriptionController {
     return summary;
   }
 
-  /** Inicia a operação no Asaas; preço vem do contrato, não do body. */
   @Post('checkout/:token/payment')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Header('Referrer-Policy', 'no-referrer')
@@ -243,7 +237,6 @@ export class SubscriptionController {
     return this.ensureFound(this.subs.resume(await this.userId(token)));
   }
 
-  /** Página pública `/conta`: pede o link pelo celular. Resposta idêntica exista ou não cliente. */
   @Post('access-link')
   @HttpCode(202)
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
@@ -258,7 +251,6 @@ export class SubscriptionController {
     return { accepted: true };
   }
 
-  /** Link curto vencido: o botão "receber novo link" reenvia ao dono, sem digitar nada. */
   @Post('link-renewal')
   @HttpCode(202)
   @Throttle({ default: { limit: 5, ttl: 60_000 } })

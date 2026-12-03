@@ -108,7 +108,6 @@ describe('guardrails L1 padrão', () => {
 });
 
 describe('seedDefaultAiConfig', () => {
-  /** `sql` falso: cada INSERT ... WHERE NOT EXISTS "grava" só enquanto `fresh` permitir. */
   function fakeSql(fresh: (statement: string) => boolean) {
     const calls: { statement: string; values: unknown[] }[] = [];
     const sql = (strings: TemplateStringsArray, ...values: unknown[]) => {
@@ -146,7 +145,6 @@ describe('seedDefaultAiConfig', () => {
     expect(calls[0]?.values).toContain(normalizeFaqQuestion(first?.question ?? ''));
     const guardrailCall = calls[DEFAULT_FAQS.length];
     const firstRule = DEFAULT_GUARDRAILS[0];
-    // O Postgres não infere o tipo dentro de INSERT ... SELECT: o texto vai com cast explícito.
     expect(guardrailCall?.values).toContain(JSON.stringify(firstRule?.phrases));
     expect(guardrailCall?.statement).toContain('::jsonb');
   });

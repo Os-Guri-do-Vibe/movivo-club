@@ -1,8 +1,3 @@
-/**
- * Compliance & Privacidade, visão técnica. Lê só agregados e metadados da trilha: nada de
- * conteúdo de saúde, IP ou user-agent. Os controles são verificados ao vivo a cada abertura
- * (gatilhos da trilha, RLS forçado, cifra de saúde, chaves cifradas e MFA da equipe).
- */
 import { Injectable } from '@nestjs/common';
 import type { PrivacyControl, PrivacyOverviewResponse } from '@movivo/shared';
 import { sql } from 'drizzle-orm';
@@ -12,7 +7,6 @@ import { TenantDatabase } from '../../../core/database/tenant-database.service';
 
 const TIMEZONE = 'America/Sao_Paulo' as const;
 
-/** Ações que mexem em dado sensível ou em segurança: aparecem na lista de eventos sensíveis. */
 export const SENSITIVE_ACTIONS = [
   'HEALTH_DATA_VIEWED',
   'STUDENT_DETAIL_VIEWED_WITH_HEALTH',

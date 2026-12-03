@@ -1,10 +1,3 @@
-/**
- * Gera as imagens SINTÉTICAS de avaliação da visão (prints de relógio/app e uma tela que não é
- * treino) e escreve `src/modules/vision/fixtures.generated.ts`. Não há dado de pessoa real: são
- * telas desenhadas com texto, com os valores exatos que a avaliação espera extrair.
- *
- *   node scripts/make-vision-fixtures.mjs
- */
 import { writeFileSync } from 'node:fs';
 import process from 'node:process';
 import { URL } from 'node:url';
@@ -57,12 +50,7 @@ const screens = {
   ),
 };
 
-const lines = [
-  '/**',
-  ' * IMAGENS SINTÉTICAS de avaliação da visão (geradas por `scripts/make-vision-fixtures.mjs`).',
-  ' * Telas desenhadas com texto — nenhuma pessoa real. NÃO editar à mão.',
-  ' */',
-];
+const lines = [];
 for (const [name, content] of Object.entries(screens)) {
   const png = new Resvg(content, { font: { loadSystemFonts: true }, fitTo: { mode: 'original' } })
     .render()

@@ -50,21 +50,15 @@ import { WhatsappText } from './whatsapp-text';
 const TIMEZONE = 'America/Sao_Paulo';
 
 const EVENTS_URL = '/api/dashboard/conversations/events';
-/** Sem o stream (navegador sem SSE ou conexão caída), o chat aberto é consultado neste ritmo. */
 const FALLBACK_POLL_MS = 15_000;
-/** A lista só é recarregada por aluno novo no máximo uma vez por esta janela. */
 const LIST_REFRESH_MIN_GAP_MS = 5_000;
-/** Distância do fim a partir da qual o leitor "saiu do rodapé" e não é puxado para baixo. */
 const STICK_TO_BOTTOM_PX = 120;
-/** Tamanho máximo de uma página de mensagens novas — se vier cheia, ainda pode haver mais. */
 const NEWER_PAGE_SIZE = 100;
 
 type LiveStatus = 'CONNECTED' | 'DEGRADED';
 
-/** Como no WhatsApp Web: o selo para de contar em 99. */
 const unreadLabel = (count: number) => (count > 99 ? '99+' : String(count));
 
-/** `data` do evento SSE como JSON, ou `undefined` se vier malformado (nunca derruba a tela). */
 function eventData(raw: Event): unknown {
   try {
     return JSON.parse((raw as MessageEvent<string>).data) as unknown;
@@ -73,7 +67,6 @@ function eventData(raw: Event): unknown {
   }
 }
 
-/** Aviso de mensagem nova para o chat aberto. `seq` distingue avisos repetidos do mesmo aluno. */
 interface LiveMessageEvent {
   seq: number;
   studentId: string;
@@ -101,7 +94,6 @@ const longDateFormat = new Intl.DateTimeFormat('pt-BR', {
 
 const dayKey = (iso: string) => dayKeyFormat.format(new Date(iso));
 
-/** "Hoje" / "Ontem" / null — o resto cada chamador formata do seu jeito. */
 function relativeDay(iso: string, now = new Date()): 'today' | 'yesterday' | null {
   const key = dayKey(iso);
   if (key === dayKeyFormat.format(now)) return 'today';
@@ -109,7 +101,6 @@ function relativeDay(iso: string, now = new Date()): 'today' | 'yesterday' | nul
   return null;
 }
 
-/** "14:32" hoje, "Ontem", ou a data — como na lista do WhatsApp Web. */
 function listTimestamp(iso: string): string {
   const relative = relativeDay(iso);
   if (relative === 'today') return timeFormat.format(new Date(iso));
@@ -139,14 +130,12 @@ function initials(label: string): string {
   return (first + last).toUpperCase();
 }
 
-/** Áudio e imagem aparecem como mídia no próprio balão; os demais tipos levam um rótulo. */
 const MESSAGE_TYPE_LABEL: Partial<Record<ControlCenterConversationMessage['messageType'], string>> =
   {
     TEMPLATE: 'Modelo',
     SYSTEM: 'Sistema',
   };
 
-/** Quem escreveu, para o profissional distinguir a IA, o aviso automático e uma pessoa. */
 function senderLabel(message: ControlCenterConversationMessage, studentLabel: string): string {
   switch (message.origin) {
     case 'STUDENT':
@@ -162,7 +151,6 @@ function senderLabel(message: ControlCenterConversationMessage, studentLabel: st
   }
 }
 
-/** Insere mantendo a ordem do servidor (horário, depois id) — a mensagem pode ser de antes da última. */
 function placeChronologically(
   list: readonly ControlCenterConversationMessage[],
   message: ControlCenterConversationMessage,
@@ -180,7 +168,6 @@ function placeChronologically(
 const mediaUrl = (studentId: string, messageId: string) =>
   `/api/dashboard/conversations/${studentId}/messages/${messageId}/media`;
 
-/** Foto do WhatsApp (via BFF same-origin); se não houver ou falhar, iniciais. */
 function Avatar({ studentId, label }: { studentId: string; label: string }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [studentId]);
@@ -258,9 +245,6 @@ function ConversationList({
                   type="button"
                   onClick={() => onSelect(item.studentId)}
                   aria-current={selected ? 'true' : undefined}
-                  // Borda = estado do atendimento automático: vermelha pausado,
-                  // verde ativo. O texto para leitor de tela está logo abaixo (a cor sozinha
-                  // não carrega a informação).
                   className={cn(
                     'flex w-full items-center gap-3 rounded-lg border-2 px-3 py-2.5 text-left transition-colors hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none',
                     item.aiPaused ? 'border-red-600' : 'border-emerald-600',
@@ -284,8 +268,6 @@ function ConversationList({
                       {formatPhone(item.phoneNumber)}
                     </span>
                   </span>
-                  {/* Horário no topo; selo de não lidas no fim do retângulo, como no WhatsApp Web
-                      (o horário também fica verde enquanto há mensagem não lida). */}
                   <span className="flex shrink-0 flex-col items-end justify-between gap-1.5 self-stretch">
                     <time
                       dateTime={item.lastMessageAt}
@@ -317,7 +299,6 @@ function ConversationList({
   );
 }
 
-/** Áudio ou imagem do balão. O arquivo vem da rota autorizada e auditada, nunca embutido na lista. */
 function MessageMedia({
   media,
   message,
@@ -377,13 +358,6 @@ function MessageMedia({
   );
 }
 
-/**
- * Larguras dos balões (padrão único para os dois lados da conversa, espelhados):
- * - Texto: cresce com o conteúdo até ~34rem (≈ 65 caracteres por linha, a medida confortável
- *   de leitura) ou 85% da coluna em telas estreitas.
- * - Mídia (áudio e imagem): largura fixa, a mesma do player. Legenda e transcrição quebram
- *   dentro dessa largura, nunca passam do componente de áudio.
- */
 const TEXT_BUBBLE_WIDTH = 'w-fit max-w-[min(85%,34rem)]';
 const MEDIA_BUBBLE_WIDTH = 'w-[min(85%,20rem)]';
 
@@ -398,12 +372,8 @@ function MessageBubble({
 }) {
   const outbound = message.direction === 'OUTBOUND';
   const typeLabel = MESSAGE_TYPE_LABEL[message.messageType];
-  // Texto, legenda da imagem ou transcrição do áudio.
   const text = message.content.trim();
-  // Uma resposta com `---` sai no WhatsApp como vários balões, gravada como uma linha só:
-  // o painel mostra um balão por trecho. Legenda e transcrição são de UMA mensagem.
   const parts = message.media ? (text ? [text] : []) : splitWhatsappBubbles(text);
-  // Mídia sem texto ainda precisa de um balão (e do horário).
   const bubbles = parts.length > 0 ? parts : [''];
   const time = timeFormat.format(new Date(message.createdAt));
   const isAudio = message.media?.kind === 'AUDIO';
@@ -421,7 +391,6 @@ function MessageBubble({
               'min-w-0 rounded-2xl border px-3.5 py-2.5 text-body leading-relaxed shadow-xs [overflow-wrap:anywhere]',
               withMedia ? MEDIA_BUBBLE_WIDTH : TEXT_BUBBLE_WIDTH,
               outbound ? 'border-verde-pulso/30 bg-verde-pulso/15' : 'border-border bg-card',
-              // Só o primeiro balão tem a "ponta" do remetente, como no WhatsApp.
               index === 0 && (outbound ? 'rounded-tr-sm' : 'rounded-tl-sm'),
             )}
           >
@@ -440,7 +409,6 @@ function MessageBubble({
             ) : null}
             {part ? (
               isAudio ? (
-                // Transcrição é fala convertida em texto: nunca tem marcação do WhatsApp.
                 <div
                   className={cn(
                     'mt-2.5 border-t pt-2',
@@ -456,7 +424,6 @@ function MessageBubble({
                   </p>
                 </div>
               ) : withMedia ? (
-                // Legenda da imagem: um respiro entre a foto e o texto.
                 <div className="mt-2">
                   <WhatsappText text={part} />
                 </div>
@@ -497,9 +464,7 @@ function ChatPanel({
   liveEvent: LiveMessageEvent | null;
   catchUpTick: number;
   liveStatus: LiveStatus;
-  /** Zera o selo deste aluno (marca como lido até `upTo`, a última mensagem vista). */
   onMarkRead: (upTo?: string) => void;
-  /** Chegou mensagem do aluno que o leitor ainda não viu (rolou para cima ou aba em segundo plano). */
   onUnreadGrow: (count: number) => void;
 }) {
   const [messages, setMessages] = useState<ControlCenterConversationMessage[]>([]);
@@ -513,18 +478,13 @@ function ChatPanel({
   const [actionError, setActionError] = useState('');
   const [unseen, setUnseen] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
-  // Espelhos para o tempo real ler o estado atual sem recriar o efeito a cada mensagem.
   const messagesRef = useRef<ControlCenterConversationMessage[]>([]);
   const loadingRef = useRef(true);
   const stickToBottom = useRef(true);
   const syncing = useRef(false);
   const resync = useRef(false);
-  // Última marca de leitura enviada: não repete o mesmo `upTo` (evita laço se o servidor ainda
-  // devolver não lidas por causa de uma mensagem que esta tela ainda não buscou).
   const markedUpTo = useRef<string | null>(null);
   const paused = student.aiPaused;
-  // O que o `useLayoutEffect` faz após renderizar: descer ao fim (abrir/atualizar) ou
-  // manter a posição de leitura (ao inserir mensagens antigas no topo).
   const scrollIntent = useRef<ScrollIntent | null>(null);
   const label = displayName(student.name, student.phoneNumber);
 
@@ -570,7 +530,6 @@ function ChatPanel({
     messagesRef.current = messages;
   }, [messages]);
 
-  /** O leitor está de fato vendo o fim da conversa: carregada, aba visível e rolada até o rodapé. */
   const canMarkRead = useCallback(
     () => !loadingRef.current && document.visibilityState === 'visible' && stickToBottom.current,
     [],
@@ -579,7 +538,6 @@ function ChatPanel({
   const markReadNow = useCallback(() => {
     const upTo = messagesRef.current.at(-1)?.createdAt;
     const previous = markedUpTo.current;
-    // Sem mensagem carregada só marca uma vez ("agora"); com mensagem, só se avançou.
     if (
       upTo === undefined
         ? previous !== null
@@ -591,15 +549,10 @@ function ChatPanel({
     onMarkRead(upTo);
   }, [onMarkRead]);
 
-  // Abrir a conversa, voltar para a aba ou descer até o fim lê o que estava pendente.
   useEffect(() => {
     if (student.unreadCount > 0 && canMarkRead()) markReadNow();
   }, [student.unreadCount, loading, unseen, catchUpTick, canMarkRead, markReadNow]);
 
-  /**
-   * Relê UMA mensagem já exibida e troca a linha pela nova. É como o áudio/imagem que estava
-   * "carregando" vira player/foto: o servidor avisa de novo (mesmo id) quando o arquivo chega.
-   */
   const refreshMessage = useCallback(
     async (id: string) => {
       const target = messagesRef.current.find((message) => message.id === id);
@@ -612,18 +565,11 @@ function ChatPanel({
           message.id === id ? updated : message,
         );
         setMessages(messagesRef.current);
-      } catch {
-        /* silencioso: o próximo aviso, a sondagem ou "Atualizar conversa" tenta de novo */
-      }
+      } catch {}
     },
     [student.studentId],
   );
 
-  /**
-   * Traz só o que chegou depois da última mensagem conhecida e acrescenta ao fim. Falha em
-   * silêncio (o chat já carregado continua intacto) — o próximo aviso ou o botão
-   * "Atualizar conversa" tenta de novo. Chamadas simultâneas viram uma segunda rodada.
-   */
   const fetchNewer = useCallback(async () => {
     if (loadingRef.current) return;
     if (syncing.current) {
@@ -646,8 +592,6 @@ function ChatPanel({
           if (!last) setOlderCursor(res.data.olderCursor);
           messagesRef.current = [...messagesRef.current, ...fresh];
           setMessages(messagesRef.current);
-          // Só mensagem do aluno conta (a minha e o 👍/👎 do sistema, não). Se o leitor está
-          // vendo o fim, já leu; senão fica como não lida.
           const fromStudent = fresh.filter(
             (message) => message.direction === 'INBOUND' && message.messageType !== 'SYSTEM',
           ).length;
@@ -656,26 +600,17 @@ function ChatPanel({
             else onUnreadGrow(fromStudent);
           }
         }
-        // Página cheia = pode haver mais; segue até esvaziar.
         if (last && res.data.messages.length >= NEWER_PAGE_SIZE) resync.current = true;
       } while (resync.current);
-      // Mídia que ainda aparecia como "carregando" (aviso perdido): relê.
       for (const pending of messagesRef.current.filter((m) => m.media?.status === 'PENDING')) {
         void refreshMessage(pending.id);
       }
     } catch {
-      /* silencioso de propósito — ver o comentário acima */
     } finally {
       syncing.current = false;
     }
   }, [student.studentId, canMarkRead, markReadNow, onUnreadGrow, refreshMessage]);
 
-  /**
-   * Busca UMA mensagem que o aviso trouxe e a encaixa na posição do horário dela. É o caso da
-   * digitada no celular (entra no painel ~15 s depois, com o horário real) e da entrega
-   * atrasada do WhatsApp: as duas são anteriores à última exibida e o "depois da última" não
-   * as traria.
-   */
   const fetchOne = useCallback(
     async (id: string) => {
       try {
@@ -689,9 +624,7 @@ function ChatPanel({
           if (canMarkRead()) markReadNow();
           else onUnreadGrow(1);
         }
-      } catch {
-        /* silencioso: "Atualizar conversa" recarrega tudo na ordem certa */
-      }
+      } catch {}
     },
     [student.studentId, canMarkRead, markReadNow, onUnreadGrow],
   );
@@ -705,14 +638,11 @@ function ChatPanel({
       ? messagesRef.current.find((m) => m.id === liveEvent.messageId)
       : undefined;
     if (known) {
-      // O envio manual desta própria tela já tem a linha (veio na resposta do POST); mídia
-      // que estava baixando precisa ser relida agora que chegou.
       if (known.media?.status === 'PENDING') void refreshMessage(known.id);
       return;
     }
     const messageId = liveEvent.messageId;
     void fetchNewer().then(() => {
-      // Mais antiga que a última exibida: o "depois da última" não a trouxe.
       if (messageId && !messagesRef.current.some((message) => message.id === messageId)) {
         void fetchOne(messageId);
       }
@@ -805,7 +735,6 @@ function ChatPanel({
     }
   }
 
-  // Como no WhatsApp Web: Enter envia, Shift+Enter quebra a linha.
   function onDraftKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
@@ -958,8 +887,6 @@ function ChatPanel({
           >
             <SendHorizontal aria-hidden="true" />
           </Button>
-          {/* Botão único que alterna: mostra a AÇÃO possível — "Pausar" com a IA ativo,
-              "Ativar" com ele pausado. */}
           <Button
             type="button"
             onClick={() => void togglePaused()}
@@ -991,18 +918,9 @@ function ChatPanel({
   );
 }
 
-/**
- * Aba "Conversas": lista de alunos à esquerda e histórico do WhatsApp à direita, no molde
- * do WhatsApp Web. Em telas estreitas mostra uma coluna por vez (lista → conversa).
- * A moldura de cada aluno mostra o estado do atendimento automático (vermelha
- * pausado, verde ativo). Com ele pausado o profissional escreve ao aluno por aqui; com ele
- * ativo o campo de mensagem fica travado, para a IA e um humano nunca responderem juntos.
- */
 export function ConversationsDashboard({ preferredStudentId }: { preferredStudentId?: string }) {
   const { data, error, forbidden, loading, refresh } = useControlCenterResource(getConversations);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  // Alterações feitas nesta tela (pausar/ativar, mensagem enviada) valem de imediato, sem
-  // recarregar a lista; um novo carregamento do servidor passa a ser a fonte de verdade.
   const [overrides, setOverrides] = useState<
     Record<string, { aiPaused?: boolean; lastMessageAt?: string; unreadCount?: number }>
   >({});
@@ -1011,7 +929,6 @@ export function ConversationsDashboard({ preferredStudentId }: { preferredStuden
     () =>
       (data?.data.conversations ?? [])
         .map((item) => ({ ...item, ...overrides[item.studentId] }))
-        // Mensagem nova leva o aluno ao topo, como no WhatsApp.
         .sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt)),
     [data, overrides],
   );
@@ -1026,7 +943,6 @@ export function ConversationsDashboard({ preferredStudentId }: { preferredStuden
     [],
   );
 
-  // --- tempo real -----------------------------------------------------------------------
   const [liveStatus, setLiveStatus] = useState<LiveStatus>('DEGRADED');
   const [liveEvent, setLiveEvent] = useState<LiveMessageEvent | null>(null);
   const [catchUpTick, setCatchUpTick] = useState(0);
@@ -1050,7 +966,6 @@ export function ConversationsDashboard({ preferredStudentId }: { preferredStuden
     selectedRef.current = selectedId;
   }, [selectedId]);
 
-  /** Soma `count` ao selo do aluno (parte do valor atual, já com o que mudou nesta tela). */
   const bumpUnread = useCallback((id: string, count: number) => {
     setOverrides((current) => ({
       ...current,
@@ -1061,13 +976,12 @@ export function ConversationsDashboard({ preferredStudentId }: { preferredStuden
     }));
   }, []);
 
-  /** Lê a conversa: zera o selo na hora e confirma com o servidor (que devolve o que sobrou). */
   const markRead = useCallback(
     (id: string, upTo?: string) => {
       patch(id, { unreadCount: 0 });
       markConversationRead(id, upTo)
         .then((res) => patch(id, { unreadCount: res.data.unreadCount }))
-        .catch(() => undefined); // melhor esforço: o selo se corrige no próximo carregamento
+        .catch(() => undefined);
     },
     [patch],
   );
@@ -1076,7 +990,6 @@ export function ConversationsDashboard({ preferredStudentId }: { preferredStuden
     if (!ready) return;
     let poll: number | undefined;
     let everOpened = false;
-    // Pede ao chat aberto que busque o que perdeu (reconexão, aba que voltou, polling).
     const catchUp = () => {
       if (document.visibilityState === 'visible') setCatchUpTick((tick) => tick + 1);
     };
@@ -1102,7 +1015,6 @@ export function ConversationsDashboard({ preferredStudentId }: { preferredStuden
     source.onopen = () => {
       stopPoll();
       setLiveStatus('CONNECTED');
-      // Reconectou: o que chegou no intervalo não gerou aviso — busca por garantia.
       if (everOpened) catchUp();
       everOpened = true;
     };
@@ -1115,10 +1027,8 @@ export function ConversationsDashboard({ preferredStudentId }: { preferredStuden
       setLiveEvent({ seq: liveSeq.current, studentId, messageId });
       if (knownIds.current.has(studentId)) {
         patch(studentId, { lastMessageAt: at });
-        // Conversa aberta: a própria tela conta o que é não lido (sabe se o leitor está no fim).
         if (direction === 'INBOUND' && studentId !== selectedRef.current) bumpUnread(studentId, 1);
       } else if (Date.now() - lastListRefresh.current > LIST_REFRESH_MIN_GAP_MS) {
-        // Aluno que ainda não estava na lista (primeira mensagem): recarrega a lista.
         lastListRefresh.current = Date.now();
         void refreshRef.current();
       }

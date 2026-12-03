@@ -1,10 +1,3 @@
-/**
- * Avaliação física inicial por foto: roda uma vez, depois da anamnese e antes do primeiro
- * protocolo, com as fotos que o aluno enviou (cifradas, com o consentimento próprio das fotos).
- * O resultado vira dado (`body_assessments`) e chega aos agentes de treino, alimentação e
- * recuperação pela fatia `bodyComposition`. Sem fotos, sem consentimento ou sem leitura válida,
- * o plano segue sem a parte visual: nada aqui trava o protocolo.
- */
 import { Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { PinoLogger } from 'nestjs-pino';
@@ -33,10 +26,8 @@ import { StudentStateReader } from '../student-state/student-state.reader';
 import { physiqueTask, type PhysiqueInput, type PhysiqueOutput } from './physique-tasks';
 
 const MEDIA_OF = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' } as const;
-/** Ordem fixa de leitura: frente, lados e costas. */
 const ANGLE_ORDER: readonly PhotoAngle[] = ['FRONT', 'LEFT', 'RIGHT', 'BACK'];
 
-/** Pontos para o profissional confirmar: o que a avaliação de postura e simetria observou. */
 export function observationsOf(output: PhysiqueOutput): string[] {
   const { physique } = output;
   const posture = physique.posture
@@ -50,7 +41,6 @@ export function observationsOf(output: PhysiqueOutput): string[] {
     .slice(0, 5);
 }
 
-/** Resumo do aluno para a leitura: idade, sexo, medidas, objetivo, modalidades, rotina e queixa. */
 export function profileOf(view: StateView): PhysiqueInput['profile'] {
   const days = new Set(view.availability?.windows.map((w) => w.weekday)).size;
   const sports = view.training.externalSports.map((s) => s.label);
@@ -90,10 +80,6 @@ export class PhysiqueAssessmentService {
     this.logger.setContext(PhysiqueAssessmentService.name);
   }
 
-  /**
-   * Avalia as fotos da anamnese, uma única vez. Devolve `true` quando gravou uma avaliação nova
-   * (quem chamou deve reler o estado do aluno).
-   */
   async assessInitial(userId: string, today: string): Promise<boolean> {
     try {
       if (!(await this.healthConsent.hasActiveForUser(userId))) return false;
@@ -201,7 +187,6 @@ export class PhysiqueAssessmentService {
       this.logger.info({ userId, event: 'physique_assessed' }, 'avaliação física inicial gravada');
       return true;
     } catch (error) {
-      // A avaliação é um complemento: qualquer falha (visão, foto ilegível) deixa o plano seguir.
       this.logger.warn(
         { userId, err: error instanceof AgentTaskError ? error.taskId : error },
         'avaliação física inicial não concluída',

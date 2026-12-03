@@ -83,7 +83,6 @@ describe('conversation.answer_question · entrada com evidência', () => {
       return found;
     };
     expect(validators.length).toBeGreaterThan(0);
-    // Nutrição não tem limite de frases (só o teto do WhatsApp); as demais continuam em ~900.
     expect(await violationsOf(fits)).toEqual([]);
     expect((await violationsOf(tooLong)).length).toBeGreaterThan(0);
     expect((await violationsOf(fits, specialistAnswerTasks.TRAINING)).length).toBeGreaterThan(0);

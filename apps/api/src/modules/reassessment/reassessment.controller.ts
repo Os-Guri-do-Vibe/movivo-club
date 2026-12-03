@@ -27,7 +27,6 @@ import { TrainingAccessService } from '../training/training-access.service';
 import { ReassessmentPhotosService } from './reassessment-photos.service';
 import { ReassessmentService } from './reassessment.service';
 
-/** Reavaliação de fim de ciclo (mesma credencial de sessão do treino). */
 @ApiTags('Reavaliação')
 @Controller('reassessment')
 @UseGuards(ThrottlerGuard)

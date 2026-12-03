@@ -4,10 +4,8 @@ import { normalizeFoodName } from './food-name';
 
 describe('nome de alimento do protocolo', () => {
   it.each([
-    // Os exemplos pedidos.
     ['Ovo, de galinha, inteiro, cozido', 'Ovo de galinha cozido'],
     ['Pão, trigo, francês', 'Pão francês'],
-    // Cereais, grãos e hortaliças.
     ['Arroz, integral, cozido', 'Arroz integral cozido'],
     ['Arroz, tipo 1, cozido', 'Arroz branco cozido'],
     ['Feijão, preto, cozido', 'Feijão preto cozido'],
@@ -18,7 +16,6 @@ describe('nome de alimento do protocolo', () => {
     ['Batata, doce, cozida', 'Batata doce cozida'],
     ['Farinha, de centeio, integral', 'Farinha de centeio integral'],
     ['Banana, ouro, crua', 'Banana ouro crua'],
-    // Carnes: o corte vira o nome, o preparo vem antes de "com/sem".
     ['Frango, peito, sem pele, cozido', 'Peito de frango cozido sem pele'],
     ['Frango, coxa, com pele, assada', 'Coxa de frango assada com pele'],
     ['Frango, inteiro, sem pele, cozido', 'Frango inteiro cozido sem pele'],
@@ -48,7 +45,6 @@ describe('nome de alimento do protocolo', () => {
     ['Porco, bisteca, frita', 'Bisteca de porco frita'],
     ['Pescada, filé, frito', 'Filé de pescada frito'],
     ['Salmão, sem pele, fresco, cru', 'Salmão fresco cru sem pele'],
-    // Laticínios e outros.
     ['Leite, de vaca, desnatado, UHT', 'Leite desnatado UHT'],
     ['Leite, de vaca, integral', 'Leite integral'],
     ['Iogurte, natural', 'Iogurte natural'],

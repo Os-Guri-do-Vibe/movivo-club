@@ -8,7 +8,6 @@ export default async function FinancePage() {
     'control_center.finance.read',
     '/dashboard/financeiro',
   );
-  // O nome do aluno vira link só para quem pode abrir a ficha (Alunos).
   return (
     <RevenueDashboard
       canOpenStudent={hasAllCapabilities(session.capabilities, 'control_center.students.read')}

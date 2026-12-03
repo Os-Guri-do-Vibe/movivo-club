@@ -1,10 +1,5 @@
 'use client';
 
-/**
- * Sistema → Administração: a equipe interna. Convidar, mudar papel, desativar/reativar, resetar
- * MFA e encerrar sessões. Tudo pede reconfirmação de identidade e fica na auditoria; ninguém mexe
- * no próprio papel e o último ADMIN ativo é protegido no servidor.
- */
 import {
   KeyRound,
   LogOut,

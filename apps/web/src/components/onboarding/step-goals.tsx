@@ -25,7 +25,6 @@ import {
 } from './onboarding-drafts';
 import { Labeled, StepFrame } from './step-frame';
 
-/** Uma linha por objetivo, para separar os que parecem iguais (ex.: emagrecer x definir). */
 const GOAL_DESCRIPTIONS: Readonly<Record<DeclaredGoalKind, string>> = {
   HYPERTROPHY: 'Ganhar massa muscular.',
   STRENGTH: 'Levantar mais carga nos exercícios.',
@@ -48,7 +47,6 @@ const GOAL_ITEMS = (Object.keys(DECLARED_GOAL_LABELS) as DeclaredGoalKind[]).map
   description: GOAL_DESCRIPTIONS[value],
 }));
 
-/** Hoje, no calendário do aluno: um evento futuro não pode ser anterior a isso. */
 function todayDate(): Date {
   const now = new Date();
   return new Date(now.getFullYear(), now.getMonth(), now.getDate());

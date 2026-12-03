@@ -1,13 +1,3 @@
-/**
- * Aprovação da Fila no sandbox do WhatsApp (só ambiente local): aprova, pelo mesmo serviço do
- * botão "Aprovar" do painel, os casos pendentes de alunos fictícios (número do sandbox), em
- * nome do profissional informado, que fica na auditoria. Serve aos testes de ponta a ponta com
- * alunos fictícios, em que ninguém está logado no painel. Fora do sandbox a rota não existe (404)
- * e casos de alunos reais nunca são tocados.
- *
- * `resolve-failures` encerra as falhas de geração (`DECISION_FAILURE`) desses alunos pelo mesmo
- * `resolve` do painel — o encerramento é o que pede aos agentes uma nova geração (job `retry`).
- */
 import {
   Body,
   Controller,
@@ -139,7 +129,6 @@ export class ExceptionsSandboxController {
     return { resolved, failed };
   }
 
-  /** Só existe no sandbox (404 fora dele) e só com o token do webhook. Devolve o prefixo. */
   private guard(token: string | undefined): string {
     const prefix = this.config.whatsappSandboxPrefix;
     const secret = this.config.evolution.webhookToken;

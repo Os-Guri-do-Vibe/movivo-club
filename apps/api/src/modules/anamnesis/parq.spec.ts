@@ -1,15 +1,8 @@
-/**
- * Unitários do gate PAR-Q determinístico (US-1.3 / Alexandre §2.2).
- *
- * A regra é: "Sim" em QUALQUER Q1..Q9 bloqueia. São 9 gatilhos. Estes testes são a
- * prova de que a trava não vira flag por regressão.
- */
 import { PARQ_QUESTION_IDS, PARQ_VERSION, ParqState, type Parq } from '@movivo/shared';
 import { describe, expect, it } from 'vitest';
 
 import { evaluateParq } from './parq';
 
-/** Bloco de saúde com todas as respostas "Não", exceto os ids passados como "Sim". */
 function block2(...yes: string[]): { parq: Parq } {
   return {
     parq: {

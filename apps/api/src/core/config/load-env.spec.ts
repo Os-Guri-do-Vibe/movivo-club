@@ -1,13 +1,3 @@
-/**
- * Testes de `loadEnv` (US-0.8, Mariana).
- *
- * `loadEnv` é a montagem determinística do ambiente bruto que alimenta o Zod. A ordem
- * de precedência é uma regra de segurança, não conveniência (docs/SECURITY.md §2):
- *   arquivo `.env`  <  `process.env`  <  resolução de `*_FILE`.
- *
- * Os testes usam um diretório temporário como `cwd` — nunca tocam o `.env` real do
- * repositório nem o `process.env` do runner. Segredos aqui são valores sintéticos.
- */
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -52,7 +42,6 @@ describe('loadEnv', () => {
     writeFileSync(secretPath, 'senha-sintetica-123');
     const { env } = loadEnv({ DATABASE_PASSWORD_FILE: secretPath }, dir);
     expect(env.DATABASE_PASSWORD).toBe('senha-sintetica-123');
-    // O Zod nunca deve ver o par _FILE.
     expect(env.DATABASE_PASSWORD_FILE).toBeUndefined();
   });
 

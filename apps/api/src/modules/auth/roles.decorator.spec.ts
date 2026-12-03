@@ -1,7 +1,3 @@
-/**
- * Unit — decorators de RBAC (US-1.4): `@Roles()` grava metadados e `@CurrentUser()`
- * extrai o usuário do request.
- */
 import 'reflect-metadata';
 
 import { ROUTE_ARGS_METADATA } from '@nestjs/common/constants';
@@ -24,7 +20,6 @@ describe('@Roles()', () => {
 
 describe('@CurrentUser()', () => {
   it('extrai req.user do contexto de execução', () => {
-    // Trick documentado do Nest para acessar a factory de um param decorator.
     class Probe {
       run(@CurrentUser() user: unknown): unknown {
         return user;

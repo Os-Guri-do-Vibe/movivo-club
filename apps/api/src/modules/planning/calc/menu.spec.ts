@@ -210,7 +210,6 @@ describe('selectFoodCandidates', () => {
     const picked = names(
       selectFoodCandidates(rows, { dietaryRestrictions: [], allergenTerms: [] }),
     );
-    // Nome como se fala, não como a tabela escreve.
     expect(picked).toContain('Arroz integral cozido');
     expect(picked).not.toContain('Arroz, integral, cru');
     expect(picked).not.toContain('Linguiça, de porco, frita');

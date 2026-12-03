@@ -1,13 +1,5 @@
 'use client';
 
-/**
- * Ferramentas que tornam "Campanhas & Experimentos" utilizável sem planilha:
- *  1. guia de uso (o fluxo em três passos);
- *  2. gerador de link de campanha — monta o link com os parâmetros que o sistema reconhece, então
- *     o cadastro cai no canal e na campanha certos sem ninguém digitar código;
- *  3. lançamento de investimento — o valor gasto em cada campanha, base do custo por cliente.
- *     Corrigir é estornar e lançar de novo (o histórico do custo nunca muda em silêncio).
- */
 import { BadgeDollarSign, Link2, LineChart, Plus, Undo2 } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import {
@@ -39,7 +31,6 @@ import { Panel } from './marketing-ui';
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const dateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'UTC' });
 
-/** Texto livre → valor aceito no link (minúsculas, sem acento, `_` no lugar de espaço). */
 export function toLinkValue(text: string): string {
   return text
     .normalize('NFD')

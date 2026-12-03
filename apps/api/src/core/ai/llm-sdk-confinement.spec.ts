@@ -1,12 +1,3 @@
-/**
- * Unit ESTRUTURAL — o SDK/HTTP de provedor de LLM/IA é confinado a um arquivo por
- * fornecedor (US-2.2 · §12.12; ADR-009 estende o mesmo padrão à transcrição de áudio).
- *
- * Varre `src/` e prova que nenhum arquivo fora da lista `ALLOWED` fala com um provedor:
- * nem endpoint HTTP (`api.openai.com`/`api.anthropic.com`/`api.groq.com`) nem import de
- * SDK (`openai`, `@anthropic-ai/*`). Se um módulo qualquer passar a chamar um provedor
- * direto, este teste falha.
- */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 

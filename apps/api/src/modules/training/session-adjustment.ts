@@ -1,10 +1,5 @@
-/**
- * Aplica o ajuste pontual de uma ocorrência (encurtar, trocar exercício) sobre o conteúdo do
- * plano. Função pura: o plano nunca é alterado, só o que o aluno vê e executa naquele dia.
- */
 import type { SessionAdjustment, SessionContent } from '@movivo/shared';
 
-/** Fração do conteúdo que cabe em `targetMinutes` quando a sessão prevista dura `plannedMinutes`. */
 export function shortenFactor(plannedMinutes: number, targetMinutes: number): number {
   if (plannedMinutes <= 0) return 1;
   return Math.min(1, Math.max(0.2, targetMinutes / plannedMinutes));
@@ -12,11 +7,6 @@ export function shortenFactor(plannedMinutes: number, targetMinutes: number): nu
 
 const KEEP_WHOLE = ['WARMUP', 'COOLDOWN'];
 
-/**
- * Periodização: a corrida da semana cresce `factor` sobre o conteúdo do plano. Repetições de
- * qualidade sobem quando o trecho se repete; trechos contínuos (leve, longão) ganham distância
- * ou tempo. Aquecimento e desaquecimento não mudam.
- */
 function scaleRunningVolume<T extends Extract<SessionContent, { modality: 'RUNNING' }>>(
   content: T,
   factor: number,
@@ -69,7 +59,6 @@ export function applyAdjustment(
 
   switch (result.modality) {
     case 'STRENGTH': {
-      // Mantém os primeiros exercícios (os principais) e enxuga as séries do que fica.
       const keep = Math.max(1, Math.ceil(result.exercises.length * Math.sqrt(factor)));
       return {
         ...result,

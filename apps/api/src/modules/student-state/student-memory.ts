@@ -1,7 +1,3 @@
-/**
- * Regras da memória do aluno, sem banco: o que entra, o que só reforça o que já existe e o que
- * sai para a lista não crescer sem fim. Funções puras (o serviço lê e grava).
- */
 import type { MemoryKind, MemoryOrigin } from '../../core/database/schema';
 
 export interface MemoryItem {
@@ -24,9 +20,7 @@ export interface MemoryPlan {
   retire: string[];
 }
 
-/** Fatos ativos por tipo; acima disso os de menor importância (e mais antigos) saem. */
 export const MAX_PER_KIND = 10;
-/** Teto de fatos novos por chamada: um trecho de conversa não reescreve a memória inteira. */
 export const MAX_NEW_PER_CALL = 4;
 
 export function normalizeMemory(text: string): string {
@@ -39,10 +33,6 @@ export function normalizeMemory(text: string): string {
     .trim();
 }
 
-/**
- * `active` vem do mais novo ao mais antigo. `retireIds` são fatos que o curador marcou como
- * superados (só valem se forem do próprio aluno, o que o serviço garante pelo filtro de `user_id`).
- */
 export function planMemoryWrites(
   active: readonly ActiveMemory[],
   incoming: readonly MemoryItem[],
@@ -69,7 +59,6 @@ export function planMemoryWrites(
     plan.insert.push(item);
   }
 
-  // Cabe no teto por tipo: entra o novo, sai o menos importante (e mais antigo) do mesmo tipo.
   for (const kind of new Set(plan.insert.map((i) => i.kind))) {
     const keep = active.filter((a) => a.kind === kind && !retire.has(a.id));
     const room = MAX_PER_KIND - plan.insert.filter((i) => i.kind === kind).length;

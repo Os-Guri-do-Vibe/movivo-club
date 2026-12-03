@@ -10,7 +10,6 @@ import { SectionIndex } from '../ui/section-index';
 
 import styles from './follow-up.module.css';
 
-/* O ritmo real do acompanhamento: cada item corresponde a uma rotina que existe no produto. */
 const RHYTHM = [
   {
     when: 'Todo dia',

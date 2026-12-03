@@ -64,7 +64,6 @@ describe('PartnersDashboard', () => {
   it('simula a distribuição guardando parte para o caixa', async () => {
     render(<PartnersDashboard />);
     const simulator = await screen.findByRole('region', { name: 'Simulador de distribuição' });
-    // R$ 10.000 do mês passado − 30% de caixa = R$ 7.000; Rodrigo 60% = R$ 4.200.
     expect(simulator).toHaveTextContent(/Para distribuir\s*R\$\s7\.000,00/);
     expect(simulator).toHaveTextContent(/R\$\s4\.200,00/);
     await userEvent.click(within(simulator).getByRole('tab', { name: 'No ano' }));

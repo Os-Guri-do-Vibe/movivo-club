@@ -1,14 +1,3 @@
-/**
- * ModelGateway — porta única dos agentes para os modelos de linguagem e visão.
- *
- * Fluxo de `complete(request)`:
- *   1. resolve as rotas do TIER pedido (`model_tiers` ou padrão), na ordem de failover;
- *   2. pseudonimiza as mensagens (o `system` é autorado em código e nunca carrega PII);
- *   3. por rota: pula fornecedor sem diligência para a classe de dado, sem chave, com circuito
- *      aberto ou sem visão quando há imagem; timeout por rota; 1 retry só em erro de rede;
- *      failover em 429/5xx/timeout/credencial; erro do chamador (4xx) aborta;
- *   4. grava `model_runs` (sucesso e falha) com custo, tokens e hashes do prompt.
- */
 import { Inject, Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { PinoLogger } from 'nestjs-pino';
@@ -34,7 +23,6 @@ import { costBrl } from './pricing';
 
 export const MODEL_VENDOR_CLIENTS = Symbol('MOVIVO_MODEL_VENDOR_CLIENTS');
 
-/** Registro de uma chamada em `model_runs` — isolado para os testes trocarem por fake. */
 export interface ModelRunRecord {
   userId: string | null;
   taskId: string;
@@ -91,7 +79,6 @@ function scrubMessages(request: GatewayRequest): GatewayMessage[] {
   }));
 }
 
-/** Hashes e tamanhos — correlação sem duplicar prompt, imagem ou dado de saúde. */
 function snapshotOf(system: string, messages: GatewayMessage[]): Record<string, string | number> {
   const text = JSON.stringify(
     messages.map((m) =>
@@ -129,7 +116,6 @@ export class ModelGateway {
     this.logger.setContext(ModelGateway.name);
   }
 
-  /** Rotas configuradas do tier, na ordem (a 1ª é a principal). */
   async routesFor(tier: GatewayRequest['tier']): Promise<TierRoute[]> {
     return this.tiers.routesFor(tier);
   }

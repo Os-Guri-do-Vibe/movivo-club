@@ -1,7 +1,3 @@
-/**
- * Aluno sintético: 8 semanas de eventos (sessões, execuções, alimentação, peso) gravadas direto
- * no banco, no formato que os fluxos reais produzem. Cada persona conta uma história diferente.
- */
 import { and, eq, lt } from 'drizzle-orm';
 
 import {
@@ -39,7 +35,6 @@ function script(persona: Persona, week: number): WeekScript {
       return week < 4
         ? { done: [true, true, true], rpe: 6, foodDays: 5, weightKg: 80 + week * 0.2 }
         : {
-            // A noite (sessões 1 e 3) é o que cai primeiro.
             done: [false, true, false],
             rpe: 7,
             foodDays: week >= 6 ? 1 : 4,
@@ -48,10 +43,6 @@ function script(persona: Persona, week: number): WeekScript {
   }
 }
 
-/**
- * Substitui a agenda anterior a `beforeDay` pela história da persona. A agenda de hoje em
- * diante (gerada pelo planejamento) fica intacta.
- */
 export async function simulateStudent(
   db: TenantDatabase,
   userId: string,

@@ -1,10 +1,3 @@
-/**
- * Agentes da rotina alimentar do dia a dia:
- *  - lembrete da refeição (a persona abre e fecha; a lista de alimentos vem do plano, em código);
- *  - leitura do dia (o nutricionista comenta o registro; os números vêm do código);
- *  - falha de registro (hábitos entende por que o aluno parou de registrar e a persona conversa);
- *  - retorno de cada refeição registrada pelo WhatsApp.
- */
 import { z } from 'zod';
 
 import { defineAgentTask, type Validator, type Violation } from '../../core/agents/agent-task';
@@ -18,26 +11,18 @@ const noDigits = (path: string, text: string): Violation[] =>
     ? [{ path, message: 'sem números: lista e metas vão separadas, pelo código' }]
     : [];
 
-// --- Lembrete da refeição ----------------------------------------------------------------------
-
 export const mealReminderInputSchema = z.object({
   firstName: z.string().max(60).nullable(),
   mealLabel: z.string().max(40),
-  /** Período do dia, para o cumprimento ("bom dia", "boa tarde", "boa noite"). */
   period: z.enum(['MORNING', 'AFTERNOON', 'EVENING']),
-  /** Quantas refeições já foram registradas hoje. */
   loggedToday: z.number().int().min(0).max(8),
-  /** Dias seguidos (até ontem) com ao menos um registro. */
   streakDays: z.number().int().min(0).max(60),
-  /** O aluno tem treino hoje? */
   trainingToday: z.boolean(),
 });
 export type MealReminderInput = z.infer<typeof mealReminderInputSchema>;
 
 export const mealReminderOutputSchema = z.object({
-  /** Abertura curta com o cumprimento e o lembrete de registrar a refeição. */
   opening: z.string().trim().min(5).max(180),
-  /** Fecho: como enviar o registro e onde ver outras opções. */
   closing: z.string().trim().min(20).max(320),
 });
 export type MealReminderOutput = z.infer<typeof mealReminderOutputSchema>;
@@ -89,13 +74,10 @@ Regras:
   maxCorrectionRounds: 2,
 });
 
-// --- Leitura do dia ------------------------------------------------------------------------------
-
 export const dayReviewInputSchema = z.object({
   firstName: z.string().max(60).nullable(),
   dayType: z.enum(['TRAINING', 'REST']),
   strategy: z.string().max(24),
-  /** Meta do dia: faixa de energia e proteína (g). */
   targets: z.object({
     energyMinKcal: z.number(),
     energyMaxKcal: z.number(),
@@ -112,11 +94,8 @@ export const dayReviewInputSchema = z.object({
   meals: z
     .array(z.object({ label: z.string().max(40), energyKcal: z.number(), proteinG: z.number() }))
     .max(10),
-  /** Refeições do plano sem registro. */
   missingMeals: z.array(z.string().max(40)).max(8),
-  /** Fechado antes do fim do dia porque o aluno registrou tudo, ou no limite da noite. */
   closedBecause: z.enum(['ALL_LOGGED', 'END_OF_DAY']),
-  /** Média dos últimos dias registrados (energia e proteína), para ver tendência. */
   last7DaysAverage: z
     .object({ days: z.number().int(), energyKcal: z.number(), proteinG: z.number() })
     .nullable(),
@@ -133,7 +112,6 @@ export const DAY_PATTERNS = [
 ] as const;
 
 export const dayReviewOutputSchema = z.object({
-  /** Leitura do nutricionista: o que foi bem e um ajuste prático para amanhã. */
   note: z.string().trim().min(10).max(420),
   pattern: z.enum(DAY_PATTERNS),
 });
@@ -143,7 +121,6 @@ export const dayReviewValidators: Validator<DayReviewInput, DayReviewOutput>[] =
   (input, output) => {
     const extras = unknownNumbers(output.note, [
       ...numbersIn(input),
-      // metas e totais em outros formatos (litros, faltas)
       input.targets.proteinG - input.consumed.proteinG,
       input.targets.energyMinKcal - input.consumed.energyKcal,
       input.targets.energyMaxKcal - input.consumed.energyKcal,
@@ -178,8 +155,6 @@ Regras:
   maxCorrectionRounds: 2,
 });
 
-// --- Falha de registro -----------------------------------------------------------------------
-
 export const LOGGING_GAP_STRATEGIES = [
   'SIMPLIFY',
   'UNDERSTAND',
@@ -189,20 +164,13 @@ export const LOGGING_GAP_STRATEGIES = [
 ] as const;
 
 export const loggingGapInputSchema = z.object({
-  /** Dias seguidos (até hoje) sem nenhum registro de refeição. */
   daysWithoutLog: z.number().int().min(1).max(60),
-  /** Dias com registro nos últimos 14. */
   loggedDaysLast14: z.number().int().min(0).max(14),
-  /** Lembretes enviados nos últimos 3 dias. */
   remindersLast3Days: z.number().int().min(0).max(30),
-  /** Quantas vezes a MOVIVO já puxou esse assunto nos últimos 14 dias. */
   previousOutreachLast14: z.number().int().min(0).max(10),
-  /** Respondeu no WhatsApp nos últimos 3 dias (mesmo sem registrar)? */
   talkedRecently: z.boolean(),
   trainedLast7Days: z.number().int().min(0).max(14),
-  /** Dias desde a última pesagem (check-in de domingo); `null` = nunca se pesou. */
   daysSinceWeight: z.number().int().nullable(),
-  /** O que a nutricionista precisa e o jeito mais leve de pedir (ela lê antes de o hábito decidir). */
   nutritionist: trackingGapSchema,
   checkIn: z
     .object({

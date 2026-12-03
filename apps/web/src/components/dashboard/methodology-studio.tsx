@@ -25,7 +25,6 @@ const STEPS = [
 
 type Summary = MethodologyDomainSummary;
 
-/** O que o profissional precisa fazer a seguir neste domínio, em uma frase curta. */
 function nextAction(domain: Summary): string {
   if (domain.openDraft?.status === 'TESTING') return 'Publicar a nova versão';
   if (domain.openDraft) return 'Continuar o rascunho';
@@ -125,7 +124,6 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** Lista dos domínios de metodologia, por área, com o próximo passo de cada um. */
 export function MethodologyStudio() {
   const [domains, setDomains] = useState<Summary[] | null>(null);
   const [error, setError] = useState('');
@@ -222,7 +220,6 @@ export function MethodologyStudio() {
               <section
                 key={group.key}
                 aria-labelledby={`group-${group.key}`}
-                // O primeiro grupo vem logo depois da frase de abertura, que já separa do resumo.
                 className={index === 0 ? 'mt-6' : 'mt-10'}
               >
                 <h2 id={`group-${group.key}`} className="text-h3 font-semibold tracking-tight">

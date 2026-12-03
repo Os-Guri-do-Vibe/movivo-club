@@ -19,7 +19,6 @@ import { TrainingController } from './training.controller';
 import { TrainingDailyScheduler } from './training-daily.scheduler';
 import { TrainingLinkService } from './training-link.service';
 
-/** Execução diária do treino (qualquer modalidade), agenda adaptativa e link do dia. */
 @Module({
   imports: [
     CatalogModule,

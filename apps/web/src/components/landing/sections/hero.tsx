@@ -11,13 +11,6 @@ import styles from './hero.module.css';
 
 const MODALITIES = ['Musculação', 'Corrida', 'HYROX', 'Híbrido'] as const;
 
-/**
- * Hero: pouco texto, o produto funcionando ao lado. A dor do público no título (largar o
- * treino e a dieta) e a culpa tirada dele → a causa e o como numa linha (faltava
- * acompanhamento: treino e dieta no WhatsApp, acompanhados todo dia e ajustados) →
- * CTA, risco zero e preço → modalidades e o respaldo CREF. O iPhone mostra o resto.
- * Mobile: uma coluna centralizada, com um CTA principal e o secundário como link.
- */
 export function Hero() {
   const fromPrice = formatBRL(lowestMonthlyCents());
 
@@ -42,7 +35,6 @@ export function Hero() {
             acompanhados todo dia e se ajustam quando a semana aperta.
           </p>
 
-          {/* CTAs, preço e modalidades: um bloco da largura dos botões, centralizado neles. */}
           <div className={styles.cta}>
             <div className={styles.actions} data-hero-in="3">
               <TrialCta

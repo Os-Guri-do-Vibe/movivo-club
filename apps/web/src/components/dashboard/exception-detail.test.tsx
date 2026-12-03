@@ -87,7 +87,6 @@ describe('ExceptionDetail', () => {
     getException.mockResolvedValue(detail(true));
     render(<ExceptionDetail id={ID} />);
 
-    // A descrição aparece na proposta e, para quem decide, também no diálogo de confirmação.
     expect(
       (await screen.findAllByText('Aumentar a meta de energia em 400 kcal por dia.')).length,
     ).toBeGreaterThan(0);
@@ -151,7 +150,6 @@ describe('ExceptionDetail — geração que falhou', () => {
     expect(screen.getByText('Refeição 1 · opção 2')).toBeVisible();
     expect(container.textContent).not.toMatch(/nutrition\.build_plan|meals/);
 
-    // Editar sempre à vista, mesmo com a geração falhando.
     expect(screen.getByRole('link', { name: 'Editar alimentação' })).toHaveAttribute(
       'href',
       '/dashboard/alunos/22222222-2222-4222-8222-222222222222?editar=alimentacao',

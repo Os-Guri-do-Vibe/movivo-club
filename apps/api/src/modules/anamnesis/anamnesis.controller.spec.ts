@@ -1,10 +1,3 @@
-/**
- * Unitários do `AnamnesisController` (Sprint 6).
- *
- * Controller fino: a regra vive no serviço. Aqui prova-se a fronteira — validação Zod
- * compartilhada, rejeição de etapa inválida (só 1/2/3) e o fato de nenhum endpoint
- * aceitar escopo do cliente: tudo é resolvido pelo token do path (ADR-006).
- */
 import { describe, expect, it, vi } from 'vitest';
 
 import { AnamnesisController } from './anamnesis.controller';

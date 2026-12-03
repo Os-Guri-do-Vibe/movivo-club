@@ -23,7 +23,6 @@ import { loadMonthlyReport, monthlyReportPdf, reportMessage } from './monthly-re
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const LINK_TTL_MS = 30 * 86_400_000;
 
-/** Envia o relatório do mês pelo WhatsApp: resumo em texto + PDF baixado pela EvolutionAPI. */
 @Injectable()
 export class MonthlyReportService {
   constructor(
@@ -37,7 +36,6 @@ export class MonthlyReportService {
     const report = await this.db.runAsUser(userId, 'USER', (tx) =>
       loadMonthlyReport(tx, userId, month),
     );
-    // Mês sem nada acontecendo não vira relatório vazio no WhatsApp.
     if (!report || (report.sessions.planned === 0 && report.checkIns.answered === 0)) return false;
     const { token } = await this.accessLinks.issue('PLAN', userId, userId, LINK_TTL_MS);
     const dedupeId = `monthly-report_${userId}_${month}`;

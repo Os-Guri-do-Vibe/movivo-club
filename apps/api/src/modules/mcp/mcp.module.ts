@@ -7,7 +7,6 @@ import { ConnectorPanelController, McpController, McpOauthController } from './m
 import { McpOauthService } from './mcp-oauth.service';
 import { McpServerService } from './mcp-server.service';
 
-/** Conector (MCP) do Claude/ChatGPT para o marketing: OAuth, protocolo e telas do painel. */
 @Module({
   imports: [AuthModule, SocialCalendarModule],
   controllers: [McpController, McpOauthController, ConnectorPanelController],

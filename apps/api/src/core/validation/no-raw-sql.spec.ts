@@ -3,12 +3,6 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-/**
- * Trava de regressão de SQL Injection (OWASP A03:2021 / CWE-89). Valor de usuário só chega
- * ao banco como parâmetro ligado (Drizzle `sql\`... ${valor}\`` ou query builder). As três
- * formas abaixo contornam o parâmetro e por isso só existem onde listadas, com justificativa.
- * Entrada nova nesta lista exige revisão de segurança.
- */
 const SRC = join(__dirname, '..', '..');
 
 function sourceFiles(dir: string): string[] {
@@ -52,7 +46,6 @@ describe('SQL fora de parâmetro ligado', () => {
   });
 
   it('nenhuma query é montada com template string comum passada ao driver', () => {
-    // `execute(\`...\`)` ou `sql.unsafe(\`...${x}\`)` sem a tag `sql`.
     const offenders = files.filter((f) => /\.execute\(\s*`/.test(f.text)).map((f) => f.rel);
     expect(offenders).toEqual([]);
   });

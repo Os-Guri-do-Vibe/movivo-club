@@ -1,10 +1,3 @@
-/*
- * Página real da anamnese (`/anamnese`, etapa 2 de 9) dentro do Safari do iPhone: cabeçalho
- * petróleo com o logo, etapa e 9 segmentos de progresso, título centralizado, select e
- * cartões de rádio (o selecionado em menta com borda petróleo). Fonte do app: Hanken Grotesk.
- * `--pt` vem do Safari (1 pt da tela).
- */
-
 .form {
   font-family:
     var(--font-hanken-grotesk),

@@ -1,18 +1,4 @@
 import { migrationPostgresTls } from '../src/core/database/postgres-tls';
-/**
- * Integração do checkout + webhook de pagamento (US-4.2) contra o stack Docker.
- *
- * Gateway MOCK (sem chave) gera/assina os eventos; `WHATSAPP_TRANSPORT` é um fake recorder
- * (captura o dunning). Prova:
- *   (boot)        AppModule sobe sem chave de gateway → MOCK;
- *   (checkout)    createCheckout devolve link (0 dado de cartão no backend);
- *   (ativação)    webhook válido → ACTIVE uma única vez;
- *   (forjado)     assinatura inválida → 200, NÃO ativa;
- *   (replay)      mesmo event_id reentregue → não ativa 2x;
- *   (past_due)    payment_failed → PAST_DUE + dunning (link) enviado no WhatsApp.
- *
- * Pré-requisito: `pnpm run infra:up` + `db:migrate`.
- */
 import 'reflect-metadata';
 
 import { readFileSync } from 'node:fs';
@@ -53,12 +39,8 @@ const fakeTransport: WhatsappTransport = {
   async send(m) {
     sent.push(m);
   },
-  async sendTyping() {
-    /* no-op */
-  },
-  async sendTemplate() {
-    // Não exercido por este spec (dunning usa `send`, não template de OTP).
-  },
+  async sendTyping() {},
+  async sendTemplate() {},
 };
 
 let app: INestApplication;
@@ -96,12 +78,10 @@ async function createUser(): Promise<{ userId: string; to: string }> {
     if (!u) throw new Error('seed user');
     return u.id;
   });
-  // O dunning do PAST_DUE é um CONVERSATION_MESSAGE (health-gated) — precisa de consentimento ativo.
   await seedHealthEligibility(adminClient, userId);
   return { userId, to };
 }
 
-/** Monta um webhook assinado do MOCK (rawBody + sig + ts válidos). */
 function signedWebhook(
   type: GatewayEventType,
   params: {
@@ -150,9 +130,6 @@ beforeAll(async () => {
 afterAll(async () => {
   try {
     await adminClient.unsafe(
-      // `payments` primeiro: a FK para `subscriptions` é RESTRICT de propósito (liquidação
-      // é registro fiscal e não some junto com a assinatura), e a tabela é append-only —
-      // limpar exige desligar o trigger, como no `payments-immutability.int-spec.ts`.
       `ALTER TABLE payments DISABLE TRIGGER trg_payments_immutable;
        DELETE FROM payments WHERE user_id IN (SELECT id FROM users WHERE phone_number LIKE '+5541${RUN}%')
           OR subscription_id IN (SELECT s.id FROM subscriptions s JOIN users u ON u.id = s.user_id
@@ -178,7 +155,7 @@ describe('checkout + webhook de pagamento (US-4.2)', () => {
     await subs.startTrial(userId);
     const checkoutUrl = await subs.createCheckoutLink(userId);
     expect(checkoutUrl).toMatch(/^https?:\/\/.*\/assinar\//);
-    expect(await statusOf(userId)).toBe('TRIALING'); // ativa só no webhook
+    expect(await statusOf(userId)).toBe('TRIALING');
   }, 20_000);
 
   it('webhook válido ativa a assinatura UMA vez; replay não ativa 2x', async () => {
@@ -195,7 +172,6 @@ describe('checkout + webhook de pagamento (US-4.2)', () => {
     await webhook.ingest({ ...wh, correlationId: 'c1' });
     expect(await statusOf(userId)).toBe('ACTIVE');
 
-    // Replay do MESMO evento (mesmo event_id) → deduplicado, não reprocessa.
     await webhook.ingest({ ...wh, correlationId: 'c1-replay' });
     const [{ count }] = await adminClient<Array<{ count: number }>>`
       SELECT count(*)::int AS count FROM subscriptions WHERE user_id = ${userId} AND external_subscription_id = ${sub}`;
@@ -211,7 +187,7 @@ describe('checkout + webhook de pagamento (US-4.2)', () => {
     });
 
     await webhook.ingest({ ...wh, signature: 'deadbeef', correlationId: 'forged' });
-    expect(await statusOf(userId)).toBe('TRIALING'); // não ativou
+    expect(await statusOf(userId)).toBe('TRIALING');
   }, 20_000);
 
   it('payment_failed → PAST_DUE + dunning (link) enviado no WhatsApp', async () => {
@@ -235,7 +211,7 @@ describe('checkout + webhook de pagamento (US-4.2)', () => {
     const dunning = await waitFor(() =>
       sent.find((m) => m.to === to && /cancelar quando quiser/i.test(m.text)),
     );
-    expect(dunning.text).toContain('/assinar/'); // link individual no WhatsApp
+    expect(dunning.text).toContain('/assinar/');
   }, 20_000);
 
   it('primeira cobrança não liquidada segue pendente, sem carência, e manda novo link', async () => {
@@ -296,7 +272,7 @@ describe('vínculo do webhook do Checkout hospedado (sem ID de contrato conhecid
 
     expect(result).toMatchObject({ status: 'ACTIVE', userId });
     expect(await statusOf(userId)).toBe('ACTIVE');
-    expect(await statusOf(other)).toBe('TRIALING'); // o outro titular nunca é tocado
+    expect(await statusOf(other)).toBe('TRIALING');
   }, 20_000);
 
   it('cliente desconhecido não casa com ninguém', async () => {
@@ -326,8 +302,8 @@ describe('conciliação: uma linha por cobrança (US-8.5)', () => {
     const job = (event: GatewayEvent) =>
       ({ data: { gateway: 'MOCK', event, rawPayload: {}, correlationId: 'c' } }) as never;
 
-    await worker.process(job(base)); // PAYMENT_CONFIRMED
-    await worker.process(job({ ...base, eventId: `evt_received_${RUN}_${seq}` })); // PAYMENT_RECEIVED
+    await worker.process(job(base));
+    await worker.process(job({ ...base, eventId: `evt_received_${RUN}_${seq}` }));
 
     const [{ count, total }] = await adminClient<Array<{ count: number; total: number }>>`
       SELECT count(*)::int AS count, coalesce(sum(amount_cents), 0)::int AS total
@@ -360,7 +336,7 @@ describe('conciliação: uma linha por cobrança (US-8.5)', () => {
     const rows = await adminClient<Array<{ user_id: string | null }>>`
       SELECT user_id FROM payments WHERE gateway_event_id LIKE ${`%pay_${RUN}_${seq}`}`;
     expect(rows).toHaveLength(1);
-    expect(rows[0]?.user_id).toBe(userId); // nunca órfã, nunca do outro titular
+    expect(rows[0]?.user_id).toBe(userId);
     expect(rows[0]?.user_id).not.toBe(other);
   }, 20_000);
 });

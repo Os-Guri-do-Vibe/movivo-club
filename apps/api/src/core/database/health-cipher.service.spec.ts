@@ -169,7 +169,6 @@ describe('Vault malformed response', () => {
 describe('Envelope para payloads grandes (Vault Transit)', () => {
   const VAULT_JSON_STRING_LIMIT = 1024 * 1024;
 
-  /** Transit falso com o mesmo teto do Vault real: valor de texto > 1 MiB → HTTP 500. */
   function fakeTransit() {
     const bodies: number[] = [];
     const fetcher = vi.fn(async (url: string, init: { body: string }) => {

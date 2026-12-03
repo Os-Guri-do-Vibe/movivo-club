@@ -63,7 +63,6 @@ const latest: PhotoAssessmentAudit = {
   },
 };
 
-/** Avaliação anterior à avaliação completa: sem `physique`. */
 const legacy: PhotoAssessmentAudit = {
   id: '66666666-6666-4666-8666-666666666666',
   assessedOn: '2026-07-01',
@@ -82,7 +81,6 @@ function headings() {
   return screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
 }
 
-/** O bloco (título + conteúdo) de um subtítulo da seção. */
 function blockOf(name: string): HTMLElement {
   const block = screen.getByRole('heading', { name }).parentElement;
   if (!block) throw new Error(`Bloco "${name}" sem contêiner.`);
@@ -197,7 +195,6 @@ describe('PhysiqueAssessmentCard', () => {
       'Simetria e destaques',
       'Limitações da leitura',
     ]);
-    // A anterior não tem com quem comparar dentro do payload.
     expect(screen.queryByText(/Ponto médio/)).toBeNull();
   });
 

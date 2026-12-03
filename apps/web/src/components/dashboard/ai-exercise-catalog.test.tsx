@@ -1,10 +1,3 @@
-/**
- * Testes do painel "Exercícios" (`AiExerciseCatalogDashboard`): a base de referência
- * administrável que a IA usa para montar protocolos. Cobre a lista (só a versão PUBLISHED
- * mais recente de cada chave), busca/filtros com chips, paginação, e o CRUD completo
- * (criar com chave derivada do nome, editar preservando campos técnicos, excluir via
- * confirmação destrutiva) atrás da capability `canWrite`.
- */
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -53,7 +46,6 @@ const supino: ExerciseCatalogEntryVersion = {
   muscleGroups: ['peito'],
   equipment: ['barra'],
   locations: ['FULL_GYM'],
-  // Vem do servidor fora da ordem canônica: o modal reordena (Iniciante → Avançado).
   levels: ['AVANCADO', 'INICIANTE'],
   contraindicatedFor: ['SHOULDER'],
   substitutes: [],
@@ -87,7 +79,6 @@ const agachamento: ExerciseCatalogEntryVersion = {
   isFavorite: true,
 };
 
-/** Retirado: some da lista mesmo sendo a versão `current` da chave. */
 const flexaoRetirada: ExerciseCatalogEntryVersion = {
   id: '33333333-3333-4333-8333-333333333333',
   exerciseKey: 'flexao_de_braco',
@@ -108,7 +99,6 @@ const flexaoRetirada: ExerciseCatalogEntryVersion = {
   isFavorite: false,
 };
 
-/** Versão antiga (não `current`) da mesma chave do supino: some da lista, mas conta para `existingKeys`. */
 const supinoAntigo: ExerciseCatalogEntryVersion = {
   id: '44444444-4444-4444-8444-444444444444',
   exerciseKey: 'supino_reto',
@@ -237,7 +227,6 @@ describe('AiExerciseCatalogDashboard', () => {
     expect(
       screen.getByText('exercício(s) encontrado(s) para o filtro aplicado.', { exact: false }),
     ).toBeVisible();
-    // Sem itens, o rodapé de paginação/contagem some — só o estado vazio explica o zero.
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
   });
 
@@ -298,8 +287,6 @@ describe('AiExerciseCatalogDashboard', () => {
     const salvar = within(dialog).getByRole('button', { name: 'Salvar' });
     expect(salvar).toBeDisabled();
 
-    // "Supino Reto" (mesmo nome do exercício já publicado, com caixa diferente) força a
-    // resolução de colisão de `uniqueExerciseKey`: `supino_reto` já existe → `supino_reto_2`.
     await user.type(within(dialog).getByLabelText('Nome do exercício'), 'Supino Reto');
     expect(salvar).toBeDisabled();
 
@@ -312,12 +299,10 @@ describe('AiExerciseCatalogDashboard', () => {
 
     const academiaCheckbox = within(dialog).getByRole('checkbox', { name: 'Academia completa' });
     await user.click(academiaCheckbox);
-    // Nível também é obrigatório — e a criação começa sem nenhum marcado.
     const nivel = within(dialog).getByRole('group', { name: 'Nível' });
     expect(within(nivel).getByText('Selecione o(s) nível(is)')).toBeInTheDocument();
     for (const option of within(nivel).getAllByRole('checkbox')) expect(option).not.toBeChecked();
     expect(salvar).toBeDisabled();
-    // Marcado fora de ordem: o envio sai na ordem canônica.
     await user.click(within(nivel).getByRole('checkbox', { name: 'Avançado' }));
     await user.click(within(nivel).getByRole('checkbox', { name: 'Iniciante' }));
     expect(salvar).toBeEnabled();
@@ -371,7 +356,6 @@ describe('AiExerciseCatalogDashboard', () => {
     expect(videoInput).toHaveValue('https://videos.test/supino');
     expect(within(dialog).getByRole('checkbox', { name: 'peito' })).toBeChecked();
     expect(within(dialog).getByRole('checkbox', { name: 'Academia completa' })).toBeChecked();
-    // Nível pré-preenchido com `entry.levels`, exibido na ordem canônica.
     const nivel = within(dialog).getByRole('group', { name: 'Nível' });
     expect(within(nivel).getByText('Iniciante, Avançado')).toBeInTheDocument();
     expect(within(nivel).getByRole('checkbox', { name: 'Iniciante' })).toBeChecked();
@@ -390,7 +374,6 @@ describe('AiExerciseCatalogDashboard', () => {
           exerciseKey: 'supino_reto',
           name: 'Supino reto inclinado',
           videoUrl: undefined,
-          // Intermediário marcado por último, mas enviado no meio: ordem canônica.
           levels: ['INICIANTE', 'INTERMEDIARIO', 'AVANCADO'],
           pattern: 'HORIZONTAL_PUSH',
           contraindicatedFor: ['SHOULDER'],
@@ -554,7 +537,6 @@ describe('AiExerciseCatalogDashboard', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(
       '“Agachamento livre” removido dos favoritos.',
     );
-    // A resposta da mutação já é o catálogo: sincroniza sem um segundo GET.
     expect(getExerciseCatalog).toHaveBeenCalledTimes(1);
   });
 
@@ -579,17 +561,13 @@ describe('AiExerciseCatalogDashboard', () => {
 
     await user.click(screen.getByRole('button', { name: 'Favoritar Supino reto' }));
 
-    // Ainda sem resposta do servidor: estado e posição já refletem o clique.
     const star = screen.getByRole('button', { name: 'Remover Supino reto dos favoritos' });
     expect(star).toHaveAttribute('aria-pressed', 'true');
     expect(star).toBeEnabled();
     expect(starIcon('Remover Supino reto dos favoritos')).toHaveClass('fill-favorite');
-    // Os dois são favoritos agora: ordem do catálogo mantida dentro do grupo.
     expect(listedNames()).toEqual(['Supino reto', 'Agachamento livre']);
-    // O item reordenado não perde o foco (a linha foi movida no DOM).
     expect(star).toHaveFocus();
 
-    // Clique repetido durante a chamada em voo é ignorado — nada de dupla requisição.
     await user.click(star);
     expect(favoriteExerciseCatalogEntry).toHaveBeenCalledTimes(1);
     expect(unfavoriteExerciseCatalogEntry).not.toHaveBeenCalled();
@@ -627,7 +605,6 @@ describe('AiExerciseCatalogDashboard', () => {
   });
 
   it('a resposta do servidor prevalece sobre o estado otimista', async () => {
-    // Servidor devolve o catálogo SEM o favorito (ex.: outro RT desfez em paralelo).
     favoriteExerciseCatalogEntry.mockResolvedValue(response);
     const user = userEvent.setup();
     render(<AiExerciseCatalogDashboard canWrite />);
@@ -649,7 +626,6 @@ describe('AiExerciseCatalogDashboard', () => {
     render(<AiExerciseCatalogDashboard canWrite />);
     await screen.findByText('Exercício 00');
 
-    // Pela ordem do catálogo o 52 estaria na página 2; favorito, abre a página 1.
     let names = listedNames();
     expect(names).toHaveLength(50);
     expect(names[0]).toBe('Exercício 52');
@@ -667,7 +643,6 @@ describe('AiExerciseCatalogDashboard', () => {
       'Exercício 54',
     ]);
 
-    // Favoritar na página 2 sobe o item para a página 1 — a página atual não muda.
     favoriteExerciseCatalogEntry.mockReturnValue(new Promise(() => {}));
     await user.click(screen.getByRole('button', { name: 'Favoritar Exercício 51' }));
     expect(within(nav).getByText('2 / 2')).toBeVisible();
@@ -699,7 +674,6 @@ describe('AiExerciseCatalogDashboard', () => {
       ]);
 
       await chooseFavorite(user, 'Somente favoritos');
-      // Rascunho: nada muda até "Buscar".
       expect(listedNames()).toHaveLength(4);
       await user.click(screen.getByRole('button', { name: 'Buscar' }));
       expect(listedNames()).toEqual(['Agachamento livre', 'Remada curvada']);
@@ -723,25 +697,21 @@ describe('AiExerciseCatalogDashboard', () => {
       render(<AiExerciseCatalogDashboard />);
       await screen.findByText('Supino reto');
 
-      // Favoritos + Local "Em casa": só o agachamento (a remada é de academia).
       await chooseFavorite(user, 'Somente favoritos');
       await user.click(screen.getByRole('checkbox', { name: 'Em casa' }));
       await user.click(screen.getByRole('button', { name: 'Buscar' }));
       expect(listedNames()).toEqual(['Agachamento livre']);
 
-      // Troca Local por Músculo "costas": só a remada.
       await user.click(screen.getByRole('button', { name: 'Remover filtro Local' }));
       await user.click(screen.getByRole('checkbox', { name: 'costas' }));
       await user.click(screen.getByRole('button', { name: 'Buscar' }));
       expect(listedNames()).toEqual(['Remada curvada']);
 
-      // Não favoritos + Músculo "costas": vazio — a remada é favorita.
       await chooseFavorite(user, 'Não favoritos');
       await user.click(screen.getByRole('button', { name: 'Buscar' }));
       expect(screen.getByText('Nenhum exercício encontrado.')).toBeVisible();
       expect(countText()).toBe('0 exercício(s) encontrado(s) para o filtro aplicado.');
 
-      // Não favoritos + Nome "pran": só a prancha.
       await user.click(screen.getByRole('button', { name: 'Remover filtro Músculo' }));
       await user.type(screen.getByPlaceholderText('Nome do exercício'), 'pran');
       await user.click(screen.getByRole('button', { name: 'Buscar' }));
@@ -792,7 +762,6 @@ describe('AiExerciseCatalogDashboard', () => {
 
       await chooseFavorite(user, 'Não favoritos');
       await user.click(screen.getByRole('button', { name: 'Buscar' }));
-      // 28 não favoritos (índices pares) cabem numa página só: sem paginação, página 1.
       expect(listedNames()).toHaveLength(28);
       expect(listedNames()[0]).toBe('Exercício 00');
       expect(
@@ -818,7 +787,6 @@ describe('AiExerciseCatalogDashboard', () => {
       expect(screen.getByText('Nível: Iniciante')).toBeVisible();
       expect(countText()).toBe('2 exercício(s) encontrado(s) para o filtro aplicado.');
 
-      // Remover o chip limpa rascunho e aplicado de uma vez.
       await user.click(screen.getByRole('button', { name: 'Remover filtro Nível' }));
       expect(listedNames()).toHaveLength(4);
       expect(levelOption('Iniciante')).not.toBeChecked();
@@ -861,19 +829,16 @@ describe('AiExerciseCatalogDashboard', () => {
       render(<AiExerciseCatalogDashboard />);
       await screen.findByText('Supino reto');
 
-      // Avançado + Local "Em casa": só o agachamento (o supino é de academia).
       await user.click(levelOption('Avançado'));
       await user.click(screen.getByRole('checkbox', { name: 'Em casa' }));
       await user.click(screen.getByRole('button', { name: 'Buscar' }));
       expect(listedNames()).toEqual(['Agachamento livre']);
       await user.click(screen.getByRole('button', { name: 'Remover filtro Local' }));
 
-      // Avançado + "Não favoritos": só o supino.
       await chooseFavorite(user, 'Não favoritos');
       await user.click(screen.getByRole('button', { name: 'Buscar' }));
       expect(listedNames()).toEqual(['Supino reto']);
 
-      // Troca para Iniciante + Músculo "core" (+ não favoritos): só a prancha.
       await user.click(levelOption('Avançado'));
       await user.click(levelOption('Iniciante'));
       await user.click(screen.getByRole('checkbox', { name: 'core' }));
@@ -881,7 +846,6 @@ describe('AiExerciseCatalogDashboard', () => {
       expect(listedNames()).toEqual(['Prancha']);
       await user.click(screen.getByRole('button', { name: 'Remover filtro Músculo' }));
 
-      // Iniciante + Nome "sup" (+ não favoritos): só o supino.
       await user.type(screen.getByPlaceholderText('Nome do exercício'), 'sup');
       await user.click(screen.getByRole('button', { name: 'Buscar' }));
       expect(listedNames()).toEqual(['Supino reto']);
@@ -889,7 +853,6 @@ describe('AiExerciseCatalogDashboard', () => {
       expect(screen.getByText('Nome: "sup"')).toBeVisible();
       expect(screen.getByText('Favoritos: não favoritos')).toBeVisible();
 
-      // Intermediário + "Somente favoritos": agachamento e remada; com "Não favoritos": vazio.
       await user.click(screen.getByRole('button', { name: 'Limpar filtro' }));
       await user.click(levelOption('Intermediário'));
       await chooseFavorite(user, 'Somente favoritos');
@@ -936,7 +899,6 @@ describe('AiExerciseCatalogDashboard', () => {
 
       await user.click(levelOption('Avançado'));
       await user.click(screen.getByRole('button', { name: 'Buscar' }));
-      // Índices múltiplos de 5 (0…50) = 11 exercícios, uma página só; o favorito 50 abre a lista.
       expect(listedNames()).toHaveLength(11);
       expect(listedNames().slice(0, 2)).toEqual(['Exercício 50', 'Exercício 00']);
       expect(
@@ -945,10 +907,6 @@ describe('AiExerciseCatalogDashboard', () => {
     });
   });
 });
-
-/* -------------------------------------------------------------------------- */
-/* Auxiliares                                                                 */
-/* -------------------------------------------------------------------------- */
 
 const remada: ExerciseCatalogEntryVersion = {
   ...supino,
@@ -974,11 +932,6 @@ const prancha: ExerciseCatalogEntryVersion = {
   isFavorite: false,
 };
 
-/**
- * Ordem do catálogo: supino, agachamento★, remada★, prancha → na tela, favoritos antes.
- * Níveis: supino [Iniciante, Avançado] (não contíguo), agachamento [Intermediário, Avançado],
- * remada [Intermediário], prancha [Iniciante].
- */
 const filterResponse = buildResponse([supino, agachamento, remada, prancha]);
 
 function deferred<T>() {

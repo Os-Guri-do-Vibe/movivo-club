@@ -46,7 +46,6 @@ const week = (sessions: PlanSession[], notBefore = '2026-11-09') =>
     windows: windowsByWeekday(windows),
     occurrences: occurrencesOf(sessions, {}, '2026-11-09'),
     rules,
-    // A metodologia de corrida pede 2 dias leves entre treinos de qualidade.
     minEasyDaysBetweenIntense: 2,
     modalities: sessions.map((s) => s.content.modality),
   });
@@ -54,7 +53,6 @@ const dayOf = (plan: ReturnType<typeof week>, key: string) =>
   plan.assignments.find((a) => a.planSessionKey === key)?.date;
 
 describe('agenda: musculação e corrida na mesma semana', () => {
-  // O caso do Rodrigo: 3 corpo todo (PSE 7) + fartlek + longão, segunda a sábado.
   const sessions = [
     fullBody('FULL_A', 'COMPLEMENTARY'),
     fullBody('FULL_B'),
@@ -111,7 +109,6 @@ describe('agenda: musculação e corrida na mesma semana', () => {
 });
 
 describe('plano de uma modalidade só: nenhuma regra da HYBRID', () => {
-  // O caso do Joaquim: 5 sessões de musculação (PSE 8) de segunda a sexta, só força.
   const strength = (
     key: string,
     focus: string,
@@ -136,7 +133,6 @@ describe('plano de uma modalidade só: nenhuma regra da HYBRID', () => {
     phases: [{ name: 'x', focus: 'x', weeks: 4, endsWithDeload: false }],
     sessions,
   });
-  // HYBRID exigente: 2 dias de descanso e no máximo +10% de carga sobre uma média recente baixa.
   const strict = { ...rules, minRestDaysPerWeek: 2, weeklyLoadIncreaseMaxPct: 10 };
   const context = {
     windows: windows.slice(0, 5),

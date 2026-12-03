@@ -1,8 +1,3 @@
-/**
- * Provas do aluno, o protocolo de suplementação de cada prova e os testes desse protocolo nos
- * treinos. A avaliação de viabilidade é calculada pelo código e guardada com a prova (é
- * recalculada a cada semana); a meta que o plano usa é a recomendada, nunca a declarada crua.
- */
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -65,16 +60,12 @@ export const studentRaces = pgTable(
     raceDate: date('race_date').notNull(),
     distanceMeters: integer('distance_meters').notNull(),
     goalType: varchar('goal_type', { length: 8 }).notNull(),
-    /** Nome, largada, altimetria, clima e meta declarada, como o aluno informou. */
     details: jsonb('details').$type<RaceDetails>().notNull(),
-    /** Marca de referência que o aluno contou (a das execuções é lida na hora). */
     reference: jsonb('reference').$type<ReferencePerformance>(),
     assessment: jsonb('assessment').$type<RaceAssessment>(),
-    /** Coluna própria para a fila e os relatórios filtrarem sem abrir o JSON. */
     classification: varchar('classification', { length: 16 }),
     recommendedTargetSeconds: integer('recommended_target_seconds'),
     resultSeconds: integer('result_seconds'),
-    /** Treino escolhido para o teste de calibração (quando falta marca recente). */
     calibrationSessionId: uuid('calibration_session_id').references(() => scheduledSessions.id, {
       onDelete: 'set null',
     }),
@@ -83,7 +74,6 @@ export const studentRaces = pgTable(
   },
   (t) => [
     index('idx_student_races_user').on(t.userId, t.status, t.raceDate),
-    // Uma prova-alvo por vez: é ela que periodiza o plano.
     uniqueIndex('uq_student_races_active_a')
       .on(t.userId)
       .where(sql`${t.status} = 'ACTIVE' AND ${t.priority} = 'A'`),
@@ -109,12 +99,10 @@ export const raceFuelingProtocols = pgTable(
       .notNull()
       .references(() => studentRaces.id, { onDelete: 'cascade' }),
     version: smallint('version').notNull(),
-    /** `INITIAL` abre os testes; `FINAL` é o da prova, refeito com o que os testes mostraram. */
     stage: varchar('stage', { length: 8 }).notNull(),
     status: varchar('status', { length: 16 }).notNull(),
     limits: jsonb('limits').$type<FuelingLimits>().notNull(),
     protocol: jsonb('protocol').$type<FuelingProtocol>().notNull(),
-    /** Caso clínico: o nutricionista libera (sem liberação automática). */
     clinical: boolean('clinical').notNull().default(false),
     exceptionCaseId: uuid('exception_case_id').references(() => exceptionCases.id, {
       onDelete: 'set null',
@@ -146,7 +134,6 @@ export const fuelingTrials = pgTable(
     focus: varchar('focus', { length: 16 }).notNull(),
     status: varchar('status', { length: 16 }).notNull().default('PLANNED'),
     plan: jsonb('plan').$type<FuelingTrialPlan>().notNull(),
-    /** Treino da agenda que recebe o teste (escolhido entre os longões e as sessões-chave). */
     scheduledSessionId: uuid('scheduled_session_id').references(() => scheduledSessions.id, {
       onDelete: 'set null',
     }),
@@ -155,11 +142,8 @@ export const fuelingTrials = pgTable(
       onDelete: 'set null',
     }),
     feedback: jsonb('feedback').$type<FuelingFeedback>(),
-    /** O que mudou no protocolo por causa deste teste, em português. */
     adjustment: varchar('adjustment', { length: 600 }),
-    /** Lembrete da véspera enviado (uma vez). */
     remindedAt: eventTimestamp('reminded_at'),
-    /** Pedido de retorno enviado depois do treino (uma vez). */
     feedbackRequestedAt: eventTimestamp('feedback_requested_at'),
     completedAt: eventTimestamp('completed_at'),
     ...timestampColumns,

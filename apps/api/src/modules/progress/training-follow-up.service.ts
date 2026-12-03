@@ -1,11 +1,3 @@
-/**
- * Acompanhamento semanal de treino:
- *
- *   semana do aluno em números (adesão, esforço, carga, prontidão, progressão dos exercícios) →
- *   o treinador lê e, se os dados pedem, altera o protocolo (volume, exercícios, estrutura,
- *   progressão) dentro da zona segura; o rascunho passa pelas políticas e pela auditoria →
- *   a persona conta ao aluno o que viu, o que muda e a tentativa de progressão da semana.
- */
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, gte, inArray } from 'drizzle-orm';
 import { Redis } from 'ioredis';
@@ -127,7 +119,6 @@ export class TrainingFollowUpService {
 
     await this.commitments.applyReview(userId, reading.commitmentReview);
 
-    // O especialista altera o protocolo; o rascunho segue pelas políticas e pela auditoria.
     let adjusted = false;
     let protocolChange: string | null = null;
     if (reading.adjustment.kind === 'ADJUST_PROTOCOL') {

@@ -9,7 +9,6 @@ import {
   TrainingBffError,
 } from '../../../../_lib/bff';
 
-/** O PNG do cartão no modelo escolhido, sempre com fundo transparente (desenhado pela API). */
 export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await context.params;

@@ -1,32 +1,4 @@
 import { migrationPostgresTls } from '../src/core/database/postgres-tls';
-/**
- * Integração — favoritos do catálogo de exercícios (achado 2026-09-26, validação 2026-09-29).
- *
- * O fundador reportou em produção que favoritar "não funcionava" e que a IA não priorizava
- * favoritos. Toda a validação anterior do lado API era com `tx` mockado — nenhuma prova de
- * que, com a role de runtime `movivo_app` via PgBouncer, a linha é gravada, a auditoria
- * encadeada aceita o insert, o snapshot em memória do `ExerciseCatalogProvider` reflete a
- * mudança e o planejamento (seleção de candidatos de força) enxerga o favorito. Este arquivo prova isso por I/O
- * real, ponta a ponta:
- *
- *   1. HTTP real (`AppModule` inteiro, login Argon2id/RS256 de verdade) sobre
- *      `POST /control-center/ai/exercise-catalog/favorite|unfavorite` + `GET` do catálogo:
- *      gravação, idempotência, auditoria encadeada, RBAC (`AI_CONFIG_WRITE`), 400/404.
- *   2. Motor: a MESMA instância de `ExerciseCatalogProvider` injetada no planejamento enxerga o
- *      favorito logo após o endpoint (via `invalidate()`, sem esperar o timer de 5 min), e a
- *      seleção de candidatos do Motor (`selectStrengthCandidates`) o põe à frente dos demais do
- *      mesmo grupo — sem nunca oferecer favorito que o local ou uma limitação do aluno vetam.
- *   3. Falha silenciosa: no caminho feliz NENHUM warn `exercise_catalog_favorites_read_failed`
- *      é emitido; com permissão realmente revogada da role de runtime, o warn aparece e o
- *      snapshot de exercícios continua atualizando (degradação segura).
- *
- * Favorito é GLOBAL (uma tabela sem escopo de ator): o teste salva os favoritos que já
- * existirem no banco local, trabalha com a tabela vazia e os restaura no `afterAll`. Não
- * rode este arquivo enquanto alguém usa o painel de Exercícios contra o MESMO banco local
- * (uma API `nest start --watch` aberta): favoritar ali durante a janela do teste corre
- * contra o esvaziamento/restauração — e essa API também consumiria os jobs BullMQ de
- * outros int-specs com o gerador real.
- */
 import 'reflect-metadata';
 
 import { type INestApplication, Logger } from '@nestjs/common';
@@ -53,19 +25,14 @@ const PASSWORD = 'Senha-Forte-Favoritos-123!';
 const adminEmail = `fav_admin_${RUN}@movivo.test`;
 const proEmail = `fav_pro_${RUN}@movivo.test`;
 
-/** Só academia (FULL_GYM), com equipamento, contraindicado para KNEE — o caso do fundador. */
 const GYM_ONLY = 'cadeira_flexora_maquina';
-/** Serve todos os locais, sem equipamento, INICIANTE, contraindicado para KNEE/HIP. */
 const EVERYWHERE = 'agachamento_profundo';
-/** Chave de teste com v1 PUBLISHED e v2 RETIRED (criada pelo migrador no `beforeAll`). */
 const RETIRED_KEY = `teste_fav_retirado_${RUN}`;
 const MISSING_KEY = `teste_fav_inexistente_${RUN}`;
-/** Publicado pelo código novo com `levels` não contíguo (2026-09-29). */
 const LEVELS_KEY = `teste_niveis_${RUN}`;
 
 const READ_FAILED_EVENT = 'exercise_catalog_favorites_read_failed';
 
-// Migrador (dono das tabelas, BYPASSRLS): só setup/teardown e leitura de verificação.
 const migrator = postgres({
   host: env.MIGRATION_DATABASE_HOST ?? 'localhost',
   ssl: migrationPostgresTls(env, env.MIGRATION_DATABASE_HOST ?? 'localhost'),
@@ -89,7 +56,6 @@ let adminToken = '';
 let proToken = '';
 let savedFavorites: Array<{ exercise_key: string; favorited_by: string; favorited_at: Date }> = [];
 
-// Espião instalado ANTES do boot: cobre também o `refresh()` do `onModuleInit`.
 const warnSpy = vi.spyOn(Logger.prototype, 'warn');
 const favoriteReadFailures = () =>
   warnSpy.mock.calls.filter(
@@ -142,7 +108,6 @@ async function auditRows(action: string, key: string) {
      ORDER BY id`;
 }
 
-/** Deixa exatamente `keys` favoritadas, pelo endpoint real (invalida o snapshot). */
 async function setFavorites(keys: readonly string[]) {
   const existing = await migrator<{ exercise_key: string }[]>`
     SELECT exercise_key FROM exercise_catalog_favorites`;
@@ -152,7 +117,6 @@ async function setFavorites(keys: readonly string[]) {
   for (const key of keys) expect((await favorite(key)).status).toBe(201);
 }
 
-/** Candidatos de força do Motor para um aluno que treina no `venue` e tem as dores `tags`. */
 function candidatesFor(venue: 'FULL_GYM' | 'CONDO_GYM' | 'HOME', tags: string[] = []) {
   const view = parseStateView({
     training: { venues: [venue], modalities: [], externalSports: [] },
@@ -166,7 +130,6 @@ function candidatesFor(venue: 'FULL_GYM' | 'CONDO_GYM' | 'HOME', tags: string[] 
 }
 
 beforeAll(async () => {
-  // Estado global do banco local: guarda e esvazia os favoritos pré-existentes.
   savedFavorites = await migrator`
     SELECT exercise_key, favorited_by, favorited_at FROM exercise_catalog_favorites`;
   await migrator`DELETE FROM exercise_catalog_favorites`;
@@ -178,9 +141,6 @@ beforeAll(async () => {
   app.setGlobalPrefix(prefix);
   await app.init();
 
-  // Depois do boot: o catálogo de partida só é semeado com a tabela vazia, e este fixture a
-  // deixaria não vazia num banco novo (CI).
-  // Exercício retirado real (v1 PUBLISHED → v2 RETIRED), mesmo formato do admin.
   for (const [version, status] of [
     [1, 'PUBLISHED'],
     [2, 'RETIRED'],
@@ -224,7 +184,6 @@ beforeAll(async () => {
 
 afterAll(async () => {
   try {
-    // Garantia extra caso o teste de permissão revogada tenha abortado no meio.
     await migrator.unsafe(
       `GRANT SELECT, INSERT, UPDATE, DELETE ON exercise_catalog_favorites TO "${appRole}"`,
     );
@@ -237,11 +196,6 @@ afterAll(async () => {
     await migrator`DELETE FROM exercise_catalog_entries WHERE exercise_key = ${RETIRED_KEY}`;
     await migrator`DELETE FROM exercise_catalog_entries WHERE exercise_key = ${LEVELS_KEY}`;
     await app?.get(ExerciseCatalogProvider).invalidate();
-    // `audit_logs` NÃO é limpo de propósito (mesma escolha do audit-search.int-spec): a
-    // cadeia de hash é GLOBAL, e apagar as linhas deste teste quebra o encadeamento de
-    // qualquer linha que outro processo (API local, outro spec) tenha gravado depois delas
-    // — foi exatamente o que derrubou o teste de cadeia do protocol-pipeline.int-spec em
-    // 2026-09-29. `actor_id` não tem FK para `staff`, então o ator ainda pode ser removido.
     await migrator`DELETE FROM staff WHERE id IN (${adminId}::uuid, ${proId}::uuid)`;
   } finally {
     warnSpy.mockRestore();
@@ -254,10 +208,8 @@ describe('HTTP — favorite/unfavorite com role de runtime real', () => {
   it('favorite grava a linha, audita com hash encadeado e devolve isFavorite na versão corrente', async () => {
     const res = await favorite(GYM_ONLY);
 
-    // POST sem @HttpCode → 201 (mesma convenção de publish/retire deste controller).
     expect(res.status).toBe(201);
     expect(currentVersion(res.body, GYM_ONLY)?.isFavorite).toBe(true);
-    // Nenhum outro exercício "vira" favorito por tabela.
     expect(
       res.body.data.versions.filter((v: CatalogVersion) => v.current && v.isFavorite),
     ).toHaveLength(1);
@@ -343,9 +295,6 @@ describe('HTTP — favorite/unfavorite com role de runtime real', () => {
   });
 });
 
-// 2026-09-29 (`levels`, seleção múltipla — migração 0062 aditiva): a escrita nova grava os
-// dois campos (min_level = menor nível, para a API anterior seguir funcionando num rollback)
-// e a leitura de linha sem `levels` (escrita pela API anterior) deriva de min_level.
 describe('HTTP — níveis (levels) com role de runtime real', () => {
   it('publish grava `levels` e `min_level` = menor nível; GET e o snapshot devolvem `levels`', async () => {
     const res = await http()
@@ -375,7 +324,6 @@ describe('HTTP — níveis (levels) com role de runtime real', () => {
       'AVANCADO',
       'INICIANTE',
     ]);
-    // Fora do snapshot antes dos testes do motor abaixo (não mexe na base que eles leem).
     await migrator`DELETE FROM exercise_catalog_entries WHERE exercise_key = ${LEVELS_KEY}`;
     await app.get(ExerciseCatalogProvider).invalidate();
   });
@@ -487,7 +435,6 @@ describe('Motor — snapshot do ExerciseCatalogProvider e seleção de candidato
 
 describe('Falha silenciosa — leitura de favoritos', () => {
   it('caminho feliz com a role real: NENHUM warn exercise_catalog_favorites_read_failed', () => {
-    // Cobre o boot (`onModuleInit`) e todos os `invalidate()` disparados pelos endpoints acima.
     expect(favoriteReadFailures()).toEqual([]);
   });
 
@@ -505,18 +452,15 @@ describe('Falha silenciosa — leitura de favoritos', () => {
 
     const failures = favoriteReadFailures();
     expect(failures).toHaveLength(1);
-    // O motivo real (não só "Failed query") precisa chegar ao log — ver `dbErrorFields`.
     expect(failures[0]?.[0]).toMatchObject({
       event: READ_FAILED_EVENT,
       err: expect.stringContaining('exercise_catalog_favorites'),
       cause: expect.stringContaining('permission denied for table exercise_catalog_favorites'),
       code: '42501',
     });
-    // Degradação segura: catálogo inteiro continua servido, só sem a preferência.
     expect(provider.getAll().length).toBeGreaterThan(100);
     expect(provider.getAll().some((e) => e.isFavorite)).toBe(false);
 
-    // Com a permissão de volta, o próximo refresh recupera o favorito.
     await provider.refresh();
     expect(provider.getById(EVERYWHERE)?.isFavorite).toBe(true);
     expect(favoriteReadFailures()).toHaveLength(1);

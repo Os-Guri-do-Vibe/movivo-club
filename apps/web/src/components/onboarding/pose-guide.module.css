@@ -1,4 +1,3 @@
-/* Guia da posição da foto: uma linha de leitura percorre o corpo, da cabeça aos pés. */
 .scan {
   animation: scan 4s ease-in-out infinite;
 }

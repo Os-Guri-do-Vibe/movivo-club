@@ -1,10 +1,3 @@
-/**
- * Perguntas frequentes da landing. É a fonte única da seção visível e do `FAQPage` em
- * JSON-LD: o que o buscador (ou uma IA) lê é exatamente o que a pessoa vê.
- *
- * Cada resposta é autocontida (faz sentido citada isolada) e só afirma o que a landing já
- * afirma. Preço nunca é digitado aqui: sai do catálogo de planos.
- */
 import { TRIAL_DAYS, LANDING_PLANS, billingCadence, formatBRL, type LandingPlan } from './pricing';
 import { RESPONSIBLE_PROFESSIONAL, crefLabel } from './site';
 
@@ -21,7 +14,6 @@ function plansSentence(plans: readonly LandingPlan[]): string {
         `${plan.label.toLowerCase()} por ${formatBRL(plan.totalCents)} ${billingCadence(plan.months)}`,
     )
     .join(', ')
-    // O `Intl` usa espaço sem quebra entre o símbolo e o valor; em texto corrido vira espaço comum.
     .replace(/\s/g, ' ');
   return `Os planos disponíveis são: ${list}. Todos incluem o mesmo acompanhamento; o período muda só o valor.`;
 }

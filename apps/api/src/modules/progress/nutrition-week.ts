@@ -1,8 +1,3 @@
-/**
- * A semana alimentar do aluno em números: o que registrou contra a meta do plano, quais refeições
- * somem, como ele diz que está indo e para onde o peso caminha. Funções puras: o serviço busca os
- * dados e o especialista de nutrição lê este resumo.
- */
 import { addDays } from '../planning/calc/week-planner';
 
 export interface LoggedMeal {
@@ -20,32 +15,23 @@ export interface DayTargets {
 }
 
 export interface NutritionWeek {
-  /** Dias com ao menos um registro. */
   loggedDays: number;
-  /** Dias em que 3 ou mais refeições foram registradas (dia razoavelmente completo). */
   fullDays: number;
-  /** Médias só dos dias completos (registro parcial subestima e enganaria). */
   avgEnergyKcal: number | null;
   avgProteinG: number | null;
   avgFiberG: number | null;
-  /** Média do aluno ÷ meta do plano para os mesmos dias (1 = na meta). */
   energyRatio: number | null;
   proteinRatio: number | null;
   fiberRatio: number | null;
-  /** Em quantos dias cada refeição foi registrada. */
   daysBySlot: Record<string, number>;
   checkIn: { onTrack: number; partial: number; off: number };
   weight: {
     points: number;
     firstKg: number | null;
     lastKg: number | null;
-    /** kg por semana (regressão simples); `null` sem 2 pesagens com 7 dias ou mais entre elas. */
     slopeKgPerWeek: number | null;
-    /** Pesagens das últimas 8 semanas, da mais antiga à mais nova (o check-in de domingo). */
     history: Array<{ date: string; kg: number }>;
-    /** Variação da última pesagem para a anterior (kg); `null` sem duas pesagens. */
     lastChangeKg: number | null;
-    /** Dias desde a última pesagem; `null` se nunca se pesou. */
     daysSinceLast: number | null;
   };
 }
@@ -80,7 +66,6 @@ export function summarizeNutritionWeek(input: {
   trainingDay: DayTargets;
   restDay: DayTargets;
   trainingDates: ReadonlySet<string>;
-  /** Metas de dias específicos (protocolo da prova: supercompensação, teste, prova). */
   dayOverrides?: ReadonlyMap<string, DayTargets>;
   checkIns: ReadonlyArray<{ date: string; nutrition: string | null }>;
   weights: ReadonlyArray<{ date: string; value: number }>;

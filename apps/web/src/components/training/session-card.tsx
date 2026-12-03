@@ -26,7 +26,6 @@ const STATUS_LABELS: Record<TrainingDaySession['status'], string> = {
   MOVED: 'Movido',
 };
 
-/** Cronômetro do treino (hh:mm:ss) a partir do "Iniciar", no cabeçalho do cartão. */
 export function WorkoutTimer({ startedAt }: { startedAt: number }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -45,7 +44,6 @@ export function WorkoutTimer({ startedAt }: { startedAt: number }) {
   );
 }
 
-/** O treino antes de começar, só para leitura: o aluno vê o que vai fazer. */
 function Prescription({ content }: { content: TrainingDaySession['content'] }) {
   if (content.modality === 'STRENGTH') {
     return (
@@ -75,7 +73,6 @@ function Prescription({ content }: { content: TrainingDaySession['content'] }) {
   );
 }
 
-/** Tempo total do treino: o do relógio quando há, senão os minutos informados. */
 function totalSeconds(execution: ExecutionView): number | null {
   const recorded = execution.metricsConfirmed
     ? (execution.metrics?.movingSeconds ?? execution.metrics?.elapsedSeconds)
@@ -84,7 +81,6 @@ function totalSeconds(execution: ExecutionView): number | null {
   return execution.durationMinutes !== null ? execution.durationMinutes * 60 : null;
 }
 
-/** Etapa 5: treino concluído, com o resumo e o cartão para o Story. */
 function Completed({ execution }: { execution: ExecutionView }) {
   const seconds = totalSeconds(execution);
   return (
@@ -104,10 +100,6 @@ function Completed({ execution }: { execution: ExecutionView }) {
   );
 }
 
-/**
- * Um treino do dia: antes de começar mostra a prescrição e o "Iniciar"; em andamento, o
- * cronômetro e os registros da sessão até "Finalizar treino"; concluído, o resumo e o cartão.
- */
 export function SessionCard({
   session,
   isToday,
@@ -117,7 +109,6 @@ export function SessionCard({
   session: TrainingDaySession;
   isToday: boolean;
   onChanged: () => Promise<void>;
-  /** Abre o questionário pós-treino desta sessão. */
   onFinish: () => Promise<void>;
 }) {
   const api = useTrainingApi();
@@ -137,7 +128,6 @@ export function SessionCard({
     if (busy) return;
     setBusy(true);
     setError('');
-    // O cronômetro aparece no toque, sem esperar a rede.
     setStartedLocally(Date.now());
     try {
       await api.startSession(session.scheduledSessionId);

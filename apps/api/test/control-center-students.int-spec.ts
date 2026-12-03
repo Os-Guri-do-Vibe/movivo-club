@@ -1,16 +1,4 @@
 import { migrationPostgresTls } from '../src/core/database/postgres-tls';
-/**
- * Regressão do achado 2026-08-25: `${users.id}` interpolado dentro de um `sql` template,
- * em correlação de subquery, NÃO qualifica com a tabela — vira `"id"` cru no SQL gerado.
- * Como toda tabela correlacionada (`subscriptions`, `anamnesis_sessions`, …)
- * tem sua própria coluna `id`, o Postgres resolvia pro escopo mais interno (`s.id`), nunca
- * pro `users.id` externo: `s.user_id = s.id`, sempre falso, sempre `null`, sem erro nenhum.
- * `ControlCenterService.students()`/`.student()` mostravam "Plano" e "Data de inscrição"
- * como "Não informado" para TODO aluno, mesmo com assinatura e anamnese reais no banco.
- *
- * Unit tests com `tx` mockado nunca pegariam isso — o bug é do SQL gerado contra Postgres
- * de verdade, não da lógica em volta dele. Só um teste de integração prova a correlação.
- */
 import 'reflect-metadata';
 
 import { type INestApplication } from '@nestjs/common';
@@ -84,9 +72,6 @@ afterAll(async () => {
   await app?.close();
   await migrator`DELETE FROM subscriptions WHERE user_id = ${studentId}::uuid`;
   await migrator`DELETE FROM anamnesis_sessions WHERE user_id = ${studentId}::uuid`;
-  // students()/student() auditam a leitura (STUDENTS_LIST_VIEWED/HEALTH_DATA_VIEWED) —
-  // audit_logs é append-only (trigger de imutabilidade), precisa ser destravada pra
-  // limpar o titular de teste, mesmo padrão de campaign-economics.int-spec.ts.
   await migrator`ALTER TABLE audit_logs DISABLE TRIGGER trg_audit_logs_immutable`;
   await migrator`DELETE FROM audit_logs WHERE actor_id = ${actor.userId}::uuid OR user_id = ${studentId}::uuid`;
   await migrator`ALTER TABLE audit_logs ENABLE TRIGGER trg_audit_logs_immutable`;

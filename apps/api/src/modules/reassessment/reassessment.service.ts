@@ -1,10 +1,3 @@
-/**
- * Reavaliação de fim de ciclo — abertura e resposta.
- *
- * No dia em que o protocolo vence, o aluno recebe um link (WhatsApp) para um formulário com
- * perguntas úteis e avaliativas. A resposta é cifrada, as medidas entram na evolução e a análise
- * dos agentes + o próximo protocolo seguem em segundo plano (`CycleRenewalService`).
- */
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { PinoLogger } from 'nestjs-pino';
@@ -64,7 +57,6 @@ export class ReassessmentService {
     this.logger.setContext(ReassessmentService.name);
   }
 
-  /** Abre a reavaliação do aluno se o ciclo venceu e ainda não foi aberta. Idempotente por ciclo. */
   async openDue(
     userId: string,
     timezone: string | null,
@@ -128,7 +120,6 @@ export class ReassessmentService {
     return { status: 'OPENED', reassessmentId: created.id, cycleEndedOn: lastDay };
   }
 
-  /** A reavaliação em aberto (ou a última respondida) para a página do aluno. */
   async current(userId: string): Promise<CycleReassessmentView | null> {
     const { row, measurements } = await this.db.runAsUser(userId, 'USER', async (tx) => {
       const [latest] = await tx
@@ -197,7 +188,6 @@ export class ReassessmentService {
     await this.enqueueRenewal(userId, reassessmentId);
   }
 
-  /** Entrega a análise e o próximo ciclo ao worker (também usado para retomar respostas paradas). */
   async enqueueRenewal(userId: string, reassessmentId: string): Promise<void> {
     const job: ReassessmentJob = { kind: 'RENEW', userId, reassessmentId };
     await this.queues.enqueue(QUEUE.cycleReassessment, 'renew', job, {
@@ -205,7 +195,6 @@ export class ReassessmentService {
     });
   }
 
-  /** Respostas que ficaram sem análise (falha ao enfileirar, reinício): o worker as retoma. */
   async stuckSubmissions(olderThanMs: number, now: Date = new Date()) {
     const cutoff = new Date(now.getTime() - olderThanMs);
     const rows = await this.db.runAsSystem((tx) =>
@@ -221,7 +210,6 @@ export class ReassessmentService {
     return rows.filter((row) => row.submittedAt !== null && row.submittedAt <= cutoff);
   }
 
-  /** Respostas decifradas (para a análise). */
   async answersOf(userId: string, reassessmentId: string) {
     const [row] = await this.db.runAsUser(userId, 'USER', (tx) =>
       tx
@@ -238,7 +226,6 @@ export class ReassessmentService {
     return { row, answers };
   }
 
-  /** O que o aluno contou vira memória durável: rotina nova, objetivo e o que atrapalhou. */
   private async remember(userId: string, answers: CycleReassessmentAnswers): Promise<void> {
     const items = [
       answers.routine.changed

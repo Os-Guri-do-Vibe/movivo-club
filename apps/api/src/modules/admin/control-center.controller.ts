@@ -96,14 +96,6 @@ export class ControlCenterController {
     return this.controlCenter.students(actor);
   }
 
-  /**
-   * Ficha unificada do aluno (US-7.4). `STUDENTS_READ` abre a ficha; a **seção de
-   * saúde** (PAR-Q, relato de dor, evolução declarada, conteúdo de conversa) só entra
-   * no payload para quem também tem `STUDENTS_HEALTH_READ` — o corte é no serviço, não
-   * na UI. Suporte abre a mesma ficha e recebe `health: null`.
-   *
-   * `days` recorta a timeline por período (1..365).
-   */
   @Get('students/:id')
   @RequireCapabilities(Capability.STUDENTS_READ)
   @ApiOperation({
@@ -161,10 +153,6 @@ export class ControlCenterController {
     return this.controlCenter.finance();
   }
 
-  /**
-   * Painel "Sistema → Integração" — conexão WhatsApp via EvolutionAPI (QR Code).
-   * Reusa `SYSTEM_READ`/`SYSTEM_OPERATE`.
-   */
   @Get('integration')
   @RequireCapabilities(Capability.SYSTEM_READ)
   @ApiOperation({

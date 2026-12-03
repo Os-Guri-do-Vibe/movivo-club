@@ -1,11 +1,3 @@
-/**
- * Verificação determinística de um plano de treino integrado.
- *
- * É o portão final de QUALQUER plano (uma modalidade ou várias, escrito por agente ou montado
- * pelo código): o plano precisa caber na semana real do aluno. A checagem monta a semana de
- * início e a entrega ao planejador de agenda — se uma sessão-chave ou importante não couber sem
- * violar disponibilidade ou espaçamento, o plano não passa.
- */
 import type {
   AvailabilityWindow,
   CoachedModality,
@@ -24,13 +16,10 @@ const WEEKDAYS: readonly Weekday[] = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 
 export interface PlanCheckContext {
   windows: readonly AvailabilityWindow[];
   maxSessionsPerWeek: number;
-  /** Dias fixos do esporte externo, por chave de sessão. */
   externalFixedDays: Readonly<Record<string, readonly Weekday[]>>;
   focus: readonly CoachedModality[];
   rules: HybridRules;
-  /** Dias leves mínimos entre duas sessões intensas (metodologia de corrida). */
   minEasyDaysBetweenIntense: number;
-  /** Carga semanal média das últimas 4 semanas, se houver histórico. */
   recentWeeklyLoad: number | null;
   startsOn: string;
 }
@@ -45,7 +34,6 @@ export function windowsByWeekday(
   return out;
 }
 
-/** Ocorrências semanais das sessões do plano (esporte externo com dia fixo já ancorado). */
 export function occurrencesOf(
   sessions: readonly PlanSession[],
   externalFixedDays: PlanCheckContext['externalFixedDays'],
@@ -53,7 +41,6 @@ export function occurrencesOf(
 ): WeekOccurrence[] {
   const out: WeekOccurrence[] = [];
   for (const session of sessions) {
-    // Esporte externo: dias do perfil do aluno. Demais: dias que o profissional definiu na revisão.
     const fixedDays =
       externalFixedDays[session.key] ??
       (session.content.modality === 'EXTERNAL_SPORT' ? [] : session.weekdays) ??
@@ -82,7 +69,6 @@ export function checkTrainingPlan(
   context: PlanCheckContext,
 ): Violation[] {
   const violations: Violation[] = [];
-  // Regra de uma metodologia só vale para quem treina a modalidade: a HYBRID, só com 2+.
   const modalities = plan.sessions.map((s) => s.content.modality);
   const rules = hybridRulesFor(context.rules, modalities);
   const coached = plan.sessions.filter((s) => s.content.modality !== 'EXTERNAL_SPORT');
@@ -124,8 +110,6 @@ export function checkTrainingPlan(
 
   violations.push(...pinnedDaysViolations(plan.sessions, { ...context, rules }));
 
-  // A semana precisa caber: nenhuma sessão do protocolo pode ficar sem dia toda semana. Se não
-  // cabe, ela sai do plano (ou a frequência cai) — nunca fica prescrita sem acontecer.
   const weekStart = mondayOf(context.startsOn);
   const week = planWeek({
     weekStart,
@@ -154,10 +138,6 @@ export function checkTrainingPlan(
   return violations;
 }
 
-/**
- * Dias definidos pelo profissional (`weekdays`): o aluno precisa ter horário no dia, para o tempo
- * da sessão, e dois treinos só dividem o dia se a metodologia permite.
- */
 function pinnedDaysViolations(
   sessions: readonly PlanSession[],
   context: PlanCheckContext,

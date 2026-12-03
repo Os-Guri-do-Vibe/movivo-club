@@ -1,21 +1,3 @@
-/**
- * Conserta as notas de texto livre da anamnese gravadas no formato antigo.
- *
- * Antes, motivação, preferências de treino, exercícios a evitar, suplemento, alimentos que gosta
- * e alimentos que evita iam para UMA nota cortada em 500 caracteres. Para quem escreveu bastante,
- * o fim sumia, e o fim era "Alimentos que evita": o plano alimentar saía com o que o aluno não
- * come. As respostas originais continuam na sessão da anamnese; este script regrava as notas,
- * uma por assunto, a partir delas.
- *
- *   docker compose exec api node --enable-source-maps dist/scripts/repair-anamnesis-notes.js \
- *     [--user <userId>] [--dry-run]
- *
- * Idempotente: quem já está certo não é tocado. Não imprime conteúdo (é dado de saúde), só
- * quantos alunos foram consertados e os ids. O plano alimentar vigente NÃO é refeito aqui: depois
- * do conserto, regere o protocolo de quem foi afetado.
- *
- * Roda do `dist/` compilado: só núcleo (banco e cifra), nunca o `AppModule`, que liga os workers.
- */
 import 'reflect-metadata';
 
 import { Module } from '@nestjs/common';
@@ -71,7 +53,6 @@ async function main(): Promise<void> {
     let checked = 0;
     const repaired: string[] = [];
     for (const session of sessions) {
-      // A sessão enviada mais recente de cada aluno é a que vale.
       if (!session.userId || seen.has(session.userId)) continue;
       seen.add(session.userId);
       checked += 1;

@@ -1,8 +1,3 @@
-/**
- * Retrato do marketing da MOVIVO para o assistente de ideias e para o conector (MCP): redes,
- * números recentes, agenda dos próximos dias, banco de ideias e equilíbrio de pautas. Só dado de
- * marketing: nada de aluno, saúde, financeiro ou chave.
- */
 import {
   CONTENT_PILLAR_LABELS,
   POST_FORMAT_LABELS,
@@ -130,7 +125,6 @@ export async function loadMarketingSnapshot(db: TenantDatabase): Promise<Marketi
 const label = <T extends string>(labels: Record<T, string>, value: string | null) =>
   value ? (labels[value as T] ?? value) : 'sem pilar';
 
-/** Texto curto do retrato, para o prompt do Gemini. */
 export function describeSnapshot(snapshot: MarketingSnapshot): string {
   const date = (value: string | null) =>
     value
@@ -168,12 +162,6 @@ export function describeSnapshot(snapshot: MarketingSnapshot): string {
   return lines.join('\n');
 }
 
-/**
- * Rotas dedicadas do Gemini (plano gratuito), em ordem de failover: o modelo principal e o
- * reserva para quando o principal está sobrecarregado (503 de alta demanda, comum no gratuito).
- * O assistente de ideias e as sugestões do calendário não usam os tiers pagos dos agentes. O teto
- * de saída comporta o raciocínio, que conta como saída nos modelos 3.x.
- */
 export function geminiRoutes(config: AppConfigService): TierRoute[] {
   const models = [...new Set([config.llm.geminiModel, config.llm.geminiFallbackModel])];
   return models.map((model) => ({
@@ -186,7 +174,6 @@ export function geminiRoutes(config: AppConfigService): TierRoute[] {
   }));
 }
 
-/** Texto legível de uma falha do Gemini (cota gratuita, chave, rede). */
 export function geminiFailureMessage(error: unknown): string {
   const cause = error instanceof TierUnavailableError ? error.cause : error;
   if (cause instanceof VendorError) {

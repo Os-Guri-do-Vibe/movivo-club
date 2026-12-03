@@ -1,8 +1,3 @@
-/**
- * Caso de troca de exercício na Fila do Profissional: o pedido em uma linha e a conversa do
- * WhatsApp em volta dele (mesma proposta visual da Fila da main). Na v2 a troca é quase sempre
- * liberada pela IA, então esta tela é de visualização, registro e auditoria.
- */
 import type { ExceptionDetail } from '@movivo/shared';
 
 type Conversation = NonNullable<ExceptionDetail['conversation']>;
@@ -39,7 +34,6 @@ function authorOf(message: Message, studentName: string | null): string {
   return 'Movivo';
 }
 
-/** O pedido de troca: de onde, para onde, por quê e com que alcance. */
 export function SwapRequestContext({
   from,
   to,
@@ -70,7 +64,6 @@ export function SwapRequestContext({
         Pedido de troca
       </h2>
       {from ? (
-        // Mesmo desenho da troca na Fila da main: o que sai riscado, a seta, o que entra.
         <div
           className="mt-3 flex flex-wrap items-center gap-3 text-body"
           aria-label={to ? `Troca: ${from} por ${to}` : `Troca de ${from} sem equivalente`}
@@ -109,7 +102,6 @@ export function SwapRequestContext({
   );
 }
 
-/** A conversa do WhatsApp em volta do pedido, com a marca de onde o caso foi aberto. */
 export function CaseConversation({
   conversation,
   studentName,

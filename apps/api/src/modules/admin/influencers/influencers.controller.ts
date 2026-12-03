@@ -1,9 +1,3 @@
-/**
- * Rotas de Marketing → Influenciadores. Ler exige `MARKETING_READ`; toda escrita exige também
- * `MARKETING_WRITE` no servidor — esconder o botão na UI não é a proteção.
- *
- * "Excluir" é `POST .../archive` (o histórico de vendas e comissões fica).
- */
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ControlCenterCapability as Capability } from '@movivo/shared';

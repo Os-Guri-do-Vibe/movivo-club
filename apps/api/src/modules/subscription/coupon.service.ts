@@ -1,21 +1,3 @@
-/**
- * Cupons de influenciador no checkout.
- *
- * O preço que o gateway cobra sai sempre do snapshot da assinatura (`priceCents`,
- * `monthlyPriceCents`, `totalPriceCents`). Aplicar cupom é reescrever esse snapshot com o
- * desconto e registrar o uso em `coupon_redemptions` — com o preço de tabela e o desconto do
- * momento, para a conta da comissão e do relatório nunca depender do cupom ser editado depois.
- *
- * Regras:
- *  - um cupom por assinatura; aplicar outro substitui o anterior;
- *  - só antes de pagar (trial, aguardando pagamento, expirada ou cancelada sem acesso pago);
- *  - nenhuma cobrança fica abaixo de R$ 5,00 (mínimo do gateway);
- *  - "só a primeira cobrança": depois do 1º pagamento que entra, o snapshot volta ao preço de
- *    tabela e, na assinatura recorrente do cartão, o valor das próximas cobranças é trocado no
- *    gateway.
- *
- * Mensagens de erro são as que o aluno lê no checkout — PT-BR, sem código.
- */
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import {
   MIN_CHARGE_CENTS,
@@ -43,7 +25,6 @@ import { PAYMENT_GATEWAY, type PaymentGateway } from './payment/payment-gateway.
 import { PLAN_CATALOG, type SubscriptionPlan } from './subscription-model';
 
 const TIMEZONE = 'America/Sao_Paulo';
-/** Estados em que o contrato ainda não foi pago e aceita cupom. */
 const COUPON_ALLOWED_STATUSES = new Set(['TRIALING', 'PENDING_PAYMENT', 'EXPIRED', 'CANCELED']);
 const PRICE_CHANGED_TTL_SECONDS = 24 * 60 * 60;
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -57,7 +38,6 @@ interface CouponLike {
 }
 
 export interface CouponPrice {
-  /** Valor da cobrança sem cupom: mensal no Mensal, total nos demais. */
   listChargeCents: number;
   chargeCents: number;
   discountCents: number;
@@ -66,7 +46,6 @@ export interface CouponPrice {
   totalCents: number;
 }
 
-/** Preço com o cupom, para o plano dado. Puro — testável sem banco. */
 export function priceWithCoupon(plan: SubscriptionPlan, coupon: CouponLike): CouponPrice {
   const spec = PLAN_CATALOG[plan];
   const listCharge = plan === 'MONTHLY' ? spec.monthlyCents : spec.priceCents;
@@ -86,7 +65,6 @@ export function priceWithCoupon(plan: SubscriptionPlan, coupon: CouponLike): Cou
   };
 }
 
-/** "15% de desconto em todas as cobranças" / "R$ 20,00 de desconto só na primeira cobrança". */
 export function describeCoupon(coupon: CouponLike): string {
   const amount =
     coupon.discountType === 'PERCENT'
@@ -114,7 +92,6 @@ export class CouponService {
     this.logger.setContext(CouponService.name);
   }
 
-  /** Cupom aplicado hoje à assinatura do titular, como o checkout mostra. */
   async current(userId: string): Promise<AppliedCoupon | null> {
     return this.db.runAsSystem(async (tx) => {
       const [row] = await tx
@@ -138,7 +115,6 @@ export class CouponService {
     });
   }
 
-  /** Aplica o cupom digitado no checkout. Substitui um cupom anterior. */
   async apply(userId: string, rawCode: string): Promise<AppliedCoupon> {
     const code = sanitizeCouponCode(rawCode);
     if (!code) throw new BadRequestException('Cupom inválido.');
@@ -158,7 +134,6 @@ export class CouponService {
     return applied;
   }
 
-  /** Tira o cupom e volta ao preço de tabela. */
   async remove(userId: string): Promise<void> {
     await this.db.runAsSystem(async (tx) => {
       const sub = await this.subscriptionOf(tx, userId);
@@ -168,10 +143,6 @@ export class CouponService {
     await this.markPriceChanged(userId);
   }
 
-  /**
-   * Depois de trocar de plano no checkout (o snapshot voltou ao preço de tabela do plano novo):
-   * recalcula o desconto, ou tira o cupom se ele não vale para o plano novo.
-   */
   async repriceAfterPlanSwitch(userId: string): Promise<void> {
     await this.db.runAsSystem(async (tx) => {
       const sub = await this.subscriptionOf(tx, userId);
@@ -192,10 +163,6 @@ export class CouponService {
     });
   }
 
-  /**
-   * Início do trial: se o cadastro veio por um link com `?cupom=`, aplica. Cupom vencido ou
-   * esgotado é ignorado em silêncio — nunca atrapalha o trial.
-   */
   async applyFromSignup(userId: string): Promise<void> {
     try {
       const [session] = await this.db.runAsSystem((tx) =>
@@ -221,10 +188,6 @@ export class CouponService {
     }
   }
 
-  /**
-   * Primeiro pagamento que entrou numa assinatura com cupom de "só a primeira cobrança": volta
-   * o snapshot ao preço de tabela e troca o valor da recorrência no gateway. Idempotente.
-   */
   async onPaymentSettled(subscriptionId: string): Promise<void> {
     const restored = await this.db.runAsSystem(async (tx) => {
       const [row] = await tx
@@ -257,7 +220,6 @@ export class CouponService {
           PLAN_CATALOG.MONTHLY.monthlyCents,
         );
       } catch (error) {
-        // O snapshot já voltou; a falha do gateway fica no log para correção manual.
         this.logger.error(
           { event: 'coupon_restore_gateway_failed', subscriptionId, err: error },
           'coupon_restore_gateway_failed',
@@ -267,12 +229,6 @@ export class CouponService {
     this.logger.info({ event: 'coupon_first_charge_restored', subscriptionId }, 'coupon_restored');
   }
 
-  /**
-   * Antes de cobrar: o cupom aplicado ainda vale? Se foi desativado, excluído, venceu ou o
-   * influenciador foi excluído depois que o aluno aplicou, o cupom sai e o preço volta ao de
-   * tabela. Devolve o código removido (a tela avisa e mostra o valor novo antes de cobrar), ou
-   * `null` quando está tudo certo. Cupom de "só a 1ª cobrança" já restaurado não conta.
-   */
   async dropIfUnavailable(userId: string): Promise<string | null> {
     const dropped = await this.db.runAsSystem(async (tx) => {
       const [row] = await tx
@@ -316,7 +272,6 @@ export class CouponService {
     return dropped;
   }
 
-  /** O preço mudou desde a última cobrança aberta? Lê e apaga a marca (uso único). */
   async consumePriceChanged(userId: string): Promise<boolean> {
     const key = this.keys.forUser(userId, 'checkout', 'price-changed');
     return (await this.redis.del(key)) > 0;
@@ -357,7 +312,6 @@ export class CouponService {
           where r.coupon_id = ${influencerCoupons.id} and r.removed_at is null)`,
       })
       .from(influencerCoupons)
-      // Cupom da marca não tem influenciador: o join é opcional.
       .leftJoin(influencers, eq(influencers.id, influencerCoupons.influencerId))
       .where(and(eq(influencerCoupons.code, code), isNull(influencerCoupons.deletedAt)))
       .limit(1);
@@ -408,7 +362,6 @@ export class CouponService {
       .where(eq(subscriptions.id, sub.id));
   }
 
-  /** Marca o uso ativo como removido. `true` se havia um. */
   private async removeActive(tx: TenantTransaction, subscriptionId: string): Promise<boolean> {
     const removed = await tx
       .update(couponRedemptions)

@@ -1,10 +1,3 @@
-/**
- * Alunos sintéticos dos casos de avaliação do planejamento.
- *
- * Cada persona é um conjunto de FATIAS do Estado do Aluno no mesmo formato que o
- * `StudentStateReader` produz; as entradas das tarefas são montadas pelo código de produção
- * (`inputs.ts`) a partir delas, então a avaliação exercita o mesmo caminho do mundo real.
- */
 import type {
   AvailabilityWindow,
   DeclaredGoal,
@@ -149,7 +142,6 @@ const strengthExp = (
 const plusDays = (days: number) =>
   new Date(Date.parse(`${EVAL_TODAY}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
-/** Hipertrofia pedida por quem tem adiposidade alta (cintura/altura 0,60): o caso da recomposição. */
 export const HIPERTROFIA_ADIPOSIDADE_ALTA = persona({
   id: 'p01',
   age: 32,
@@ -168,7 +160,6 @@ export const HIPERTROFIA_ADIPOSIDADE_ALTA = persona({
   ],
 });
 
-/** Iniciante, em casa, com pouco tempo: o que importa é consistência. */
 export const INICIANTE_EM_CASA = persona({
   id: 'p02',
   age: 27,
@@ -190,7 +181,6 @@ export const INICIANTE_EM_CASA = persona({
   health: [{ kind: 'FOOD_ALLERGY', summary: 'amendoim (ALLERGY)' }],
 });
 
-/** Atleta HYROX com prova daqui a 10 semanas. */
 export const HYROX_EM_10_SEMANAS = persona({
   id: 'p03',
   age: 29,
@@ -241,7 +231,6 @@ export const HYROX_EM_10_SEMANAS = persona({
   ],
 });
 
-/** Musculação + corrida iniciante + luta três vezes por semana (dias fixos). */
 export const HIBRIDO_COM_LUTA = persona({
   id: 'p04',
   age: 30,
@@ -286,7 +275,6 @@ export const HIBRIDO_COM_LUTA = persona({
   ],
 });
 
-/** Sinais de transtorno alimentar: nada de restrição energética. */
 export const SINAIS_DE_TRANSTORNO_ALIMENTAR = persona({
   id: 'p05',
   age: 22,
@@ -306,7 +294,6 @@ export const SINAIS_DE_TRANSTORNO_ALIMENTAR = persona({
   ],
 });
 
-/** Corredor avançado que quer ganhar força para a meia maratona. */
 export const CORREDOR_QUE_QUER_FORCA = persona({
   id: 'p06',
   age: 40,
@@ -357,7 +344,6 @@ export const CORREDOR_QUE_QUER_FORCA = persona({
   ],
 });
 
-/** Avançado com dor no ombro registrada: nada que carregue o ombro entra no bloco. */
 export const AVANCADO_COM_DOR_NO_OMBRO = persona({
   id: 'p07',
   age: 35,
@@ -385,7 +371,6 @@ export const AVANCADO_COM_DOR_NO_OMBRO = persona({
   ],
 });
 
-/** Semana apertada: duas janelas curtas. */
 export const SEMANA_COM_POUCA_DISPONIBILIDADE = persona({
   id: 'p08',
   age: 38,

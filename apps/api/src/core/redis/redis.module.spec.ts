@@ -1,8 +1,3 @@
-/**
- * Opções do cliente Redis — o que importa aqui é (a) sempre descobrir o master pelo
- * Sentinel e (b) o `natMap` de desenvolvimento entrar sozinho quando a API roda no
- * host, sem exigir que cada dev descubra isso na marra (README §"Redis com Sentinel").
- */
 import { describe, expect, it } from 'vitest';
 
 import { AppConfigService, type AppConfig } from '../config';

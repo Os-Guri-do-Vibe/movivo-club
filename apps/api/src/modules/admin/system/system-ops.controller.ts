@@ -1,7 +1,3 @@
-/**
- * Sistema → operação do time técnico. Ler exige `SYSTEM_READ`; mexer em filas exige também
- * `SYSTEM_OPERATE` (ADMIN tem as duas). Toda ação é auditada no serviço.
- */
 import { BadRequestException, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { ControlCenterCapability as Capability } from '@movivo/shared';

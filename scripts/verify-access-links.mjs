@@ -1,5 +1,3 @@
-// Executar após build API, exclusivamente contra PostgreSQL DESCARTÁVEL.
-// SECURITY_TEST_DATABASE_URL deve apontar para um banco movivo_security_test_*.
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';

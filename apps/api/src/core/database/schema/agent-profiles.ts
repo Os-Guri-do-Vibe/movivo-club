@@ -1,8 +1,3 @@
-/**
- * `agent_profiles` — ficha de cada agente de IA (markdown), versionada como a metodologia:
- * DRAFT → TESTING (casos de avaliação aprovados) → PUBLISHED → SUPERSEDED. No máximo uma
- * versão publicada por agente.
- */
 import { sql } from 'drizzle-orm';
 import {
   index,
@@ -30,7 +25,6 @@ export const agentProfiles = pgTable(
     status: varchar('status', { length: 16 }).notNull().default('DRAFT'),
     content: text('content').notNull(),
     changeNote: text('change_note').notNull(),
-    /** Execuções da avaliação que aprovaram a versão (ids de `eval_runs`). */
     evalRunIds: jsonb('eval_run_ids')
       .$type<string[]>()
       .notNull()

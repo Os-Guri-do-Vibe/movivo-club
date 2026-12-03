@@ -1,8 +1,3 @@
-/**
- * `AttendanceRulesModule` — bloco CORE. `@Global()` via `CoreModule`: a conversa e o painel
- * consomem as regras publicadas pelos profissionais (FAQ, temas proibidos e guardrails L1) por
- * DI, sem importar módulo de domínio um do outro (§12.5).
- */
 import { Global, Module } from '@nestjs/common';
 
 import { FaqService } from './faq.service';

@@ -1,8 +1,3 @@
-/**
- * Alcance de uma troca de exercício pedida no WhatsApp: só a próxima sessão ou o protocolo todo.
- * A leitura é determinística (palavras do aluno): a pergunta do Coach tem resposta curta e o
- * modelo não decide o que vai para a fila do profissional.
- */
 import { fold } from '../planning/tasks/common';
 
 export type SwapScope = 'NEXT_SESSION' | 'PLAN';
@@ -31,11 +26,6 @@ const PLAN_STRONG = [
   /\b(em )?todos os treinos\b/,
   /\btodas as sessoes\b/,
 ];
-/**
- * Só valem como resposta (curta) a "só hoje ou no protocolo?": sozinhos podem ser outro assunto.
- * Números não contam: a pergunta não oferece opções numeradas, e um "2" solto costuma responder
- * outra coisa (achado: "2" de "em quais dias?" confirmou uma troca no protocolo).
- */
 const NEXT_ANSWER = [/^(so )?(hoje|amanha)\b/, /\bproxim[oa] (treino|sessao)\b/];
 const PLAN_ANSWER = [
   /\bprotocolo\b/,
@@ -46,10 +36,6 @@ const PLAN_ANSWER = [
 
 const matches = (patterns: readonly RegExp[], text: string) => patterns.some((p) => p.test(text));
 
-/**
- * `answering`: a mensagem responde à pergunta de alcance (aceita respostas curtas como "hoje").
- * Fora disso, só frases inequívocas. Ambígua (as duas) ou sem pista: `null`.
- */
 export function swapScopeOf(text: string, answering = false): SwapScope | null {
   const folded = fold(text).trim();
   const next = matches(NEXT_STRONG, folded) || (answering && matches(NEXT_ANSWER, folded));
@@ -58,10 +44,6 @@ export function swapScopeOf(text: string, answering = false): SwapScope | null {
   return next ? 'NEXT_SESSION' : 'PLAN';
 }
 
-/**
- * O aluno desistiu da troca ou decidiu ficar com o exercício que já tem ("vou optar pelo terra
- * romeno mesmo", "prefiro manter"). Achado da bateria 2: a mesma oferta saiu 4× para o André.
- */
 export function declinesSwap(text: string): boolean {
   const t = fold(text).trim();
   if (/^(nao|deixa|deixa pra la|esquece|cancela|melhor nao|nao precisa)\b/.test(t)) return true;
@@ -72,11 +54,6 @@ export function declinesSwap(text: string): boolean {
   );
 }
 
-/**
- * Relato de troca que o aluno JÁ fez no treino ("fiz cadeira flexora no lugar dessa", "troquei o
- * leg 45 pelo horizontal"): é conversa sobre o treino, não pedido de troca (achado da bateria 2:
- * o relato virou oferta de outro exercício e, depois, "Combinado! … Você pediu …").
- */
 export function reportsDoneSwap(text: string): boolean {
   const t = fold(text).trim();
   const done =
@@ -87,7 +64,6 @@ export function reportsDoneSwap(text: string): boolean {
   return !/\b(pode|posso|quero|queria|da pra|consegue|preciso|tem como|deixa)\b|\?/.test(t);
 }
 
-/** A mensagem pede mesmo para trocar/tirar um exercício (e não só pergunta da técnica dele). */
 export function asksForSwap(text: string): boolean {
   return /\b(troc|substitu|no lugar|ao inves|em vez|tir(a|ar)\b|outro exercicio|alternativa|nao (consigo|da|tenho|gosto)|sem (o|a) )/.test(
     fold(text),

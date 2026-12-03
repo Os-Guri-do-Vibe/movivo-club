@@ -21,7 +21,6 @@ function make(opts: { windowOpen?: boolean; appendFails?: boolean } = {}) {
     }),
     expire: vi.fn(async () => 1),
     del: vi.fn(async (k: string) => store.delete(k)),
-    // SET NX: "OK" só na primeira vez da janela.
     set: vi.fn(async (k: string, ..._rest: unknown[]) => {
       if (opts.windowOpen === false && store.has(`w:${k}`)) return null;
       store.set(`w:${k}`, 1);

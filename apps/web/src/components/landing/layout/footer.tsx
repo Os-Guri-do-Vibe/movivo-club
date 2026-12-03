@@ -21,7 +21,6 @@ import styles from './footer.module.css';
 
 const GLASS_FILTER_ID = 'movivo-glass-effect';
 
-/** Glifo do Instagram em traço, no mesmo desenho dos ícones Lucide da landing. */
 function InstagramMark({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -36,11 +35,6 @@ function externalProps(href: string) {
   return href.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {};
 }
 
-/*
- * Vidro da assinatura: sombra externa + brilho interno de cima + sombra interna nas bordas,
- * aplicados ao lettering branco sobre a Névoa. Os valores ficam em px porque o filtro é
- * referenciado por CSS num elemento HTML.
- */
 function GlassFilter() {
   return (
     <svg className={styles.filterDefs} aria-hidden="true" focusable="false">
@@ -78,11 +72,6 @@ function GlassFilter() {
   );
 }
 
-/**
- * Rodapé em cartões sobrepostos: um corpo Névoa mais escuro abraça o cartão branco com a
- * marca, o respaldo CREF e a navegação; a barra legal fica no corpo, fora do cartão.
- * Embaixo, a assinatura "movivo" gigante em vidro, com o lettering oficial.
- */
 export function Footer() {
   const legal = [
     { label: 'Termos de uso', href: LEGAL_LINKS.terms },

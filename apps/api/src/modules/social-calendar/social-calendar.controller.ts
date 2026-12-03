@@ -1,7 +1,3 @@
-/**
- * Marketing → Calendário editorial. Ler exige `MARKETING_READ`; toda escrita (inclusive pedir
- * sugestão à IA, que tem custo) exige também `MARKETING_WRITE`, conferido no servidor.
- */
 import {
   Body,
   Controller,
@@ -16,7 +12,6 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-// Tipo `Express.Multer.File` de `@types/multer` (o tsconfig restringe `types`).
 import 'multer';
 import {
   ApiBearerAuth,

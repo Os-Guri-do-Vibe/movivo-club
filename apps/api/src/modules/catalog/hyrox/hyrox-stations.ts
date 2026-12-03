@@ -1,19 +1,10 @@
-/**
- * Estações do HYROX: o que cada uma exige e como treiná-la quando o aluno não tem o equipamento
- * oficial. Os agentes de HYROX e híbrido usam isto para montar sessões possíveis na academia
- * real do aluno; as cargas de prova por categoria ficam na metodologia (documento HYROX).
- */
 import type { HyroxStation } from '@movivo/shared';
 
 export interface HyroxStationProfile {
   station: HyroxStation;
-  /** Distância/repetições oficiais por estação na prova. */
   raceVolume: string;
-  /** Capacidades que a estação mais exige. */
   demands: readonly ('AEROBIC' | 'GRIP' | 'LEG_STRENGTH' | 'PUSH' | 'PULL' | 'CORE' | 'POWER')[];
-  /** Equipamento oficial. */
   equipment: string;
-  /** Alternativas quando o equipamento oficial não existe na academia do aluno. */
   alternatives: readonly string[];
 }
 

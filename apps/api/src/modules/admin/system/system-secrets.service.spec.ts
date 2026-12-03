@@ -80,7 +80,6 @@ describe('SystemSecretsService.list', () => {
     const response = systemSecretsResponseSchema.parse(await service.list(ADMIN as never));
     const anthropic = response.data.entries.find((entry) => entry.key === 'ANTHROPIC_API_KEY');
     expect(anthropic).toMatchObject({ configured: true, source: 'SERVER', value: null });
-    // Ajuste não secreto aparece.
     expect(response.data.entries.find((entry) => entry.key === 'GITHUB_REPOSITORY')?.value).toBe(
       'movivo/app',
     );

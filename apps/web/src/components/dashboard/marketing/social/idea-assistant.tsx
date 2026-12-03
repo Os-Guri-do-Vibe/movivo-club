@@ -1,13 +1,5 @@
 'use client';
 
-/**
- * Calendário editorial → Assistente de ideias. Um seletor escolhe a forma de usar:
- *  - "Gemini no painel": conversa aqui mesmo, respondida pelo Gemini (plano gratuito);
- *  - "Claude ou ChatGPT": a conversa acontece na conta da pessoa, que acessa a MOVIVO pelo
- *    conector; aqui ficam o endereço, as conexões e o que o conector salvou.
- * As duas formas guardam histórico, com arquivar e excluir. As ideias podem ir para o banco de
- * ideias ou virar rascunho no calendário.
- */
 import {
   CONTENT_PILLAR_LABELS,
   POST_FORMAT_LABELS,
@@ -457,7 +449,6 @@ function ChatThread({
             id={`msg-${chat.id}`}
             rows={2}
             maxLength={4000}
-            // Sem alça de redimensionar: a caixa cresce sozinha com o texto, até 8 linhas.
             className={cn(INPUT_CLASS, 'max-h-48 min-h-16 resize-none py-2')}
             onInput={(event) => {
               const box = event.currentTarget;

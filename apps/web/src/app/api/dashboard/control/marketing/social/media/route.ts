@@ -9,10 +9,6 @@ import {
   forwardBackendJson,
 } from '../../../../_lib/bff';
 
-/**
- * Upload de mídia do calendário editorial (multipart). O teto aqui só recusa cedo, antes de
- * bufferizar o corpo inteiro; formato, tamanho e permissão são conferidos de novo na API.
- */
 const MAX_MULTIPART_BYTES = MAX_SOCIAL_MEDIA_BYTES + 64 * 1024;
 const TOO_LARGE = 'O arquivo passa de 25 MB.';
 const FIELDS = ['title'] as const;
@@ -63,7 +59,6 @@ export async function POST(request: NextRequest) {
       if (typeof value === 'string' && value.trim() !== '') outgoing.set(field, value);
     }
 
-    // Sem `Content-Type` manual: o `fetch` monta o boundary do multipart sozinho.
     const response = await authenticatedBackendFetch('/control-center/marketing/social/media', {
       method: 'POST',
       body: outgoing,

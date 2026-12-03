@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * Sistema → Integrações & Chaves: a conexão do WhatsApp e todas as chaves de integração.
- *
- * Segurança na tela: o valor de um segredo nunca aparece (a API nem o envia); o campo de troca é
- * de senha, sem botão de revelar, sem preenchimento automático e limpo ao fechar; trocar pede
- * reconfirmação (senha + código) e o token dela fica em cookie httpOnly.
- */
 import { KeyRound, Loader2, MessageSquare, ShieldCheck, Unplug, Wifi } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -42,10 +35,6 @@ const WHATSAPP_LABEL = {
   NOT_CONFIGURED: 'Não configurado',
 } as const;
 
-/**
- * Sinal único de "está funcionando" em todo o painel: só a bolinha verde, sem selo de texto.
- * O que não está bem continua escrito (falha de teste, ausente, desconectado).
- */
 function HealthyDot({ label }: { label: string }) {
   return (
     <span
@@ -251,8 +240,6 @@ function SecretRow({
   onTest: () => void;
   onEdit: () => void;
 }) {
-  // Visual enxuto em todos os grupos: só a bolinha verde quando a chave está configurada e o
-  // último teste passou. Sem "Do servidor" nem "Teste ok"; a falha segue escrita na linha abaixo.
   const healthy = entry.configured && (entry.lastTest ? entry.lastTest.ok : !definition.testable);
   return (
     <li className="grid gap-2 py-3 sm:grid-cols-[1fr_auto] sm:items-center">
@@ -330,7 +317,6 @@ function SecretDialog({
   const secret = definition?.kind === 'SECRET';
 
   useEffect(() => {
-    // Nada fica guardado entre aberturas.
     setValue('');
     setTestFailed(false);
     action.setError('');
@@ -421,8 +407,6 @@ function SecretDialog({
     </FormDialog>
   );
 }
-
-// --- WhatsApp -----------------------------------------------------------------------------
 
 function WhatsappPanel() {
   const integration = useControlCenterResource(getIntegration);

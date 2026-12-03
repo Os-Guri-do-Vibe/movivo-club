@@ -1,7 +1,3 @@
-/**
- * Publicação sem chamar modelo de IA: banco e eventos de mentira. Garante a regra do estúdio:
- * só a PRIMEIRA versão de um domínio publica sem o teste com os agentes; depois, só `TESTING`.
- */
 import { ConflictException, UnprocessableEntityException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -23,7 +19,6 @@ const draft = (over: Record<string, unknown> = {}) =>
     ...over,
   }) as unknown as MethodologyDocument;
 
-/** Cada `select` consome o próximo resultado da fila: primeiro o rascunho, depois a versão em vigor. */
 function build(doc: MethodologyDocument, inForce: unknown[]) {
   const selects: unknown[][] = [[doc], inForce];
   const updates: unknown[] = [];

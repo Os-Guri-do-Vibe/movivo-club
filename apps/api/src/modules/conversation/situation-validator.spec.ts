@@ -15,7 +15,6 @@ const violationsOf = (reply: string, mustInclude: string[]): Found[] =>
       { reply, needsProfessional: false },
       context,
     );
-    // Os validadores desta tarefa são síncronos.
     return Array.isArray(result) ? (result as Found[]) : [];
   });
 

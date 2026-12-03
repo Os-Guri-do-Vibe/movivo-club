@@ -1,17 +1,3 @@
-/**
- * Tráfego do site no painel de Marketing — o que o PostHog mede, servido pelo Control Center.
- *
- * Fluxo: o painel pede um período → a API consulta o PostHog (5 consultas HogQL + experimentos)
- * → guarda o resultado no Redis por 15 minutos. O PostHog limita consultas por hora; com o cache
- * o custo é fixo, não importa quantas pessoas abrem o painel.
- *
- * Se o PostHog falhar, a última leitura boa (guardada por 24 h) continua sendo servida, com o
- * motivo da falha ao lado — o painel nunca fica em branco por instabilidade de terceiro.
- *
- * Privacidade: o que chega aqui já saiu do navegador sanitizado (`analytics-privacy.ts`: sem
- * token de rota, sem id na URL) e é navegação anônima, sem vínculo com cadastro. Mesmo assim o
- * painel só recebe agregados — nenhuma pessoa, sessão ou `distinct_id` individual.
- */
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   LANDING_CTA_EVENTS,
@@ -67,7 +53,6 @@ function int(value: unknown): number {
   return Math.max(0, Math.round(num(value)));
 }
 
-/** Converte `results` posicionais em objetos pelo nome da coluna. */
 export function rowsOf(result: PosthogQueryResult): Array<Record<string, unknown>> {
   return result.results.map((row) =>
     Object.fromEntries(result.columns.map((column, index) => [column, row[index]])),
@@ -77,7 +62,6 @@ export function rowsOf(result: PosthogQueryResult): Array<Record<string, unknown
 const PLAN_LABEL = new Map(SUBSCRIPTION_PLANS.map((plan) => [plan.id.toLowerCase(), plan.label]));
 const SECTION_ORDER = Object.keys(LANDING_SECTION_LABELS);
 
-/** Pergunta do FAQ (`faq-pricing` → "Faq pricing") quando não há rótulo melhor. */
 function humanize(id: string): string {
   const text = id.replace(/[-_]+/g, ' ').trim();
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : id;
@@ -91,7 +75,6 @@ function experimentStatus(experiment: PosthogExperiment): WebExperiment['status'
 @Injectable()
 export class WebAnalyticsService {
   private readonly logger = new Logger(WebAnalyticsService.name);
-  /** Uma leitura por período por vez: abrir o painel em três abas não vira três rodadas. */
   private readonly inFlight = new Map<MarketingPeriodDays, Promise<Snapshot>>();
 
   constructor(
@@ -115,8 +98,6 @@ export class WebAnalyticsService {
     const freshKey = this.keys.global('marketing', 'web', `d${days}`, 'fresh');
     const staleKey = this.keys.global('marketing', 'web', `d${days}`, 'stale');
     const cached = await this.read(freshKey);
-    // "Atualizar" força nova leitura, mas não mais que uma por minuto: o limite de consultas
-    // do PostHog é por hora e vale para o projeto inteiro.
     const age = cached?.fetchedAt ? Date.now() - Date.parse(cached.fetchedAt) : Infinity;
     if (cached && (!refresh || age < MIN_REFRESH_INTERVAL_MS)) {
       return this.envelope({ ...cached, status: 'OK', reason: null });
@@ -290,7 +271,6 @@ export class WebAnalyticsService {
         instagramClicks += total;
       }
     }
-    // CTA e seções podem chegar em várias linhas (uma por `item`); somam-se por chave.
     const merge = (items: LandingEventRow[]) => {
       const merged = new Map<string, LandingEventRow>();
       for (const item of items) {

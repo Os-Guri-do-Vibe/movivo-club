@@ -233,7 +233,6 @@ describe('SubscriptionService.applyGatewayEvent (US-4.1)', () => {
         priceCents: 22770,
         externalSubscriptionId: 'sub_1',
       }),
-      // US-8.3: o repositório emite a transição de ciclo de vida; o ator vem daqui.
       { actor: 'SYSTEM', reason: 'CHECKOUT_CONFIRMED' },
     );
   });
@@ -276,7 +275,6 @@ describe('SubscriptionService.applyGatewayEvent (US-4.1)', () => {
   });
 
   it('cancelamento de contrato substituído não derruba o contrato novo', async () => {
-    // Pix regenerado: a linha já aponta para `pay_new`; o Asaas avisa da autorização antiga.
     const { svc, patch } = make(
       row({ status: 'PENDING_PAYMENT', paymentMethod: 'PIX', externalPaymentId: 'pay_new' }),
     );
@@ -563,7 +561,6 @@ describe('SubscriptionService checkout transparente / getAccess (US-4.2)', () =>
       },
     });
     expect(startPayment).not.toHaveBeenCalled();
-    // A trava do pagamento é liberada mesmo com o erro.
     expect(evalLock).toHaveBeenCalled();
   });
 
@@ -951,8 +948,6 @@ describe('SubscriptionService checkout transparente / getAccess (US-4.2)', () =>
       '127.0.0.1',
     );
     expect(cancelContract).toHaveBeenCalledWith({ paymentId: 'pay_old' });
-    // Desvincula ANTES de cancelar: o `PAYMENT_DELETED`/`..._CANCELLED` que o cancelamento
-    // dispara já encontra a linha sem o ID antigo e não derruba o contrato novo.
     const detach = patch.mock.calls.findIndex(([, , values]) => values.externalPaymentId === null);
     expect(detach).toBeGreaterThanOrEqual(0);
     expect(patch.mock.invocationCallOrder[detach]).toBeLessThan(
@@ -978,7 +973,6 @@ describe('SubscriptionService checkout transparente / getAccess (US-4.2)', () =>
       '127.0.0.1',
     );
     expect(cancelContract).toHaveBeenCalledWith({ paymentId: 'pay_pix' });
-    // Referência nova: o parcelamento nunca reencontra a cobrança Pix antiga.
     expect(startPayment).toHaveBeenCalledWith(
       expect.objectContaining({ method: 'CARD', idempotencyKey: 's1:1' }),
     );
@@ -1104,7 +1098,6 @@ describe('SubscriptionService.cancel/pause (US-4.1)', () => {
         status: 'ACTIVE',
         plan: 'ANNUAL',
         paymentMethod: 'CARD',
-        // Após a ativação o id do parcelamento também ocupa `externalSubscriptionId`.
         externalSubscriptionId: 'ins_1',
         externalInstallmentId: 'ins_1',
         currentPeriodEnd: new Date(Date.now() + 200 * DAY_MS),

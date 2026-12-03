@@ -1,9 +1,5 @@
 'use client';
 
-/**
- * Sócios: quem é dono de quanto, quanto cada um já conquistou (vesting), quanto caberia a cada
- * um do resultado, como a sociedade mudou e os documentos da empresa num lugar só.
- */
 import {
   Download,
   FileUp,
@@ -211,8 +207,6 @@ export function PartnersDashboard({ canWrite = false }: { canWrite?: boolean }) 
   );
 }
 
-// --- Resumo -------------------------------------------------------------------------------
-
 function Summary({ data }: { data: PartnersData }) {
   const current = data.people.filter((person) => person.shareBasisPoints > 0);
   const top = current[0];
@@ -258,8 +252,6 @@ function Summary({ data }: { data: PartnersData }) {
     />
   );
 }
-
-// --- Simulador ----------------------------------------------------------------------------
 
 type Base = 'lastMonth' | 'yearToDate' | 'last12Months' | 'custom';
 
@@ -366,8 +358,6 @@ function Simulator({ data }: { data: PartnersData }) {
     </Panel>
   );
 }
-
-// --- Pessoas ------------------------------------------------------------------------------
 
 function cpf(last4: string | null): string {
   return last4 ? `•••.•••.•${last4.slice(0, 2)}-${last4.slice(2)}` : 'Não informado';
@@ -540,8 +530,6 @@ function FormerPartners({
   );
 }
 
-// --- Vesting e histórico ------------------------------------------------------------------
-
 function Vesting({ people }: { people: readonly PartnerPerson[] }) {
   const configured = people.filter((person) => person.vesting);
   return (
@@ -645,8 +633,6 @@ function History({ history }: { history: PartnersData['history'] }) {
     </Panel>
   );
 }
-
-// --- Documentos ---------------------------------------------------------------------------
 
 type CategoryFilter = 'ALL' | CompanyDocumentCategory;
 

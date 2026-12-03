@@ -1,11 +1,5 @@
 import { MOVIVO_CLUB_URL, type OnboardingOutcome } from '@movivo/shared';
 
-/**
- * Tela de sucesso (Sofia §9): duas configurações do MESMO componente. A variante vem
- * de `outcome`, sempre lido da resposta do servidor — nunca calculado no cliente nem
- * por query string (Sofia §9.2/9.3). Visualmente idênticas (mesmo Pulso, sem Coral,
- * sem ícone de alerta): no instante em que parecem diferentes, a V2 vira rejeição.
- */
 const CLUB_PERKS = [
   '🏋🏼‍♂️ Estar perto de pessoas que também buscam evolução',
   '🚀 Receber novidades e conteúdos em primeira mão',

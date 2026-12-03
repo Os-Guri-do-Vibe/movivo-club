@@ -12,7 +12,6 @@ describe('ExerciseCatalogProvider (achado 2026-09-02)', () => {
     expect(provider.getAll().length).toBe(EXERCISE_CATALOG.length);
     expect(provider.isKnown('agachamento_peso_corporal')).toBe(true);
     expect(provider.getById('agachamento_peso_corporal')?.pattern).toBe('SQUAT');
-    // Achado 2026-09-26: favorito só vem do banco — bootstrap não sabe, fica `undefined`.
     expect(provider.getById('agachamento_peso_corporal')?.isFavorite).toBeUndefined();
   });
 
@@ -37,7 +36,6 @@ describe('ExerciseCatalogProvider (achado 2026-09-02)', () => {
   });
 });
 
-/** Linha crua de `exercise_catalog_entries` (formato devolvido pelo `select()` do refresh). */
 function row(overrides: Record<string, unknown> = {}) {
   return {
     exerciseKey: 'flexao',
@@ -60,10 +58,6 @@ function row(overrides: Record<string, unknown> = {}) {
   };
 }
 
-/**
- * `favorites`: chaves em `exercise_catalog_favorites` — ou um `Error` para simular falha na
- * leitura dessa tabela (achado 2026-09-26), sem afetar a leitura de `exercise_catalog_entries`.
- */
 function dbWith(selectRows: unknown[], favorites: readonly string[] | Error = []) {
   const values = vi.fn(async () => undefined);
   const execute = vi.fn(async (): Promise<unknown> => [{ count: 0 }]);
@@ -101,8 +95,6 @@ describe('ExerciseCatalogProvider.refresh() — com TenantDatabase', () => {
     expect(provider.isKnown('agachamento')).toBe(false);
   });
 
-  // 2026-09-29: `levels` é a fonte de verdade; `min_level` só é lido quando `levels` é nulo
-  // (linha escrita pela API anterior depois de um rollback).
   it('usa `levels` da linha quando presente (inclusive conjunto não contíguo)', async () => {
     const { db } = dbWith([row({ minLevel: 'INICIANTE', levels: ['INICIANTE', 'AVANCADO'] })]);
     const provider = new ExerciseCatalogProvider(db);
@@ -130,7 +122,6 @@ describe('ExerciseCatalogProvider.refresh() — com TenantDatabase', () => {
   });
 
   it('seed/bootstrap deriva `levels` de `minLevel` com o mesmo mapeamento do backfill', () => {
-    // `agachamento_barra` é INTERMEDIARIO no seed; `flexao`, INICIANTE.
     expect(new ExerciseCatalogProvider().getById('agachamento_barra')?.levels).toEqual([
       'INTERMEDIARIO',
       'AVANCADO',
@@ -200,7 +191,6 @@ describe('ExerciseCatalogProvider.refresh() — favoritos do RT (achado 2026-09-
         row({ exerciseKey: 'remada_invertida', name: 'Remada Invertida' }),
         row({ exerciseKey: 'agachamento', status: 'RETIRED' }),
       ],
-      // `agachamento` favoritado mas RETIRED: favorito nunca ressuscita exercício retirado.
       ['remada_invertida', 'agachamento'],
     );
     const provider = new ExerciseCatalogProvider(db);
@@ -342,11 +332,6 @@ describe('ExerciseCatalogProvider.invalidate() — com TenantDatabase', () => {
 });
 
 describe('ExerciseCatalogProvider — ensureBootstrap (via onModuleInit)', () => {
-  // `ensureBootstrap` é privado e só é chamado por `onModuleInit`, que já barra `!this.db`
-  // ANTES de chegar lá — o guard duplicado dentro dele é defesa em profundidade
-  // estruturalmente inalcançável pela API pública hoje. Chamado direto aqui (via cast)
-  // pra provar que o guard em si é seguro, sem forçar um `v8 ignore` numa linha que É
-  // lógica real (diferente do artefato do decorator acima).
   it('ensureBootstrap() é no-op se chamado sem db (defesa em profundidade)', async () => {
     const provider = new ExerciseCatalogProvider() as unknown as {
       ensureBootstrap(): Promise<void>;
@@ -375,7 +360,6 @@ describe('ExerciseCatalogProvider — ensureBootstrap (via onModuleInit)', () =>
     expect(values).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'PUBLISHED', version: 1, createdBy: null }),
     );
-    // 2026-09-29: grava `levels` derivado do seed E `min_level` (menor nível — rollback).
     expect(values).toHaveBeenCalledWith(
       expect.objectContaining({
         exerciseKey: 'agachamento_barra',

@@ -1,9 +1,3 @@
-/**
- * Sistema → Integrações & Chaves. Ler exige `SYSTEM_READ` (só a situação, nunca o valor).
- * Testar exige `SYSTEM_SECRETS_WRITE` (só ADMIN); trocar e remover exigem também a
- * reconfirmação de identidade (senha + código) dos últimos 5 minutos. Limite de frequência
- * por rota para não virar ferramenta de força bruta contra os provedores.
- */
 import { Body, Controller, Get, Param, Post, Put, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';

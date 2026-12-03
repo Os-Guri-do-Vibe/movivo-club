@@ -1,17 +1,8 @@
-/**
- * Gasto energético e limites de meta nutricional (determinísticos).
- *
- * O agente de nutrição escolhe DENTRO destes limites; o validador recusa o que sair deles. Os
- * números vêm dos parâmetros publicados pelo nutricionista (`NUTRITION`); a única constante
- * daqui é o fator de atividade não treinada, uma estimativa conservadora do dia sem treino.
- */
 import type { DailyTargets, EnergyStrategy, PlanSession } from '@movivo/shared';
 
 import type { NutritionRules, ProteinGoalKey, Range } from './params';
 
-/** Fator sobre a TMB para o dia SEM treino (rotina sedentária a leve). */
 const NON_TRAINING_ACTIVITY = 1.3;
-/** 1 kg de massa corporal ≈ 7.700 kcal (aproximação usual de planejamento). */
 const KCAL_PER_KG = 7_700;
 
 export interface BodyInputs {
@@ -22,7 +13,6 @@ export interface BodyInputs {
   bodyFatPercent?: number | null;
 }
 
-/** Taxa metabólica basal (kcal/dia). Katch-McArdle só com % de gordura informado. */
 export function basalMetabolicRate(
   body: BodyInputs,
   method: NutritionRules['estimationMethod'],
@@ -35,12 +25,10 @@ export function basalMetabolicRate(
   return Math.round(base + (body.sex === 'MALE' ? 5 : -161));
 }
 
-/** MET aproximado pela PSE (CR-10): sessão leve ≈ 4, moderada ≈ 7, máxima ≈ 11. */
 export function metOfRpe(rpe: number): number {
   return 3 + 0.8 * rpe;
 }
 
-/** Gasto médio de UMA sessão de treino (kcal), ponderando pelas frequências do plano. */
 export function averageSessionKcal(sessions: readonly PlanSession[], weightKg: number): number {
   const total = sessions.reduce((sum, s) => sum + s.weeklyFrequency, 0);
   if (total === 0) return 0;
@@ -72,7 +60,6 @@ export function estimateExpenditure(
   };
 }
 
-/** Faixa de energia da estratégia sobre um gasto de referência, respeitando o piso. */
 export function energyRangeFor(
   strategy: EnergyStrategy,
   expenditureKcal: number,
@@ -81,7 +68,6 @@ export function energyRangeFor(
 ): Range {
   const scale = (pct: Range | null, sign: -1 | 1, fallback: Range): Range => {
     const r = pct ?? fallback;
-    // A faixa percentual vai do ajuste menor ao maior: (1 ± min) … (1 ± max), ordenada.
     const a = expenditureKcal * (1 + (sign * r.min) / 100);
     const b = expenditureKcal * (1 + (sign * r.max) / 100);
     return { min: Math.round(Math.min(a, b)), max: Math.round(Math.max(a, b)) };
@@ -113,7 +99,6 @@ export function energyRangeFor(
     : { min: Math.max(range.min, floor), max: Math.max(range.max, floor) };
 }
 
-/** Qual linha da tabela de proteína vale para a estratégia (e o foco do aluno). */
 export function proteinGoalKey(strategy: EnergyStrategy, enduranceFocus: boolean): ProteinGoalKey {
   if (strategy === 'RECOMPOSITION') return 'RECOMPOSITION';
   if (strategy === 'DEFICIT') return 'FAT_LOSS';
@@ -129,7 +114,6 @@ export interface DayBounds {
   waterMinMl: number | null;
 }
 
-/** Limites de UM tipo de dia (treino ou descanso) para a estratégia escolhida. */
 export function dayBounds(
   strategy: EnergyStrategy,
   expenditureKcal: number,
@@ -156,13 +140,11 @@ export function dayBounds(
   };
 }
 
-/** Perda semanal implícita (% do peso) de um consumo abaixo do gasto. */
 export function weeklyLossPct(expenditureKcal: number, intakeKcal: number, weightKg: number) {
   const deficit = Math.max(0, expenditureKcal - intakeKcal);
   return ((deficit * 7) / KCAL_PER_KG / weightKg) * 100;
 }
 
-/** Calorias dos macros de uma meta (4/4/9). */
 export function macroKcal(targets: Pick<DailyTargets, 'proteinG' | 'carbsG' | 'fatG'>): number {
   return targets.proteinG * 4 + targets.carbsG * 4 + targets.fatG * 9;
 }

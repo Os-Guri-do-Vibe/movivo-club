@@ -1,10 +1,3 @@
-/**
- * Rotas de Sócios. `PARTNERS_READ`/`PARTNERS_WRITE` são exclusivas do `ADMIN`: `FINANCE`
- * recebe 403 aqui mesmo chamando o endpoint direto, sem depender de a UI esconder o menu.
- *
- * Composição: `POST /` substitui a lista inteira (mudança com nova vigência ou correção).
- * Pessoa: `PUT /people/:id`. Documentos: upload multipart, download e exclusão auditados.
- */
 import {
   Body,
   Controller,
@@ -19,7 +12,6 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-// Tipo `Express.Multer.File` de `@types/multer` (o tsconfig restringe `types`).
 import 'multer';
 import {
   ApiBearerAuth,

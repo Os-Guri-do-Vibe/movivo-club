@@ -1,17 +1,10 @@
 import type { StatusTone } from './control-center-table';
 
-/**
- * Tradução dos códigos do banco para a palavra que a equipe lê. Nunca o código cru na tela:
- * código sem rótulo próprio vira texto legível (`humanize`) e a COR só reforça o texto
- * (WCAG 1.4.1). Coral só em alerta real: PAR-Q bloqueado e cobrança em atraso.
- */
-
 export interface Labelled {
   label: string;
   tone: StatusTone;
 }
 
-/** `GAIN_MUSCLE` → `Gain muscle`. Último recurso para código sem rótulo próprio. */
 function humanize(value: string): string {
   if (!/^[A-Z0-9]+(?:_[A-Z0-9]+)*$/.test(value)) return value;
   const words = value.toLowerCase().replaceAll('_', ' ');
@@ -33,7 +26,6 @@ function labelled(
   return table[trimmed] ?? { label: humanize(trimmed), tone: 'neutral' };
 }
 
-/** `users.status` — ciclo de vida do cadastro. */
 const REGISTRATION: Record<string, Labelled> = {
   ONBOARDING: { label: 'Em cadastro', tone: 'quiet' },
   TRIAL: { label: 'Em teste', tone: 'neutral' },
@@ -42,7 +34,6 @@ const REGISTRATION: Record<string, Labelled> = {
   CHURNED: { label: 'Cancelado', tone: 'quiet' },
 };
 
-/** `subscriptions.status`. Coral só para cobrança em atraso — o único alerta real. */
 const SUBSCRIPTION: Record<string, Labelled> = {
   TRIALING: { label: 'Em teste', tone: 'neutral' },
   PENDING_PAYMENT: { label: 'Aguardando pagamento', tone: 'neutral' },
@@ -53,7 +44,6 @@ const SUBSCRIPTION: Record<string, Labelled> = {
   EXPIRED: { label: 'Expirada', tone: 'quiet' },
 };
 
-/** `training_plans.status`. */
 const PLAN: Record<string, Labelled> = {
   DRAFT: { label: 'Em elaboração', tone: 'quiet' },
   ACTIVE: { label: 'Vigente', tone: 'positive' },
@@ -67,7 +57,6 @@ const ANAMNESIS: Record<string, Labelled> = {
   EXPIRED: { label: 'Expirada', tone: 'quiet' },
 };
 
-/** Gate PAR-Q: bloqueio é a trava real de segurança, então é o outro uso legítimo do coral. */
 const PARQ: Record<string, Labelled> = {
   LIBERADO: { label: 'Liberado', tone: 'positive' },
   LIBERADO_COM_RESSALVA_RT: {

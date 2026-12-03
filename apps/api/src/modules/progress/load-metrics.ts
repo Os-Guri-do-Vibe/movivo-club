@@ -1,28 +1,17 @@
-/**
- * Métricas de carga e prontidão do aluno, calculadas a partir do que ele já registra (esforço e
- * minutos do treino, check-in do dia). O aluno nunca preenche isso: a plataforma deriva.
- *
- * Funções puras e sem relógio: a data de referência vem de fora. Os limiares são de orientação
- * para os agentes (não são diagnóstico) e seguem a literatura de monitoramento de carga:
- * sRPE (Foster), razão aguda:crônica (Gabbett), monotonia e strain (Foster).
- */
 import { addDays } from '../planning/calc/week-planner';
 
 export interface LoadDay {
   date: string;
-  /** sRPE realizado no dia (soma de todas as sessões). */
   load: number;
 }
 
 export interface PlannedDay {
   date: string;
-  /** Carga que a agenda previa para o dia (estimada pelo histórico do próprio aluno). */
   load: number;
 }
 
 export interface ReadinessDay {
   date: string;
-  /** Escalas 1–5 do check-in; `stress` 1 = tranquilo, 5 = muito estressado. */
   energy: number | null;
   sleep: number | null;
   soreness: number | null;
@@ -43,50 +32,35 @@ export type RiskKind =
 
 export interface RiskFlag {
   kind: RiskKind;
-  /** Frase curta, em linguagem de acompanhamento, para o agente usar de base. */
   detail: string;
 }
 
 export interface LoadMetrics {
   asOf: string;
-  /** Carga somada dos últimos 7 dias (inclui o dia de referência). */
   weeklyLoad: number;
-  /** Carga somada dos 7 dias anteriores a esses. */
   previousWeeklyLoad: number;
-  /** Média diária dos últimos 7 dias. */
   acuteDaily: number;
-  /** Média diária dos últimos 28 dias. */
   chronicDaily: number;
-  /** Aguda ÷ crônica; `null` sem 3 semanas de histórico (a razão enganaria). */
   acwr: number | null;
-  /** Média ÷ desvio-padrão da carga diária dos últimos 7 dias; `null` se não variou ou sem carga. */
   monotony: number | null;
-  /** Carga semanal × monotonia. */
   strain: number | null;
   plannedLoad7d: number;
   realizedLoad7d: number;
-  /** Realizado ÷ planejado nos últimos 7 dias; `null` sem carga planejada. */
   adherenceRatio: number | null;
-  /** Dias com treino nos últimos 7 dias. */
   activeDays7d: number;
   readiness: ReadinessSummary;
   risks: RiskFlag[];
 }
 
 export interface ReadinessSummary {
-  /** 0–100 (maior = mais pronto) do dia mais recente respondido nos últimos 3 dias. */
   score: number | null;
-  /** Média dos 14 dias anteriores a ele. */
   baseline: number | null;
-  /** score − baseline; negativo = abaixo do que é normal para este aluno. */
   delta: number | null;
   answeredDays14d: number;
-  /** Média das últimas respostas de sono (1–5) e estresse (1–5), para os agentes citarem. */
   sleepAvg7d: number | null;
   stressAvg7d: number | null;
 }
 
-/** Histórico mínimo para a razão aguda:crônica deixar de ser ruído. */
 export const MIN_ACWR_HISTORY_DAYS = 21;
 const ACUTE_DAYS = 7;
 const CHRONIC_DAYS = 28;
@@ -98,7 +72,6 @@ const round = (value: number, places = 2) => {
   return Math.round(value * factor) / factor;
 };
 
-/** Carga por dia numa janela de `days` dias terminando em `asOf`; dia sem treino vale zero. */
 export function dailySeries(days: LoadDay[], asOf: string, count: number): number[] {
   const byDay = new Map<string, number>();
   for (const day of days) byDay.set(day.date, (byDay.get(day.date) ?? 0) + day.load);
@@ -110,10 +83,6 @@ function standardDeviation(values: number[]): number {
   return Math.sqrt(mean(values.map((value) => (value - average) ** 2)));
 }
 
-/**
- * Prontidão de 0 a 100 de um dia: média das respostas já viradas para "maior = melhor"
- * (o estresse é invertido). Dia sem nenhuma resposta não tem nota.
- */
 export function readinessScore(day: ReadinessDay): number | null {
   const parts = [
     day.energy,
@@ -155,7 +124,6 @@ export function computeLoadMetrics(input: {
   executions: LoadDay[];
   planned: PlannedDay[];
   checkIns: ReadinessDay[];
-  /** Primeiro dia com treino registrado; limita o histórico válido para a razão aguda:crônica. */
   firstTrainingDay: string | null;
 }): LoadMetrics {
   const { asOf } = input;
@@ -263,7 +231,6 @@ export function computeLoadMetrics(input: {
   };
 }
 
-/** O recorte que os agentes leem (sem séries nem datas internas). */
 export function loadMetricsView(metrics: LoadMetrics) {
   const { readiness } = metrics;
   return {

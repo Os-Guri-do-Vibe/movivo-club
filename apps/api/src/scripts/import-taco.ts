@@ -1,9 +1,3 @@
-/**
- * Importa a TACO (NEPA/UNICAMP) para `food_items` a partir de um CSV exportado da planilha
- * oficial. Idempotente: reimportar atualiza os itens pelo número do alimento.
- *
- *   node --enable-source-maps dist/scripts/import-taco.js <arquivo.csv>
- */
 import 'reflect-metadata';
 
 import { Module } from '@nestjs/common';

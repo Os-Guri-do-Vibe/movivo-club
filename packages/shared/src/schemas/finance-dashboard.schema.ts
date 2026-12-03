@@ -1,20 +1,7 @@
-/**
- * Financeiro do painel interno, em duas telas:
- *
- * - **Receita & Assinaturas**: dinheiro que entra e quem paga (receita recorrente, assinantes,
- *   recebido, cancelamentos, teste grátis e as listas que pedem ação, com o nome do aluno).
- * - **Resultado & Projeção**: recebido − custos = resultado, para onde vai o dinheiro,
- *   lançamento de despesas e projeção de 3 meses.
- *
- * Todo valor em dinheiro trafega em **centavos inteiros**. Rótulos em PT-BR natural ficam aqui
- * para a tela nunca mostrar código cru (`PAST_DUE`, `GATEWAY_PAGAMENTO`).
- */
 import { z } from 'zod';
 
 import { type ExpenseCategory, type ExpenseRecurrencePeriod } from '../enums/expense';
 import { controlCenterMetaSchema, financialProjectionSchema } from './control-center.schema';
-
-// --- Rótulos ------------------------------------------------------------------------------
 
 export const PLAN_LABELS: Record<string, string> = {
   MONTHLY: 'Mensal',
@@ -50,10 +37,6 @@ export function paymentStatusLabel(status: string): string {
   return PAYMENT_STATUS_LABELS[status] ?? 'Outro';
 }
 
-/**
- * Motivos de cancelamento: parte é código gravado pelo sistema, parte é texto livre que o
- * aluno respondeu no WhatsApp. Código conhecido vira frase; texto livre aparece como veio.
- */
 export const CANCEL_REASON_LABELS: Record<string, string> = {
   NAO_INFORMADO: 'Não informou o motivo',
   ARREPENDIMENTO: 'Desistiu nos 7 dias de arrependimento',
@@ -92,7 +75,6 @@ export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
   OUTROS: 'Outros',
 };
 
-/** Exemplo do que entra em cada categoria, mostrado no formulário de despesa. */
 export const EXPENSE_CATEGORY_HINTS: Record<ExpenseCategory, string> = {
   INFRA: 'Servidor, banco de dados, domínio, armazenamento.',
   IA_LLM: 'Fatura da OpenAI, Anthropic ou outro provedor de IA.',
@@ -112,21 +94,16 @@ export const EXPENSE_RECURRENCE_LABELS: Record<ExpenseRecurrencePeriod, string> 
   YEARLY: 'Todo ano',
 };
 
-// --- Receita & Assinaturas ----------------------------------------------------------------
-
 const month = z.string().regex(/^\d{4}-\d{2}$/);
 const cents = z.number().int();
 
 export const revenueMonthSchema = z.object({
   month,
-  /** Receita recorrente mensal no fim do mês (ou hoje, no mês corrente). */
   mrrCents: cents,
   payingSubscribers: z.number().int().nonnegative(),
   newSubscribers: z.number().int().nonnegative(),
   canceled: z.number().int().nonnegative(),
-  /** Bruto que entrou no mês, já descontados estornos. */
   receivedCents: cents,
-  /** O mesmo, depois da taxa do meio de pagamento. */
   receivedNetCents: cents,
 });
 export type RevenueMonth = z.infer<typeof revenueMonthSchema>;
@@ -146,9 +123,7 @@ export const revenueDashboardSchema = z.object({
     receivedLastMonthCents: cents,
     refundsThisMonthCents: cents,
     canceledThisMonth: z.number().int().nonnegative(),
-    /** Cancelados no mês ÷ pagantes no início do mês. `null` sem base. */
     churnRatePercent: z.number().nullable(),
-    /** Média dos últimos 3 meses fechados (base do valor por cliente). `null` sem base. */
     averageChurnPercent: z.number().nullable(),
     trialsEndedLast90d: z.number().int().nonnegative(),
     trialsConvertedLast90d: z.number().int().nonnegative(),
@@ -160,7 +135,6 @@ export const revenueDashboardSchema = z.object({
     newCount: z.number().int().nonnegative(),
     churnedMrrCents: cents,
     churnedCount: z.number().int().nonnegative(),
-    /** Troca de plano, cupom que acabou, reajuste: o que sobra para fechar a conta. */
     adjustmentsCents: cents,
     endMrrCents: cents,
   }),
@@ -235,13 +209,9 @@ export const revenueDashboardResponseSchema = z.object({
 });
 export type RevenueDashboardResponse = z.infer<typeof revenueDashboardResponseSchema>;
 
-// --- Resultado & Projeção -----------------------------------------------------------------
-
 export const resultMonthSchema = z.object({
   month,
-  /** Bruto recebido (estornos já descontados). */
   revenueCents: cents,
-  /** Despesas lançadas + anúncios + taxas do meio de pagamento. */
   costCents: cents,
   expensesCents: cents,
   adSpendCents: cents,
@@ -262,11 +232,8 @@ export const expenseItemSchema = z.object({
   isRecurring: z.boolean(),
   recurrencePeriod: z.string().nullable(),
   receiptRef: z.string().nullable(),
-  /** Linha de estorno (valor negativo) aponta para a original. */
   reversesExpenseId: z.uuid().nullable(),
-  /** A original já foi estornada: não pode ser estornada de novo. */
   reversed: z.boolean(),
-  /** Gerada automaticamente a partir de uma despesa recorrente. */
   generated: z.boolean(),
   createdAt: z.string(),
 });
@@ -279,11 +246,8 @@ export const resultDashboardSchema = z.object({
   costByCategoryYear: z.array(categoryAmount),
   perSubscriber: z.object({
     payingSubscribers: z.number().int().nonnegative(),
-    /** Receita recorrente ÷ pagantes. */
     revenueCents: cents.nullable(),
-    /** Custos do mês ÷ pagantes. */
     costCents: cents.nullable(),
-    /** Custo calculado de IA nos últimos 30 dias ÷ pagantes. */
     aiCostCents: cents.nullable(),
   }),
   ai: z.object({

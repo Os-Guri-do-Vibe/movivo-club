@@ -1,19 +1,3 @@
-/**
- * Motor de viabilidade da prova: compara o que o aluno QUER com o que o histórico dele SUSTENTA.
- *
- * Função pura e determinística (mesma entrada ⇒ mesma avaliação). O modelo nunca decide se uma
- * meta é possível: ele só explica ao aluno o que este cálculo mostrou. Passos:
- *  1. marca de referência → estimativa de hoje na distância da prova (Riegel, 1981);
- *  2. evolução plausível no prazo, pelo nível, consistência, idade e sinais de risco → faixa
- *     projetada para o dia da prova;
- *  3. prontidão para a DISTÂNCIA: o volume semanal e o longão que ela pede contra o que dá para
- *     construir subindo no máximo o que a metodologia permite;
- *  4. classificação da meta declarada contra a faixa e a prontidão;
- *  5. meta recomendada (a que o plano usa): nunca mais rápida que o melhor cenário plausível;
- *  6. dados que faltam para avaliar melhor e como coletá-los.
- *
- * Os números de evolução são conservadores de propósito: a segurança fica acima do resultado.
- */
 import {
   formatRaceDistance,
   formatRaceTime,
@@ -52,23 +36,17 @@ export interface FeasibilityInput {
   athlete: {
     ageYears: number | null;
     level: AthleteLevel;
-    /** Km por semana que o aluno informou (vale quando não há corridas registradas). */
     declaredWeeklyKm: number | null;
     bodyMassKg: number | null;
   };
-  /** Marcas que o aluno contou e resultados de provas anteriores. */
   references: readonly ReferencePerformance[];
-  /** Corridas registradas nas últimas semanas (execuções e Strava). */
   runs: readonly FeasibilityRun[];
   risks: {
     activePainOrInjury: boolean;
-    /** Sinal de segurança que suspende o treino automático. */
     blockingSignal: boolean;
   };
-  /** Teto de aumento de volume semanal da metodologia de corrida (%). */
   weeklyIncreaseMaxPct: number | null;
   taperWeeks?: number;
-  /** O que já foi medido nos testes de suplementação. */
   measured?: { sweatRate: boolean; giTolerance: boolean };
 }
 
@@ -76,26 +54,19 @@ type Range = { fastSeconds: number; slowSeconds: number };
 
 const DAY_MS = 86_400_000;
 const RIEGEL = 1.06;
-/** Quem corre pouco perde mais ritmo ao alongar a distância. */
 const RIEGEL_LOW_VOLUME = 1.08;
 const RIEGEL_FAR_EXTRAPOLATION = 1.1;
 const MAX_RELIABLE_RATIO = 4.2;
-/** Treino registrado raramente é esforço máximo: vale um pouco mais rápido que o registrado. */
 const TRAINING_RUN_EFFORT_FACTOR = 0.96;
-/** O treino registrado só substitui a marca de prova se prever um tempo pelo menos 3% melhor. */
 const TRAINING_OVERRIDE_MARGIN = 0.03;
 const STALE_REFERENCE_WEEKS = 13;
 const MAX_REFERENCE_WEEKS = 52;
 const DEFAULT_WEEKLY_INCREASE_PCT = 10;
-/** Quem está começando cresce em km absolutos, não em %. */
 const MIN_WEEKLY_STEP_KM = 2;
 const LONG_RUN_STEP_KM = 1.5;
-/** Até 5% mais rápido que o melhor cenário é improvável; além disso, incompatível. */
 const IMPROBABLE_MARGIN = 0.05;
-/** Posição da meta realista na faixa (0 = melhor cenário, 1 = conservador). */
 const REALISTIC_POSITION = 0.6;
 
-/** Evolução semanal plausível (fração) e teto no ciclo, por nível. */
 const IMPROVEMENT: Readonly<
   Record<
     AthleteLevel,
@@ -107,7 +78,6 @@ const IMPROVEMENT: Readonly<
   ADVANCED: { conservative: 0.0008, optimistic: 0.0025, capCons: 0.015, capOpt: 0.04 },
 };
 
-/** Volume de pico e longão que cada distância pede. */
 const DISTANCE_DEMANDS: readonly { meters: number; peakKm: number; longKm: number }[] = [
   { meters: 5_000, peakKm: 12, longKm: 5 },
   { meters: 10_000, peakKm: 25, longKm: 12 },
@@ -120,7 +90,6 @@ const STANDARD_DISTANCES = [5_000, 10_000, 21_097, 42_195];
 
 const isRunningRace = (kind: RaceKind) => kind === 'ROAD_RUN' || kind === 'TRAIL_RUN';
 
-/** Semanas de polimento: provas curtas pedem menos. */
 export function taperWeeksFor(meters: number): number {
   return meters <= 10_000 ? 1 : 2;
 }
@@ -137,7 +106,6 @@ const round = (value: number, step: number) => Math.round(value / step) * step;
 const round1 = (value: number) => Math.round(value * 10) / 10;
 const km = (value: number) => String(round1(value)).replace('.', ',');
 
-/** Volume e longão que a distância pede (interpolação entre as distâncias de referência). */
 export function distanceDemand(meters: number): { peakKm: number; longKm: number } {
   const first = DISTANCE_DEMANDS[0];
   const last = DISTANCE_DEMANDS.at(-1);
@@ -163,10 +131,6 @@ export function distanceDemand(meters: number): { peakKm: number; longKm: number
   return { peakKm: last.peakKm, longKm: last.longKm };
 }
 
-/**
- * Pico de volume e longão alcançáveis em `buildWeeks` semanas de construção, com uma semana
- * leve a cada quatro e o teto de aumento semanal da metodologia.
- */
 export function reachableVolume(
   currentKm: number,
   longestKm: number,
@@ -183,7 +147,6 @@ export function reachableVolume(
   return { peakKm: round1(weekly), longKm: round1(Math.max(long, longestKm)) };
 }
 
-/** Menor número de semanas (com o polimento) para chegar ao que a distância pede. */
 export function minWeeksFor(
   meters: number,
   currentKm: number,
@@ -199,7 +162,6 @@ export function minWeeksFor(
   return 104;
 }
 
-/** Tempo equivalente em outra distância (Riegel). */
 export function riegel(seconds: number, fromMeters: number, toMeters: number, exponent = RIEGEL) {
   return seconds * (toMeters / fromMeters) ** exponent;
 }
@@ -264,7 +226,6 @@ function chooseReference(
         : ratio > 1 && weeklyKm < requiredPeakKm * 0.6
           ? RIEGEL_LOW_VOLUME
           : RIEGEL;
-    // Marca antiga vale menos: 2% mais lenta depois de 3 meses sem confirmar.
     const staleness = ageWeeks > STALE_REFERENCE_WEEKS ? 1.02 : 1;
     const effort = reference.source === 'EXECUTION' ? TRAINING_RUN_EFFORT_FACTOR : 1;
     const estimateSeconds =
@@ -274,7 +235,6 @@ function chooseReference(
   const byTime = (a: ChosenReference, b: ChosenReference) => a.estimateSeconds - b.estimateSeconds;
   const declared = estimates.filter((e) => e.reference.source !== 'EXECUTION').sort(byTime)[0];
   const training = estimates.filter((e) => e.reference.source === 'EXECUTION').sort(byTime)[0];
-  // Prova e marca informada são esforço de verdade: o treino só prevalece se mostrar evolução clara.
   if (declared && training) {
     return training.estimateSeconds < declared.estimateSeconds * (1 - TRAINING_OVERRIDE_MARGIN)
       ? training
@@ -373,7 +333,6 @@ export function assessRace(input: FeasibilityInput, now: Date = new Date()): Rac
   if (athlete.ageYears !== null && athlete.ageYears >= 50) risks.push('AGE_RECOVERY');
   if (race.climate === 'HOT' || race.climate === 'HOT_HUMID') risks.push('HEAT');
 
-  // Corrida usa qualquer distância como referência; HYROX e outras, só a mesma prova.
   const chosen = running
     ? chooseReference(input, currentKm, demand.peakKm)
     : (input.references
@@ -396,7 +355,6 @@ export function assessRace(input: FeasibilityInput, now: Date = new Date()): Rac
       ageYears: athlete.ageYears,
       activePain: input.risks.activePainOrInjury || input.risks.blockingSignal,
     });
-    // Base construída no limite (ou insuficiente) cobra o preço no fim da prova.
     const fatigue = readiness === 'TIGHT' ? 1.03 : readiness === 'UNSAFE' ? 1.08 : 1;
     projectedRange = {
       fastSeconds: Math.round(chosen.estimateSeconds * (1 - gain.optimistic) * env * fatigue),
@@ -415,7 +373,6 @@ export function assessRace(input: FeasibilityInput, now: Date = new Date()): Rac
   } else if (target !== null && (classification === 'PROBABLE' || classification === 'POSSIBLE')) {
     recommendedTargetSeconds = target;
   } else if (target !== null) {
-    // Meta realista: entre o melhor cenário e o conservador, puxada para o lado conservador.
     const realistic =
       projectedRange.fastSeconds +
       (projectedRange.slowSeconds - projectedRange.fastSeconds) * REALISTIC_POSITION;

@@ -1,8 +1,3 @@
-/**
- * Fichas dos agentes: rascunho → teste → publicação, por agente, no mesmo molde do estúdio de
- * metodologia. Publicar exige que todas as tarefas do agente passem nos casos de avaliação com o
- * rascunho no prompt. Só ADMIN chega aqui (capability exclusiva).
- */
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { and, desc, eq } from 'drizzle-orm';
 
@@ -23,7 +18,6 @@ import { EvaluationService, type EvalRunSummary } from '../evaluation/evaluation
 
 type AgentProfileRow = typeof agentProfiles.$inferSelect;
 
-/** Teto de gasto com modelos de IA em um teste de ficha (R$). */
 const MAX_TEST_SPEND_BRL = 5;
 
 const OPEN_STATUSES: readonly string[] = ['DRAFT', 'TESTING'];
@@ -67,7 +61,6 @@ export class AgentProfilesService {
     return row;
   }
 
-  /** Abre (ou devolve) o rascunho do agente, a partir da ficha publicada ou do ponto de partida. */
   async openDraft(agent: AgentProfileKey, staffId: string) {
     return this.db.runAsSystem(async (tx) => {
       const rows = await tx
@@ -101,7 +94,6 @@ export class AgentProfilesService {
     const [saved] = await this.db.runAsSystem((tx) =>
       tx
         .update(agentProfiles)
-        // Qualquer edição invalida um teste anterior.
         .set({
           content: update.content,
           changeNote: update.changeNote,
@@ -125,14 +117,12 @@ export class AgentProfilesService {
     );
   }
 
-  /** Roda os casos de avaliação de todas as tarefas do agente com o rascunho no prompt. */
   async test(id: string, staffId: string) {
     const row = await this.get(id);
     if (!OPEN_STATUSES.includes(row.status)) {
       throw new ConflictException('Só um rascunho aberto pode ser testado.');
     }
     const agent = parseAgent(row.agent);
-    // Tarefa sem casos de avaliação não tem o que provar (e a avaliação recusaria rodar).
     const evaluable = new Set(
       this.registry
         .list()
@@ -144,8 +134,6 @@ export class AgentProfilesService {
     const taskIds = AGENT_PROFILE_TASKS[agent].filter((t) => evaluable.has(t));
     let spentBrl = 0;
     for (const taskId of taskIds) {
-      // O teste usa modelos reais e gera custo: não gasta com o resto se uma tarefa já reprovou
-      // (a ficha não poderia ser publicada de qualquer forma) nem passa do teto de gasto.
       if (spentBrl >= MAX_TEST_SPEND_BRL) break;
       const summary = await this.evaluation.evaluate(taskId, {
         profileOverride,
@@ -181,7 +169,6 @@ export class AgentProfilesService {
     };
   }
 
-  /** Publica a versão aprovada nos testes, substituindo a anterior. */
   async publish(id: string, staffId: string) {
     const saved = await this.db.runAsSystem(async (tx) => {
       const [row] = await tx

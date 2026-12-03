@@ -1,18 +1,3 @@
-/**
- * Contratos REST do onboarding v2 (Sprint 6 — substitui os da anamnese v1).
- *
- * Fluxo **não autenticado**: a autorização é o token opaco da sessão (na URL, path
- * param — nunca query string, Sato §8.1). Cada resposta leva `Referrer-Policy:
- * no-referrer` para o token não vazar no header `Referer` de navegação. O token no
- * path é redigido do log pela camada de logger (`redaction.util`).
- *
- * Rate limit `/anamnesis/*` = 60 req/min por IP (Rafael §1217) via `ThrottlerGuard`;
- * os endpoints de código de verificação têm limites próprios **de negócio** no serviço
- * (por sessão e por número), porque limite por IP não protege quem troca de IP.
- *
- * Validação de entrada por Zod compartilhado (`@movivo/shared`) — fonte única com o
- * frontend. O `PATCH .../block/{n}` da v1 **não existe mais** (D1).
- */
 import {
   BadRequestException,
   Body,
@@ -90,7 +75,6 @@ export class AnamnesisController {
     return this.anamnesis.getByToken(token);
   }
 
-  /** Salvamento de progresso por ETAPA (1..9). O schema de cada etapa é aplicado no serviço. */
   @Patch('session/:token/step/:n')
   @Header('Referrer-Policy', 'no-referrer')
   @ApiOperation({
@@ -118,7 +102,6 @@ export class AnamnesisController {
     return this.anamnesis.patchStep(token, this.parseStepNumber(n), body);
   }
 
-  /** Foto do corpo de uma posição (FRONT, RIGHT, BACK, LEFT): corpo = bytes da imagem. */
   @Put('session/:token/photo/:angle')
   @Header('Referrer-Policy', 'no-referrer')
   @ApiOperation({
@@ -152,11 +135,6 @@ export class AnamnesisController {
     return this.bodyPhotos.remove(token, this.parseAngle(angle));
   }
 
-  /**
-   * Envia o código de verificação pelo WhatsApp. Resposta idêntica para envio novo e
-   * para reenvio em cooldown (`sent: false`): a UI já mostra o contador, e diferenciar
-   * dá ao atacante um sinal de estado que ele não precisa ter.
-   */
   @Post('session/:token/phone/send-code')
   @HttpCode(HttpStatus.OK)
   @Header('Referrer-Policy', 'no-referrer')

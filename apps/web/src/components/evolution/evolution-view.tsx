@@ -41,7 +41,6 @@ const shortDate = (iso: string) => FORMAT.format(new Date(`${iso}T00:00:00Z`));
 const number = (n: number, digits = 1) =>
   n.toLocaleString('pt-BR', { maximumFractionDigits: digits });
 
-/** 330 → "5:30"; 3_909 → "1:05:09". */
 function clock(seconds: number): string {
   const total = Math.round(seconds);
   const h = Math.floor(total / 3600);
@@ -50,7 +49,6 @@ function clock(seconds: number): string {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
 }
 
-/** "+10 kg", "−35 s": a diferença com sinal (o "melhor" decide a cor). */
 function Delta({ value, unit, better }: { value: number; unit: string; better: 'up' | 'down' }) {
   if (Math.abs(value) < 0.05) return <span className="text-muted-foreground">mantido</span>;
   const good = better === 'up' ? value > 0 : value < 0;
@@ -64,10 +62,6 @@ function Delta({ value, unit, better }: { value: number; unit: string; better: '
 
 const MEASURE_KINDS: MeasurementKind[] = ['WEIGHT', 'WAIST', 'HIP', 'ARM', 'THIGH'];
 
-/**
- * Linha de tendência pequena, com o último ponto em destaque. A linha estica com a largura; o
- * ponto é um elemento à parte, para continuar redondo em qualquer tela.
- */
 function Sparkline({ values, label }: { values: number[]; label: string }) {
   if (values.length < 2) return null;
   const min = Math.min(...values);
@@ -129,7 +123,6 @@ function Card({
   );
 }
 
-/** Número de destaque em bloco: todos do mesmo tamanho, centralizados e sem quebrar a linha. */
 function Stat({ label, value, unit }: { label: string; value: string; unit?: string }) {
   return (
     <div className="flex min-w-0 flex-col items-center justify-center rounded-2xl bg-muted px-2 py-3 text-center">
@@ -175,7 +168,6 @@ const STREAK_DAY: Record<
 
 const WEEKDAYS = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
 
-/** Constância: dias ativos seguidos; o descanso do plano não quebra a sequência. */
 function StreakCard({ streak }: { streak: StudentProgress['streak'] }) {
   const today = streak.days.find((d) => d.state === 'PENDING' || d.state === 'FUTURE');
   const restToday =
@@ -327,7 +319,6 @@ function RunningCard({ running }: { running: NonNullable<StudentProgress['runnin
             />
             )
           </p>
-          {/* Ritmo menor é melhor: a linha sobe quando você fica mais rápido. */}
           <Sparkline values={paces.map((p) => -p)} label="Evolução do ritmo médio" />
         </div>
       ) : null}
@@ -428,10 +419,6 @@ function ConfidenceChip({ value }: { value: PredictionConfidence }) {
   );
 }
 
-/**
- * Previsões de prova a partir dos treinos: corrida pela fórmula de Riegel (o melhor desempenho
- * recente de 3 km para cima) e HYROX somando corrida cansada, estações e trocas.
- */
 function PredictionsCard({ predictions }: { predictions: StudentPredictions }) {
   const { basedOn, hyrox } = predictions;
   return (
@@ -492,7 +479,6 @@ function PredictionsCard({ predictions }: { predictions: StudentPredictions }) {
   );
 }
 
-/** Metas, constância, últimas semanas, progressão nos treinos, recordes e medidas do corpo. */
 export function EvolutionView() {
   const api = useTrainingApi();
   const [data, setData] = useState<Evolution | null>(null);

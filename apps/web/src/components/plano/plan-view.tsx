@@ -31,7 +31,6 @@ const ENERGY_LABELS: Record<string, string> = {
   PERFORMANCE_FUELING: 'Calorias para o desempenho',
 };
 
-/** "terça, 04/11 · à noite". A data chega como calendário (sem fuso), então o parse é em UTC. */
 export function dayLabel(date: string, slot: keyof typeof SLOT_LABELS): string {
   const d = new Date(`${date}T00:00:00Z`);
   const weekday = WEEKDAYS[d.getUTCDay()] ?? '';

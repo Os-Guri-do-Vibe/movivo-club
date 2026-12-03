@@ -1,34 +1,16 @@
-/**
- * Cap table e distribuição por sócio (US-8.7).
- *
- * A distribuição é aritmética simples — lucro do período × participação vigente — e
- * exatamente por isso as três ressalvas de governança viajam **no payload**, não em
- * comentário de código nem em texto solto do frontend: qualquer consumidor da rota
- * recebe o número junto com o que ele não é.
- */
 import { z } from 'zod';
 
 import { controlCenterMetaSchema } from './control-center.schema';
 
 const isoDate = z.iso.date({ error: 'Data deve ser válida e estar em `YYYY-MM-DD`.' });
 
-/** Total de pontos-base de um cap table fechado. 2000 bps = 20%. */
 export const TOTAL_SHARE_BASIS_POINTS = 10_000;
 
-/**
- * Ressalvas obrigatórias na resposta (validadas com Alexandre e Eduardo).
- *
- * (a) e o gap de vesting vêm de `06-relatorio-alexandre.md`; (b) e (c) de
- * `07-relatorio-eduardo.md`. Exibir distribuição sem elas daria aparência de acordo
- * formalizado a algo que não está formalizado.
- */
 export const PARTNER_DISTRIBUTION_CAVEATS: readonly string[] = [
   'Usa a participação registrada hoje. Se houver vesting cadastrado, a tela mostra quanto cada sócio já conquistou, mas a divisão segue a participação total até o Acordo de Sócios ser formalizado.',
   'Guarde parte do resultado no caixa antes de distribuir: distribuir 100% do lucro de um mês bom é como se quebra uma empresa financiada pelo próprio caixa.',
   'Não é pró-labore nem dividendo declarado: é número gerencial. A forma de retirada e a implicação tributária no Simples Nacional (Anexo III) são definição do contador.',
 ];
-
-// --- Rótulos ------------------------------------------------------------------------------
 
 export const COMPANY_DOCUMENT_CATEGORIES = [
   'CONTRATO_SOCIAL',
@@ -55,10 +37,8 @@ export const COMPANY_DOCUMENT_CATEGORY_LABELS: Record<CompanyDocumentCategory, s
   OUTROS: 'Outros',
 };
 
-/** Teto do arquivo no cofre de documentos. */
 export const MAX_COMPANY_DOCUMENT_BYTES = 20 * 1024 * 1024;
 
-/** Extensões aceitas: documentos, planilhas, imagens e compactados. */
 export const COMPANY_DOCUMENT_EXTENSIONS = [
   'pdf',
   'doc',
@@ -76,12 +56,9 @@ export const COMPANY_DOCUMENT_EXTENSIONS = [
   'zip',
 ] as const;
 
-// --- Leitura ------------------------------------------------------------------------------
-
 export const partnerShareSchema = z.object({
   id: z.string().uuid(),
   name: z.string(),
-  /** Pontos-base inteiros — nunca percentual em float. */
   shareBasisPoints: z.number().int(),
   validFrom: isoDate,
   validTo: isoDate.nullable(),
@@ -89,14 +66,12 @@ export const partnerShareSchema = z.object({
 });
 export type PartnerShare = z.infer<typeof partnerShareSchema>;
 
-/** Situação do vesting calculada no servidor (data de hoje no fuso de São Paulo). */
 export const partnerVestingSchema = z.object({
   start: isoDate,
   cliffMonths: z.number().int(),
   totalMonths: z.number().int(),
   cliffDate: isoDate,
   fullDate: isoDate,
-  /** 0–100: quanto da participação já foi conquistado. */
   vestedPercent: z.number(),
   vestedBasisPoints: z.number().int(),
   status: z.enum(['NOT_STARTED', 'IN_CLIFF', 'VESTING', 'FULLY_VESTED']),
@@ -109,14 +84,12 @@ export const partnerPersonSchema = z.object({
   role: z.string().nullable(),
   email: z.string().nullable(),
   phone: z.string().nullable(),
-  /** Só os 4 últimos dígitos do CPF; o número inteiro nunca sai do servidor. */
   documentLast4: z.string().nullable(),
   joinedOn: isoDate.nullable(),
   vestingStart: isoDate.nullable(),
   vestingCliffMonths: z.number().int().nullable(),
   vestingTotalMonths: z.number().int().nullable(),
   notes: z.string().nullable(),
-  /** Participação na composição vigente; 0 = ex-sócio. */
   shareBasisPoints: z.number().int(),
   vesting: partnerVestingSchema.nullable(),
 });
@@ -158,17 +131,14 @@ export type CompanyDocument = z.infer<typeof companyDocumentSchema>;
 const resultPoint = z.object({ label: z.string(), resultCents: z.number().int() });
 
 export const partnersDashboardSchema = z.object({
-  /** `YYYY-MM` do período corrente (fuso America/Sao_Paulo). */
   period: z.string(),
   today: isoDate,
-  /** Linhas da composição vigente (uma por sócio). */
   partners: z.array(partnerShareSchema.extend({ personId: z.uuid().nullable() })),
   totalBasisPoints: z.number().int(),
   currentValidFrom: isoDate.nullable(),
   people: z.array(partnerPersonSchema),
   history: z.array(partnerCompositionSchema),
   documents: z.array(companyDocumentSchema),
-  /** Resultados de referência para o simulador (Resultado & Projeção). */
   results: z.object({
     lastMonth: resultPoint,
     currentMonth: resultPoint,
@@ -181,30 +151,16 @@ export type PartnersDashboard = z.infer<typeof partnersDashboardSchema>;
 
 export const partnerDistributionResponseSchema = z.object({
   data: partnersDashboardSchema,
-  // Mesmo envelope dos demais setores do Control Center — o fuso é literal para que a
-  // resposta case com `ControlCenterMeta` sem cast na UI.
   meta: controlCenterMetaSchema,
 });
 export type PartnerDistributionResponse = z.infer<typeof partnerDistributionResponseSchema>;
 
-// --- Escrita ------------------------------------------------------------------------------
-
-/**
- * Nova composição societária, sempre **completa**: a lista enviada substitui a vigente
- * inteira, e é ela que precisa somar 10.000 bps. Alterar um sócio isolado deixaria o cap
- * table aberto por construção — por isso "editar" e "remover" sócio passam por aqui.
- *
- * `mode`:
- * - `CHANGE`: mudança na sociedade; abre nova vigência em `validFrom` (posterior à última).
- * - `CORRECTION`: a composição vigente estava errada; corrige no lugar, mesma vigência.
- */
 export const replacePartnersSchema = z.object({
   validFrom: isoDate,
   mode: z.enum(['CHANGE', 'CORRECTION']).default('CHANGE'),
   partners: z
     .array(
       z.object({
-        /** Pessoa já cadastrada; sem `personId`, uma pessoa nova é criada com `name`. */
         personId: z.uuid().nullish(),
         name: z.string().trim().min(1).max(160),
         shareBasisPoints: z.number().int().positive().max(TOTAL_SHARE_BASIS_POINTS),
@@ -225,7 +181,6 @@ const optionalText = (max: number) =>
     .nullish()
     .transform((value) => (value ? value : null));
 
-/** Dados da pessoa. CPF: `undefined` mantém, `null`/"" apaga, 11 dígitos substitui. */
 export const partnerPersonInputSchema = z
   .object({
     name: z.string().trim().min(1).max(160),
@@ -260,7 +215,6 @@ export const partnerPersonInputSchema = z
   );
 export type PartnerPersonInput = z.input<typeof partnerPersonInputSchema>;
 
-/** Campos de texto do upload (multipart). */
 export const companyDocumentInputSchema = z.object({
   title: z.string().trim().min(1).max(200),
   category: z.enum(COMPANY_DOCUMENT_CATEGORIES),

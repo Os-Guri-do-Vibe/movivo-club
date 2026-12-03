@@ -1,11 +1,3 @@
-/**
- * Integração — execução do treino e agenda adaptativa. Pré-requisito: `pnpm run infra:up`, com o
- * contêiner `movivo-api` parado.
- *
- * Prova com Postgres real: o aluno vê e executa o treino do dia em qualquer modalidade, a carga
- * sai de PSE × minutos, relato de dor aciona a sentinela, arquivo importado exige confirmação,
- * e a agenda reorganiza a semana SEM tocar no plano e SEM empilhar o que foi perdido.
- */
 import 'reflect-metadata';
 
 import { type INestApplication } from '@nestjs/common';
@@ -37,7 +29,6 @@ let db: TenantDatabase;
 let executions: ExecutionService;
 let schedule: ScheduleService;
 const created: string[] = [];
-/** Quarta-feira 04/11/2026, meio-dia em São Paulo. */
 const NOW = new Date('2026-11-04T15:00:00.000Z');
 
 async function studentWithPlan(): Promise<string> {
@@ -93,7 +84,6 @@ describe('execução do treino', () => {
     const again = await executions.start(userId, session?.scheduledSessionId ?? '', NOW);
     expect(again.id).toBe(started.id);
     expect(started.status).toBe('IN_PROGRESS');
-    // O cronômetro do treino conta a partir daqui.
     expect(started.startedAt).toBe(NOW.toISOString());
 
     const sets = await executions.saveSets(userId, started.id, {
@@ -140,7 +130,6 @@ describe('execução do treino', () => {
       NOW,
     );
     expect(finished.status).toBe('COMPLETED');
-    // O que o aluno contou do treino fica gravado (sem espaços sobrando).
     expect(finished.feedback).toBe('Pesado no fim, mas terminei.');
     const [row] = await db.runAsSystem((tx) =>
       tx.select().from(sessionExecutions).where(eq(sessionExecutions.id, started.id)),
@@ -246,7 +235,6 @@ describe('execução do treino', () => {
     });
     const done = await executions.finish(userId, started.id, closing, NOW);
     expect(done.status).toBe('COMPLETED');
-    // Sem tempo informado, a duração vem do tempo em movimento do arquivo (1.690 s ≈ 28 min).
     expect(done.durationMinutes).toBe(28);
     await expect(
       executions.importFile(userId, started.id, 'x.txt', new Uint8Array([1])),
@@ -321,7 +309,6 @@ describe('agenda adaptativa', () => {
       ),
     );
 
-    // Semana seguinte, quarta: a segunda (perdida) não volta; o que resta é reorganizado.
     const wednesday = new Date('2026-11-11T15:00:00.000Z');
     await schedule.markMissed(wednesday);
     const missedBefore = (await scheduledOf(userId)).filter(
@@ -329,7 +316,6 @@ describe('agenda adaptativa', () => {
         s.status === 'MISSED' && s.scheduledOn >= '2026-11-09' && s.scheduledOn <= '2026-11-10',
     );
     const action = await schedule.proposeWeek(userId, wednesday);
-    // Todas as da semana de 09/11 já passaram ou estão em dias anteriores a quarta: nada futuro a mover.
     if (action) {
       await db.runAsSystem((tx) => schedule.applyReschedule(tx, userId, action, null));
     }
@@ -339,7 +325,6 @@ describe('agenda adaptativa', () => {
         s.status === 'MISSED' && s.scheduledOn >= '2026-11-09' && s.scheduledOn <= '2026-11-10',
     );
     expect(missedAfter.map((s) => s.id).sort()).toEqual(missedBefore.map((s) => s.id).sort());
-    // Nenhum dia tem mais de uma sessão ativa (nada empilhado).
     const active = after.filter((s) => s.status === 'PLANNED').map((s) => s.scheduledOn);
     expect(new Set(active).size).toBe(active.length);
 

@@ -1,9 +1,3 @@
-/**
- * Check-in adaptativo: monta as perguntas a partir de sinais reais, envia o link e grava as
- * respostas. Resposta de peso vira medida corporal; relato de dor vira sinal de segurança
- * (atenção) na mesma transação. O que muda no plano por causa das respostas é decisão do
- * orquestrador (evento `CheckInSubmitted`).
- */
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { and, desc, eq, gte, inArray } from 'drizzle-orm';
 
@@ -53,7 +47,6 @@ export class CheckInService {
     private readonly memory: StudentMemoryService,
   ) {}
 
-  /** Cria o check-in da semana (idempotente: já existe um aberto → devolve o mesmo). */
   async open(userId: string, now: Date = new Date()): Promise<CurrentCheckIn> {
     const existing = await this.current(userId, now);
     if (existing) return existing;
@@ -74,7 +67,6 @@ export class CheckInService {
     return { id: row.id, kind: row.kind, questions, expiresAt: row.expiresAt };
   }
 
-  /** O check-in aberto (não respondido e não vencido) do aluno, se houver. */
   async current(userId: string, now: Date = new Date()): Promise<CurrentCheckIn | null> {
     const [row] = await this.db.runAsUser(userId, 'USER', (tx) =>
       tx
@@ -131,7 +123,6 @@ export class CheckInService {
           measuredOn: today,
         });
       }
-      // O que o aluno conta toda semana alimenta as métricas diárias dos agentes.
       const scale = (key: string) =>
         typeof answers[key] === 'number' ? Math.round(answers[key]) : null;
       const foodWeek: Record<string, 'ON_TRACK' | 'PARTIAL' | 'OFF'> = {
@@ -179,7 +170,6 @@ export class CheckInService {
     await this.rememberWin(userId, answers);
   }
 
-  /** A vitória da semana vira marco na memória do aluno; falhar aqui nunca desfaz o check-in. */
   private async rememberWin(userId: string, answers: CheckInAnswers): Promise<void> {
     const win = typeof answers.win === 'string' ? answers.win.trim() : '';
     if (win.length < 8) return;
@@ -192,12 +182,8 @@ export class CheckInService {
           origin: 'CHECK_IN',
         },
       ]);
-    } catch {
-      // Memória é complemento do acompanhamento; o registro do check-in já está salvo.
-    }
+    } catch {}
   }
-
-  // --- Sinais ----------------------------------------------------------------------------
 
   async signalsOf(userId: string, now: Date): Promise<CheckInSignals> {
     const adherenceDoc = await this.methodology.publishedOf('ADHERENCE');
@@ -266,7 +252,6 @@ export class CheckInService {
         strengthSessionsLastWeek: executions.filter(
           (e) => e.modality === 'STRENGTH' && e.performedOn >= since7 && e.status !== 'ABANDONED',
         ).length,
-        // Sem a PSE prevista por sessão aqui, compara com a PSE-alvo típica (6) da metodologia.
         rpeAbovePlanned:
           rpes.length >= 2 ? rpes.reduce((a, b) => a + b, 0) / rpes.length - 6 : null,
         foodLogDaysLast7: new Set(logs.map((l) => l.loggedOn)).size,

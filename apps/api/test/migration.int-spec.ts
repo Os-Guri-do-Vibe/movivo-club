@@ -1,19 +1,4 @@
 import { migrationPostgresTls } from '../src/core/database/postgres-tls';
-/**
- * Teste-semente (b) — migração num Postgres LIMPO (US-0.8 / TASK-0.8.3, valida US-0.4).
- *
- * Não basta checar que as 9 tabelas existem no banco de dev (que já foi migrado ao vivo):
- * isso não provaria que `0000_init` aplica-se do zero. Este teste cria um banco
- * **descartável** dentro do Postgres do Compose, aplica a migração versionada nele com a
- * role `movivo_migrator` e só então confere todas as tabelas de domínio. Ao final, derruba o banco.
- *
- * Extensões (`vector`, `uuid-ossp`, `pgcrypto`) são criadas pelo superusuário — `pgvector`
- * não é uma extensão "trusted", então `movivo_migrator` não poderia criá-la sozinha; no
- * fluxo real quem as instala é o init do container (infra/postgres/init/01-extensions.sql).
- * Aqui reproduzimos essa pré-condição antes de migrar.
- *
- * Pré-requisito: `pnpm run infra:up`.
- */
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -30,12 +15,7 @@ import {
   buildProfessionalAccessSql,
 } from '../src/core/database/security-policies';
 
-/**
- * Tabelas esperadas no schema `public` depois de todas as migrações: o schema v2 inteiro mais
- * os arquivos somente leitura do legado (`legacy_*_archive`, retidos por 5 anos).
- */
 const EXPECTED_TABLES = [
-  // Cadastro, consentimento e acesso.
   'users',
   'staff',
   'anamnesis_session_photos',
@@ -47,11 +27,9 @@ const EXPECTED_TABLES = [
   'access_link_tokens',
   'training_access_tokens',
   'short_links',
-  // Conversa e assinatura.
   'conversations',
   'subscriptions',
   'payments',
-  // Financeiro e parceiros.
   'expenses',
   'model_pricing',
   'ad_spend',
@@ -62,7 +40,6 @@ const EXPECTED_TABLES = [
   'influencer_payouts',
   'influencer_emails',
   'partners',
-  // Configuração segura da IA e Base de Conhecimento.
   'faq_entries',
   'ai_guardrail_rules',
   'ai_forbidden_topics',
@@ -74,10 +51,8 @@ const EXPECTED_TABLES = [
   'knowledge_document_extractions',
   'knowledge_staged_chunks',
   'knowledge_chunk_embeddings',
-  // Catálogo de exercícios (global).
   'exercise_catalog_entries',
   'exercise_catalog_favorites',
-  // Estado do Aluno.
   'student_profiles',
   'student_health_records',
   'student_goals',
@@ -87,14 +62,12 @@ const EXPECTED_TABLES = [
   'student_preferences',
   'student_observations',
   'student_state_snapshots',
-  // Treino integrado (plano × sessão × agenda × execução).
   'training_plans',
   'plan_sessions',
   'scheduled_sessions',
   'session_executions',
   'execution_sets',
   'execution_metrics',
-  // Nutrição (food_items é a base global de alimentos), corpo e check-ins adaptativos.
   'nutrition_plans',
   'food_items',
   'food_logs',
@@ -118,7 +91,6 @@ const EXPECTED_TABLES = [
   'student_races',
   'race_fueling_protocols',
   'fueling_trials',
-  // Trilha de decisões, fila por exceção e outbox de eventos de domínio.
   'coaching_proposals',
   'coaching_decisions',
   'decision_executions',
@@ -126,16 +98,11 @@ const EXPECTED_TABLES = [
   'exception_cases',
   'domain_events',
   'domain_event_receipts',
-  // Gateway de modelos: rotas por tier (global) e registro de cada chamada.
   'model_tiers',
   'model_runs',
-  // Execuções da avaliação das tarefas de agente (global).
   'eval_runs',
-  // Estúdio de metodologia: documentos por domínio, versionados (global).
   'methodology_documents',
-  // Fichas dos agentes de IA, versionadas (global).
   'agent_profiles',
-  // Arquivo somente leitura do legado, gerado pela migração de corte.
   'legacy_protocols_archive',
   'legacy_protocol_versions_archive',
   'legacy_protocol_renewal_sessions_archive',
@@ -165,14 +132,8 @@ const host = env.MIGRATION_DATABASE_HOST ?? env.DATABASE_HOST ?? 'localhost';
 const port = Number(env.MIGRATION_DATABASE_PORT ?? process.env.HOST_POSTGRES_PORT ?? 15432);
 const migratorUser = env.MIGRATION_DATABASE_USER ?? 'movivo_migrator';
 const migratorPassword = env.MIGRATION_DATABASE_PASSWORD;
-// Role de runtime (NÃO-dona). Os builders REVOGAM INSERT/UPDATE em consents/audit_logs do
-// appRole; passar o migrador (dono das funções SECURITY DEFINER) revogaria dele mesmo e
-// quebraria as próprias funções. Em produção o appRole é `movivo_app` — espelhamos isso.
 const appRole = env.DATABASE_USER ?? 'movivo_app';
 
-// O superusuário instala extensões não-trusted e cria/derruba o banco descartável.
-// Senha lida direto do Docker Secret (fora do schema de env da aplicação). Strip de BOM
-// (U+FEFF) protege contra um secret editado à mão no Windows.
 const superUser = 'postgres';
 const superPassword = readFileSync(
   resolve(apiRoot, '..', '..', 'secrets', 'desenvolvimento', 'postgres_superuser_password'),
@@ -192,9 +153,7 @@ function connect(database: string, user: string, password: string | undefined) {
 
     max: 1,
     idle_timeout: 5,
-    onnotice: () => {
-      /* notices do Postgres podem conter valores — nunca vão para o log do teste. */
-    },
+    onnotice: () => {},
   });
 }
 
@@ -206,7 +165,6 @@ beforeAll(async () => {
     await admin.end({ timeout: 5 });
   }
 
-  // Prepara o banco limpo: extensões + posse do schema para o migrador (espelha o init).
   const setup = connect(throwawayDb, superUser, superPassword);
   try {
     for (const ext of REQUIRED_EXTENSIONS) {
@@ -223,7 +181,6 @@ beforeAll(async () => {
 afterAll(async () => {
   const admin = connect('postgres', superUser, superPassword);
   try {
-    // Encerra conexões remanescentes antes do DROP.
     await admin.unsafe(
       `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '${throwawayDb}' AND pid <> pg_backend_pid()`,
     );
@@ -250,8 +207,6 @@ describe('migração versionada num Postgres limpo', () => {
       for (const table of EXPECTED_TABLES) {
         expect(present, `tabela ausente: ${table}`).toContain(table);
       }
-      // Nenhuma tabela-base a mais no schema de domínio (o bookkeeping do drizzle
-      // vive no schema `drizzle`, não em `public`).
       expect(present).toHaveLength(EXPECTED_TABLES.length);
     } finally {
       await client.end({ timeout: 5 });
@@ -331,12 +286,6 @@ describe('migração versionada num Postgres limpo', () => {
   });
 });
 
-/**
- * Migração 0062 (2026-09-29, `levels` substitui `min_level` como seleção múltipla): aditiva,
- * com backfill no próprio .sql. Aplica as migrações ATÉ a 0061 num banco descartável próprio,
- * grava linhas no formato antigo (só `min_level`), aplica o resto e confere o mapeamento —
- * que preserva exatamente o comportamento anterior ("a partir de X").
- */
 describe('migração 0062 — backfill de exercise_catalog_entries.levels', () => {
   const levelsDb = `${throwawayDb}_levels`;
   let partialFolder = '';
@@ -359,7 +308,6 @@ describe('migração 0062 — backfill de exercise_catalog_entries.levels', () =
     } finally {
       await setup.end({ timeout: 5 });
     }
-    // Pasta de migrações truncada: mesmo conteúdo, journal só até a 0061.
     partialFolder = mkdtempSync(join(tmpdir(), 'movivo-mig-0061-'));
     cpSync(resolve(apiRoot, 'drizzle'), partialFolder, { recursive: true });
     const journalPath = join(partialFolder, 'meta', '_journal.json');
@@ -425,8 +373,6 @@ describe('migração 0062 — backfill de exercise_catalog_entries.levels', () =
         },
       ]);
 
-      // Aditiva: `levels` nullable (API anterior pós-rollback grava sem ele) e `min_level`
-      // continua NOT NULL.
       const columns = await client<{ column_name: string; is_nullable: string }[]>`
         SELECT column_name, is_nullable FROM information_schema.columns
         WHERE table_name = 'exercise_catalog_entries'

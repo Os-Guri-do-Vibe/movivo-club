@@ -1,8 +1,3 @@
-/**
- * Testes do cliente HTTP da conta do dashboard (`account-api.ts`): parse defensivo do
- * perfil, e os quatro caminhos de request (perfil, atualização, senha, avatar) nos seus
- * ramos de sucesso e erro. `fetch` é mockado — o contrato do backend é exercitado no E2E.
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {

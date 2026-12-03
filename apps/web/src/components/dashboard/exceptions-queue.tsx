@@ -1,13 +1,5 @@
 'use client';
 
-/**
- * Dois painéis sobre os mesmos casos, só do domínio do conselho do profissional (CREF treino,
- * CRN nutrição, CRM médico):
- * - Fila do Profissional (`QUEUE`): o que a IA gerou ou mudou no protocolo do aluno, e a geração
- *   que falhou, um item por aluno — desenhada em `professional-queue.tsx`;
- * - Alertas (`ALERTS`): todo o resto que pede um profissional (segurança, pedido de revisão do
- *   aluno, exame, conversa assumida, sem política aplicável).
- */
 import { Bell, Check, Eye } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useId, useState } from 'react';
@@ -52,7 +44,6 @@ const ALERTS_COPY = {
   empty: 'Nenhum alerta no seu domínio.',
 } as const;
 
-/** `QUEUE` → Fila do Profissional (um item por aluno); `ALERTS` → lista de casos com abas. */
 export function ExceptionsQueue({ scope }: { scope: ExceptionScope }) {
   return scope === 'QUEUE' ? <ProfessionalQueue /> : <AlertsQueue />;
 }
@@ -209,7 +200,6 @@ function CaseList({
   );
 }
 
-/** Encerrar sem abrir o caso: só a nota, que fica na trilha de decisões. */
 function CloseCaseDialog({
   item,
   onOpenChange,

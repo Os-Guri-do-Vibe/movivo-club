@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * Reconfirmação antes de ação crítica. `useStepUp().guard(acao)` roda a ação; se a API pedir
- * reconfirmação, abre o diálogo (senha + código do autenticador) e repete a ação ao confirmar.
- *
- * Segurança na tela: campos de senha sem preenchimento automático, limpos ao fechar; nada fica em
- * armazenamento do navegador; o token vai para cookie httpOnly e a página nunca o vê.
- */
 import { ShieldCheck } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 
@@ -27,7 +20,6 @@ export function useStepUp() {
     [],
   );
 
-  /** Roda a ação; se a API pedir reconfirmação, pede e tenta de novo uma vez. */
   const guard = useCallback(
     async <T,>(action: () => Promise<T>): Promise<T> => {
       try {

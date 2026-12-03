@@ -23,7 +23,6 @@ export function StepPreferences({
   onBack?: () => void;
   saving: boolean;
   resumed: boolean;
-  /** Só quem treina musculação escolhe regiões de ênfase. */
   strengthSelected: boolean;
 }) {
   const toggleRegion = (region: MuscleEmphasisRegion) =>

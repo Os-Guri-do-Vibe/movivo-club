@@ -16,17 +16,10 @@ import { AuditService } from './audit.service';
 
 const TIMEZONE = 'America/Sao_Paulo' as const;
 
-/** Quantas linhas recentes a verificação de integridade recalcula a cada abertura da tela. */
 const INTEGRITY_WINDOW = 20_000;
 
-/** Falhas de autenticação contadas no resumo. */
 const AUTH_FAILURE_ACTIONS = ['AUTH_LOGIN_FAILED', 'AUTH_MFA_FAILED', 'AUTH_STEP_UP_FAILED'];
 
-/**
- * Hash esperado de uma linha, igual ao do gatilho `audit_logs_chain_before_insert`. O gatilho
- * usa `created_at::text`, que depende do fuso da sessão que gravou (a API grava em
- * America/Sao_Paulo; migrações e seeds, em UTC): a linha vale se bater em qualquer um dos dois.
- */
 function expectedHash(zone: 'UTC' | typeof TIMEZONE) {
   const offset = zone === 'UTC' ? '+00' : '-03';
   return sql`encode(public.digest(concat_ws('|', coalesce(a.previous_hash, ''), a.actor_id::text,

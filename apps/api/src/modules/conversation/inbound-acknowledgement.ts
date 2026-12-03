@@ -1,73 +1,17 @@
-/**
- * Mensagens de simples confirmação ("ok", "👌", "🫡🫡", "valeu") não são um turno novo.
- *
- * Achado 2026-10-16 (conversas reais de alunos): o aluno mandava a pergunta e, em seguida, um
- * emoji de "beleza" — o lote juntava os dois e a IA respondia ao emoji com um fecho
- * ("Tudo certo então. Quando o profissional liberar…"), em bolha separada. Um "ok" sozinho
- * recebia "Fechado então. Qualquer coisa é só chamar". Para o aluno, a IA parecia
- * responder a algo que ele não disse.
- *
- * A detecção é deliberadamente conservadora: só vale texto curto, sem pergunta, feito de
- * confirmações conhecidas e emojis positivos/neutros. Qualquer palavra fora do vocabulário,
- * e qualquer emoji fora da lista (😭, 🤕, 😡 podem ser relato), mantém a mensagem no fluxo
- * normal. Saudação ("oi", "bom dia") nunca é confirmação.
- */
-
 const MAX_ACK_CHARS = 40;
 
-/** Emojis de confirmação positivos ou neutros. 👋 fica de fora: pode ser a saudação inicial. */
 const ACK_EMOJI = new Set(
   [
-    0x1f44d, // 👍
-    0x1f44c, // 👌
-    0x1fae1, // 🫡
-    0x1f64f, // 🙏
-    0x1f44a, // 👊
-    0x1f4aa, // 💪
-    0x2705, // ✅
-    0x1f60a, // 😊
-    0x1f642, // 🙂
-    0x1f609, // 😉
-    0x1f600, // 😀
-    0x1f601, // 😁
-    0x1f603, // 😃
-    0x1f604, // 😄
-    0x1f60e, // 😎
-    0x1f91d, // 🤝
-    0x1f64c, // 🙌
-    0x1f44f, // 👏
-    0x1f919, // 🤙
-    0x270c, // ✌
-    0x1faf6, // 🫶
-    0x2764, // ❤
-    0x1f49a, // 💚
-    0x1f499, // 💙
-    0x1f525, // 🔥
-    0x1f197, // 🆗
-    // Achado 2026-11-25: carinho e risada ficavam de fora e o "obrigada ☺️" virava reapresentação.
-    0x263a, // ☺
-    0x1f970, // 🥰
-    0x1f60d, // 😍
-    0x1f917, // 🤗
-    0x1f618, // 😘
-    0x1f605, // 😅
-    0x1f602, // 😂
-    0x1f923, // 🤣
-    0x1f49b, // 💛
-    0x1f49c, // 💜
-    0x1f9e1, // 🧡
-    0x1f90d, // 🤍
-    0x1f496, // 💖
-    0x1f495, // 💕
-    0x2728, // ✨
-    0x1f973, // 🥳
+    0x1f44d, 0x1f44c, 0x1fae1, 0x1f64f, 0x1f44a, 0x1f4aa, 0x2705, 0x1f60a, 0x1f642, 0x1f609,
+    0x1f600, 0x1f601, 0x1f603, 0x1f604, 0x1f60e, 0x1f91d, 0x1f64c, 0x1f44f, 0x1f919, 0x270c,
+    0x1faf6, 0x2764, 0x1f49a, 0x1f499, 0x1f525, 0x1f197, 0x263a, 0x1f970, 0x1f60d, 0x1f917, 0x1f618,
+    0x1f605, 0x1f602, 0x1f923, 0x1f49b, 0x1f49c, 0x1f9e1, 0x1f90d, 0x1f496, 0x1f495, 0x2728,
+    0x1f973,
   ].map((codePoint) => String.fromCodePoint(codePoint)),
 );
 
-/** Seletor de variação, junção de emoji e tom de pele: não mudam o significado do emoji. */
 const EMOJI_MODIFIERS = new Set([0x200d, 0xfe0f, 0x1f3fb, 0x1f3fc, 0x1f3fd, 0x1f3fe, 0x1f3ff]);
 
-/** Palavras que, sozinhas ou combinadas, fecham a conversa. Comparadas sem acento e sem repetição. */
 const CORE_WORDS = [
   'ok',
   'okay',
@@ -112,10 +56,8 @@ const CORE_WORDS = [
   'rsrs',
 ];
 
-/** Palavras que só acompanham uma confirmação ("tudo certo", "muito obrigado", "ok então"). */
 const MODIFIER_WORDS = ['tudo', 'muito', 'mt', 'demais', 'entao', 'muitissimo', 'novamente'];
 
-/** "Okkk" e "valeuuu" valem como "ok" e "valeu": letras repetidas viram uma só na comparação. */
 function squash(word: string): string {
   return word.replace(/(.)\1+/g, '$1');
 }
@@ -134,7 +76,6 @@ export function isAcknowledgementOnly(text: string): boolean {
     if (ACK_EMOJI.has(char)) emojiCount += 1;
     else rest += char;
   }
-  // Emoji fora da lista (😭, 🤕…) pode ser um relato: segue o fluxo normal.
   if (/\p{Extended_Pictographic}/u.test(rest)) return false;
 
   const words = rest
@@ -153,16 +94,10 @@ export function isAcknowledgementOnly(text: string): boolean {
   return emojiCount > 0 || words.some((word) => CORE.has(word));
 }
 
-/** Todas as mensagens do lote são confirmação (lote vazio não conta). */
 export function isOnlyAcknowledgements(items: readonly string[]): boolean {
   return items.length > 0 && items.every(isAcknowledgementOnly);
 }
 
-/**
- * Tira do lote as confirmações que acompanham uma mensagem com conteúdo: o aluno que manda a
- * dúvida e depois um "👌" não abriu um assunto novo. Lote só de confirmações volta intacto —
- * quem decide o que fazer com ele é o chamador.
- */
 export function withoutAcknowledgements(items: readonly string[]): string[] {
   if (isOnlyAcknowledgements(items)) return [...items];
   return items.filter((item) => !isAcknowledgementOnly(item));

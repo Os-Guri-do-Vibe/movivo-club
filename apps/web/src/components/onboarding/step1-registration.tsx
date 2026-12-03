@@ -75,7 +75,6 @@ function isEmailValid(email: string): boolean {
 }
 
 const MAX_NAME_LENGTH = 120;
-/** Letras de qualquer idioma, com acento, espaço, hífen, ponto e apóstrofo entre elas. */
 const NAME_PATTERN = /^\p{L}[\p{L}\p{M}'’. -]*$/u;
 
 function nameError(name: string): string | undefined {
@@ -87,7 +86,6 @@ function nameError(name: string): string | undefined {
     : 'Use só letras no nome. Acentos, espaço, hífen e apóstrofo são aceitos.';
 }
 
-/** Mais de 120 anos é erro de digitação, não aluno. */
 const MAX_AGE_YEARS = 120;
 
 export function Step1Registration({
@@ -315,10 +313,8 @@ export function Step1Registration({
   );
 }
 
-/** Destinos aceitos no texto do consentimento: só HTTPS ou caminho do próprio site. */
 const SAFE_HREF = /^(https:\/\/|\/(?!\/))/i;
 
-/** Renderiza o `label` do consentimento com o link de Termos, sem alterar o texto do backend. */
 export function ConsentLabel({ consent }: { consent: ConsentItemView }) {
   const parts = consent.label.split(/(\[[^\]]+\]\([^)]+\))/g);
   return (
@@ -327,7 +323,6 @@ export function ConsentLabel({ consent }: { consent: ConsentItemView }) {
         const match = /\[([^\]]+)\]\(([^)]+)\)/.exec(part);
         if (!match) return <React.Fragment key={i}>{part}</React.Fragment>;
         const [, text, href = ''] = match;
-        // Um destino fora do padrão (ex.: `javascript:`) vira texto puro, nunca link.
         if (!SAFE_HREF.test(href.trim())) return <React.Fragment key={i}>{text}</React.Fragment>;
         return (
           <a

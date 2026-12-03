@@ -1,15 +1,3 @@
-/**
- * Resumo da Visão Geral (2026-11-30): o compilado de cada categoria do menu, em abas de forma
- * fixa (uma barra de distribuição + quatro números), com um atalho para a tela onde se age.
- *
- * Regras:
- * - Nada é recalculado em paralelo ao painel de destino: receita, resultado, custo de IA,
- *   semáforo dos pilares e filas vêm dos mesmos serviços que desenham aquelas telas. O que é
- *   novo aqui são só contagens simples (uma consulta agregada, `counts()`).
- * - Categoria (ou aba) sem a capability do ator não é calculada, como na US-7.8.
- * - Nenhum texto de aluno sai daqui: só contagens. O conteúdo das conversas e dos casos fica nas
- *   telas que exigem a capability de saúde.
- */
 import { Injectable } from '@nestjs/common';
 import {
   ControlCenterCapability as Capability,
@@ -45,7 +33,6 @@ import { SystemOpsService } from './system/system-ops.service';
 
 const TIMEZONE = 'America/Sao_Paulo' as const;
 
-/** Tipos de caso que vão para a Fila do Profissional (o resto é Alerta). */
 const QUEUE_KINDS = ['PROTOCOL_REVIEW', 'DECISION_FAILURE'] as const;
 
 const ALERT_KIND_LABEL: Readonly<Record<string, string>> = {
@@ -96,7 +83,6 @@ const int = (value: unknown) => {
   return Number.isFinite(parsed) ? Math.trunc(parsed) : 0;
 };
 
-/** Contagens simples desta tela. Uma ida ao banco; cada coluna é uma subconsulta barata. */
 export interface DigestCounts {
   studentsTotal: number;
   studentsNew30: number;
@@ -160,7 +146,6 @@ export class OverviewDigestService {
   async digest(actor: AuthenticatedUser): Promise<OverviewDigestResponse> {
     const can = (...capabilities: Capability[]) => roleHasCapabilities(actor.role, capabilities);
     const readsFinance = can(Capability.FINANCE_READ);
-    // Uma leitura de `system()` para a Visão Geral inteira (pilares IA e Sistema + aba Saúde).
     const system =
       can(Capability.SYSTEM_READ) || can(Capability.AI_CONFIG_READ)
         ? this.controlCenter.system()
@@ -254,8 +239,6 @@ export class OverviewDigestService {
     };
   }
 
-  // --- Topo ---------------------------------------------------------------------------------
-
   private kpis(
     counts: DigestCounts,
     revenue: RevenueDashboardResponse | null,
@@ -330,8 +313,6 @@ export class OverviewDigestService {
       payingSubscribers: row.payingSubscribers,
     }));
   }
-
-  // --- Alunos -------------------------------------------------------------------------------
 
   private studentsBase(counts: DigestCounts, pillar: ControlCenterPillarSummary): OverviewTab {
     const href = '/dashboard/alunos';
@@ -494,8 +475,6 @@ export class OverviewDigestService {
     };
   }
 
-  // --- Financeiro ---------------------------------------------------------------------------
-
   private financeRevenue(revenue: RevenueDashboardResponse): OverviewTab {
     const href = '/dashboard/financeiro';
     const totals = revenue.data.totals;
@@ -623,8 +602,6 @@ export class OverviewDigestService {
     };
   }
 
-  // --- Marketing ----------------------------------------------------------------------------
-
   private marketingAcquisition(
     counts: DigestCounts,
     pillar: ControlCenterPillarSummary,
@@ -730,8 +707,6 @@ export class OverviewDigestService {
       ],
     };
   }
-
-  // --- IA -----------------------------------------------------------------------------------
 
   private aiService(counts: DigestCounts, pillar: ControlCenterPillarSummary): OverviewTab {
     const href = '/dashboard/conversas';
@@ -873,8 +848,6 @@ export class OverviewDigestService {
     };
   }
 
-  // --- Sistema ------------------------------------------------------------------------------
-
   private systemHealth(
     pillar: ControlCenterPillarSummary,
     system: ControlCenterSystemResponse | null,
@@ -1011,8 +984,6 @@ export class OverviewDigestService {
       ],
     };
   }
-
-  // --- Contagens ----------------------------------------------------------------------------
 
   async counts(): Promise<DigestCounts> {
     return this.db.runAsSystem(async (tx) => {
@@ -1155,8 +1126,6 @@ export class OverviewDigestService {
   }
 }
 
-// --- Ajudantes -------------------------------------------------------------------------------
-
 function count(value: number, definition: string): ControlCenterMetric {
   return { value, unit: 'COUNT', status: 'AVAILABLE', definition };
 }
@@ -1186,7 +1155,6 @@ function tile(
   return { label, metric, text: null, tone, href };
 }
 
-/** Número que o próprio pilar já publica (US-7.8), procurado pelo começo do rótulo. */
 function fromDetail(
   pillar: ControlCenterPillarSummary,
   labelPrefix: string,

@@ -1,8 +1,3 @@
-/**
- * Varredura por minuto: às 16:00 do fuso de cada aluno com plano ativo, abre a reavaliação de
- * quem teve o ciclo vencido. A mesma fila executa a análise e o próximo ciclo quando o aluno
- * responde, e retoma respostas que ficaram paradas.
- */
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { Redis } from 'ioredis';
 import { PinoLogger } from 'nestjs-pino';
@@ -18,7 +13,6 @@ import { ReassessmentService, type ReassessmentJob } from './reassessment.servic
 
 const RUN_TIME = '16:00';
 const MARKER_TTL_SECONDS = 48 * 3_600;
-/** Resposta sem análise depois disto é retomada pela varredura. */
 const STUCK_AFTER_MS = 15 * 60_000;
 
 @Injectable()

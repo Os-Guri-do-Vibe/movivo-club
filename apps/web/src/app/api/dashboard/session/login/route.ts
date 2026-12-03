@@ -15,7 +15,6 @@ export async function POST(request: NextRequest) {
     const parsed = loginSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) throw new BffError(400, 'Revise o e-mail e a senha informados.');
     const outcome = await loginBackend(parsed.data);
-    // Senha certa com 2º fator pendente: nenhuma sessão — só o desafio para o passo seguinte.
     if (outcome.kind === 'mfa') {
       return NextResponse.json(
         { mfa: { step: outcome.step, challengeToken: outcome.challengeToken } },

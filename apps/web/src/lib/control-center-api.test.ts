@@ -236,7 +236,6 @@ describe('projeções do Control Center', () => {
   });
 });
 
-/** `getKnowledgeDocuments`/`uploadKnowledgeArticle` normalizam stage/errorCode em processingStage/processingError. */
 const knowledgeDocumentsViewResponse = {
   ...knowledgeDocumentsResponse,
   data: {

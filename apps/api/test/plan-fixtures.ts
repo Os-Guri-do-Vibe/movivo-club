@@ -1,7 +1,3 @@
-/**
- * Fixtures dos testes de integração do planejamento e da execução: treinador falso (saídas
- * válidas por construção) e aluno semeado direto no banco.
- */
 import type { PlanSession } from '@movivo/shared';
 
 import {
@@ -18,8 +14,6 @@ import type { NutritionInput } from '../src/modules/planning/tasks/nutrition';
 import type { StrategyInput } from '../src/modules/planning/tasks/strategy';
 import type { StrengthInput } from '../src/modules/planning/tasks/strength';
 
-/** Treinador falso: saídas válidas por construção, a partir das entradas que o código montou. */
-/** Base64 da "imagem" que o treinador falso trata como tela que não é de treino. */
 export const NOT_A_WORKOUT_IMAGE = 'bm90LXdvcmtvdXQ=';
 
 const WEEKDAY_WORDS: [string, string][] = [
@@ -34,7 +28,6 @@ const WEEKDAY_WORDS: [string, string][] = [
   ['domingo', 'SUN'],
 ];
 
-/** Classificador falso: palavras-chave das mensagens usadas nos testes de conversa. */
 function classifyFake(message: string) {
   const text = message.toLowerCase();
   const out = {
@@ -79,7 +72,6 @@ interface ReviewFakeInput {
   volumeBounds: { min: number; max: number };
 }
 
-/** Revisão falsa: hipótese cautelosa e a ação mais conservadora que os sinais autorizam. */
 function reviewFake(input: ReviewFakeInput) {
   const keys = input.signals.map((s) => s.key);
   const interventions: unknown[] = [];
@@ -150,7 +142,6 @@ interface PreferencesFakeInput {
   evidence: { id: string; kind: string; label: string; detail: string }[];
 }
 
-/** Preferências falsas: o turno em que mais perde vira hipótese de aversão (precisa de 2 evidências). */
 function preferencesFake(input: PreferencesFakeInput) {
   const slotOf = (label: string) =>
     label.includes('manhã') ? 'MORNING' : label.includes('tarde') ? 'AFTERNOON' : 'EVENING';
@@ -293,7 +284,6 @@ export const fakeRunner = {
           trainingDay: day(i.bounds.trainingDay),
           restDay: day(i.bounds.restDay),
           meals: slots.map((slot) => {
-            // Cardápio com alimentos reais da lista permitida (TACO carregada no banco).
             const protein = i.foods.find((f) => f.category.startsWith('Carnes'));
             const starch = i.foods.find((f) => f.category.startsWith('Cereais'));
             const items = [protein, starch].flatMap((food) =>

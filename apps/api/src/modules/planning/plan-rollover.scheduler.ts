@@ -1,7 +1,3 @@
-/**
- * Varredura por minuto: às 03:00 do fuso de cada aluno com plano ativo, completa a agenda do
- * horizonte (semana corrente e seguinte). A marca do dia (Redis) torna o disparo idempotente.
- */
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { Redis } from 'ioredis';
 import { PinoLogger } from 'nestjs-pino';

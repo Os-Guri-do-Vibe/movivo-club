@@ -640,7 +640,6 @@
 
 @media (max-width: 900px) {
   .checkoutGrid {
-    /* `1fr` = minmax(auto, 1fr): um texto longo (código Pix) esticaria a página inteira. */
     grid-template-columns: minmax(0, 1fr);
     gap: 24px;
   }
@@ -717,7 +716,6 @@
   }
 }
 
-/* Selo de marca do checkout (substitui o subtítulo genérico). */
 .seal {
   max-width: 520px;
   margin: 18px 0 32px;
@@ -760,7 +758,6 @@
   outline-offset: 2px;
 }
 
-/* Cupom de desconto */
 .couponLink {
   justify-self: start;
   margin-top: 14px;

@@ -1,15 +1,3 @@
-/**
- * Avaliação de tarefas de agente pela linha de comando.
- *
- *   pnpm --filter @movivo/api run eval -- --list
- *   pnpm --filter @movivo/api run eval -- --task running.build_block
- *   pnpm --filter @movivo/api run eval -- --task running.build_block --case longao-sem-pressa
- *   pnpm --filter @movivo/api run eval -- --task running.build_block --vendor ANTHROPIC --model <id>
- *
- * Roda os casos de referência com o modelo real (chaves do `.env`), grava `eval_runs` e sai com
- * código 1 se algum caso reprovar — serve de gate em script ou CI. Roda do `dist/` compilado
- * (como os demais scripts Nest): o `tsx` não emite os metadados de decorator da injeção.
- */
 import 'reflect-metadata';
 
 import { Module } from '@nestjs/common';
@@ -25,10 +13,6 @@ import { EvaluationService } from '../modules/evaluation/evaluation.service';
 import { ExecutionTasksModule } from '../modules/execution-tasks/execution-tasks.module';
 import { PlanningTasksModule } from '../modules/planning/planning-tasks.module';
 
-/**
- * Só núcleo, agentes e avaliação — nunca o `AppModule`: ele liga os workers das filas, e uma
- * avaliação local não pode consumir jobs (ex.: enviar WhatsApp).
- */
 @Module({
   imports: [CoreModule, AgentsModule, EvaluationModule, PlanningTasksModule, ExecutionTasksModule],
 })
@@ -55,7 +39,6 @@ function print(line: string): void {
 
 async function main(): Promise<void> {
   const { values } = parseArgs({
-    // O pnpm repassa um `--` literal antes dos argumentos do script.
     args: process.argv.slice(2).filter((arg) => arg !== '--'),
     options: {
       list: { type: 'boolean' },

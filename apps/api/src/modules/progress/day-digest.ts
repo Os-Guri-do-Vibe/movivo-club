@@ -1,17 +1,10 @@
-/**
- * O estudo do dia: todos os sinais do aluno em um único registro, comparável dia a dia. É o que
- * os especialistas leem para ver o aluno inteiro (sono, estresse, treino, comida, peso, contato)
- * e não só o último check-in. Funções puras: o serviço busca os dados.
- */
 import type { DayScales, ObservationView } from '../student-state/observations';
 
 export interface DayDigest {
   date: string;
-  /** Escalas do dia: check-in + relatos do chat (vale o pior quando os dois falam da mesma coisa). */
   scales: DayScales;
   nutritionCheck: 'ON_TRACK' | 'PARTIAL' | 'OFF' | null;
   sleepHours: number | null;
-  /** O que o aluno contou no chat, sem texto livre. */
   reports: Array<{
     kind: string;
     score: number | null;
@@ -34,9 +27,7 @@ export interface DayDigest {
   };
   weightKg: number | null;
   contact: { studentMessages: number | null; agentOutreach: number };
-  /** Marcas de atenção calculadas pelo código (os especialistas leem, não recalculam). */
   flags: string[];
-  /** O que os agentes fizeram com este dia (ajuste de sessão, conversa, alerta). */
   agentActions: Array<{ by: string; type: string; detail: string }>;
 }
 
@@ -44,7 +35,6 @@ export interface DayDigestInput {
   date: string;
   scales: DayScales;
   nutritionCheck: DayDigest['nutritionCheck'];
-  /** Horas dormidas informadas nas perguntas do dia (vale o relato do chat, quando há). */
   checkInSleepHours?: number | null;
   observations: readonly ObservationView[];
   sessions: ReadonlyArray<{ status: string; minutes: number | null }>;

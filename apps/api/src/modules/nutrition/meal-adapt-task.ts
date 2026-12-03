@@ -1,12 +1,3 @@
-/**
- * Tarefa `nutrition.adapt_meal`: o aluno avisa pelo WhatsApp que não pode seguir a refeição do
- * plano ("não tenho ovo em casa para o café") e o nutricionista orienta no momento, como um
- * profissional ao lado dele: pergunta o que ele tem disponível, monta a refeição possível com o
- * que há (com preparo), mantém a refeição perto da meta e diz como equilibrar o resto do dia.
- *
- * O modelo escreve a conversa e escolhe alimentos e quantidades; a lista com quantidades e os
- * números da refeição saem do código (base de alimentos), e a faixa de energia é validada.
- */
 import { z } from 'zod';
 
 import { mealSlotSchema } from '@movivo/shared';
@@ -16,15 +7,12 @@ import { languageViolations } from '../planning/tasks/common';
 import { numbersIn, unknownNumbers } from './meal-routine';
 
 export const mealAdaptInputSchema = z.object({
-  /** O que o aluno disse agora. */
   message: z.string().trim().min(1).max(1_000),
   meal: z.object({
     slot: mealSlotSchema,
     label: z.string().max(40),
-    /** Meta da refeição no plano. */
     targetKcal: z.number(),
     targetProteinG: z.number(),
-    /** O cardápio do plano para a refeição, com as trocas equivalentes de cada alimento. */
     options: z
       .array(
         z.object({
@@ -42,7 +30,6 @@ export const mealAdaptInputSchema = z.object({
       )
       .max(3),
   }),
-  /** O dia até agora e o que falta. */
   day: z.object({
     dayType: z.enum(['TRAINING', 'REST']),
     strategy: z.string().max(24),
@@ -51,29 +38,20 @@ export const mealAdaptInputSchema = z.object({
     targetProteinG: z.number(),
     consumedKcal: z.number(),
     consumedProteinG: z.number(),
-    /** Refeições do plano que ainda vêm depois desta. */
     laterMeals: z.array(z.string().max(40)).max(6),
   }),
-  /** O que o aluno diz ter em casa; `null` = ainda não disse. */
   pantry: z.string().max(300).nullable(),
-  /** O que ele não tem ou não quer hoje. */
   avoid: z.string().max(80).nullable(),
   dietaryRestrictions: z.array(z.string()).max(8),
-  /** Alimentos que o aluno disse não gostar ou não comer (anamnese e conversa), nas palavras dele. */
   dislikedFoods: z.string().max(700).nullish(),
-  /** Alergias e intolerâncias registradas. */
   allergies: z.array(z.string().max(80)).max(20).nullish(),
-  /** Problema da tentativa anterior (porção fora da meta, alimento que a tabela não reconheceu). */
   previousIssue: z.string().max(300).nullable(),
 });
 export type MealAdaptInput = z.infer<typeof mealAdaptInputSchema>;
 
 export const mealAdaptOutputSchema = z.object({
-  /** Perguntar o que ele tem em casa, ou montar a refeição. */
   action: z.enum(['ASK_PANTRY', 'SUGGEST']),
-  /** A mensagem para o aluno, na voz da persona. */
   reply: z.string().trim().min(5).max(800),
-  /** Com SUGGEST: a refeição proposta (nome de tabela e gramas); o sistema escreve a lista e os números. */
   meal: z
     .object({
       items: z
@@ -90,7 +68,6 @@ export const mealAdaptOutputSchema = z.object({
 });
 export type MealAdaptOutput = z.infer<typeof mealAdaptOutputSchema>;
 
-/** Tolerância da energia da refeição montada em relação à meta (a refeição improvisada é aproximada). */
 export const ADAPT_ENERGY_TOLERANCE = 0.25;
 
 export const mealAdaptValidators: Validator<MealAdaptInput, MealAdaptOutput>[] = [

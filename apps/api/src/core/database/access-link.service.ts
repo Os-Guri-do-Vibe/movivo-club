@@ -9,7 +9,6 @@ import { TenantDatabase } from './tenant-database.service';
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 
-/** Toda verificação consulta o estado autoritativo. Redis perdido ou borda contornada não reativa links. */
 @Injectable()
 export class AccessLinkService {
   constructor(private readonly db: TenantDatabase) {}
@@ -65,10 +64,6 @@ export class AccessLinkService {
     return row ?? null;
   }
 
-  /**
-   * Dono de um token, mesmo vencido. Só serve para reenviar um link novo ao PRÓPRIO titular
-   * (nunca concede acesso). Token revogado ou titular anonimizado não tem dono.
-   */
   async ownerOf(token: string, purpose: AccessLinkPurpose): Promise<string | null> {
     if (!TOKEN_PATTERN.test(token)) return null;
     const [row] = await this.db.runAsSystem((tx) =>

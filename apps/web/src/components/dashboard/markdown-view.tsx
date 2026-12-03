@@ -1,23 +1,11 @@
 'use client';
 
-/**
- * Leitura formatada de um texto em markdown (as fichas dos agentes). Quem usa o painel não precisa
- * saber o que é markdown: títulos viram seções, listas viram listas, **negrito** vira destaque.
- *
- * Seguro por construção: o `react-markdown` monta elementos React (nunca `innerHTML`) e NÃO
- * interpreta HTML solto, então um `<script>` colado no texto aparece como texto. Links só abrem
- * com `http(s)`, `mailto` e `tel` (o `urlTransform` padrão remove o resto, como `javascript:`).
- *
- * Os títulos descem um nível (`#` e `##` viram `h4`, `###` vira `h5`) porque o painel que contém
- * este texto já tem o nome do agente como `h2` e o rótulo da seção como `h3`.
- */
 import { ArrowUpRight } from 'lucide-react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
 import { cn } from '@/lib/utils';
 
-/** Título `# ...` na primeira linha: o painel já mostra o nome do agente, então não repete. */
 const LEADING_TITLE = /^\s*#(?!#)[^\n]*\n+/;
 
 const SECTION = 'mt-8 border-t border-border pt-5 text-body font-semibold tracking-tight';
@@ -31,8 +19,6 @@ const components: Components = {
   h2: ({ children }) => <h4 className={SECTION}>{children}</h4>,
   h3: ({ children }) => <h5 className={SUBSECTION}>{children}</h5>,
   h4: ({ children }) => <h5 className={SUBSECTION}>{children}</h5>,
-  // `pre-line` mantém as quebras de linha simples do texto (ex.: "Evito:" e "Prefiro:" em linhas
-  // separadas), que o markdown puro juntaria num parágrafo só.
   p: ({ children }) => <p className={cn('mt-3 whitespace-pre-line', TEXT)}>{children}</p>,
   strong: ({ children }) => <strong className="font-semibold text-foreground">{children}</strong>,
   em: ({ children }) => <em className="italic">{children}</em>,
@@ -82,7 +68,6 @@ export function MarkdownView({
   className,
 }: {
   content: string;
-  /** Esconde um `# Título` na primeira linha (o contêiner já mostra o nome). */
   hideTitle?: boolean;
   className?: string;
 }) {

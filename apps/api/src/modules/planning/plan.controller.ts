@@ -1,4 +1,3 @@
-/** Leitura do plano exige credencial opaca revogável, independente de qualquer ID interno. */
 import {
   Controller,
   Get,

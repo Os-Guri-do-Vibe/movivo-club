@@ -1,10 +1,5 @@
 'use client';
 
-/**
- * Editor da ficha de um agente: markdown versionado, rascunho → teste → publicação. Só ADMIN
- * chega aqui. Publicar exige passar nos casos de avaliação de todas as tarefas do agente, com o
- * modelo real.
- */
 import { useState } from 'react';
 
 import {

@@ -9,7 +9,6 @@ import { FoodCandidatesService } from './food-candidates.service';
 import { FoodLogService } from './food-log.service';
 import { NutritionController } from './nutrition.controller';
 
-/** Registro alimentar do aluno: texto/foto → rascunho → confirmação, e o dia com a meta. */
 @Module({
   imports: [
     CatalogModule,

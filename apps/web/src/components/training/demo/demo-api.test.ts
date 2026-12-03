@@ -19,7 +19,7 @@ import { previewShareCardImage } from '@/lib/training-api';
 import { addDays, createDemoApi, DEMO_HISTORY_DAYS, mondayOf } from './demo-api';
 import { DEMO_SCENARIOS } from './demo-scenarios';
 
-const TODAY = '2026-11-12'; // quinta-feira
+const TODAY = '2026-11-12';
 
 describe('demonstração do diário', () => {
   it('todo cenário monta um diário válido pelo schema real', async () => {

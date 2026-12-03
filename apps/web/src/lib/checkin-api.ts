@@ -1,4 +1,3 @@
-/** Cliente do check-in e da evolução. Fala só com o BFF (`/api/training/*`). */
 import {
   checkInQuestionSchema,
   type CheckInAnswers,
@@ -35,7 +34,6 @@ export interface CurrentCheckIn {
   questions: CheckInQuestion[];
 }
 
-/** `null` quando não há check-in aberto. */
 export async function getCurrentCheckIn(): Promise<CurrentCheckIn | null> {
   try {
     const payload = (await request('/check-ins/current')) as { id: string; questions: unknown[] };
@@ -60,7 +58,6 @@ export interface EvolutionView {
   tasks: { title: string; target: number; progress: number; windowEnd: string; status: string }[];
   measurements: Record<string, { on: string; value: number }[]>;
   weeks: { weekStart: string; sessions: number; load: number }[];
-  /** Constância, últimas semanas, progressão por modalidade, recordes e previsões. */
   progress?: StudentProgress;
 }
 

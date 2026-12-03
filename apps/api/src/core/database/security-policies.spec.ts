@@ -1,11 +1,3 @@
-/**
- * Testes de `buildRlsPoliciesSql` (US-1.1 / TASK-1.1.2).
- *
- * Unitários sobre o SQL gerado: garantem que toda tabela de titular recebe
- * ENABLE **e** FORCE, que as políticas usam os GUCs corretos, que `consents`
- * é append-only (sem policy de DELETE) e que a anamnese cobre a fase anônima.
- * A aplicação real do SQL é provada pelo teste de migração/isolamento (int-spec).
- */
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -43,7 +35,6 @@ describe('buildRlsPoliciesSql', () => {
   it('cobre exatamente as tabelas de titular', () => {
     expect(RLS_TENANT_TABLES).toEqual([
       'users',
-      // Conta da Plataforma Interna (login, dashboard) — não é dado de titular.
       'staff',
       'consents',
       'anamnesis_sessions',
@@ -55,9 +46,7 @@ describe('buildRlsPoliciesSql', () => {
       'access_link_tokens',
       'training_access_tokens',
       'user_status_transitions',
-      // US-8.5 — liquidacao recebida do gateway, dado financeiro do titular.
       'payments',
-      // Estado do Aluno.
       'student_profiles',
       'student_health_records',
       'student_goals',
@@ -67,14 +56,12 @@ describe('buildRlsPoliciesSql', () => {
       'student_preferences',
       'student_observations',
       'student_state_snapshots',
-      // Treino integrado.
       'training_plans',
       'plan_sessions',
       'scheduled_sessions',
       'session_executions',
       'execution_sets',
       'execution_metrics',
-      // Nutrição, corpo e check-ins.
       'nutrition_plans',
       'food_logs',
       'daily_check_ins',
@@ -97,7 +84,6 @@ describe('buildRlsPoliciesSql', () => {
       'student_races',
       'race_fueling_protocols',
       'fueling_trials',
-      // Trilha de decisões, fila por exceção e outbox.
       'coaching_proposals',
       'coaching_decisions',
       'decision_executions',
@@ -116,9 +102,6 @@ describe('buildRlsPoliciesSql', () => {
   });
 
   it('lê os GUCs sempre via nullif — vazio conta como ausente (fix de pooling)', () => {
-    // Sob PgBouncer, um GUC customizado reverte para '' (não NULL) no backend
-    // reusado; sem nullif, `IS NULL` daria falso e a fase anônima esconderia a
-    // própria linha. As leituras cruas (sem nullif) não podem mais existir.
     expect(sql).toContain("nullif(current_setting('app.current_user_id', true), '')");
     expect(sql).toContain("nullif(current_setting('app.current_role', true), '')");
     expect(sql).not.toMatch(/[^(]current_setting\('app\.current_user_id', true\)(?!, '')/);
@@ -162,7 +145,6 @@ describe('buildRlsPoliciesSql', () => {
 
   it('consents é append-only: NÃO gera policy de DELETE', () => {
     expect(sql).not.toContain('CREATE POLICY "consents_rls_delete"');
-    // as demais tabelas têm DELETE (sistema/admin).
     expect(sql).toContain('CREATE POLICY "auth_sessions_rls_delete"');
     const consentSelect = sql
       .split(';')
@@ -183,8 +165,6 @@ describe('buildRlsPoliciesSql', () => {
     expect(plansUpdate).toContain('public.has_active_health_consent("training_plans"."user_id")');
   });
 
-  // A fila é do CARGO, não da pessoa: qualquer profissional ativo acessa todo titular com
-  // consentimento de saúde vigente.
   it('acesso profissional depende só do papel e do consentimento de saúde', () => {
     const plansSelect = sql
       .split(';')
@@ -208,10 +188,6 @@ describe('buildRlsPoliciesSql', () => {
   });
 
   it('admin só grava auditoria em nome do próprio ator autenticado', () => {
-    // A policy generica do loop de TenantTable cria um "audit_logs_rls_insert"
-    // permissivo primeiro; o DROP + CREATE explicito mais abaixo (linha 266-267 de
-    // security-policies.ts) o substitui em runtime. `findLast` pega a versao que
-    // efetivamente vale apos a execucao sequencial do `sql.unsafe`.
     const policy = sql
       .split(';')
       .findLast((statement) => statement.includes('CREATE POLICY "audit_logs_rls_insert"'));

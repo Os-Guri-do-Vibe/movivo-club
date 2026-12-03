@@ -17,7 +17,6 @@ const base = {
   methodology: undefined,
 };
 
-/** Casos de avaliação da leitura de print de treino (telas sintéticas, valores conhecidos). */
 export const screenshotCases: EvalCase[] = [
   {
     ...base,

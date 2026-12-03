@@ -1,14 +1,3 @@
-/**
- * Limites do protocolo de suplementação de uma prova, calculados pelo código a partir da
- * metodologia de nutrição publicada (seção "Nutrição de prova") e dos dados do aluno.
- *
- * O agente de nutrição escolhe produtos, horários e quantidades DENTRO destes limites; o
- * validador recusa o que sair. Duas regras do produto vivem aqui:
- *  - nada é estreado no dia da prova: se não há tempo para testar, o protocolo é conservador
- *    (só o que o aluno já usa, sem recurso ergogênico novo);
- *  - caso clínico (condição, remédio, gestação, transtorno alimentar, sinal de segurança) não
- *    recebe recurso ergogênico automático: o nutricionista decide.
- */
 import {
   ergogenicSchema,
   type Ergogenic,
@@ -36,7 +25,6 @@ export interface RaceFuelingRules {
   lastTrialDaysBeforeRace: number;
 }
 
-/** Padrões da literatura (os mesmos exemplos do estúdio), até a próxima publicação. */
 export const DEFAULT_RACE_FUELING_RULES: RaceFuelingRules = {
   carbGPerHourByDuration: {
     UNDER_45: { min: 0, max: 0 },
@@ -59,7 +47,6 @@ export const DEFAULT_RACE_FUELING_RULES: RaceFuelingRules = {
   lastTrialDaysBeforeRace: 7,
 };
 
-/** 1 mmol de nitrato ≈ 62 mg. */
 const NITRATE_MG_PER_MMOL = 62;
 
 function asRange(value: unknown): NumberRange | null {
@@ -71,7 +58,6 @@ function asRange(value: unknown): NumberRange | null {
 const asNumber = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) ? value : null;
 
-/** Lê a seção `raceFueling` da metodologia de nutrição; campo ausente usa o padrão. */
 export function raceFuelingRules(params: MethodologyParameters | undefined): RaceFuelingRules {
   const section = params?.raceFueling as Record<string, unknown> | undefined;
   if (!section) return DEFAULT_RACE_FUELING_RULES;
@@ -112,7 +98,6 @@ export interface FuelingLimitsInput {
   bodyMassKg: number | null;
   climate: RaceClimate | null;
   daysUntilRace: number;
-  /** Taxa de suor medida nos testes (ml/h). */
   sweatRateMlPerHour: number | null;
   clinical: boolean;
 }
@@ -131,16 +116,12 @@ function carbBand(rules: RaceFuelingRules, minutes: number): NumberRange {
   return t.OVER_150;
 }
 
-/** Recursos ergogênicos que fazem sentido para a duração e o tipo da prova. */
 function ergogenicFits(kind: Ergogenic, minutes: number, raceKind: RaceKind): boolean {
   if (kind === 'CAFFEINE') return minutes >= 5;
-  // Bicarbonato: esforços intensos e repetidos (provas curtas e HYROX).
   if (kind === 'SODIUM_BICARBONATE') return minutes <= 60 || raceKind === 'HYROX';
-  // Nitrato: mais benefício em provas de até ~90 min.
   return minutes <= 90;
 }
 
-/** Testes que cabem até o último dia permitido, no máximo um por semana. */
 export function trialsThatFit(rules: RaceFuelingRules, daysUntilRace: number): number {
   const window = daysUntilRace - rules.lastTrialDaysBeforeRace;
   return Math.max(
@@ -157,7 +138,6 @@ export function fuelingLimits(input: FuelingLimitsInput): FuelingLimits {
   let fluid: NumberRange =
     minutes < 60 ? { min: 0, max: rules.fluidMlPerHour.min } : { ...rules.fluidMlPerHour };
   if (input.sweatRateMlPerHour !== null && mass !== null && minutes >= 60) {
-    // Repor o suor menos a perda tolerada, sem nunca beber mais do que se perde (hiponatremia).
     const allowedLossPerHour = ((rules.maxBodyMassLossPct / 100) * mass * 1000) / (minutes / 60);
     fluid = clampRange(
       {
@@ -237,10 +217,6 @@ export function fuelingLimits(input: FuelingLimitsInput): FuelingLimits {
   };
 }
 
-/**
- * Duração esperada da prova (min): a meta recomendada; sem ela, o lado conservador da faixa;
- * sem faixa, um ritmo prudente por tipo de prova.
- */
 export function expectedRaceMinutes(input: {
   raceKind: RaceKind;
   distanceMeters: number;
@@ -251,6 +227,5 @@ export function expectedRaceMinutes(input: {
   if (input.projectedSlowSeconds) return input.projectedSlowSeconds / 60;
   const km = input.distanceMeters / 1000;
   if (input.raceKind === 'HYROX') return 90;
-  // 7:30/km na rua e 10:00/km na trilha: prudente para quem ainda não tem marca.
   return km * (input.raceKind === 'TRAIL_RUN' ? 10 : 7.5);
 }

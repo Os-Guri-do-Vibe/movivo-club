@@ -1,8 +1,3 @@
-/**
- * Mantém a memória do aluno: depois de uma rajada de conversa, o curador lê o trecho recente e
- * registra o que vale lembrar (ou aposenta o que deixou de valer). Falha do curador nunca
- * atrapalha o atendimento: sem leitura válida, a memória simplesmente fica como estava.
- */
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 

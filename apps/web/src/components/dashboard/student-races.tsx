@@ -1,10 +1,5 @@
 'use client';
 
-/**
- * Provas do aluno na ficha: o que ele quer correr, a avaliação da meta (feita pelo código), o
- * protocolo de suplementação da prova e os testes desse protocolo nos treinos. Tudo em português:
- * nenhum código da API chega à tela.
- */
 import {
   ERGOGENIC_LABELS,
   formatPacePerKm,
@@ -102,7 +97,6 @@ export function declaredGoalText(details: RaceDetails): string {
     : NOT_INFORMED;
 }
 
-/** Meta que o plano usa: nunca mais rápida do que o histórico do aluno sustenta. */
 export function recommendedGoalText(assessment: RaceAssessment, details: RaceDetails): string {
   if (assessment.recommendedTargetSeconds === null) {
     return assessment.recommendedGoal === 'FINISH' ? 'Completar a prova' : NOT_INFORMED;

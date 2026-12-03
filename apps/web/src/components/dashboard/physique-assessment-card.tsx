@@ -1,14 +1,5 @@
 'use client';
 
-/**
- * Avaliação física por foto na ficha do aluno: a leitura que a IA fez das fotos, para o
- * profissional AUDITAR (ele não atende o aluno). Somente leitura, e as imagens nunca chegam aqui.
- *
- * Ordem de leitura, do resumo ao detalhe: cabeçalho (data, selo, confiança e margem), gordura
- * corporal em faixa e a variação, mapa dos 9 grupos musculares, os 7 segmentos de postura,
- * simetria e destaques, limitações e o aviso. A cor só reforça: todo status tem texto e ícone
- * (WCAG 1.4.1), e "marcante" ganha uma barra lateral sóbria, não um alarme.
- */
 import {
   PHYSIQUE_MUSCLE_LABELS,
   POSTURE_REGION_LABELS,
@@ -41,7 +32,6 @@ import { FOCUS_RING } from './control-center-table';
 const dateOnly = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'UTC' });
 const decimal = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 
-/** `YYYY-MM-DD` sem deslocar o dia pelo fuso. */
 export function formatAssessedOn(day: string): string {
   return dateOnly.format(new Date(`${day}T12:00:00Z`));
 }
@@ -64,7 +54,6 @@ interface TagStyle {
   className: string;
 }
 
-/** Status de grupo muscular. Coral fica fora: "a desenvolver" não é alerta. */
 const MUSCLE_STATUS: Record<PhysiqueMuscleStatus, TagStyle> = {
   STRENGTH: {
     label: 'Ponto forte',
@@ -153,7 +142,6 @@ function plural(count: number, one: string, many: string): string {
 
 const midpoint = (range: { min: number; max: number }) => (range.min + range.max) / 2;
 
-/** Variação da faixa em relação à anterior, dita com a margem de erro por perto. */
 function fatVariation(
   current: PhotoAssessmentAudit,
   previous: PhotoAssessmentAudit,
@@ -404,10 +392,6 @@ function AssessmentReading({
 
 export const PHOTO_ASSESSMENT_EMPTY = 'O aluno não enviou fotos ou não autorizou o uso.';
 
-/**
- * Conteúdo da seção. `assessments` ausente (servidor antigo) ou sem leitura cai no estado vazio;
- * `loading` e `error` existem para quando a leitura vier por conta própria.
- */
 export function PhysiqueAssessmentCard({
   assessments,
   loading = false,

@@ -36,7 +36,6 @@ describe('AudienceDashboard (Perfil de Clientes)', () => {
     expect(within(goal).getByText('Hipertrofia')).toBeVisible();
     expect(within(goal).getByText('100%')).toBeVisible();
     expect(screen.getByText(/Hoje há 3 segmentos ocultos/)).toBeVisible();
-    // Dimensão sem grupo publicável explica a ausência, não mostra zero.
     const modality = screen.getByRole('region', { name: 'Modalidade' });
     expect(within(modality).getByText(/Oculto: algum grupo teria menos de 10/)).toBeVisible();
   });

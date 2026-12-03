@@ -1,14 +1,3 @@
-/**
- * Integração — estúdio de metodologia e sentinela de segurança. Pré-requisito: `pnpm run infra:up`.
- *
- * Prova com Postgres real o ciclo rascunho → teste → publicação: limites duros recusados,
- * justificativa obrigatória fora da faixa plausível, publicação recusada sem teste aprovado,
- * substituição da versão anterior, renderização para os agentes e o evento publicado. Também
- * prova a sentinela: sinal urgente abre caso na fila e o mesmo sinal ativo não duplica.
- *
- * A avaliação é substituída por um dublê (o custo e o resultado de modelo real não cabem num
- * teste de integração); a lógica de avaliação tem testes próprios.
- */
 import 'reflect-metadata';
 
 import { type INestApplication } from '@nestjs/common';
@@ -45,7 +34,6 @@ let userId: string;
 let evaluationPasses = true;
 const evaluated: string[] = [];
 
-/** Domínio pouco usado nos demais testes, para não colidir com a semente de desenvolvimento. */
 const DOMAIN = 'RECOVERY';
 
 beforeAll(async () => {
@@ -138,7 +126,6 @@ describe('estúdio de metodologia', () => {
       }),
     ).rejects.toThrow('fora dos limites');
 
-    // Fora da faixa plausível (5–7 h) sem justificativa: o teste nem roda.
     await studio.updateDraft(draft.id, {
       parameters: { flags: { ...valid.flags, minSleepHours: 8 } },
       guidance: { principles: 'Tendência importa mais que uma noite ruim.' },

@@ -1,8 +1,3 @@
-/**
- * Nenhum destes testes chama modelo de IA: o avaliador e o banco são de mentira. Eles garantem
- * que o teste da metodologia respeita o limite de gasto, para na primeira reprovação, pode ser
- * cancelado e não paga duas vezes pelo que já passou.
- */
 import { UnprocessableEntityException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -22,7 +17,6 @@ const doc = {
   evalRunIds: [],
 } as unknown as MethodologyDocument;
 
-/** Banco de mentira: a consulta de custos devolve `history`; as demais, o rascunho. */
 function fakeDb(history: { taskId: string; costBrl: number }[]) {
   const updates: unknown[] = [];
   const chainOf = (rows: unknown[]) => {
@@ -47,10 +41,8 @@ interface Options {
   tasks: string[];
   history?: { taskId: string; costBrl: number }[];
   casesOf?: (taskId: string) => number;
-  /** Custo e resultado de cada tarefa; por padrão, passa e custa R$ 0,10. */
   result?: (taskId: string) => { passed: boolean; costBrl: number };
   evaluate?: (taskId: string) => Promise<unknown>;
-  /** Títulos dos casos por id (para o texto de "o que reprovou"). */
   titles?: Record<string, string>;
 }
 
@@ -141,7 +133,6 @@ describe('teste da metodologia em segundo plano', () => {
       tasks: ['a.one'],
       evaluate: (taskId) => Promise.resolve(summary(taskId, true, 0.01)),
     });
-    // O avaliador de mentira devolve o que recebeu: confere a opção repassada.
     const evaluation = (
       service as unknown as { evaluation: { evaluate: (...a: unknown[]) => unknown } }
     ).evaluation;
@@ -170,7 +161,7 @@ describe('teste da metodologia em segundo plano', () => {
     expect(done.outcome?.passed).toBe(false);
     expect(done.stoppedReason).toContain('O teste parou em «');
     expect(done.stoppedReason).toContain('que reprovou');
-    expect(done.stoppedReason).not.toMatch(/[a-z]+\.[a-z_]+/); // sem id técnico (ex.: a.one)
+    expect(done.stoppedReason).not.toMatch(/[a-z]+\.[a-z_]+/);
     expect(updates).toContainEqual({ status: 'DRAFT', evalRunIds: ['run-a.one'] });
   });
 
@@ -236,7 +227,7 @@ describe('teste da metodologia em segundo plano', () => {
 
     expect(calls).toEqual(['barata']);
     expect(done.stoppedReason).toContain('limite de');
-    expect(done.outcome?.passed).toBe(false); // não avaliou tudo: não vale como aprovado
+    expect(done.outcome?.passed).toBe(false);
     expect(done.spentBrl).toBeCloseTo(0.1);
   });
 
@@ -257,7 +248,7 @@ describe('teste da metodologia em segundo plano', () => {
     const built = build({
       tasks: ['a.one', 'b.two'],
       evaluate: (taskId) => {
-        built.service.cancelTest(doc.id); // clique em "Cancelar" durante a primeira tarefa
+        built.service.cancelTest(doc.id);
         return Promise.resolve(summary(taskId, true, 0.25));
       },
     });
@@ -269,7 +260,7 @@ describe('teste da metodologia em segundo plano', () => {
     expect(done.error).toContain('Teste cancelado');
     expect(done.error).toContain('0,25');
     expect(done.completed).toBe(1);
-    expect(built.updates).toEqual([]); // o rascunho não muda de estado
+    expect(built.updates).toEqual([]);
   });
 
   it('testar de novo não paga outra vez pelo que já passou com o mesmo conteúdo', async () => {
@@ -290,7 +281,7 @@ describe('teste da metodologia em segundo plano', () => {
     await service.startTest(doc.id, null, 5);
     const second = await settled(service);
 
-    expect(calls).toEqual(['a.one', 'b.two', 'b.two']); // a.one não foi reavaliada
+    expect(calls).toEqual(['a.one', 'b.two', 'b.two']);
     expect(second.outcome?.passed).toBe(true);
     expect(second.spentBrl).toBeCloseTo(0.1);
   });
@@ -327,7 +318,6 @@ describe('teste da metodologia em segundo plano', () => {
     const message = (error as UnprocessableEntityException).message;
     expect(message).toContain('metodologia de ' + spec.title);
     expect(message).toContain('«Musculação: analisar o treino concluído»');
-    // Tarefas sem tradução aparecem uma única vez, não repetidas.
     expect(message.match(/Tarefa interna dos agentes/g)).toHaveLength(1);
     expect(message).toContain('rascunho, que continua salvo');
   });
@@ -357,7 +347,7 @@ describe('estimativa de custo', () => {
       tasks: ['a.one', 'b.two', 'nova'],
       history: [
         { taskId: 'a.one', costBrl: 0.5 },
-        { taskId: 'a.one', costBrl: 9 }, // mais antiga: ignorada
+        { taskId: 'a.one', costBrl: 9 },
         { taskId: 'b.two', costBrl: 1 },
       ],
       evaluate,
@@ -367,7 +357,7 @@ describe('estimativa de custo', () => {
     expect(estimate.estimatedTotalBrl).toBe(1.5);
     expect(estimate.unknownTasks).toBe(1);
     expect(estimate.tasks.find((t) => t.taskId === 'nova')?.estimatedBrl).toBeNull();
-    expect(estimate.suggestedBudgetBrl).toBe(3); // 1,5 × 1,5 + R$ 0,30 da tarefa sem histórico
+    expect(estimate.suggestedBudgetBrl).toBe(3);
     expect(estimate.model).toBe('deepseek-flash');
     expect(evaluate).not.toHaveBeenCalled();
   });

@@ -11,12 +11,9 @@ import { StudentAlert } from './student-nav';
 
 const FIELD_BASE =
   'mt-1 min-h-11 w-full rounded-xl border bg-card px-3 text-body text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
-/** Campo de registro do treino: alto para o polegar, borda verde-pulso (padrão do diário). */
 export const INPUT_CLASS = `${FIELD_BASE} border-verde-pulso`;
-/** Campo de formulário secundário (dor, treino avulso): mesma forma, borda neutra. */
 export const NEUTRAL_INPUT_CLASS = `${FIELD_BASE} border-input`;
 
-/** Segundos → "45 s", "2 min", "1 min 30 s", "1 h 15 min" (nunca mais de dois níveis). */
 export function durationText(totalSeconds: number): string {
   if (totalSeconds <= 60) return `${totalSeconds} s`;
   if (totalSeconds <= 3600) {
@@ -29,10 +26,6 @@ export function durationText(totalSeconds: number): string {
   return minutes === 0 ? `${hours} h` : `${hours} h ${minutes} min`;
 }
 
-/**
- * Número digitado → número ou null. Aceita vírgula (teclado de celular em pt-BR) e nunca
- * devolve NaN: o texto cru fica no campo enquanto o aluno digita.
- */
 function parseNumber(raw: string): number | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
@@ -45,7 +38,6 @@ const EMPTY: Draft = { reps: '', loadKg: '', durationSeconds: '' };
 
 const keyOf = (exerciseId: string, setNumber: number) => `${exerciseId}:${setNumber}`;
 
-/** Série feita = repetições (ou tempo) > 0. Carga vazia não invalida (feita sem peso). */
 function isDone(draft: Draft | undefined): boolean {
   return (
     (parseNumber(draft?.reps ?? '') ?? 0) > 0 ||
@@ -53,10 +45,6 @@ function isDone(draft: Draft | undefined): boolean {
   );
 }
 
-/**
- * Séries do exercício, na ordem: aquecimento numerado até 0 (logo antes da série 1) e depois as
- * séries válidas. Cada uma sabe a faixa de repetições (ou o tempo) que vale para ela.
- */
 function setsOf(exercise: StrengthExercise) {
   const warmup = (exercise.warmup ?? []).flatMap((block) =>
     Array.from({ length: block.sets }, () => block),
@@ -77,7 +65,6 @@ function setsOf(exercise: StrengthExercise) {
   ];
 }
 
-/** "8-10", ou só "12" quando a faixa é um número só. */
 export const repsText = (reps: { min: number; max: number }) =>
   reps.min === reps.max ? String(reps.min) : `${reps.min}-${reps.max}`;
 
@@ -88,11 +75,6 @@ const prescriptionOf = (exercise: StrengthExercise) =>
       : durationText(exercise.durationSeconds ?? 0)
   } · descanso ${durationText(exercise.restSeconds)}`;
 
-/**
- * Musculação em andamento, no padrão do check-in de sempre: exercícios recolhidos, só o próximo
- * aberto; cada série com repetições (ou tempo) e carga; "Concluído" risca o exercício e abre o
- * seguinte, "Pular este exercício" tira ele do registro. Grava cada série ao sair do campo.
- */
 export function StrengthSession({
   executionId,
   exercises,
@@ -117,7 +99,6 @@ export function StrengthSession({
       ]),
     ),
   );
-  // Já preenchido (reabrir a página no meio do treino) conta como concluído.
   const [confirmed, setConfirmed] = useState<ReadonlySet<string>>(
     () =>
       new Set(
@@ -179,7 +160,6 @@ export function StrengthSession({
     });
   }
 
-  /** Recolhe o exercício e abre o próximo ainda não concluído. */
   function advance(exerciseId: string) {
     setOpen((current) => {
       const next = new Set(current);
@@ -214,7 +194,6 @@ export function StrengthSession({
     if (await persist(rows)) advance(exercise.exerciseId);
   }
 
-  /** "Concluído": grava só o que foi digitado; sem nenhuma série feita, o exercício é pulado. */
   async function complete(exercise: StrengthExercise) {
     const rows = setsOf(exercise).map((set) =>
       rowOf(exercise, set.setNumber, drafts[keyOf(exercise.exerciseId, set.setNumber)] ?? EMPTY),
@@ -366,7 +345,6 @@ export function StrengthSession({
   );
 }
 
-/** Quantos exercícios têm ao menos uma série feita (para sugerir "fiz tudo" ou "uma parte"). */
 export function strengthProgress(exercises: StrengthExercise[], sets: ExecutionSet[]) {
   const done = exercises.filter((exercise) =>
     sets.some((s) => s.exerciseId === exercise.exerciseId && s.setNumber >= 1 && s.completed),

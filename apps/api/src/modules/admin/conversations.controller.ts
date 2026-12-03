@@ -43,12 +43,6 @@ import { ConversationEventsService } from '../../core/event-bus/conversation-eve
 import { AuthService } from '../auth/auth.service';
 import { ConversationsService } from './conversations.service';
 
-/**
- * Conteúdo de conversa é dado de saúde: as rotas de leitura exigem `STUDENTS_READ` **e**
- * `STUDENTS_HEALTH_READ` (semântica AND). Sem a segunda, nem a lista é devolvida. As de
- * escrita (pausar o atendimento automático e enviar mensagem) exigem também `CONVERSATIONS_WRITE` — o
- * decorator do método SUBSTITUI o da classe, por isso as três são repetidas.
- */
 @ApiTags('Admin · Central de Controle')
 @ApiBearerAuth('access-token')
 @Controller('control-center/conversations')
@@ -87,7 +81,6 @@ export class ConversationsController {
     const remainingMs = (actor.expiresAt ?? 0) * 1000 - Date.now();
     if (remainingMs <= 0) throw new UnauthorizedException('Sessão expirada.');
     return this.events.stream().pipe(
-      // A sessão pode ser revogada com o stream aberto: revalida a cada evento.
       concatMap(async (event) => {
         if ((actor.expiresAt ?? 0) * 1000 <= Date.now()) {
           throw new UnauthorizedException('Sessão expirada.');

@@ -1,8 +1,3 @@
-/**
- * Configuração institucional da landing: navegação, canais oficiais e o Responsável
- * Técnico. Tudo que é fato (número de CREF, links legais) fica aqui e só aparece na
- * página quando estiver preenchido — nenhum componente inventa credencial ou link.
- */
 import { legalReleaseMatchesConsent } from '@/lib/legal-release';
 
 export const SECTION_IDS = {
@@ -23,7 +18,6 @@ export const SECTION_IDS = {
 
 export const PRICING_HASH = `#${SECTION_IDS.pricing}`;
 
-/** Poucos destinos, todos dentro da página: a navegação serve à decisão, não ao passeio. */
 export const NAV_LINKS = [
   { label: 'Como funciona', href: `#${SECTION_IDS.howItWorks}` },
   { label: 'Modalidades', href: `#${SECTION_IDS.modalities}` },
@@ -31,7 +25,6 @@ export const NAV_LINKS = [
   { label: 'Planos', href: PRICING_HASH },
 ] as const;
 
-/** Colunas do rodapé: só âncoras de seções que existem nesta página. */
 export const FOOTER_COLUMNS = [
   {
     title: 'Produto',
@@ -63,37 +56,25 @@ export const SOCIAL = {
   instagram: { handle: '@movivo.club', url: 'https://www.instagram.com/movivo.club/' },
 } as const;
 
-/**
- * Links institucionais. `null` = página indisponível: o rodapé omite o link em vez
- * de apontar para um 404. As minutas beta ficam acessíveis com aviso de pendências.
- */
 export const LEGAL_LINKS: { terms: string | null; privacy: string | null } = {
   terms: legalReleaseMatchesConsent ? '/termos' : null,
   privacy: legalReleaseMatchesConsent ? '/privacidade' : null,
 };
 
-/** Canal de contato público. Direct do Instagram oficial até existir e-mail/WhatsApp público. */
 export const CONTACT_URL: string | null = 'https://ig.me/m/movivo.club';
 
 export interface Credential {
-  /** Área (ex.: "Educação Física"). */
   area: string;
-  /** Grau e situação (ex.: "Bacharelado", "Graduação em andamento"). */
   degree: string;
-  /** Em andamento: exibido como tal, nunca como título concluído. */
   inProgress?: boolean;
 }
 
 export interface ResponsibleProfessional {
-  /** Nome curto do card. */
   name: string;
-  /** Nome completo da página de formação. */
   fullName: string;
   role: string;
-  /** Posição na empresa, na página de formação. */
   position: string;
   profession: string;
-  /** Número do registro (ex.: `'000000-G/SP'`). `null` → exibe "Regulamentado pelo CREF" (sem número). */
   crefNumber: string | null;
   summary: string;
   tagline: string;
@@ -108,10 +89,6 @@ export interface ResponsibleProfessional {
   pillarsNote: string;
 }
 
-/**
- * Responsável Técnico. Formações em andamento aparecem como "em andamento": ele NÃO é
- * apresentado como médico ou nutricionista (sem CRM/CRN), nem a MOVIVO como tendo um.
- */
 export const RESPONSIBLE_PROFESSIONAL: ResponsibleProfessional = {
   name: 'Leonardo',
   fullName: 'Leonardo Rodrigues Brito',

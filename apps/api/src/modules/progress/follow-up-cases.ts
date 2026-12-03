@@ -1,9 +1,3 @@
-/**
- * Casos de avaliação dos agentes de acompanhamento. Cada caso fixa o que o aluno viveu e diz o que
- * o especialista PRECISA fazer (e o que nunca pode). São rodados com modelo real pelo comando
- * `pnpm --filter @movivo/api run eval --task <id>` e pelo gate de publicação das fichas dos
- * agentes. Preferência por asserção determinística; o juiz só onde não há como checar com código.
- */
 import type { Assertion, EvalCase } from '../../core/agents/eval-case';
 import { reengagementPlanTask, trackingGapTask } from './reengagement-tasks';
 import { trainingDailyTask } from './daily-specialists-tasks';

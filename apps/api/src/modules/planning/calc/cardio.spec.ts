@@ -29,7 +29,6 @@ describe('meta de cardio (OMS)', () => {
   it('só musculação: distribui o que cabe nas sessões e deixa o resto para o dia a dia', () => {
     const result = cardioPrescription(base);
     expect(result.targetMinutes).toBe(150);
-    // 60 min por sessão: a força fica com 40, sobram 20 para o cardio.
     expect(result.perSession).toEqual({ min: 10, max: 20 });
     expect(result.weeklyMinutes).toBe(60);
     expect(result.leftoverMinutes).toBe(90);
@@ -58,7 +57,6 @@ describe('meta de cardio (OMS)', () => {
     expect(result.weeklyMinutes).toBe(0);
     expect(result.perSession).toEqual({ min: 0, max: 0 });
     expect(result.leftoverMinutes).toBe(150);
-    // Com 50 min sobram só 10 por sessão (o mínimo útil): entra, sem tirar da força.
     expect(cardioPrescription({ ...base, minutesPerSession: 50 }).perSession.max).toBe(10);
   });
 

@@ -43,7 +43,6 @@ describe('MarketingDashboard (Aquisição & Canais)', () => {
     expect(steps[0]).toHaveTextContent('PostHog');
     expect(steps[2]).toHaveTextContent('Iniciaram o cadastro');
     expect(steps[2]).toHaveTextContent('Banco MOVIVO');
-    // Etapa suprimida (1–9): nunca vira zero.
     expect(steps[5]).toHaveTextContent('menos de 10');
     expect(steps[5]).not.toHaveTextContent(/^.*\b0\b.*do total/);
   });
@@ -59,7 +58,6 @@ describe('MarketingDashboard (Aquisição & Canais)', () => {
   it('mostra variação contra o período anterior nos KPIs', async () => {
     render(<MarketingDashboard />);
     const kpis = await screen.findByRole('region', { name: 'Indicadores do período' });
-    // 250 vs 200 = +25%.
     expect(within(kpis).getByText('25%')).toBeVisible();
     expect(within(kpis).getByText('Assinaturas pagas').closest('div')).toBeTruthy();
   });

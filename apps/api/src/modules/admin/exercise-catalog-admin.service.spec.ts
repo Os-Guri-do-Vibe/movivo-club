@@ -26,7 +26,6 @@ const VALID = {
   changeNote: 'entrada de teste',
 };
 
-/** Linha devolvida por `list()` — o formato que o envelope serializa. */
 function listRow(overrides: Record<string, unknown> = {}) {
   return {
     id: '44444444-4444-4444-8444-444444444444',
@@ -53,21 +52,12 @@ function listRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
-/**
- * `selects` são consumidos em ordem pelas chamadas a `tx.select` (nextVersion, list());
- * `selectsDistinct` pelas chamadas a `tx.selectDistinct` (validateSubstitutes) — filas
- * independentes, cada `tx.*` tem a sua (mesmo molde de `faq-admin.service.spec.ts`, com
- * a fila extra que o FAQ não precisa).
- */
 function catalogWith(
   options: {
     selects?: unknown[][];
     selectsDistinct?: unknown[][];
-    /** `false` simula o `.returning()` do insert vindo vazio (linha de segurança). */
     insertReturns?: boolean;
-    /** `false` simula `onConflictDoNothing` (favoritar já favoritado — nenhuma linha nova). */
     favoriteInsertReturns?: boolean;
-    /** Linhas devolvidas pelo `.delete().returning()` do `unfavorite` (vazio = nada a remover). */
     deleteReturns?: unknown[];
   } = {},
 ) {
@@ -166,7 +156,7 @@ describe('ExerciseCatalogAdminService.list', () => {
 
     const response = await service.list();
 
-    expect(response.data.totalPublished).toBe(0); // "a" é o corrente, e está RETIRED
+    expect(response.data.totalPublished).toBe(0);
   });
 
   it('marca isFavorite só para exerciseKey presente na tabela de favoritos', async () => {
@@ -225,9 +215,6 @@ describe('ExerciseCatalogAdminService.favorite', () => {
         entityType: 'exercise_catalog_favorite',
       }),
     );
-    // Mesmo motivo de publish/retire: o motor de IA lê `isFavorite` do snapshot em
-    // memória do `ExerciseCatalogProvider` — sem invalidar, o favorito só valeria
-    // pra geração de protocolo até 5min depois (timer de `REFRESH_MS`).
     expect(invalidate).toHaveBeenCalledOnce();
   });
 
@@ -239,7 +226,7 @@ describe('ExerciseCatalogAdminService.favorite', () => {
 
     await service.favorite(ACTOR, { exerciseKey: VALID.exerciseKey });
 
-    expect(inserted).toHaveLength(1); // tentou inserir, mas o conflito não gerou nova linha
+    expect(inserted).toHaveLength(1);
     expect(audit.append).not.toHaveBeenCalled();
   });
 

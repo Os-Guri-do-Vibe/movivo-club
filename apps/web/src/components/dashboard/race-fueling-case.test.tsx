@@ -86,7 +86,6 @@ beforeEach(() => {
   api.getRaceFuelingByCase.mockResolvedValue(byCase);
   api.regenerateRaceFueling.mockResolvedValue({ status: 'QUEUED' });
   putResponse = () => new Response('{}', { status: 500 });
-  // O PUT passa pelo cliente real (contrato e mensagem de erro); o resto é o aviso de revisão.
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {

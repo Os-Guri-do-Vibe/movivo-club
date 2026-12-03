@@ -1,8 +1,3 @@
-/**
- * Conselho profissional e domínio de atuação. É o que decide quem responde a cada caso da fila:
- * o profissional de Educação Física (CREF) responde por treino, a nutricionista (CRN) por
- * alimentação e o médico (CRM) pelo que é clínico. Regra única, usada pelo painel e pela API.
- */
 import { z } from 'zod';
 
 import type { SafetyScope, SafetySignalKind } from './coaching.schema';
@@ -19,7 +14,6 @@ export const COUNCIL_LABELS: Readonly<Record<Council, string>> = {
   CRM: 'Medicina (CRM)',
 };
 
-/** Domínios em que cada conselho responde. `GENERAL` é de qualquer profissional. */
 const DOMAINS_BY_COUNCIL: Readonly<Record<Council, readonly ExceptionDomain[]>> = {
   CREF: ['TRAINING', 'GENERAL'],
   CRN: ['NUTRITION', 'GENERAL'],
@@ -30,12 +24,10 @@ export function domainsForCouncil(council: Council): readonly ExceptionDomain[] 
   return DOMAINS_BY_COUNCIL[council];
 }
 
-/** Cada conselho age só no seu domínio (e no geral); o médico responde pelo clínico. */
 export function canActOnDomain(council: Council, domain: ExceptionDomain): boolean {
   return DOMAINS_BY_COUNCIL[council].includes(domain);
 }
 
-/** Sinais que só um médico deve avaliar (cardio-respiratório, gestação, cirurgia, medicação, saúde mental). */
 const MEDICAL_SIGNALS: ReadonlySet<SafetySignalKind> = new Set([
   'PARQ_POSITIVE',
   'CHEST_PAIN',
@@ -47,7 +39,6 @@ const MEDICAL_SIGNALS: ReadonlySet<SafetySignalKind> = new Set([
   'MENTAL_DISTRESS',
 ]);
 
-/** Domínio que responde a um sinal de segurança. */
 export function safetyDomainOf(kind: SafetySignalKind, scope: SafetyScope): ExceptionDomain {
   if (MEDICAL_SIGNALS.has(kind)) return 'MEDICAL';
   if (kind === 'EATING_DISORDER_SIGNS' || kind === 'RAPID_WEIGHT_CHANGE') return 'NUTRITION';
@@ -56,7 +47,6 @@ export function safetyDomainOf(kind: SafetySignalKind, scope: SafetyScope): Exce
   return 'GENERAL';
 }
 
-/** Quem pode encerrar um sinal ativo: o profissional do domínio do sinal. */
 export function canResolveSafety(
   council: Council,
   kind: SafetySignalKind,
@@ -65,32 +55,17 @@ export function canResolveSafety(
   return canActOnDomain(council, safetyDomainOf(kind, scope));
 }
 
-/** Quem age na fila de exceções. O ADMIN é sócio e também profissional da MOVIVO. */
 export interface QueueActor {
   role: 'PROFESSIONAL' | 'ADMIN';
-  /** Conselho da conta, só para o PROFESSIONAL (o ADMIN vê todos os domínios). */
   council: Council | null;
-  /** Registro no conselho ativo (só vale para o PROFESSIONAL). */
   councilActive: boolean;
 }
 
-/**
- * Pode agir num caso deste domínio? O profissional age no domínio do conselho dele, com registro
- * ativo. O ADMIN, em todos: os fundadores respondem pela operação inteira.
- */
 export function canActOnCase(actor: QueueActor, domain: ExceptionDomain): boolean {
   if (actor.role === 'ADMIN') return true;
   return actor.councilActive && actor.council !== null && canActOnDomain(actor.council, domain);
 }
 
-/**
- * Pode encerrar um sinal de segurança ativo? A conta ADMIN (fundadores) pode tudo, sem restrição,
- * inclusive sinal clínico (decisão de 2026-11-28). O profissional encerra o que é do domínio do
- * conselho com registro ATIVO na conta: sinal clínico (dor no peito, PAR-Q positivo, gestação,
- * saúde mental...) só com CRM.
- *
- * `registeredCouncil` é o conselho com registro ATIVO cadastrado na conta (nulo se não houver).
- */
 export function canCloseSafety(
   actor: { role: 'PROFESSIONAL' | 'ADMIN'; registeredCouncil: Council | null },
   kind: SafetySignalKind,

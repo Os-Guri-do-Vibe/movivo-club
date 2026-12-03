@@ -1,14 +1,5 @@
 'use client';
 
-/**
- * Artigos científicos: um explorador de arquivos no estilo do Finder. Os arquivos aparecem como
- * ícones ou como lista; selecionar um abre o painel de detalhes (à direita quando há espaço, logo
- * abaixo no celular); a barra de baixo resume o que está na tela; e dá para soltar arquivos em
- * qualquer ponto do explorador para enviá-los.
- *
- * O layout responde à largura do PRÓPRIO painel (container query), não à da janela: com a barra
- * lateral aberta, um MacBook 14" tem ~1160px de painel, e é isso que decide quantas colunas cabem.
- */
 import {
   AlertTriangle,
   CheckCircle2,
@@ -58,15 +49,12 @@ import { ResourceState, useControlCenterResource } from './control-center-ui';
 import { KNOWLEDGE_CHANGED_EVENT } from './knowledge-base-shell';
 import { IN_PROGRESS, PanelHeader, dateLabel, documentStatus, formatBytes } from './knowledge-ui';
 
-/** Formatos aceitos (espelha `ARTICLE_FORMATS` da API; a API é quem decide de verdade). */
 const FALLBACK_EXTENSIONS = ['.pdf', '.docx', '.xlsx', '.csv', '.md', '.txt'];
 const FALLBACK_MAX_BYTES = 10 * 1024 * 1024;
 const POLL_MS = 4_000;
 
-/** Resíduo de fluxos antigos (arquivados/rejeitados): fora da lista, a menos que se peça. */
 const LEGACY: readonly KnowledgeDocumentStatus[] = ['ARCHIVED', 'REJECTED'];
 
-/** Falhas que mudam de resultado ao tentar de novo; o resto exige outro arquivo. */
 const RETRYABLE_ERRORS = new Set(['QUEUE_UNAVAILABLE', 'PROCESSING_FAILED']);
 
 const ERROR_LABEL: Record<string, string> = {
@@ -119,8 +107,6 @@ function failureReason(document: KnowledgeDocumentView): string {
     : 'Não foi possível processar o arquivo. Tente novamente ou envie outro.';
 }
 
-/* ------------------------------------------------------------------ envio */
-
 interface PendingFile {
   id: string;
   file: File;
@@ -130,7 +116,6 @@ interface PendingFile {
 
 let pendingSequence = 0;
 
-/** Fila de envio: o que foi escolhido ou solto, ainda não salvo. Um arquivo por vez na API. */
 function useUploadQueue({
   extensions,
   maxBytes,
@@ -316,8 +301,6 @@ function PendingQueue({
     </section>
   );
 }
-
-/* ------------------------------------------------------------- explorador */
 
 type Layout = 'grid' | 'list';
 type Sort = 'recent' | 'name' | 'size';
@@ -647,8 +630,6 @@ function EmptyExplorer({
   );
 }
 
-/* ----------------------------------------------------------------- painel */
-
 export function KnowledgeArticlesPanel({
   canUpload = false,
   canApprove = false,
@@ -720,7 +701,6 @@ export function KnowledgeArticlesPanel({
     }
     return result;
   }, [articles]);
-  // Um filtro que esvaziou (ex.: a falha foi reprocessada) volta sozinho para "Todos".
   const activeGroup: Group = group !== 'all' && counts[group] === 0 ? 'all' : group;
   const visible = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase('pt-BR');
@@ -739,7 +719,6 @@ export function KnowledgeArticlesPanel({
   const processing = articles.some((document) => IN_PROGRESS.includes(document.status));
   const totalBytes = visible.reduce((sum, document) => sum + document.sizeBytes, 0);
 
-  // Enquanto algo estiver sendo extraído/indexado, a lista acompanha sem o usuário recarregar.
   useEffect(() => {
     if (!processing) return;
     let cancelled = false;
@@ -756,7 +735,6 @@ export function KnowledgeArticlesPanel({
     };
   }, [processing, apply]);
 
-  // No celular os detalhes aparecem abaixo da lista: leva o olhar até eles ao selecionar.
   useEffect(() => {
     if (!selectedId) return;
     inspectorRef.current?.scrollIntoView?.({ block: 'nearest' });
@@ -808,7 +786,6 @@ export function KnowledgeArticlesPanel({
     }
   }
 
-  /** Duplo clique abre o texto extraído, como "abrir" no Finder; só para quem pode revisar. */
   const openerFor = (document: KnowledgeDocumentView) =>
     canApprove &&
     (document.status === 'PUBLISHED' ||
@@ -975,7 +952,6 @@ export function KnowledgeArticlesPanel({
                     </option>
                   ))}
                 </select>
-                {/* Seta própria, com folga da borda (a nativa encosta no canto). */}
                 <ChevronDown
                   aria-hidden="true"
                   className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground"

@@ -1,15 +1,3 @@
-/**
- * Integração — inteligência longitudinal com alunos sintéticos de 8 semanas.
- * Pré-requisito: `pnpm run infra:up`, com o contêiner `movivo-api` parado.
- *
- * O modelo é falso (sempre o mesmo parecer cauteloso); o que se prova com Postgres real é o
- * que o código garante: o sinal certo é detectado, a explicação fica registrada como hipótese,
- * só a ação autorizada é executada (pelo motor de políticas), semana sem sinal não chama o
- * modelo e o que o aluno declarou nunca é sobrescrito.
- *
- * Com `SIM_REAL_MODEL=1` o mesmo roteiro roda com o modelo real e imprime o custo por
- * aluno-semana (lido de `model_runs`); as asserções determinísticas ficam de fora.
- */
 import 'reflect-metadata';
 
 import { type INestApplication } from '@nestjs/common';
@@ -72,7 +60,6 @@ async function student(persona: Persona): Promise<string> {
   return userId;
 }
 
-/** Roda a revisão de cada semana fechada, como o agendador faria nas segundas. */
 async function runAllWeeks(userId: string) {
   const results = [];
   for (let week = 0; week < SIM_WEEKS; week += 1) {
@@ -104,8 +91,6 @@ beforeAll(async () => {
     };
   };
   let builder = Test.createTestingModule({ imports: [AppModule] });
-  // Planejamento e demais tarefas sempre falsos; no modo real, só a revisão e as preferências
-  // vão ao modelo de verdade (o que se quer medir).
   builder = REAL
     ? builder.overrideProvider(AgentRunner).useFactory({ factory: hybrid, inject: [ModelGateway] })
     : builder.overrideProvider(AgentRunner).useValue({
@@ -167,7 +152,6 @@ describe.skipIf(REAL)('peso parado com boa adesão', () => {
       expect(row.proposalIds.length).toBeGreaterThan(0);
     }
 
-    // A hipótese viaja como suposição da proposta e nunca vira estado do aluno.
     const proposals = await db.runAsSystem((tx) =>
       tx
         .select()
@@ -186,7 +170,6 @@ describe.skipIf(REAL)('peso parado com boa adesão', () => {
     );
     expect(prefs.filter((p) => p.origin !== 'DECLARED')).toHaveLength(0);
 
-    // A energia foi ajustada pelo comando de domínio, em nova versão do plano alimentar.
     const after = await db.runAsSystem((tx) =>
       tx.select().from(nutritionPlans).where(eq(nutritionPlans.userId, userId)),
     );
@@ -220,7 +203,6 @@ describe.skipIf(REAL)('aluno que se afasta', () => {
       flagged.every((row) => row.record.hypotheses.every((h) => h.status === 'HYPOTHESIS')),
     ).toBe(true);
 
-    // O analista de hábitos lê a semana; a leitura fica na revisão e volta como contexto.
     expect(calls).toContain('habits.analyze_week');
     expect(flagged.every((row) => row.record.analyses?.habits?.focus)).toBe(true);
     const followUp = await app
@@ -228,7 +210,6 @@ describe.skipIf(REAL)('aluno que se afasta', () => {
       .read(userId, ['followUp'], monday(SIM_WEEKS - 1));
     expect(followUp.slices.followUp).toMatchObject({ habits: { focus: expect.any(String) } });
 
-    // Volume reduzido só nas sessões planejadas que vêm, sem tocar no plano.
     const upcoming = await db.runAsSystem((tx) =>
       tx.select().from(scheduledSessions).where(eq(scheduledSessions.userId, userId)),
     );
@@ -236,7 +217,6 @@ describe.skipIf(REAL)('aluno que se afasta', () => {
     expect(adjusted.length).toBeGreaterThan(0);
     expect(adjusted.every((s) => (s.adjustment?.shorten?.factor ?? 1) < 1)).toBe(true);
 
-    // A mensagem ao aluno saiu pela fila de WhatsApp, sem culpa nem comparação.
     const sent = enqueue.mock.calls
       .filter(([queue]) => queue === 'whatsapp-outbound')
       .map(([, , job]) => job as { text?: string; userId: string })
@@ -259,7 +239,6 @@ describe.skipIf(REAL)('aluno que se afasta', () => {
       }),
     );
     const recorded = await preferences.extract(userId, '2026-11-02', monday(7));
-    // O único padrão achado contradiz o que ele declarou: nada é gravado por cima.
     expect(recorded).toBe(0);
     const rows = await db.runAsSystem((tx) =>
       tx
@@ -307,7 +286,6 @@ describe.skipIf(REAL)('metas e microtarefas', () => {
   it('conclui a microtarefa e o marco por evento, nunca por declaração', async () => {
     const userId = await createStudent(db, created);
     await generatePublished(app, userId, PLAN_DAY);
-    // Sem treino feito, nada avança.
     expect((await goals.sync(userId, '2026-11-04')).tasks).toBe(0);
 
     await db.runAsSystem((tx) =>
@@ -322,7 +300,6 @@ describe.skipIf(REAL)('metas e microtarefas', () => {
     );
     expect(task).toMatchObject({ kind: 'COMPLETE_SESSIONS', progress: 3, status: 'DONE' });
 
-    // O marco "9 sessões" só é atingido com 9 sessões feitas depois do início da meta.
     const milestone = () =>
       db.runAsSystem((tx) =>
         tx.select().from(goalMilestones).where(eq(goalMilestones.userId, userId)),

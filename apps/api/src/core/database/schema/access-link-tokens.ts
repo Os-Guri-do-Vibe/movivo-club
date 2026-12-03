@@ -6,7 +6,6 @@ import { users } from './users';
 
 export type AccessLinkPurpose = 'PLAN' | 'CHECKOUT' | 'SUBSCRIPTION_PORTAL';
 
-/** Credenciais independentes dos IDs: um hash ativo por titular, finalidade e recurso. */
 export const accessLinkTokens = pgTable(
   'access_link_tokens',
   {

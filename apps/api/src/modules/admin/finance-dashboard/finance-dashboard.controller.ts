@@ -1,7 +1,3 @@
-/**
- * Telas do Financeiro: Receita & Assinaturas e Resultado & Projeção. Só leitura, sob
- * `FINANCE_READ`. Lançar e estornar despesa continua em `FinanceController` (`FINANCE_WRITE`).
- */
 import { Controller, Get, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ControlCenterCapability as Capability } from '@movivo/shared';

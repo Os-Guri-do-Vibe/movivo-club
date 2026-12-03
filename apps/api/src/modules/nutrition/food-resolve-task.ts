@@ -1,12 +1,3 @@
-/**
- * Tarefa `nutrition.resolve_food`: o que fazer com um alimento que a busca direta na base não
- * achou. Primeiro o agente procura o MESMO alimento entre os parecidos da tabela (o aluno diz
- * "arroz branco cozido", a tabela chama de "Arroz, tipo 1, cozido"); se a tabela não tem o
- * alimento (açaí com granola, pizza, whey), devolve a composição média por 100 g como estimativa.
- *
- * O código confere: o alimento escolhido precisa estar entre os candidatos e a energia estimada
- * precisa ser coerente com os macros. A estimativa nunca é silenciosa: o aluno é avisado.
- */
 import { z } from 'zod';
 
 import { estimatedNutrientsSchema } from '@movivo/shared';
@@ -20,9 +11,7 @@ export const foodResolveInputSchema = z.object({
     .array(
       z.object({
         index: z.number().int().min(0).max(40),
-        /** Alimento como o aluno disse (ou como a foto foi lida). */
         label: z.string().trim().min(1).max(120),
-        /** Parecidos da tabela de alimentos, do mais ao menos provável. */
         candidates: z
           .array(
             z.object({
@@ -44,9 +33,7 @@ export const foodResolveOutputSchema = z.object({
     .array(
       z.object({
         index: z.number().int().min(0).max(40),
-        /** Id do candidato que é o MESMO alimento; nulo se a tabela não tem. */
         foodItemId: z.uuid().nullable(),
-        /** Composição média por 100 g do alimento como é consumido; só quando `foodItemId` é nulo. */
         estimate: estimatedNutrientsSchema.nullable(),
       }),
     )
@@ -54,11 +41,9 @@ export const foodResolveOutputSchema = z.object({
 });
 export type FoodResolveOutput = z.infer<typeof foodResolveOutputSchema>;
 
-/** Álcool tem 7 kcal/g fora dos macros: a energia pode passar da soma de proteína, carbo e gordura. */
 const ALCOHOL =
   /\b(cerveja|chopp?|vinho|espumante|champanhe|cachaca|pinga|vodk?a|whisk(y|ey)|uisque|gin|rum|tequila|saque|licor|caipirinha|caipiroska|drink|drinque|coquetel|aperol|conhaque)\b/;
 
-/** Energia pelos macros (Atwater): 4 kcal/g de proteína e carboidrato, 9 kcal/g de gordura. */
 export function atwaterKcal(n: { proteinG: number; carbsG: number; fatG: number }): number {
   return 4 * n.proteinG + 4 * n.carbsG + 9 * n.fatG;
 }
@@ -140,8 +125,6 @@ Regras:
   validators: foodResolveValidators,
   maxCorrectionRounds: 2,
 });
-
-// --- Casos de avaliação ---------------------------------------------------------------------
 
 const path = (
   p: string,

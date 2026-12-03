@@ -12,7 +12,6 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-/** Entrada pública sem token: o link novo vai só para o WhatsApp do número cadastrado. */
 export default function ContaEntradaPage() {
   return (
     <SubscriptionFrame

@@ -107,7 +107,6 @@ describe('applyAdjustment', () => {
     expect(grown.segments[2]?.repeat).toBe(6);
     expect(grown.segments[3]?.distanceMeters).toBe(4_800);
     expect(grown.segments[4]?.durationSeconds).toBe(600);
-    // Sem fator maior que 1 não muda nada; musculação não é afetada.
     expect(applyAdjustment(running, { progress: { factor: 1 } })).toEqual(running);
   });
 });

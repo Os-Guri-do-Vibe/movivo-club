@@ -1,8 +1,3 @@
-/**
- * Consumidor da fila `ai-response`: drena a rajada do aluno, aplica as travas (consentimento,
- * lock por aluno, atendimento pausado, confirmações sem pergunta) e entrega o resultado do
- * orquestrador pelo WhatsApp.
- */
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { type Job } from 'bullmq';
 import { Redis } from 'ioredis';
@@ -27,7 +22,6 @@ import { PhotoConsentRevocationService } from './photo-consent-revocation.servic
 import { ConversationOrchestrator } from './orchestrator.service';
 
 const MAX_MESSAGE_CHARS = 4000;
-/** Espera antes de reprocessar mensagem que chegou durante a resposta anterior. */
 const ORPHAN_BATCH_RETRIGGER_MS = 5_000;
 
 interface BatchEntry {
@@ -67,10 +61,8 @@ export class ConversationWorker implements OnModuleInit {
 
   async process(job: Job<AiResponseJob>): Promise<{ status: string }> {
     const { userId, correlationId } = job.data;
-    // O lote é sempre o do titular do job — a chave vem do namespace dele, nunca do payload.
     const batchKey = this.keys.forUser(userId, 'ai-response', 'batch');
 
-    // O lock vem antes do drain: um job concorrente nunca consome o lote do outro.
     const token = await this.lock.acquire(userId);
     if (!token) return { status: 'LOCKED' };
 
@@ -85,23 +77,19 @@ export class ConversationWorker implements OnModuleInit {
       }
       const texts = entries.map((e) => e.text);
       const raw = texts.join(' ').slice(0, MAX_MESSAGE_CHARS);
-      // Qualquer mensagem do aluno (até um "ok") é resposta ao último contato da MOVIVO.
       if (raw) await this.markResponded(userId);
 
-      // Pausa ligada depois de o job entrar na fila: a IA não responde, mas o texto vai ao histórico.
       if (await this.attendance.isPaused(userId)) {
         if (raw) await this.store.persistTurn({ userId, direction: 'INBOUND', content: raw });
         return { status: 'PAUSED' };
       }
 
       if (!raw) {
-        // Lote vazio numa nova tentativa: a anterior drenou a mensagem e travou antes de responder.
         if (job.attemptsMade > 0)
           await this.deliver(userId, `${correlationId}_retry`, FALLBACK_MESSAGE);
         return { status: 'EMPTY' };
       }
 
-      // "ok", "👌": registra e não responde.
       if (isOnlyAcknowledgements(texts)) {
         await this.store.persistTurn({ userId, direction: 'INBOUND', content: raw });
         return { status: 'ACK_SILENT' };
@@ -111,7 +99,6 @@ export class ConversationWorker implements OnModuleInit {
 
       await this.store.persistTurn({ userId, direction: 'INBOUND', content: message });
 
-      // Pedido de privacidade (retirar a autorização das fotos): fluxo fixo, sem modelo no meio.
       const privacyReply = await this.photoConsent.handle(userId, message);
       if (privacyReply) {
         await this.store.persistTurn({
@@ -160,7 +147,6 @@ export class ConversationWorker implements OnModuleInit {
     }
   }
 
-  /** Depois da rajada de conversa, o curador atualiza a memória do aluno; falha aqui nunca atrapalha o atendimento. */
   private async scheduleMemoryCuration(userId: string): Promise<void> {
     try {
       const bucket = Math.floor(Date.now() / MEMORY_CURATE_WINDOW_MS);
@@ -183,7 +169,6 @@ export class ConversationWorker implements OnModuleInit {
       type: 'CONVERSATION_MESSAGE',
       text,
       dedupeId: correlationId,
-      // O turno já foi gravado por `persistTurn` antes do envio.
       recorded: true,
     };
     await this.queues.enqueue(QUEUE.whatsappOutbound, 'agent-message', job, {
@@ -191,7 +176,6 @@ export class ConversationWorker implements OnModuleInit {
     });
   }
 
-  /** Drena e apaga o buffer numa única transação Redis, uma entrada por mensagem do aluno. */
   private async drain(batchKey: string): Promise<BatchEntry[]> {
     const result = await this.redis.multi().lrange(batchKey, 0, -1).del(batchKey).exec();
     const items = (result?.[0]?.[1] ?? []) as string[];
@@ -205,7 +189,6 @@ export class ConversationWorker implements OnModuleInit {
     });
   }
 
-  /** Mensagem que chegou durante a resposta anterior não pode ficar presa no buffer. */
   private async requeueOrphanedBatch(
     userId: string,
     batchKey: string,
@@ -225,7 +208,6 @@ export class ConversationWorker implements OnModuleInit {
     }
   }
 
-  /** Falha persistente → "já te respondo", sem deixar o aluno no silêncio. */
   private async handleTerminalFailure(job: Job<AiResponseJob>, err: Error): Promise<void> {
     const { userId, correlationId } = job.data;
     this.logger.error(

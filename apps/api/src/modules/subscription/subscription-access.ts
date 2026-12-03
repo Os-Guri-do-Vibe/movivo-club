@@ -1,14 +1,5 @@
-/**
- * Regras puras do acesso ao gerenciamento da assinatura sem token: normalização do telefone
- * digitado na página pública e reconhecimento do pedido de cancelamento no WhatsApp.
- * Sem I/O: o serviço decide o que fazer com o veredito.
- */
 import { phoneE164Schema } from '@movivo/shared';
 
-/**
- * Telefone digitado (só dígitos) → E.164 brasileiro, ou `null`. Casamento exato: nada de variante
- * com/sem o 9º dígito, porque "quase igual" é como a informação de um titular chegaria a outro.
- */
 export function normalizeBrazilianPhone(digits: string): string | null {
   const clean = digits.replace(/\D/g, '');
   const withCountry =
@@ -24,7 +15,6 @@ export function normalizeBrazilianPhone(digits: string): string | null {
 
 const BILLING_WORDS = '(assinatura|plano|cobranca|mensalidade|pagamento|renovacao|conta)';
 
-/** Minúsculas, sem acento e sem pontuação — a comparação não depende de como a pessoa digita. */
 function canonical(text: string): string {
   return text
     .normalize('NFD')
@@ -44,7 +34,6 @@ const INTENT_PATTERNS: readonly RegExp[] = [
   /^(quero )?(cancelar|sair)( por favor| pf| pfv)?$/,
 ];
 
-/** A mensagem pede para cancelar/gerenciar a assinatura (ou estorno por arrependimento)? */
 export function isSubscriptionManagementIntent(text: string): boolean {
   const normalized = canonical(text);
   if (!normalized || normalized.length > 200) return false;
@@ -61,7 +50,6 @@ const SUBSCRIBE_PATTERNS: readonly RegExp[] = [
   /\bcomo (eu )?(pago|assino|faco o pagamento)\b/,
 ];
 
-/** A mensagem pede para assinar (ou voltar a assinar)? Cancelar tem precedência, no chamador. */
 export function isSubscribeIntent(text: string): boolean {
   const normalized = canonical(text);
   if (!normalized || normalized.length > 200) return false;

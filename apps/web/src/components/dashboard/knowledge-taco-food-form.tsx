@@ -1,10 +1,5 @@
 'use client';
 
-/**
- * Criar ou editar um alimento da base (Base de Conhecimento → TACO). Vale para alimento novo da
- * equipe e para os da própria TACO. Os valores são por 100 g de parte comestível; o servidor confere
- * a plausibilidade (como na importação) e devolve a lista atualizada.
- */
 import type { TacoCatalogFood, TacoFoodInput, TacoFoodsResponse } from '@movivo/shared';
 import { ChevronRight } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
@@ -52,7 +47,6 @@ const INPUT = cn(
 const toText = (value: number | null | undefined) =>
   value === null || value === undefined ? '' : String(value).replace('.', ',');
 
-/** "12,5" ou "12.5" → 12.5; vazio → null; inválido → NaN (o formulário avisa). */
 function toNumber(text: string): number | null {
   const clean = text.trim().replace(',', '.');
   if (!clean) return null;
@@ -68,7 +62,6 @@ function draftOf(food: TacoCatalogFood | null): Draft {
   return draft;
 }
 
-/** Monta o pedido e diz o primeiro problema em português (o servidor confere de novo). */
 function inputOf(draft: Draft): { input: TacoFoodInput } | { error: string } {
   const name = (draft.name ?? '').trim();
   const category = (draft.category ?? '').trim();
@@ -120,7 +113,6 @@ export function TacoFoodFormDialog({
   onSaved,
 }: {
   open: boolean;
-  /** `null` = alimento novo. */
   food: TacoCatalogFood | null;
   categories: readonly string[];
   onOpenChange: (open: boolean) => void;

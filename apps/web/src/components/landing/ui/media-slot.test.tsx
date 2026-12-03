@@ -1,4 +1,3 @@
-/** Slots de mídia: sem asset, fallback visual sem nenhum texto de "placeholder". */
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 

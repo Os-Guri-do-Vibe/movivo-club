@@ -11,10 +11,6 @@ import { RacesController } from './races.controller';
 import { RaceScheduler } from './race.scheduler';
 import { RaceService } from './race.service';
 
-/**
- * Provas: cadastro pelo WhatsApp, viabilidade da meta, protocolo de suplementação (fila do
- * nutricionista) e testes nos treinos, com reavaliação contínua.
- */
 @Module({
   imports: [
     CoachingModule,

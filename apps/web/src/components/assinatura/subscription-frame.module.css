@@ -1,6 +1,4 @@
 .shell {
-  /* Coluna da altura da tela: o conteúdo ocupa o espaço livre e o rodapé fica sempre no fim,
-     mesmo quando a página é curta (erro, link expirado, pagamento confirmado). */
   display: flex;
   flex-direction: column;
   min-height: 100vh;

@@ -1,17 +1,3 @@
-/**
- * Gestão de influenciadores (Marketing → Influenciadores).
- *
- * Atribuição de venda: um aluno é do influenciador quando usou o cupom dele no checkout ou,
- * sem cupom, quando o cadastro veio pelo link de afiliado (`?ref=`). Cupom ganha do link.
- * Receita = pagamentos que entraram (estornos entram negativos e abatem). Comissão = receita
- * dentro de um contrato vigente/encerrado do influenciador × percentual do contrato (ou o
- * padrão do influenciador, se o contrato não define).
- *
- * Os números por influenciador são exatos (sem a supressão n<10 dos painéis agregados): são a
- * base do pagamento de comissão, e nenhum dado identifica o aluno.
- *
- * Toda escrita é auditada na mesma transação.
- */
 import {
   BadRequestException,
   ConflictException,
@@ -82,7 +68,6 @@ function today(): string {
   return TODAY.format(new Date());
 }
 
-/** Atribuição e receita por influenciador (CTEs reaproveitadas na lista e no detalhe). */
 const ATTRIBUTION_CTES = sql`
   link_owner as (
     select distinct on (a.user_id) a.user_id, i.id as influencer_id
@@ -132,8 +117,6 @@ export class InfluencersService {
     private readonly email: ResendEmailClient,
     private readonly config: AppConfigService,
   ) {}
-
-  // --- Leitura --------------------------------------------------------------------------------
 
   async list(): Promise<InfluencersResponse> {
     const result = await this.db.runAsSystem(async (tx) => {
@@ -282,8 +265,6 @@ export class InfluencersService {
     });
   }
 
-  // --- Influenciador --------------------------------------------------------------------------
-
   async create(actor: AuthenticatedUser, body: unknown) {
     const input = this.parse(influencerInputSchema, body);
     const id = await this.db.runAsSystem(async (tx) => {
@@ -326,7 +307,6 @@ export class InfluencersService {
     return this.detail(id);
   }
 
-  /** "Excluir": arquiva (some das listas) e desativa os cupons. O histórico fica. */
   async archive(actor: AuthenticatedUser, id: string) {
     await this.db.runAsSystem(async (tx) => {
       await this.find(tx, id);
@@ -342,8 +322,6 @@ export class InfluencersService {
     });
     return { data: { archived: true }, meta: this.meta() };
   }
-
-  // --- Cupons ---------------------------------------------------------------------------------
 
   async createCoupon(actor: AuthenticatedUser, influencerId: string, body: unknown) {
     const input = this.parse(couponInputSchema, body);
@@ -396,8 +374,6 @@ export class InfluencersService {
     return this.detail(influencerId);
   }
 
-  // --- Contratos ------------------------------------------------------------------------------
-
   async createContract(actor: AuthenticatedUser, influencerId: string, body: unknown) {
     const input = this.parse(contractInputSchema, body);
     await this.db.runAsSystem(async (tx) => {
@@ -441,8 +417,6 @@ export class InfluencersService {
     });
     return this.detail(influencerId);
   }
-
-  // --- Comissões ------------------------------------------------------------------------------
 
   async createPayout(actor: AuthenticatedUser, influencerId: string, body: unknown) {
     const input = this.parse(payoutInputSchema, body);
@@ -491,8 +465,6 @@ export class InfluencersService {
     return this.detail(influencerId);
   }
 
-  // --- E-mail ---------------------------------------------------------------------------------
-
   async sendEmail(actor: AuthenticatedUser, influencerId: string, body: unknown) {
     const input = this.parse(influencerEmailInputSchema, body);
     const influencer = await this.db.runAsSystem((tx) => this.find(tx, influencerId));
@@ -529,8 +501,6 @@ export class InfluencersService {
     if (!result.ok) throw new BadRequestException(result.error);
     return this.detail(influencerId);
   }
-
-  // --- Métricas -------------------------------------------------------------------------------
 
   private async metrics(
     tx: TenantTransaction,
@@ -596,8 +566,6 @@ export class InfluencersService {
     }
     return map;
   }
-
-  // --- Visões ---------------------------------------------------------------------------------
 
   private summary(
     row: InfluencerRow,
@@ -679,8 +647,6 @@ export class InfluencersService {
     };
   }
 
-  // --- Valores de escrita ---------------------------------------------------------------------
-
   private influencerValues(input: z.output<typeof influencerInputSchema>) {
     return {
       name: input.name,
@@ -714,8 +680,6 @@ export class InfluencersService {
     };
   }
 
-  // --- Apoio ----------------------------------------------------------------------------------
-
   private async find(tx: TenantTransaction, id: string): Promise<InfluencerRow> {
     const [row] = await tx
       .select()
@@ -726,13 +690,11 @@ export class InfluencersService {
     return row;
   }
 
-  /** Id da linha recém-gravada; a ausência é falha de escrita, nunca auditoria sem alvo. */
   private idOf(row: { id: string } | undefined): string {
     if (!row) throw new BadRequestException('Não foi possível salvar.');
     return row.id;
   }
 
-  /** Converte violação de unicidade (código repetido) em 409 legível. */
   private async uniqueGuard<T>(run: () => Promise<T>, message: string): Promise<T> {
     try {
       return await run();

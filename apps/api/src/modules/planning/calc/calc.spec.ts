@@ -192,7 +192,6 @@ describe('inferiores pesada pelos exercícios', () => {
   it('"deltoide posterior" não faz do treino de costas um treino de perna', () => {
     expect(isHeavyLower(session({ content: PULL, estimatedRpe: 8 }))).toBe(false);
     expect(loadedLowerGroups(session({ content: PULL, estimatedRpe: 8 }))).toEqual([]);
-    // Sem exercício conhecido, só o foco decide — e "deltoide posterior" continua sem contar.
     const unknown = strength('Costas e deltoide posterior', [ex('nao_existe', 4)]);
     expect(isHeavyLower(session({ content: unknown, estimatedRpe: 8 }))).toBe(false);
   });
@@ -238,7 +237,6 @@ describe('agenda da semana', () => {
     windows,
     rules,
     minEasyDaysBetweenIntense: 1,
-    // Semana híbrida: as regras da HYBRID valem.
     modalities: ['STRENGTH', 'RUNNING'],
   };
 

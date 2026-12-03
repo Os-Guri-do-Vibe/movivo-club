@@ -166,7 +166,6 @@ describe('readCsvFile', () => {
   });
 
   it('cai para Windows-1252 quando o arquivo não é UTF-8 válido', async () => {
-    // "Proteína" em Windows-1252: o "í" é o byte 0xED, inválido como UTF-8.
     const bytes = new Uint8Array([0x50, 0x72, 0x6f, 0x74, 0x65, 0xed, 0x6e, 0x61]);
     const file = new File([bytes], 'taco.csv', { type: 'text/csv' });
     expect(await readCsvFile(file)).toBe('Proteína');

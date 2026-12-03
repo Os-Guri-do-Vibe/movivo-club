@@ -1,11 +1,5 @@
-/**
- * Regras de alimento compartilhadas pela geração do plano alimentar e pelas sugestões do
- * WhatsApp: restrições alimentares (lista de conferência, não substitui o nutricionista) e
- * alergias.
- */
 import { fold } from '../tasks/common';
 
-/** Termos de origem animal por restrição (lista de conferência, não substitui o nutricionista). */
 export const FORBIDDEN_FOODS: Readonly<Record<string, readonly string[]>> = {
   VEGAN: [
     'carne',
@@ -62,7 +56,6 @@ export const FORBIDDEN_FOODS: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 
-/** Palavras que anulam a presença do termo ("leite vegetal", "sem lactose", "sem gluten"). */
 export const NEGATIONS = [
   'sem lactose',
   'sem gluten',

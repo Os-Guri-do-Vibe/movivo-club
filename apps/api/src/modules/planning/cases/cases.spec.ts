@@ -47,7 +47,6 @@ describe('casos de avaliação do planejamento', () => {
 
   it('os casos de força têm candidatos que cobrem os grupos principais', () => {
     for (const evalCase of PLANNING_CASES['strength.build_block'] ?? []) {
-      // Com dor no ombro nenhum exercício de peito é viável: o validador não o exige.
       if (evalCase.id === 'avancado-com-dor-no-ombro') continue;
       const input = evalCase.input as StrengthInput;
       const groups = new Set(input.candidates.map((c) => c.muscleGroups[0]));

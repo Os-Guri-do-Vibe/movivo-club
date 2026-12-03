@@ -1,8 +1,3 @@
-/**
- * Sistema → operação do time técnico: situação ao vivo de cada peça (infra, integrações e IA),
- * a versão em execução, as filas de jobs (com reprocessamento das falhas), erros de IA e o
- * outbox de eventos. Nenhum payload de job, segredo ou dado de aluno trafega aqui.
- */
 import { z } from 'zod';
 
 import { controlCenterMetaSchema } from './control-center.schema';
@@ -33,7 +28,6 @@ export const systemComponentSchema = z.object({
   group: z.enum(COMPONENT_GROUPS),
   state: z.enum(COMPONENT_STATES),
   latencyMs: z.number().nullable(),
-  /** Frase curta para o time técnico (sem segredo, sem dado de aluno). */
   detail: z.string(),
 });
 export type SystemComponent = z.infer<typeof systemComponentSchema>;
@@ -70,7 +64,6 @@ export const failedJobSchema = z.object({
   queueLabel: z.string(),
   id: z.string(),
   name: z.string(),
-  /** Motivo da falha, curto e sem dado pessoal. */
   reason: z.string(),
   attempts: z.number().int(),
   failedAt: z.string().nullable(),
@@ -113,7 +106,6 @@ export const systemOpsSchema = z.object({
   outbox: z.object({
     pending: z.number().int(),
     oldestPendingAt: z.string().nullable(),
-    /** Entregas a consumidores presas em "processando" há mais de 10 minutos. */
     stuckDeliveries: z.number().int(),
   }),
 });
@@ -130,7 +122,6 @@ export const systemActionResponseSchema = z.object({
   meta: controlCenterMetaSchema,
 });
 
-/** Nome técnico da fila → nome legível. */
 export const QUEUE_LABELS: Record<string, string> = {
   'ai-response': 'Respostas da IA no WhatsApp',
   'whatsapp-outbound': 'WhatsApp: envio de mensagens',

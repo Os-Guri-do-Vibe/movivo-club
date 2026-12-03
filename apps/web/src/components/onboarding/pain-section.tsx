@@ -24,7 +24,6 @@ export interface PainPointData {
 }
 
 export interface PainData {
-  /** `undefined` = ainda não respondeu. */
   hasPain: boolean | undefined;
   points: PainPointData[];
   trend: PainTrend | null;
@@ -53,11 +52,6 @@ const REGION_ITEMS = (Object.keys(PAIN_REGION_LABELS) as PainRegion[]).map((valu
   label: PAIN_REGION_LABELS[value],
 }));
 
-/**
- * Seção 4 — dores e limitações (Sofia §6-7). "Não" encerra a seção (pergunta-porta);
- * "Sim" revela regiões (múltipla escolha), uma escala 0-10 POR região (não uma média
- * geral — Sofia §7.1), tendência e os condicionais de explicação/acompanhamento.
- */
 export function PainSection({
   data,
   onChange,

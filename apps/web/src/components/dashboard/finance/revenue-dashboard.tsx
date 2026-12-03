@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * Financeiro → Receita & Assinaturas: o dinheiro que entra e quem paga.
- *
- * Ordem da tela: primeiro a resposta (quanto entra por mês, quantos pagam, quanto entrou,
- * quantos saíram), depois a saúde da base, de onde veio a variação, o perfil dos assinantes e,
- * por fim, as listas que pedem ação, com o nome do aluno.
- */
 import { Landmark } from 'lucide-react';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import {
@@ -183,8 +176,6 @@ export function RevenueDashboard({ canOpenStudent = false }: { canOpenStudent?: 
     </div>
   );
 }
-
-// --- Números principais -------------------------------------------------------------------
 
 function Headline({
   data,
@@ -394,8 +385,6 @@ function Movement({ data }: { data: RevenueData }) {
   );
 }
 
-// --- Precisa de atenção -------------------------------------------------------------------
-
 type AttentionTab = 'pastDue' | 'trials' | 'silent' | 'orphan';
 
 function AttentionPanel({
@@ -597,8 +586,6 @@ function TabIntro({ text, children }: { text: string; children: ReactNode }) {
   );
 }
 
-// --- Teste grátis por mês -----------------------------------------------------------------
-
 function Cohorts({ cohorts }: { cohorts: RevenueData['cohorts'] }) {
   const columns: Column<RevenueData['cohorts'][number]>[] = [
     { key: 'month', label: 'Mês de entrada', width: '31%', render: (row) => monthYear(row.month) },
@@ -654,8 +641,6 @@ function Cohorts({ cohorts }: { cohorts: RevenueData['cohorts'] }) {
     </Panel>
   );
 }
-
-// --- Últimos pagamentos -------------------------------------------------------------------
 
 function RecentPayments({
   rows,

@@ -1,4 +1,3 @@
-/** HTTP real: credencial do aluno A nunca autoriza UUID do aluno B. Sem fornecedores externos. */
 import 'reflect-metadata';
 import { randomBytes } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
@@ -34,7 +33,6 @@ let app: INestApplication;
 let db: TenantDatabase;
 let access: AccessLinkService;
 const holders: string[] = [];
-/** `sessionId` é a sessão agendada do aluno; `executionId`, a execução já aberta dele. */
 const fixtures: Array<{ userId: string; sessionId: string; executionId: string }> = [];
 let bearer: string;
 const prefix = '/api/v1';
@@ -57,7 +55,6 @@ beforeAll(async () => {
   app = moduleRef.createNestApplication({ logger: false });
   app.setGlobalPrefix('api/v1');
   await app.init();
-  // Testa HTTP e persistência; consumidores de filas ficam fora deste cenário.
   vi.spyOn(app.get(QueueManager), 'enqueue').mockResolvedValue('fixture-job');
   db = app.get(TenantDatabase);
   access = app.get(AccessLinkService);

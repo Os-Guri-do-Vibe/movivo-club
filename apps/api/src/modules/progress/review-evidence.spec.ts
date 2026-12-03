@@ -8,7 +8,6 @@ import { HABITS_SIGNALS, RECOVERY_SIGNALS } from './review-signals';
 const signal = (kind: ReviewSignal['kind']): ReviewSignal => ({
   key: kind.toLowerCase(),
   kind,
-  // O detalhe traz número e dado reais do aluno: nada disso pode ir para a consulta.
   detail: 'Concluiu 1/4 das sessões. Sono 1/5. Peso 82,4 kg.',
 });
 
@@ -69,7 +68,6 @@ describe('mergeEvidence', () => {
       [chunk('a'), chunk('d')],
     ]);
 
-    // 1ª posição: a (o repetido do 2º assunto cai); 2ª posição: b, d; o limite de 3 corta o c.
     expect(merged.map((c) => c.id)).toEqual(['a', 'b', 'd']);
   });
 

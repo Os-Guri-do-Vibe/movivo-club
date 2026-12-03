@@ -1,4 +1,3 @@
-/** Avaliação determinística dos guardrails L1 publicados. A única ação possível é FLAG. */
 import { Inject, Injectable } from '@nestjs/common';
 import { desc } from 'drizzle-orm';
 
@@ -30,10 +29,6 @@ export class L1GuardrailService {
 
   async evaluate(input: string, output: string): Promise<L1GuardrailFlag[]> {
     const rules = await this.activeRules();
-    // Normalização compartilhada com o comparador de temas proibidos (`text-normalize.ts`):
-    // NFKC + remoção de invisíveis + limite de palavra. Mais estreita que a versão anterior
-    // (substring crua), que casava "dor" dentro de "dormi" — falso positivo que a fila de
-    // revisão do CREF pagava em ruído.
     const normalizedInput = normalizeForMatch(input);
     const normalizedOutput = normalizeForMatch(output);
     return rules.flatMap((rule) => {

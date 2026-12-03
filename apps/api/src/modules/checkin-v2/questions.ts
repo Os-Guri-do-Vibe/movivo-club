@@ -1,31 +1,15 @@
-/**
- * Escolha das perguntas do check-in (código, sem LLM): entram só as que podem mudar a próxima
- * decisão. Semana normal = poucas perguntas; queda de adesão, esforço fora do padrão ou pouca
- * alimentação registrada trazem as perguntas sobre esses fatores.
- */
 import type { CheckInQuestion } from '@movivo/shared';
 
 export interface CheckInSignals {
-  /** Adesão das últimas 4 semanas (0–1); `null` sem sessões planejadas. */
   adherenceRate: number | null;
-  /** Limiar de adesão baixa (documento ADHERENCE). */
   lowAdherenceRate: number;
-  /** Sessões de força concluídas na última semana. */
   strengthSessionsLastWeek: number;
-  /** PSE média das últimas sessões menos a PSE prevista; `null` sem dado. */
   rpeAbovePlanned: number | null;
-  /** Dias com refeição confirmada nos últimos 7. */
   foodLogDaysLast7: number;
-  /** Há plano de nutrição ativo. */
   hasNutritionPlan: boolean;
-  /** Dias desde a última medida de peso; `null` se nunca. */
   daysSinceWeight: number | null;
 }
 
-/**
- * Teto de perguntas: cabem num toque cada (escalas, escolhas e sim/não); o texto livre é opcional
- * e vem por último. Pergunta de acompanhamento (`showIf`) só aparece quando a anterior pede.
- */
 const MAX_QUESTIONS = 12;
 
 const PAIN_REGIONS = [
@@ -165,7 +149,6 @@ export function composeQuestions(signals: CheckInSignals): CheckInQuestion[] {
       reason: `Só ${signals.foodLogDaysLast7} dia(s) com refeição registrada na semana.`,
     });
   }
-  // O peso é semanal: todo domingo entra no check-in (opcional) e os agentes leem a evolução.
   questions.push({
     key: 'weight_kg',
     prompt: 'Quanto você pesa hoje, em kg? (de manhã, em jejum, se puder; opcional)',
@@ -176,7 +159,6 @@ export function composeQuestions(signals: CheckInSignals): CheckInQuestion[] {
         : `Pesagem semanal (última há ${signals.daysSinceWeight} dia(s)): base da leitura de evolução.`,
   });
 
-  // O que mais pesa na decisão vem primeiro; o texto livre fecha. O corte respeita esta ordem.
   const priority = [
     'pain',
     'pain_where',
@@ -201,7 +183,6 @@ export function composeQuestions(signals: CheckInSignals): CheckInQuestion[] {
 
 export class AnswerError extends Error {}
 
-/** Valida as respostas contra as perguntas enviadas (tipo, faixa, opção, chaves desconhecidas). */
 export function validateAnswers(
   questions: readonly CheckInQuestion[],
   answers: Record<string, number | boolean | string>,

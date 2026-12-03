@@ -57,12 +57,9 @@ import { LogoutButton } from './logout-button';
 export interface DashboardNavigationItem {
   label: string;
   icon: LucideIcon;
-  /** Ausente quando a tela ainda não existe — o item vira roadmap, não link. */
   href?: string;
   capabilities?: readonly DashboardCapability[];
-  /** Quando a tela chega. Exibido no lugar do link; o fundador vê o roadmap dentro do produto. */
   soon?: string;
-  /** Mostra a contagem de casos abertos (Fila do Profissional ou Alertas) ao lado do rótulo. */
   badge?: 'queue' | 'alerts';
 }
 
@@ -71,14 +68,6 @@ export interface DashboardNavigationPillar {
   items: readonly DashboardNavigationItem[];
 }
 
-/**
- * Menu de 5 pilares de decisão + Visão Geral na raiz (US-7.1). Os pilares espelham a
- * pergunta que o fundador faz ao entrar ("quanto entra?", "esse aluno vai cancelar?",
- * "a IA está falando certo?"), não o organograma de quem executa.
- *
- * "Ficha do aluno" não é item de menu: depende de um id e é aberta a partir da Base de
- * alunos (`/dashboard/alunos/[id]`).
- */
 const PILLARS: readonly DashboardNavigationPillar[] = [
   {
     label: null,
@@ -101,16 +90,12 @@ const PILLARS: readonly DashboardNavigationPillar[] = [
         capabilities: ['control_center.students.read'],
       },
       {
-        // Espelho somente-leitura do WhatsApp da MOVIVO. O corpo das mensagens é dado de
-        // saúde — mesma exigência da Fila do Profissional (`students.health.read`).
         href: '/dashboard/conversas',
         label: 'Conversas',
         icon: MessageCircle,
         capabilities: ['control_center.students.read', 'control_center.students.health.read'],
       },
       {
-        // O que a IA gerou ou mudou no protocolo, antes de chegar ao aluno (revisão obrigatória
-        // ou opcional), só do domínio do conselho do profissional.
         href: '/dashboard/fila',
         label: 'Fila do Profissional',
         icon: ClipboardCheck,
@@ -118,7 +103,6 @@ const PILLARS: readonly DashboardNavigationPillar[] = [
         capabilities: ['control_center.exceptions.read'],
       },
       {
-        // Segurança, pedidos de revisão do aluno, exames e demais casos que pedem um profissional.
         href: '/dashboard/alertas',
         label: 'Alertas',
         icon: Bell,
@@ -131,16 +115,12 @@ const PILLARS: readonly DashboardNavigationPillar[] = [
     label: 'IA',
     items: [
       {
-        // Achado 2026-09-02: base de exercícios que a IA pode prescrever. Vem antes de
-        // "Base de Conhecimento" porque é o vocabulário concreto do protocolo (o que pode
-        // ser prescrito), enquanto a Base de Conhecimento é o raciocínio por trás dele.
         href: '/dashboard/ia/exercicios',
         label: 'Exercícios',
         icon: Dumbbell,
         capabilities: ['control_center.ai.config.read'],
       },
       {
-        // Estúdio de metodologia: o que os agentes seguem, escrito pelos profissionais.
         href: '/dashboard/ia/metodologia',
         label: 'Metodologia',
         icon: ClipboardList,
@@ -153,7 +133,6 @@ const PILLARS: readonly DashboardNavigationPillar[] = [
         capabilities: ['control_center.ai.config.read'],
       },
       {
-        // Lista dos agentes (ver e editar a ficha de cada um), testes, modelo de cada nível e custo de IA.
         href: '/dashboard/ia/agentes',
         label: 'Agentes',
         icon: Bot,
@@ -165,25 +144,18 @@ const PILLARS: readonly DashboardNavigationPillar[] = [
     label: 'Marketing',
     items: [
       {
-        // Tudo o que o PostHog mede (visitas, páginas, origem, landing), lido pela API: a
-        // equipe não precisa abrir o PostHog para ver o número.
         href: '/dashboard/trafego',
         label: 'Tráfego do site',
         icon: Globe,
         capabilities: ['control_center.marketing.read'],
       },
       {
-        // US-8.8: aquisição por canal, CAC, ROAS e LTV/CAC viraram número na US-8.6 e
-        // saem na mesma tela do funil de conversão — os dois itens viraram um só, com
-        // link, no lugar de um item de roadmap ao lado de outro já entregue.
         href: '/dashboard/analytics',
         label: 'Aquisição & Canais',
         icon: Megaphone,
         capabilities: ['control_center.marketing.read'],
       },
       {
-        // Página própria desde 2026-11-28 (antes era a âncora `#publico-agregado` dentro de
-        // Aquisição & Canais): seis dimensões do perfil + plano da intenção à contratação.
         href: '/dashboard/perfil-clientes',
         label: 'Perfil de Clientes',
         icon: Target,
@@ -196,21 +168,18 @@ const PILLARS: readonly DashboardNavigationPillar[] = [
         capabilities: ['control_center.marketing.read'],
       },
       {
-        // Agenda das redes sociais da marca: planejar, produzir e registrar publicações.
         href: '/dashboard/calendario',
         label: 'Calendário editorial',
         icon: CalendarDays,
         capabilities: ['control_center.marketing.read'],
       },
       {
-        // Todos os cupons: da própria marca (campanhas e promoções) e de influenciadores.
         href: '/dashboard/cupons',
         label: 'Cupons de desconto',
         icon: TicketPercent,
         capabilities: ['control_center.marketing.read'],
       },
       {
-        // Parceiros da marca: link de afiliado, cupons, contratos, comissões e e-mails.
         href: '/dashboard/influenciadores',
         label: 'Influenciadores',
         icon: Smartphone,
@@ -222,9 +191,6 @@ const PILLARS: readonly DashboardNavigationPillar[] = [
     label: 'Financeiro',
     items: [
       {
-        // Achado 2026-08-19, a pedido do fundador: "Coortes & Retenção" (US-8.3,
-        // entryCohorts/trialConversion) deixou de ser um item de nav à parte — já
-        // renderiza nesta mesma tela (`#coortes`), então virou navegação duplicada.
         href: '/dashboard/financeiro',
         label: 'Receita & Assinaturas',
         icon: Landmark,
@@ -237,8 +203,6 @@ const PILLARS: readonly DashboardNavigationPillar[] = [
         capabilities: ['control_center.finance.read'],
       },
       {
-        // Cap table e distribuição não são do setor financeiro: exigem
-        // `partners.read`, exclusiva do ADMIN. Quem é FINANCE não vê o item.
         href: '/dashboard/socios',
         label: 'Sócios',
         icon: Handshake,
@@ -256,14 +220,12 @@ const PILLARS: readonly DashboardNavigationPillar[] = [
         capabilities: ['control_center.system.read'],
       },
       {
-        // Trabalho em segundo plano: filas BullMQ, falhas para reprocessar, pausar/retomar.
         href: '/dashboard/sistema/filas',
         label: 'Filas & Jobs',
         icon: Layers,
         capabilities: ['control_center.system.read'],
       },
       {
-        // GitHub Actions: execuções de CI e deploy, versão no ar, rodar de novo e disparar deploy.
         href: '/dashboard/sistema/cicd',
         label: 'CI/CD & Versões',
         icon: Rocket,
@@ -282,18 +244,12 @@ const PILLARS: readonly DashboardNavigationPillar[] = [
         capabilities: ['control_center.audit.read'],
       },
       {
-        // Ferramenta INTERNA de teste do fluxo de WhatsApp via EvolutionAPI (QR Code) —
-        // não é o canal de produção dos usuários finais. Reusa `system.read` (mesma
-        // capability da "Saúde & Disponibilidade", ao lado): é literalmente uma operação
-        // de sistema, não uma capacidade própria.
         href: '/dashboard/sistema/integracao',
         label: 'Integrações & Chaves',
         icon: Cable,
         capabilities: ['control_center.system.read'],
       },
       {
-        // Execução manual forçada de crons e rotinas: ação operacional, por isso exige
-        // `system.operate` (a leitura sozinha não basta, ao contrário de "Integração").
         href: '/dashboard/sistema/scripts',
         label: 'Scripts',
         icon: Terminal,
@@ -324,7 +280,6 @@ export function navigationFor(
   return NAVIGATION.filter((item) => isAllowed(item, capabilities));
 }
 
-/** Pilar sem nenhum item autorizado não renderiza nem o próprio título. */
 export function navigationGroupsFor(capabilities: readonly DashboardCapability[]) {
   return PILLARS.map((pillar) => ({
     label: pillar.label,
@@ -332,7 +287,6 @@ export function navigationGroupsFor(capabilities: readonly DashboardCapability[]
   })).filter((pillar) => pillar.items.length > 0);
 }
 
-/** Telas que a busca (⌘K) pode abrir: as mesmas do menu, com o nome da categoria. */
 export function paletteItemsFor(capabilities: readonly DashboardCapability[]): PaletteItem[] {
   return navigationGroupsFor(capabilities).flatMap((group) =>
     group.items.flatMap((item) =>
@@ -343,7 +297,6 @@ export function paletteItemsFor(capabilities: readonly DashboardCapability[]): P
   );
 }
 
-/** "⌘ K" no Mac e "Ctrl K" nos demais; decidido no navegador para não divergir do servidor. */
 function useShortcutLabel(): string {
   const [label, setLabel] = useState('⌘ K');
   useEffect(() => {
@@ -387,7 +340,6 @@ function isCurrent(pathname: string, href: string): boolean {
 }
 
 function activeItemFor(pathname: string): DashboardNavigationItem | undefined {
-  // O item mais específico vence: /dashboard/sistema/auditoria antes de /dashboard/sistema.
   return NAVIGATION.filter(
     (item): item is DashboardNavigationItem & { href: string } => item.href !== undefined,
   )
@@ -395,7 +347,6 @@ function activeItemFor(pathname: string): DashboardNavigationItem | undefined {
     .find((item) => isCurrent(pathname, item.href));
 }
 
-/** Rótulo do pilar (grupo com nome) que contém a rota atual, para abrir a categoria certa. */
 function activeGroupFor(pathname: string): string | null {
   const active = activeItemFor(pathname);
   if (!active) return null;
@@ -415,8 +366,6 @@ function DashboardNavigation({
   const pathname = usePathname();
   const { queue, alerts } = useExceptionsSummary();
   const activeGroup = activeGroupFor(pathname);
-  // Só a categoria da rota atual começa aberta — evita que a barra precise de
-  // scroll com os 5 pilares + Visão Geral abertos ao mesmo tempo.
   const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(
     () => new Set(activeGroup ? [activeGroup] : []),
   );
@@ -467,7 +416,6 @@ function DashboardNavigation({
               <ul className={cn('grid gap-1.5', groupLabel && !collapsed && 'mt-1')}>
                 {group.items.map(({ href, label, icon: Icon, soon, badge }) => {
                   if (!href) {
-                    // Roadmap: item presente, sem link e sem controle desabilitado.
                     return (
                       <li key={label}>
                         <div
@@ -490,7 +438,6 @@ function DashboardNavigation({
                       </li>
                     );
                   }
-                  // Só o item mais específico fica ativo (Filas & Jobs não acende Saúde junto).
                   const current = activeItemFor(pathname)?.href === href;
                   const unreadCount =
                     badge === 'queue' ? queue.open : badge === 'alerts' ? alerts.open : 0;
@@ -510,8 +457,6 @@ function DashboardNavigation({
                             : undefined
                         }
                         onClick={() => {
-                          // Ao clicar no setor atual, o App Router pode manter um fragmento
-                          // residual da URL anterior. Um setor sem # sempre volta à rota canônica.
                           if (
                             typeof window !== 'undefined' &&
                             !href.includes('#') &&
@@ -533,7 +478,6 @@ function DashboardNavigation({
                         <span className="relative shrink-0">
                           <Icon aria-hidden="true" className="size-5" />
                           {collapsed && unreadCount > 0 ? (
-                            // Menu recolhido: o ponto é o sinal (presença, não cor).
                             <span
                               aria-hidden="true"
                               className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-nevoa ring-2 ring-petroleo"
@@ -542,7 +486,6 @@ function DashboardNavigation({
                         </span>
                         <span className={collapsed ? 'sr-only' : undefined}>{label}</span>
                         {unreadCount > 0 && !collapsed ? (
-                          // Neutra de propósito: o vermelho fica para o sino e para segurança.
                           <span
                             aria-hidden="true"
                             className="ml-auto rounded-full border border-[var(--petroleo-borda)] px-2 py-0.5 text-[0.625rem] font-semibold tabular-nums text-nevoa"
@@ -550,7 +493,6 @@ function DashboardNavigation({
                             {unreadCount > 99 ? '99+' : unreadCount}
                           </span>
                         ) : soon && !collapsed ? (
-                          // Tela existe, mas só explica o que virá — o roadmap continua visível.
                           <span className="ml-auto rounded-full border border-[var(--petroleo-borda)] px-2 py-0.5 text-[0.625rem] font-semibold whitespace-nowrap">
                             Em breve · {soon}
                           </span>
@@ -664,18 +606,14 @@ function useCollapsedSidebar() {
   useEffect(() => {
     try {
       setCollapsed(window.localStorage.getItem(COLLAPSE_KEY) === '1');
-    } catch {
-      // Armazenamento indisponível (modo privativo): a barra fica expandida.
-    }
+    } catch {}
   }, []);
 
   const toggle = useCallback(() => {
     setCollapsed((previous) => {
       try {
         window.localStorage.setItem(COLLAPSE_KEY, previous ? '0' : '1');
-      } catch {
-        // Sem persistência: o estado ainda vale para esta sessão.
-      }
+      } catch {}
       return !previous;
     });
   }, []);
@@ -784,9 +722,6 @@ export function DashboardShell({
   const menuButton = useRef<HTMLButtonElement>(null);
   const active = activeItemFor(pathname);
   const ActiveIcon = active?.icon;
-  // Conversas é um "WhatsApp dentro da plataforma": a tela ocupa exatamente a altura da janela e
-  // só a lista e as mensagens rolam. Sem isto a página ganha uma barra de rolagem externa, sem
-  // nada abaixo do chat.
   const fixedViewport = pathname === '/dashboard/conversas';
 
   const closeDrawer = useCallback(() => {
@@ -808,9 +743,6 @@ export function DashboardShell({
     <div
       className={cn(
         'dashboard-theme bg-background',
-        // `relative` é o que prende o `sr-only` (position: absolute) de cada conversa da lista:
-        // sem um ancestral posicionado ele se ancora na página, escapa do overflow-hidden e
-        // estica o documento até o fim da lista — a barra de rolagem externa sem nada abaixo.
         fixedViewport ? 'relative flex h-dvh flex-col overflow-hidden' : 'min-h-dvh',
       )}
     >
@@ -833,7 +765,6 @@ export function DashboardShell({
           <Menu aria-hidden="true" className="size-5" />
         </button>
         <PulsoMark className="h-8 w-auto" />
-        {/* Espaçador com a largura do botão de menu: mantém a logo centralizada. */}
         <span aria-hidden="true" className="size-11" />
       </div>
       <MobileDrawer
@@ -884,7 +815,6 @@ export function DashboardShell({
           id="conteudo-dashboard"
           className={cn(
             'min-w-0 flex-1 px-4 sm:px-6 lg:px-8',
-            // Altura fixa: o filho (o chat) preenche o que sobra; nada rola aqui.
             fixedViewport ? 'flex min-h-0 flex-col overflow-y-auto py-4' : 'py-6',
           )}
         >

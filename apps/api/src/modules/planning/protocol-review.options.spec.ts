@@ -1,7 +1,3 @@
-/**
- * Opções do catálogo na edição do protocolo: além do nome e da medida, a tela recebe os grupos
- * musculares e o equipamento para filtrar a busca ao adicionar ou trocar exercício.
- */
 import { protocolReviewSchema } from '@movivo/shared';
 import { describe, expect, it } from 'vitest';
 

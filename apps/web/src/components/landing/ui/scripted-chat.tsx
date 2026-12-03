@@ -11,7 +11,6 @@ import styles from './whatsapp.module.css';
 
 type ScriptedChatProps = {
   items: readonly ChatItem[];
-  /** Quantos itens já estão na tela quando a conversa começa (o histórico). */
   initial: number;
   label: string;
   className?: string;
@@ -24,22 +23,16 @@ type State = {
   pressing: 'send' | 'camera' | null;
 };
 
-/* Ritmo da conversa (ms). */
 const PACE = {
-  /** Antes de o aluno começar a digitar: tempo de ler a última mensagem. */
   readMin: 900,
   readPerChar: 14,
   readMax: 2400,
-  /** Digitação do aluno: por caractere, com teto para mensagens longas. */
   keyMax: 55,
   typingTotalMax: 1900,
-  /** "digitando…" da MOVIVO, proporcional ao tamanho da resposta. */
   replyMin: 800,
   replyPerChar: 7,
   replyMax: 2100,
-  /** Balões seguidos da MOVIVO (a mesma resposta em várias bolhas). */
   burst: 650,
-  /** Fim: a conversa fica parada para leitura antes de recomeçar. */
   hold: 7000,
 } as const;
 
@@ -49,14 +42,6 @@ function lengthOf(item: ChatItem): number {
   return (item.caption ?? '').length + 40;
 }
 
-/**
- * Conversa do WhatsApp que acontece sozinha, como no app: o aluno digita no campo e toca
- * em enviar; a MOVIVO aparece "digitando…" no topo e responde. Começa quando o aparelho
- * entra na tela, pausa quando sai e, no fim, fica parada para leitura antes de recomeçar.
- *
- * Sem JS a conversa inteira está no HTML (leitores de tela e buscadores leem tudo). Com
- * movimento reduzido, mostra a conversa completa, parada e rolável.
- */
 export function ScriptedChat({ items, initial, label, className }: ScriptedChatProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const threadRef = useRef<HTMLOListElement>(null);
@@ -98,7 +83,6 @@ export function ScriptedChat({ items, initial, label, className }: ScriptedChatP
         }, ms);
         timers.add(id);
       });
-    /** Espera o aparelho estar na tela: fora dela, a conversa pausa. */
     const whenVisible = () =>
       visible ? Promise.resolve() : new Promise<void>((resolve) => (wake = resolve));
     const step = async (ms: number) => {

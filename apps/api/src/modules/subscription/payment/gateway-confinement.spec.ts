@@ -1,8 +1,3 @@
-/**
- * Unit ESTRUTURAL — o SDK/HTTP do gateway de pagamento é confinado a `subscription/payment/`
- * (US-4.1, padrão do `LLMRouter`). Nenhum outro arquivo referencia o endpoint real
- * do Asaas nem importa SDK de gateway.
- */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -11,7 +6,6 @@ import { describe, expect, it } from 'vitest';
 const SRC = join(process.cwd(), 'src');
 const ALLOWED_DIR = join('subscription', 'payment');
 const MARKERS = [/api\.asaas\.com/i, /from ['"]asaas['"]/];
-// Configuração e seleção de ambiente citam a URL oficial, sem fazer HTTP ao Asaas.
 const CONFIG_READERS = [
   join('core', 'config', 'app-config.service.ts'),
   join('core', 'config', 'env.schema.ts'),

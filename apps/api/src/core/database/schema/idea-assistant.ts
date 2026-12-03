@@ -1,7 +1,3 @@
-/**
- * Assistente de ideias do calendário editorial (0128): conversas (painel com Gemini ou conector
- * do Claude/ChatGPT) e as autorizações OAuth do conector. Tokens só como hash SHA-256.
- */
 import { sql } from 'drizzle-orm';
 import { boolean, char, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
@@ -13,7 +9,6 @@ export interface StoredIdea {
   angle: string;
   format: string;
   pillar: string;
-  /** Post criado a partir da ideia (banco de ideias ou rascunho). */
   savedPostId?: string | null;
 }
 

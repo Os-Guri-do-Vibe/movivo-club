@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * Lista dos agentes de IA da MOVIVO: quem são, o que fazem e a ficha de cada um. "Visualizar"
- * mostra a ficha publicada; "Editar" abre o rascunho (rascunho → teste → publicação) e é só de
- * ADMIN. O layout responde à largura do próprio painel (container query), não da janela: com ou
- * sem a barra lateral aberta, as colunas se alinham do mesmo jeito em todas as linhas.
- */
 import { Eye, Pencil } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 
@@ -35,7 +29,6 @@ import { CONTROL_H, ICON_BUTTON, StatusBadge, type StatusTone } from './control-
 type Entry = AgentProfilesOverview['data'][number];
 type Mode = 'view' | 'edit';
 
-// O leitor de markdown (react-markdown) só é baixado quando alguém abre uma ficha.
 const MarkdownView = lazy(() =>
   import('./markdown-view').then((module) => ({ default: module.MarkdownView })),
 );
@@ -52,7 +45,6 @@ function ProfileSkeleton() {
 
 const day = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'America/Sao_Paulo' });
 
-/** Mesma grade no cabeçalho e em todas as linhas: é o que mantém as colunas simétricas. */
 const COLUMNS = '@3xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_9rem_6rem]';
 const READ_ONLY_HINT = 'Somente contas ADMIN editam as fichas.';
 

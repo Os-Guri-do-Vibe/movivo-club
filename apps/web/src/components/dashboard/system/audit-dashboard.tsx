@@ -1,10 +1,5 @@
 'use client';
 
-/**
- * Sistema → Auditoria: volume e ritmo da trilha, ações mais comuns, verificação da cadeia de
- * hashes e a busca paginada. A tela mostra só metadados (quem, o quê, quando); o conteúdo das
- * alterações fica no servidor. Identificadores aparecem abreviados.
- */
 import type { AuditSearchQuery, AuditSearchResponse } from '@movivo/shared';
 import { ScrollText, Search, ShieldCheck, ShieldAlert } from 'lucide-react';
 import { useCallback, useState, type FormEvent } from 'react';
@@ -344,7 +339,6 @@ export function AuditDashboard() {
               />
             )}
           </FormField>
-          {/* Mesma subgrade dos campos: o botão fica na linha dos controles, não abaixo. */}
           <div className="row-span-3 grid grid-rows-subgrid gap-y-1.5">
             <span aria-hidden="true" />
             <Button className="h-11" type="submit">

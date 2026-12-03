@@ -1,4 +1,3 @@
-/** Leitura runtime do FAQ publicado, com match determinístico e cache curto. */
 import { Inject, Injectable } from '@nestjs/common';
 import { desc } from 'drizzle-orm';
 

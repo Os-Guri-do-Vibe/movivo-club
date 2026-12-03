@@ -40,7 +40,7 @@ describe('useReviewHold', () => {
     expect(sendBeacon).toHaveBeenCalledTimes(1);
     expect(sendBeacon.mock.calls[0]?.[0]).toBe(URL);
     vi.advanceTimersByTime(REVIEW_HOLD_HEARTBEAT_MS * 3);
-    expect(fetchMock).toHaveBeenCalledTimes(1); // nenhuma renovação depois de sair
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('sem beacon, cai para fetch ao soltar', () => {

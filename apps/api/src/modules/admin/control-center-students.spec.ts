@@ -1,8 +1,3 @@
-/**
- * US-7.4 — ficha unificada, timeline única, adesão verificada e declarada, qualidade da IA por aluno
- * e risco de cancelamento. Arquivo separado do `control-center.service.spec.ts` porque
- * o pilar Alunos tem sua própria montagem de fixture (um `select` por consulta, em ordem).
- */
 import { describe, expect, it, vi } from 'vitest';
 
 import type { DatabaseHealthService } from '../../core/database';
@@ -33,11 +28,6 @@ function query(rows: unknown[]) {
 const STUDENT_ID = '11111111-1111-4111-8111-111111111111';
 const ACTOR = { userId: '22222222-2222-4222-8222-222222222222', jti: 'j1' } as const;
 
-/**
- * Fila de retornos de `tx.execute` (SQL cru). A North Star (US-8.1) sai de um `execute`,
- * não do query builder; por padrão a fila é vazia e a métrica fica indisponível, que é o
- * que a maioria dos testes desta suíte espera.
- */
 let nextExecuteRows: unknown[][] = [];
 function withExecute(...rows: unknown[][]) {
   nextExecuteRows = rows;
@@ -46,8 +36,6 @@ function withExecute(...rows: unknown[][]) {
 function build(...results: unknown[][]) {
   const select = vi.fn();
   for (const rows of results) select.mockImplementationOnce(() => query(rows));
-  // US-8.1: North Star/adesão declarada rodam DEPOIS dos selects enumerados; um
-  // fallback vazio evita reenumerar todas as queries em cada teste desta suíte.
   select.mockImplementation(() => query([]));
   const executeQueue = [...nextExecuteRows];
   nextExecuteRows = [];
@@ -72,10 +60,6 @@ function build(...results: unknown[][]) {
 const now = new Date('2026-08-12T12:00:00.000Z');
 const day = (offset: number) => new Date(now.getTime() + offset * 86_400_000);
 
-/**
- * Aluno-fixture completo, na ordem em que `student()` consulta o banco. Os blocos de saúde
- * (casos da fila, decisões e ritmo da conversa) só existem para quem lê saúde.
- */
 function studentResults(withHealth: boolean) {
   const base = [
     [
@@ -141,7 +125,6 @@ function studentResults(withHealth: boolean) {
     : [];
   const rest = [
     [{ answeredAt: day(-3) }],
-    // Última revisão semanal com a leitura dos analistas: só para quem lê saúde.
     ...(withHealth
       ? [
           [
@@ -204,7 +187,6 @@ describe('ControlCenterService.student — ficha unificada', () => {
     expect(timeline.map((event) => event.at)).toEqual(
       [...timeline.map((event) => event.at)].sort().reverse(),
     );
-    // O servidor manda código + parâmetros crus; a frase é da tela.
     expect(timeline).toContainEqual(
       expect.objectContaining({ code: 'CONVERSATION_DAY', params: { messages: 12 } }),
     );
@@ -263,20 +245,10 @@ describe('ControlCenterService.student — ficha unificada', () => {
     expect(data.student.decisions).toEqual([]);
     expect(data.student.timeline.some((event) => event.code === 'EXCEPTION_OPENED')).toBe(false);
     expect(data.student.timeline.some((event) => event.code === 'CONVERSATION_DAY')).toBe(false);
-    // A ficha continua existindo: plano, adesão e assinatura são dado operacional.
     expect(data.student.timeline.length).toBeGreaterThan(0);
     expect(data.student.plan.training).not.toBeNull();
   });
 
-  /**
-   * Sprint 11 — condição sob a qual o Sato aprovou denormalizar `biological_sex` em `users`.
-   *
-   * A RLS de `users` é tudo-ou-nada por linha: a barreira real contra um papel interno ver
-   * um campo que não precisa ver é a **projeção explícita** de cada query. O teste afirma
-   * sobre as projeções de fato pedidas ao banco (chave do objeto E nome da coluna), não
-   * sobre o JSON de saída — assim ele pega também o caso de alguém selecionar a coluna e
-   * "só" não devolvê-la, que já a traria para dentro do processo e dos logs de query.
-   */
   it('nenhuma projeção do pilar Alunos seleciona `biological_sex`', async () => {
     const { service, select } = build(...studentResults(false));
     await service.student({ ...ACTOR, role: 'SUPPORT' }, STUDENT_ID);
@@ -348,11 +320,9 @@ describe('ControlCenterService.students — risco de cancelamento', () => {
     ]);
     expect(data.students[1]?.churnRisk).toEqual({ score: 0, signals: [] });
     expect(data.aiBlockedRate.value).toBe(2);
-    // Nenhum campo de saúde na lista.
     expect(JSON.stringify(data)).not.toMatch(/parq|anamnes|painReport|fatigue|desconforto/i);
   });
 
-  /** Mesmo contrato de projeção do `student()` — ver a justificativa lá. */
   it('a lista de alunos também não seleciona `biological_sex`', async () => {
     const { service, select } = build([], [{ blocked: 0, validated: 0 }]);
     await service.students({ ...ACTOR, role: 'SUPPORT' });
@@ -400,11 +370,6 @@ describe('assessChurnRisk', () => {
   });
 });
 
-/**
- * TASK-8.9.4 — conferência numérica da North Star com tolerância 0. A US-8.1 provou o
- * caminho da coorte vazia ("indisponível, nunca zero"); o que faltava era a aritmética
- * com coorte povoada, que é o número que o fundador vai ler.
- */
 describe('ControlCenterService.students — North Star (US-8.1 / TASK-8.9.4)', () => {
   it('média e taxa de reporte conferem com o cálculo manual, sem tolerância', async () => {
     withExecute(
@@ -419,14 +384,11 @@ describe('ControlCenterService.students — North Star (US-8.1 / TASK-8.9.4)', (
 
     const { data } = await service.students({ ...ACTOR, role: 'PROFESSIONAL' });
 
-    // Cálculo manual, fora do código de produção: 26 ÷ 4 = 6,5 treinos.
     expect(data.northStar.averageCompletions.value).toBe(6.5);
     expect(data.northStar.averageCompletions.status).toBe('AVAILABLE');
-    // 3 de 4 alunos com ao menos 1 treino = 75,0%.
     expect(data.northStar.reportingRate.value).toBe(75);
     expect(data.northStar.cohortSize).toBe(4);
     expect(data.northStar.target).toBe(8);
-    // As fontes somam o total: nenhum treino é contado duas vezes nem some.
     expect(data.northStar.bySource).toEqual([
       { source: 'LINK', completions: 14 },
       { source: 'WHATSAPP_TEXT', completions: 0 },

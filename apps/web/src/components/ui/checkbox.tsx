@@ -4,12 +4,6 @@ import type { ComponentProps } from 'react';
 
 import { cn } from '@/lib/utils';
 
-/**
- * Checkbox da MOVIVO. O `<input type="checkbox">` nativo continua por baixo (teclado, leitor de
- * tela, formulário e testes iguais); só a aparência muda: caixa arredondada na borda do campo e,
- * marcada, Verde Pulso com o check em Petróleo. O check entra com escala curta (ease-out),
- * sem animação com movimento reduzido.
- */
 export function Checkbox({ className, ...props }: Omit<ComponentProps<'input'>, 'type'>) {
   return (
     <span className={cn('relative inline-grid size-[18px] shrink-0 place-items-center', className)}>

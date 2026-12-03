@@ -1,4 +1,3 @@
-/** Sessões de exemplo que alimentam os casos de nutrição e de reconciliação híbrida. */
 import type { PlanSession } from '@movivo/shared';
 
 import type { BlockOutput } from '../tasks/blocks';

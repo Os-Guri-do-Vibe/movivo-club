@@ -1,21 +1,3 @@
-/**
- * `ExerciseCatalogProvider` — fonte de runtime da base de exercícios (achado 2026-09-02).
- *
- * Mesmo papel que `MethodologyProvider` tem para a metodologia: o array `const` de
- * `exercise-catalog.ts` (`BOOTSTRAP_EXERCISE_CATALOG`) só participa do bootstrap inicial —
- * depois disso, todo consumidor (gerador, validador, substituição de exercício) lê
- * exclusivamente o que está `PUBLISHED` em `exercise_catalog_entries`.
- *
- * ## Por que cache SÍNCRONO, e não `async current()` como a metodologia
- * `ValidationService.validate()` e as funções puras de `exercise-substitution.ts` são
- * chamadas de forma síncrona em código quente (dentro do planner, sem `await`) e por
- * dezenas de testes que instanciam essas classes/funções diretamente, sem harness do Nest.
- * Trocar a assinatura para `async` propagaria `Promise` por toda a cadeia de validação só
- * para ler uma lista que muda raramente (edição administrativa, não por titular). Em vez
- * disso, o snapshot em memória nasce **preenchido de forma síncrona** a partir do bootstrap
- * (nunca vazio) e é substituído em background por `refresh()` — que roda no boot
- * (`onModuleInit`) e sempre que o admin publica/retira uma entrada (`invalidate()`).
- */
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { desc, sql } from 'drizzle-orm';
 
@@ -32,14 +14,6 @@ import {
 
 const REFRESH_MS = 5 * 60_000;
 
-/**
- * Níveis de uma linha do catálogo (2026-09-29, `levels` substitui `min_level`). Desenho de
- * menor risco: `levels` é a ÚNICA fonte de verdade em runtime (`CatalogExercise` não carrega
- * mais `minLevel`, para os dois nunca divergirem); `min_level` só é lido quando `levels` é
- * nulo — linha escrita pela versão anterior da API depois de um rollback — e derivado com o
- * mesmo mapeamento do backfill da migração 0062. Array vazio (nunca deveria existir: o
- * schema exige 1+) também cai na derivação, fail-safe para não sumir exercício da base.
- */
 export function levelsOfRow(row: {
   levels: readonly ExerciseLevel[] | null;
   minLevel: ExerciseLevel;
@@ -47,12 +21,6 @@ export function levelsOfRow(row: {
   return row.levels && row.levels.length > 0 ? [...row.levels] : levelsFromMinLevel(row.minLevel);
 }
 
-/**
- * Campos de log de uma falha de banco (validação 2026-09-29, int-spec dos favoritos). O
- * Drizzle embrulha o erro do driver: `String(error)` vira só `"Failed query: select ...
- * params: "` e o motivo real (`permission denied for table ...`, SQLSTATE `42501`) fica em
- * `error.cause` — sem isto o warn em produção diria QUE falhou, nunca POR QUE.
- */
 function dbErrorFields(error: unknown): { err: string; cause?: string; code?: string } {
   const cause = error instanceof Error ? error.cause : undefined;
   const code = (cause as { code?: unknown } | undefined)?.code;
@@ -69,11 +37,6 @@ function dbErrorFields(error: unknown): { err: string; cause?: string; code?: st
 @Injectable()
 /* v8 ignore stop */
 export class ExerciseCatalogProvider implements OnModuleInit, OnModuleDestroy {
-  /**
-   * `Logger` do Nest (roteado ao pino por `app.useLogger` em `main.ts`), e não `PinoLogger`
-   * injetado: injetar mudaria a assinatura do construtor usada pelos ~10 `new
-   * ValidationService()`/`new ExerciseCatalogProvider()` sem harness do Nest (ver `db` abaixo).
-   */
   private readonly logger = new Logger(ExerciseCatalogProvider.name);
   private snapshot: readonly CatalogExercise[] = BOOTSTRAP_EXERCISE_CATALOG;
   private byId: ReadonlyMap<string, CatalogExercise> = new Map(
@@ -81,22 +44,12 @@ export class ExerciseCatalogProvider implements OnModuleInit, OnModuleDestroy {
   );
   private refreshTimer: ReturnType<typeof setInterval> | null = null;
 
-  /**
-   * `db` é opcional de propósito: os ~10 call sites que hoje fazem `new ValidationService()`
-   * (testes unitários sem harness do Nest) continuam funcionando sem tocar banco nenhum —
-   * servem o bootstrap pra sempre, o mesmo dado estático de antes desta mudança. Só a
-   * instância real, injetada pelo `ProtocolModule`, liga a atualização a partir do banco.
-   */
   constructor(private readonly db?: TenantDatabase) {}
 
   async onModuleInit(): Promise<void> {
     if (!this.db) return;
     await this.ensureBootstrap();
     await this.refresh();
-    // Validação 2026-09-29: era `() => void this.refresh()` — uma queda momentânea do banco
-    // no tick virava rejeição NÃO tratada, e o Node (>=15) derruba o processo inteiro da API
-    // (worker de geração incluso). No timer a falha só é logada: o snapshot anterior segue
-    // valendo e o próximo tick (ou um `invalidate()`) tenta de novo.
     this.refreshTimer = setInterval(() => {
       this.refresh().catch((error: unknown) => {
         this.logger.warn(
@@ -108,7 +61,6 @@ export class ExerciseCatalogProvider implements OnModuleInit, OnModuleDestroy {
     this.refreshTimer.unref?.();
   }
 
-  /** Sem isto o timer sobrevive ao `app.close()` e bate num pool já encerrado. */
   onModuleDestroy(): void {
     if (this.refreshTimer) clearInterval(this.refreshTimer);
     this.refreshTimer = null;
@@ -126,7 +78,6 @@ export class ExerciseCatalogProvider implements OnModuleInit, OnModuleDestroy {
     return this.byId.has(id);
   }
 
-  /** Chamado pelo admin service depois de publicar/retirar — não espera o timer de 5min. */
   async invalidate(): Promise<void> {
     if (!this.db) return;
     await this.refresh();
@@ -169,20 +120,11 @@ export class ExerciseCatalogProvider implements OnModuleInit, OnModuleDestroy {
       });
     }
 
-    if (published.length === 0) return; // nunca esvazia o snapshot por uma leitura ruim.
+    if (published.length === 0) return;
     this.snapshot = published;
     this.byId = new Map(published.map((e) => [e.id, e]));
   }
 
-  /**
-   * Chaves favoritadas pelo RT CREF (achado 2026-09-26). Favorito é preferência de
-   * prescrição, não conteúdo clínico: uma falha aqui NUNCA pode impedir o snapshot de
-   * exercícios de atualizar — degrada para "nenhum favorito" e só avisa no log.
-   *
-   * Transação própria (não a mesma da leitura do catálogo) de propósito: no Postgres, um
-   * erro dentro de uma transação a deixa abortada por inteiro, então um try/catch em volta
-   * de uma segunda query na MESMA transação não isolaria de verdade a falha.
-   */
   private async readFavoritedKeys(db: TenantDatabase): Promise<ReadonlySet<string>> {
     try {
       const rows = await db.runAsSystem(async (tx) =>
@@ -200,12 +142,6 @@ export class ExerciseCatalogProvider implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /**
-   * Migração idempotente do array legado pro banco — roda uma vez (advisory lock + `ON
-   * CONFLICT DO NOTHING` pela chave natural `(exercise_key, version)`), no mesmo molde do
-   * `MethodologyProvider.ensureBootstrap()`. `created_by: NULL` marca a origem como
-   * migração automática, não um ator humano.
-   */
   private async ensureBootstrap(): Promise<void> {
     if (!this.db) return;
     await this.db.runAsSystem(async (tx) => {

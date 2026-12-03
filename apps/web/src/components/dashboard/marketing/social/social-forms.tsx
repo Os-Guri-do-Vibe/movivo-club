@@ -1,9 +1,5 @@
 'use client';
 
-/**
- * Diálogos menores do Calendário editorial: marcar como publicado, perfil da rede, números do
- * mês e envio de mídia. Ideias de pauta com IA ficam no assistente (`idea-assistant.tsx`).
- */
 import { FileUp } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
@@ -30,8 +26,6 @@ import { cn } from '@/lib/utils';
 
 import { FormDialog, FormField, FormGrid, INPUT_CLASS, SelectInput, useAction } from '../form-ui';
 import { formatBytes, NetworkLogo, useNetworks } from './social-ui';
-
-// --- Marcar como publicado ----------------------------------------------------------------
 
 export function PublishDialog({
   post,
@@ -95,8 +89,6 @@ export function PublishDialog({
     </FormDialog>
   );
 }
-
-// --- Rede: cadastrar, editar e remover --------------------------------------------------
 
 export type NetworkDialogState =
   { mode: 'create' } | { mode: 'edit'; profile: BrandProfile } | null;
@@ -164,7 +156,6 @@ export function NetworkDialog({
     setForm((current) => ({
       ...current,
       icon,
-      // Ao cadastrar, a rede conhecida já traz nome e limite; dá para mudar depois.
       ...(!editing && preset
         ? { name: preset.name, captionLimit: String(preset.captionLimit) }
         : {}),
@@ -335,8 +326,6 @@ export function NetworkDialog({
   );
 }
 
-// --- Números do mês -----------------------------------------------------------------------
-
 function currentMonth(): string {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Sao_Paulo',
@@ -477,8 +466,6 @@ export function MetricDialog({
     </FormDialog>
   );
 }
-
-// --- Envio de mídia -----------------------------------------------------------------------
 
 export function MediaUploadDialog({
   open,

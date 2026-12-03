@@ -7,7 +7,6 @@ export const metadata: Metadata = {
   title: { absolute: HOME_TITLE },
   description: HOME_DESCRIPTION,
   alternates: { canonical: '/' },
-  /* A imagem vem do arquivo `opengraph-image.jpg` desta pasta (convenção do Next). */
   openGraph: {
     type: 'website',
     locale: 'pt_BR',

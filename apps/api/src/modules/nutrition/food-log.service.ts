@@ -1,8 +1,3 @@
-/**
- * Registro alimentar: interpretação de texto/foto em rascunho, confirmação pelo aluno e leitura
- * do dia. Os totais sempre vêm da base de alimentos (servidor); a foto só ajuda a identificar
- * itens e é descartada logo depois da análise.
- */
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, eq, gte, inArray, lte } from 'drizzle-orm';
 import { PinoLogger } from 'nestjs-pino';
@@ -46,10 +41,6 @@ const NO_CONTEXT = {
   state: async () => ({ slices: {}, version: 0 }),
 };
 
-/**
- * Contexto extra da conversa: refeição do último lembrete, cardápio do plano, registro a corrigir
- * e o que o aluno acabou de consultar (sem registrar).
- */
 function shiftDay(iso: string, days: number): string {
   const d = new Date(`${iso}T00:00:00.000Z`);
   d.setUTCDate(d.getUTCDate() + days);
@@ -59,20 +50,16 @@ function shiftDay(iso: string, days: number): string {
 export type FoodTextContext = Partial<
   Pick<FoodLogInput, 'pendingMeal' | 'plan' | 'previous' | 'queried'>
 > & {
-  /** O aluno disse que foi ontem ("ontem comi pizza"): o registro vai para ontem. */
   yesterday?: boolean;
 };
 
-/** Item interpretado (texto ou foto), antes de casar com a base de alimentos. */
 export type InterpretedItem = Pick<FoodLogItem, 'label' | 'grams' | 'portionSource'>;
 
-/** O que o aluno disse ou mostrou, já casado com a base, sem nada gravado. */
 export interface FoodReading {
   meal: MealSlot;
   items: FoodDraftItem[];
   totals: NutrientTotals;
   needsClarification: string | null;
-  /** O aluno pediu para apagar o registro inteiro (só em correção). */
   discard: boolean;
 }
 
@@ -94,7 +81,6 @@ export class FoodLogService {
     this.logger.setContext(FoodLogService.name);
   }
 
-  /** Texto livre → rascunho (não confirmado). */
   async draftFromText(
     userId: string,
     request: InterpretFoodTextRequest,
@@ -102,7 +88,6 @@ export class FoodLogService {
     context: FoodTextContext = {},
   ): Promise<FoodLogDraft> {
     const { today, output } = await this.interpretText(userId, request, now, context);
-    // A refeição que o aluno escreveu vale mais que o palpite do modelo.
     const loggedOn = context.yesterday ? shiftDay(today, -1) : today;
     return this.saveDraft(
       userId,
@@ -114,10 +99,6 @@ export class FoodLogService {
     );
   }
 
-  /**
-   * Texto livre → leitura com totais, SEM gravar nada: é o que responde "quantas calorias tem
-   * isso?" e o que interpreta uma correção antes de mexer no registro.
-   */
   async readText(
     userId: string,
     request: InterpretFoodTextRequest,
@@ -135,7 +116,6 @@ export class FoodLogService {
     };
   }
 
-  /** Foto → leitura com totais, SEM gravar nada (consulta). `null` = a foto não mostra comida. */
   async readPhoto(
     userId: string,
     photo: PhotoInput,
@@ -177,7 +157,6 @@ export class FoodLogService {
     return { today, output: run.output };
   }
 
-  /** Foto → rascunho (não confirmado). A imagem não é guardada. */
   async draftFromPhoto(
     userId: string,
     photo: PhotoInput,
@@ -193,7 +172,6 @@ export class FoodLogService {
     return this.saveDraft(userId, seen.meal, seen.items, 'PHOTO', seen.today, null);
   }
 
-  /** Itens e refeição que a foto mostra; `null` se não há comida. */
   private async interpretPhoto(
     userId: string,
     photo: PhotoInput,
@@ -220,7 +198,6 @@ export class FoodLogService {
     return { today, meal, items };
   }
 
-  /** O aluno confirma (e pode ter corrigido) o rascunho: os totais são recalculados na base. */
   async confirm(userId: string, logId: string, request: ConfirmFoodLogRequest): Promise<void> {
     const totals = await this.foods.totals(request.items);
     await this.db.runAsUser(userId, 'USER', async (tx) => {
@@ -245,7 +222,6 @@ export class FoodLogService {
     await this.outbox.flushSoon();
   }
 
-  /** Registro direto (sem interpretação), já confirmado. */
   async addManual(userId: string, request: ManualFoodLogRequest, now: Date = new Date()) {
     const { today } = await this.clock(userId, now);
     const loggedOn = request.loggedOn ?? today;
@@ -278,7 +254,6 @@ export class FoodLogService {
     return { id };
   }
 
-  /** Corrige um registro já confirmado (itens e refeição): os totais são recalculados na base. */
   async replaceItems(
     userId: string,
     logId: string,
@@ -297,7 +272,6 @@ export class FoodLogService {
     return totals;
   }
 
-  /** Casa itens em texto livre com a base de alimentos e calcula os totais (sem gravar nada). */
   async estimate(
     items: readonly { label: string; grams: number }[],
   ): Promise<{ items: FoodLogItem[]; totals: NutrientTotals }> {
@@ -314,12 +288,6 @@ export class FoodLogService {
     return { items: matched, totals: await this.foods.totals(matched) };
   }
 
-  /**
-   * Casa cada item com a base de alimentos. O que a busca direta não acha vai ao nutricionista
-   * de IA com os parecidos da tabela: ele aponta o mesmo alimento com outro nome ou, se a tabela
-   * não tem, devolve a composição estimada por 100 g, que passa a contar nos totais (e é dita ao
-   * aluno como estimativa). Se o agente falhar, o item segue sem correspondência.
-   */
   async match(userId: string, items: readonly InterpretedItem[]): Promise<FoodDraftItem[]> {
     const matched: FoodDraftItem[] = [];
     const pending: { position: number; label: string; candidates: FoodMatch[] }[] = [];
@@ -331,7 +299,6 @@ export class FoodLogService {
         grams: item.grams,
         portionSource: item.portionSource,
         matchedName: best?.name ?? null,
-        // Alimento que o agente incluiu antes: o valor continua sendo estimativa e o aluno é avisado.
         ...(best?.category === FOOD_AI_CATEGORY
           ? {
               estimatedPer100g: {
@@ -381,8 +348,6 @@ export class FoodLogService {
             matchedName: chosen.name,
           };
         } else if (answer.estimate) {
-          // A TACO não tem o alimento: a estimativa entra na base e vale para os próximos
-          // registros de todos. Se a inclusão falhar, o registro de agora segue com a estimativa.
           const added = await this.addToTable(current.label, answer.estimate);
           matched[target.position] = {
             ...current,
@@ -401,7 +366,6 @@ export class FoodLogService {
     return matched;
   }
 
-  /** Estrutura do plano alimentar ativo, se houver. */
   async activePlan(userId: string): Promise<NutritionPlanStructure | null> {
     const [plan] = await this.db.runAsUser(userId, 'USER', (tx) =>
       tx
@@ -412,10 +376,6 @@ export class FoodLogService {
     return plan?.structure ?? null;
   }
 
-  /**
-   * O registro confirmado mais recente do dia (de uma refeição, se `meal` vier): é o alvo de uma
-   * correção pelo chat quando o aluno cita a refeição ("no café foram 3 ovos").
-   */
   async latestLog(userId: string, date: string, meal?: MealSlot) {
     const rows = await this.db.runAsUser(userId, 'USER', (tx) =>
       tx
@@ -442,7 +402,6 @@ export class FoodLogService {
       : null;
   }
 
-  /** Um registro do aluno (para corrigir pelo chat). */
   async find(userId: string, logId: string) {
     const [row] = await this.db.runAsUser(userId, 'USER', (tx) =>
       tx
@@ -461,8 +420,6 @@ export class FoodLogService {
   }
 
   async remove(userId: string, logId: string): Promise<void> {
-    // DELETE em tabela do titular só existe em contexto de sistema (RLS): a posse é checada
-    // pelo `user_id` do aluno autenticado na própria cláusula.
     const removed = await this.db.runAsSystem((tx) =>
       tx
         .delete(foodLogs)
@@ -477,7 +434,6 @@ export class FoodLogService {
     return matches.map((m) => ({ id: m.id, name: m.name, category: m.category }));
   }
 
-  /** O dia: meta (treino ou descanso), refeições e totais confirmados. */
   async day(userId: string, requested?: string, now: Date = new Date()): Promise<FoodDay> {
     return this.db.runAsUser(userId, 'USER', async (tx) => {
       const [user] = await tx
@@ -526,7 +482,6 @@ export class FoodLogService {
         today,
         date,
         dayType,
-        // A meta do dia conta a suplementação da prova (supercompensação, teste, prova).
         targets: plan
           ? targetsForDay(
               plan.structure,
@@ -553,8 +508,6 @@ export class FoodLogService {
     });
   }
 
-  // --- Internos ---------------------------------------------------------------------------
-
   private async clock(userId: string, now: Date) {
     const [user] = await this.db.runAsUser(userId, 'USER', (tx) =>
       tx.select({ timezone: users.timezone }).from(users).where(eq(users.id, userId)),
@@ -570,7 +523,6 @@ export class FoodLogService {
     try {
       const added = await this.foods.addEstimated(label, estimate);
       if (added) {
-        // Só o nome do alimento (nunca dado do aluno): a equipe revisa o que o agente incluiu.
         this.logger.info(
           { event: 'food_added_by_agent', food: added.name },
           'alimento fora da TACO incluído na base com composição estimada',
@@ -586,7 +538,6 @@ export class FoodLogService {
     }
   }
 
-  /** Casa cada item com a base de alimentos e grava o rascunho. */
   private async saveDraft(
     userId: string,
     meal: MealSlot,
@@ -609,7 +560,6 @@ export class FoodLogService {
   }
 }
 
-/** Refeição provável pelo horário local (HH:mm). */
 export function mealByTime(localTime: string): MealSlot {
   const hour = Number(localTime.slice(0, 2));
   if (hour < 10) return 'BREAKFAST';

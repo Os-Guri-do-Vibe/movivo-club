@@ -1,9 +1,5 @@
 'use client';
 
-/**
- * Cupom de desconto no checkout. Fechado por padrão ("Tem um cupom?") para não distrair quem
- * não tem; aplicado, mostra o desconto em texto claro e permite remover.
- */
 import * as React from 'react';
 import type { CheckoutSummary } from '@movivo/shared';
 
@@ -21,7 +17,6 @@ export function CouponBox({
   token: string;
   summary: CheckoutSummary;
   disabled: boolean;
-  /** O aluno escolheu outro plano na tela: o desconto é recalculado ao pagar. */
   planChangedOnScreen: boolean;
   onChange: (summary: CheckoutSummary) => void;
 }) {
@@ -99,7 +94,6 @@ export function CouponBox({
           onChange={(event) => setCode(event.target.value.toUpperCase().replace(/\s/g, ''))}
           onKeyDown={(event) => {
             if (event.key === 'Enter') {
-              // Dentro do formulário de pagamento: Enter aplica o cupom, não envia o pagamento.
               event.preventDefault();
               if (code) void run(() => applyCheckoutCoupon(token, code));
             }

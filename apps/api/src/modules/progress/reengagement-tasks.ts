@@ -1,15 +1,3 @@
-/**
- * Contatos proativos do acompanhamento premium, em três frentes que usam os mesmos princípios:
- *
- *  · escada de silêncio: o especialista de hábitos escolhe a abordagem do degrau e a persona
- *    conversa (habits.plan_reengagement → communication.reengagement);
- *  · lembrete do meio da semana: a persona cobra, com carinho e com dados, o passo combinado
- *    (communication.commitment_nudge);
- *  · falha de registro e de pesagem: a nutricionista diz o que precisa e qual é o jeito mais leve de
- *    conseguir (nutrition.read_tracking_gap), junto do especialista de hábitos.
- *
- * Os especialistas escolhem a abordagem; a persona escreve. Nada de culpa, comparação ou promessa.
- */
 import { z } from 'zod';
 
 import { defineAgentTask, type Validator, type Violation } from '../../core/agents/agent-task';
@@ -17,7 +5,6 @@ import { fold, outputLanguageViolations } from '../planning/tasks/common';
 import { SILENCE_STRATEGIES } from './silence';
 import { toneViolations } from './tasks';
 
-/** Frases que fazem o aluno se sentir cobrado ou julgado: nunca saem de um contato proativo. */
 const GUILT =
   /\b(voce sumiu|voce abandon|desistiu|decepcion|preguic|falhou|nao cumpriu|cade voce|ja era hora|nao esta se esforcando)\b/;
 
@@ -40,22 +27,16 @@ const messageViolations = (messages: readonly string[], needsQuestion: boolean):
   return violations;
 };
 
-// --- Escada de silêncio -------------------------------------------------------------------------
-
 export const reengagementPlanInputSchema = z.object({
-  /** Degrau da escada (1 a 4) e dias sem nenhum sinal do aluno. */
   level: z.number().int().min(1).max(4),
   daysSilent: z.number().int().min(1).max(365),
-  /** Abordagens permitidas neste degrau. */
   allowedStrategies: z.array(z.enum(SILENCE_STRATEGIES)).min(1),
-  /** O último sinal que o aluno deu antes de sumir. */
   lastSignal: z.enum(['MESSAGE', 'CHECK_IN', 'MEAL', 'WEIGHT', 'WORKOUT']).nullable(),
   trainedLast14: z.number().int().min(0).max(30),
   plannedPerWeek: z.number().int().min(0).max(14),
   hasNutritionPlan: z.boolean(),
   daysWithoutMealLog: z.number().int().nullable(),
   daysSinceWeight: z.number().int().nullable(),
-  /** Contatos anteriores nesta fase e se o aluno respondeu (para não repetir o que falhou). */
   previousOutreach: z
     .array(
       z.object({
@@ -70,11 +51,8 @@ export type ReengagementPlanInput = z.infer<typeof reengagementPlanInputSchema>;
 
 export const reengagementPlanSchema = z.object({
   strategy: z.enum(SILENCE_STRATEGIES),
-  /** Leituras cautelosas do que pode ter acontecido (nunca afirmações). */
   hypotheses: z.array(z.string().trim().min(5).max(200)).max(2),
-  /** UMA pergunta simples, que se responde com uma palavra ou frase curta. */
   question: z.string().trim().min(5).max(200),
-  /** A semana mínima oferecida (só em MINIMUM_VERSION): poucos treinos, curtos. */
   minimumWeek: z
     .object({
       sessionsPerWeek: z.number().int().min(1).max(3),
@@ -225,18 +203,14 @@ Regras:
   maxCorrectionRounds: 2,
 });
 
-// --- Lembrete do meio da semana -----------------------------------------------------------------
-
 export const commitmentNudgeInputSchema = z.object({
   firstName: z.string().max(60).nullable(),
   commitment: z.object({
     source: z.enum(['TRAINING', 'NUTRITION', 'HABITS']),
     text: z.string().max(240),
-    /** Dias desde que o passo foi combinado, e quantos faltam para o prazo. */
     daysOpen: z.number().int().min(0).max(30),
     daysLeft: z.number().int().min(0).max(30),
   }),
-  /** O que o aluno já fez desde que combinaram (calculado pelo código). */
   progress: z.object({
     sessionsDone: z.number().int().min(0).max(14),
     mealDaysLogged: z.number().int().min(0).max(14),
@@ -279,13 +253,10 @@ Regras:
   maxCorrectionRounds: 2,
 });
 
-// --- Falha de registro e de pesagem: a leitura da nutricionista --------------------------------
-
 export const trackingGapInputSchema = z.object({
   goalDirection: z.enum(['LOSE', 'GAIN', 'MAINTAIN', 'NONE']),
   daysWithoutMealLog: z.number().int().min(0).max(60),
   loggedMealDaysLast14: z.number().int().min(0).max(14),
-  /** Dias desde a última pesagem; `null` = nunca se pesou. */
   daysSinceWeight: z.number().int().nullable(),
   weightPointsLast8Weeks: z.number().int().min(0).max(8),
   daysOnPlan: z.number().int().min(0).max(3650),
@@ -293,11 +264,8 @@ export const trackingGapInputSchema = z.object({
 export type TrackingGapInput = z.infer<typeof trackingGapInputSchema>;
 
 export const trackingGapSchema = z.object({
-  /** O que a nutricionista mais precisa agora para cuidar bem do plano. */
   priority: z.enum(['MEALS', 'WEIGHT', 'BOTH']),
-  /** Por que isso importa PARA O ALUNO (o benefício que ele sente), em uma ou duas frases. */
   whyItMatters: z.string().trim().min(20).max(220),
-  /** O jeito mais leve de entregar o dado (a menor ação que já ajuda). */
   easiestWay: z.string().trim().min(15).max(220),
 });
 export type TrackingGap = z.infer<typeof trackingGapSchema>;

@@ -1,6 +1,3 @@
-/**
- * Unit — `PasswordService` (US-1.4): hashing Argon2id e verificação.
- */
 import { describe, expect, it } from 'vitest';
 
 import { PasswordService } from './password.service';

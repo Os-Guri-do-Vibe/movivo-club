@@ -1,7 +1,3 @@
-/**
- * Runtime da landing: primeiro toque, `section_view_*` uma vez por seção, âncoras sem
- * `#hash` na URL e reveals (títulos de cartaz e fotos) só com movimento.
- */
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -24,7 +20,6 @@ vi.mock('@/lib/landing/analytics', async (importOriginal) => ({
 
 import { LandingRuntime } from './landing-runtime';
 
-/** Elementos que casam com o seletor ficam duas telas abaixo; o resto, no topo. */
 function belowTheFold(selector: string) {
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     return { top: this.matches(selector) ? window.innerHeight * 2 : 0 } as DOMRect;
@@ -99,7 +94,6 @@ describe('LandingRuntime', () => {
     const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
     const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
     const initialRestoration = window.history.scrollRestoration;
-    // Estado do App Router na entrada: não pode ser apagado ao limpar o hash.
     window.history.replaceState({ __NA: true }, '', '/#planos');
 
     const first = render(

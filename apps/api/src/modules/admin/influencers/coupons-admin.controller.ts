@@ -1,8 +1,3 @@
-/**
- * Marketing → Cupons de desconto. Ler exige `MARKETING_READ`; criar e editar exigem também
- * `MARKETING_WRITE` no servidor. Desativar tira o cupom do checkout; excluir apaga o cupom
- * nunca usado e arquiva o que já teve uso (o histórico de vendas e comissões fica).
- */
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ControlCenterCapability as Capability } from '@movivo/shared';

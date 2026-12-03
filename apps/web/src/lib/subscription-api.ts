@@ -1,4 +1,3 @@
-/** Cliente HTTP do checkout transparente e do portal de assinatura. */
 import type {
   CheckoutLinkResult,
   CheckoutPaymentResult,
@@ -11,7 +10,6 @@ import { publicEnv } from './env';
 
 const BASE = publicEnv.apiUrl;
 
-/** Centavos inteiros → BRL (nativo, sem dependência). */
 export function formatBRL(cents: number): string {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100);
 }
@@ -46,7 +44,6 @@ export function startCheckoutPayment(
   );
 }
 
-/** Cancela / pausa / retoma a assinatura self-service (US-4.5). */
 export function manageSubscription(
   token: string,
   action: ManageAction,
@@ -54,27 +51,22 @@ export function manageSubscription(
   return post<{ status: string }>(`/subscription/${encodeURIComponent(token)}/${action}`);
 }
 
-/** Arrependimento (CDC art. 49): estorno integral em até 7 dias da contratação. */
 export function requestRefund(token: string): Promise<RefundResult> {
   return post<RefundResult>(`/subscription/${encodeURIComponent(token)}/refund`);
 }
 
-/** Link novo do checkout (recompra), a partir do portal do próprio titular. */
 export function getCheckoutLink(token: string): Promise<CheckoutLinkResult> {
   return post<CheckoutLinkResult>(`/subscription/${encodeURIComponent(token)}/checkout-link`);
 }
 
-/** Página pública: pede um link novo pelo celular. A resposta nunca revela quem é cliente. */
 export function requestAccessLink(phone: string): Promise<{ accepted: true }> {
   return post<{ accepted: true }>('/subscription/access-link', { phone });
 }
 
-/** Link curto vencido: o botão reenvia um novo ao WhatsApp do dono, sem digitar nada. */
 export function renewExpiredLink(code: string): Promise<{ accepted: true }> {
   return post<{ accepted: true }>('/subscription/link-renewal', { code });
 }
 
-/** Erro com a mensagem que o servidor escreveu para o aluno (ex.: "Este cupom expirou."). */
 async function postWithMessage<T>(path: string, body?: unknown): Promise<T> {
   const response = await fetch(`${BASE}${path}`, {
     method: 'POST',
@@ -93,7 +85,6 @@ async function postWithMessage<T>(path: string, body?: unknown): Promise<T> {
   return value as T;
 }
 
-/** Aplica o cupom do influenciador; devolve o checkout já com o desconto. */
 export function applyCheckoutCoupon(token: string, code: string): Promise<CheckoutSummary> {
   return postWithMessage<CheckoutSummary>(
     `/subscription/checkout/${encodeURIComponent(token)}/coupon`,

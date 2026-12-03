@@ -1,12 +1,3 @@
-/**
- * Adaptação do protocolo depois de cada teste no treino. Regra determinística, dentro dos
- * limites calculados: o estômago e a energia do aluno mandam no próximo passo.
- *
- *  - desconforto gastrointestinal forte → menos carboidrato por hora e o recurso testado sai;
- *  - estômago tranquilo e energia acabando no fim → mais carboidrato, até o teto;
- *  - câimbra → mais sódio; perda de peso acima do tolerado → mais líquido; ganho → menos;
- *  - não seguiu o plano → a etapa se repete, nada muda.
- */
 import type { Ergogenic, FuelingFeedback, FuelingLimits } from '@movivo/shared';
 
 export interface FuelingTargets {
@@ -17,11 +8,9 @@ export interface FuelingTargets {
 
 export interface TrialAdaptation {
   targets: FuelingTargets;
-  /** Recurso ergogênico que sai do protocolo (mal tolerado no teste). */
   dropErgogenic: Ergogenic | null;
   repeatStage: boolean;
   sweatRateMlPerHour: number | null;
-  /** O que mudou, em português, para o aluno e para a equipe. */
   notes: string[];
 }
 
@@ -35,7 +24,6 @@ const ERGOGENIC_INTOLERANCE = new Set(['JITTERS', 'HEADACHE', 'NAUSEA', 'DIARRHE
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
-/** Taxa de suor (ml/h) pelo peso antes/depois e o que foi bebido. */
 export function sweatRateOf(feedback: FuelingFeedback): number | null {
   const { weightBeforeKg, weightAfterKg, durationMinutes } = feedback;
   if (!weightBeforeKg || !weightAfterKg || !durationMinutes) return null;
@@ -48,7 +36,6 @@ export function adaptAfterTrial(input: {
   targets: FuelingTargets;
   limits: FuelingLimits;
   feedback: FuelingFeedback;
-  /** Recurso ergogênico testado nesta etapa. */
   testedErgogenic: Ergogenic | null;
   maxBodyMassLossPct: number;
 }): TrialAdaptation {
@@ -135,7 +122,6 @@ export function adaptAfterTrial(input: {
   return { targets, dropErgogenic, repeatStage: false, sweatRateMlPerHour: sweatRate, notes };
 }
 
-/** Plano da próxima etapa, escalado a partir dos alvos (etapa de tolerância usa metade). */
 export function scaleTrial(
   targets: FuelingTargets,
   focus: 'TOLERANCE' | 'TARGET' | 'ERGOGENIC' | 'REHEARSAL',

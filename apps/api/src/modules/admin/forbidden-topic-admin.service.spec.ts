@@ -32,7 +32,6 @@ const VALID_BODY = {
   changeNote: 'Proposta inicial revisada com o time jurídico',
 };
 
-/** Linha mínima que `current()` devolve — precisa satisfazer `forbiddenTopicCandidateSchema`. */
 function currentRow(overrides: Record<string, unknown> = {}) {
   return {
     topicKey: TOPIC_KEY,
@@ -44,12 +43,6 @@ function currentRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
-/**
- * `select`/`insert`/`execute` são filas independentes: cada chamada do serviço a um deles
- * consome o próximo item na ordem em que o método real dispara a chamada. `select()` cobre
- * tanto `current()` (`.where().orderBy().limit()`) quanto `list()` (`.leftJoin().leftJoin()
- * .orderBy()`) — ambos terminam num `await` direto da cadeia, por isso o mock expõe `then`.
- */
 function forbiddenTopicsWith(
   options: {
     executeQueue?: unknown[][];
@@ -144,15 +137,8 @@ describe('ForbiddenTopicAdminService.list', () => {
 describe('ForbiddenTopicAdminService.propose', () => {
   it('cria o tema já como APPROVED, sem aprovador (sem passo de aprovação)', async () => {
     const { service, audit, runtime, insertValues } = forbiddenTopicsWith({
-      executeQueue: [
-        [], // lock
-        [{ active_count: 0, phrase_count: 0 }], // assertCapacity
-      ],
-      selectQueue: [
-        [], // current(): nenhuma proposta anterior para a chave
-        [], // nextVersion(): sem versões, começa em 1
-        [], // list() final
-      ],
+      executeQueue: [[], [{ active_count: 0, phrase_count: 0 }]],
+      selectQueue: [[], [], []],
     });
 
     await service.propose(ACTOR, VALID_BODY);
@@ -191,10 +177,7 @@ describe('ForbiddenTopicAdminService.propose', () => {
 
   it('permite nova proposta quando a última versão da chave está RETIRED', async () => {
     const { service } = forbiddenTopicsWith({
-      executeQueue: [
-        [], // lock
-        [{ active_count: 0, phrase_count: 0 }], // assertCapacity
-      ],
+      executeQueue: [[], [{ active_count: 0, phrase_count: 0 }]],
       selectQueue: [[currentRow({ status: 'RETIRED' })], [{ max: 3 }], []],
     });
     await expect(service.propose(ACTOR, VALID_BODY)).resolves.toBeDefined();
@@ -214,12 +197,8 @@ describe('ForbiddenTopicAdminService.submit', () => {
 
   it('DRAFT → PENDING_APPROVAL', async () => {
     const { service, audit } = forbiddenTopicsWith({
-      executeQueue: [[]], // lock
-      selectQueue: [
-        [currentRow({ status: 'DRAFT' })], // requireCurrent
-        [], // nextVersion
-        [], // list() final
-      ],
+      executeQueue: [[]],
+      selectQueue: [[currentRow({ status: 'DRAFT' })], [], []],
     });
 
     await service.submit(ACTOR, SUBMIT);
@@ -250,15 +229,8 @@ describe('ForbiddenTopicAdminService.approve', () => {
 
   it('ADMIN aprova sem depender de cadastro CREF', async () => {
     const { service, audit, runtime } = forbiddenTopicsWith({
-      executeQueue: [
-        [], // lock
-        [{ active_count: 0, phrase_count: 0 }], // assertCapacity
-      ],
-      selectQueue: [
-        [currentRow({ status: 'PENDING_APPROVAL', createdBy: OTHER_MAKER })], // requireCurrent
-        [], // nextVersion
-        [], // list() final
-      ],
+      executeQueue: [[], [{ active_count: 0, phrase_count: 0 }]],
+      selectQueue: [[currentRow({ status: 'PENDING_APPROVAL', createdBy: OTHER_MAKER })], [], []],
     });
 
     await service.approve(ACTOR, APPROVE);

@@ -1,15 +1,3 @@
-/**
- * `SubscriptionPeriodScheduler` — encerra o período pago que terminou sem renovação.
- *
- * Mesmo desenho de `ProtocolRenewalScheduler`: cron (`SCAN`) que varre `subscriptions` ACTIVE
- * com `current_period_end` vencido e delega a decisão a `SubscriptionService.expirePeriod`.
- * Sem isto, parcelado no cartão e Pix à vista (que não renovam) ficariam ACTIVE para sempre —
- * com acesso liberado e sem poder comprar de novo, porque o checkout recusa ACTIVE.
- *
- * Horário, não diário: o fim do período é um instante, e a varredura diária daria até 24h de
- * acesso além do pago. Contrato recorrente só expira depois da janela de graça (a decisão
- * mora no serviço), então um webhook de renovação atrasado não derruba quem está em dia.
- */
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 
@@ -23,7 +11,6 @@ import { SubscriptionService } from './subscription.service';
 
 type PeriodScanJob = { kind: 'SCAN' };
 
-/** Teto por varredura — a próxima hora pega o restante (a base inteira cabe folgada). */
 const SCAN_BATCH = 500;
 
 @Injectable()
@@ -62,8 +49,6 @@ export class SubscriptionPeriodScheduler implements OnModuleInit {
           await this.notifyPeriodEnded(userId);
         }
       } catch (error) {
-        // Um titular com problema não segura os demais; o retry da fila refaz a varredura,
-        // e `expirePeriod` é idempotente para quem já foi encerrado.
         failed += 1;
         this.logger.warn(
           { userId, err: error instanceof Error ? error.message : String(error) },
@@ -79,10 +64,6 @@ export class SubscriptionPeriodScheduler implements OnModuleInit {
     return { status: 'SCANNED', expired };
   }
 
-  /**
-   * Avisa no WhatsApp que o plano chegou ao fim, com links curtos de renovação e cancelamento.
-   * Falha aqui não desfaz o encerramento nem segura os demais: só é registrada.
-   */
   private async notifyPeriodEnded(userId: string): Promise<void> {
     try {
       const notice = await this.subs.periodEndedNotice(userId);
@@ -96,7 +77,6 @@ export class SubscriptionPeriodScheduler implements OnModuleInit {
           notice.checkoutUrl,
           notice.cancelUrl,
         ),
-        // Um aviso por fim de período: renovar e vencer de novo gera um novo fim, outro aviso.
         dedupeId: `plan-ended_${notice.periodEnd?.toISOString() ?? 'sem-periodo'}`,
       };
       await this.queues.enqueue(QUEUE.whatsappOutbound, 'plan-ended', job);

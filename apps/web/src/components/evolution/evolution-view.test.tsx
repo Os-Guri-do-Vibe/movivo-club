@@ -51,7 +51,6 @@ describe('EvolutionView', () => {
     expect(screen.getByText(/Recomposição corporal/)).toBeInTheDocument();
     expect(screen.getByText(/Cintura 2 cm menor/)).toBeInTheDocument();
     expect(screen.getByText(/-2.0 desde/)).toBeInTheDocument();
-    // Uma barra por semana (o logo da faixa do topo também é uma imagem, por isso o recorte).
     expect(
       within(screen.getByRole('region', { name: 'Treinos por semana' })).getAllByRole('img'),
     ).toHaveLength(8);
@@ -155,7 +154,6 @@ describe('EvolutionView', () => {
     expect(within(strength).getByText(/1RM estimado: 78 → 91 kg/)).toBeInTheDocument();
     expect(within(strength).getByText('+10 kg')).toBeInTheDocument();
     const running = screen.getByRole('region', { name: 'Corrida' });
-    // Ritmo caiu 35 s/km: ficou mais rápido.
     expect(within(running).getByText('−35 s/km')).toBeInTheDocument();
     expect(within(running).getByText(/160 → 150 bpm/)).toBeInTheDocument();
 

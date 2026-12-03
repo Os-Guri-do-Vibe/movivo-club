@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { audioClock, ConversationAudioPlayer } from './conversation-audio-player';
 
-// O jsdom não toca mídia: `play` dispara `playing` e `pause` dispara `pause`, como o navegador.
 beforeEach(() => {
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (
     this: HTMLMediaElement,

@@ -1,26 +1,3 @@
-/**
- * Ingestão do webhook de ENTRADA do WhatsApp (US-3.1 / US-3.1-EVO — Leonardo).
- *
- * Primeira superfície inbound do sistema (T-01 do threat model de Sato: spoofing de
- * webhook). O fluxo NUNCA processa IA de forma síncrona — valida, coalesce a rajada e
- * enfileira em `ai-response` para o `AIResponseWorker` (US-3.5). Camadas, em ordem:
- *
- *   1. **Borda da EvolutionAPI** (`WhatsappInboundEdge`): autentica pelo token
- *      compartilhado e normaliza o envelope.
- *   2. Nonce de uso único (`SET NX`) para cada `key.id` do Baileys.
- *   3. Resolve o titular pelo telefone (contexto SYSTEM — inbound é não autenticado).
- *      Casamento **exato** (`eq(users.phoneNumber, phone)`, UNIQUE), nunca difuso.
- *   4. Orçamento por titular (30 msg / 5 min): protege o custo de inferência do LLM.
- *   5. Debounce (3-5s): concatena as mensagens picadas do mesmo `user_id` num batch
- *      (buffer LIST Redis) e enfileira **um** job por janela (coalesce via `SET NX`).
- *
- * Qualquer falha (assinatura/token inválido, replay, remetente desconhecido, payload
- * inválido) → **descarta em silêncio** (o controller responde 200 para não vazar
- * informação ao atacante) + log de segurança. Nunca loga telefone/texto em claro (só
- * `userId` UUID e o hash do `messageId`).
- *
- * O pipeline preserva o gate de consentimento, o isolamento por titular e a auditoria.
- */
 import { Inject, Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { eq } from 'drizzle-orm';
@@ -62,36 +39,15 @@ import {
   type WhatsappInboundEdges,
 } from './inbound/whatsapp-inbound-edge';
 
-/**
- * Janela de debounce. Concatena a rajada do usuário num só job — ex.: "oi" / "tudo bem?" /
- * "bom dia" mandados em bolhas separadas viram um único turno da IA. Rafael §6
- * recomendava 3-5s; aumentado para 7s por decisão do fundador (achado 2026-09-12) e para 15s
- * em 2026-10-16, depois de conversas reais em que o aluno escrevia em pedaços (uma reação, e
- * só então a explicação) e a IA respondia ao primeiro pedaço antes de ele terminar. A
- * janela é fixa, contada da primeira mensagem: não reinicia a cada mensagem nova.
- */
 const DEBOUNCE_MS = 15_000;
-/** TTL do buffer de batch: cobre a janela de debounce + o processamento de US-3.5. */
 const BATCH_TTL_SECONDS = 120;
-/**
- * TTL do nonce anti-replay (Sato §6). O Baileys/EvolutionAPI não tem janela assinada e
- * **reemite mensagens depois de uma reconexão lenta** — com 600s, um reenvio 20 minutos
- * depois passaria pelo nonce e a MOVIVO responderia duas vezes à mesma mensagem. 24h cobre
- * qualquer reconexão plausível.
- */
 const NONCE_TTL_SECONDS = 86_400;
 
-/**
- * Orçamento de mensagens por titular (Sato: "o controle que realmente importa"). Vale para
- * o transporte e é aplicado depois de `resolveUser()`, porque o recurso protegido é
- * o custo de inferência de LLM do usuário — não a borda HTTP (essa tem throttle de rota).
- */
 const USER_RATE_LIMIT = 30;
 const USER_RATE_WINDOW_SECONDS = 300;
 
 export const HEALTH_CONSENT_REVOCATION_PHRASE = 'REVOGAR CONSENTIMENTO DE SAUDE';
 
-/** Foto e PDF aceitos (exames). O tipo é conferido de novo pelos bytes depois do download. */
 const MEDIA_TYPES: Readonly<Record<string, InboundMediaEvent['mediaType']>> = {
   'application/pdf': 'application/pdf',
   'image/jpeg': 'image/jpeg',
@@ -105,7 +61,6 @@ const MEDIA_UNSUPPORTED_MESSAGE =
 const MEDIA_FAILED_MESSAGE =
   'Não consegui abrir esse arquivo. Pode mandar de novo em PDF ou uma foto nítida?';
 
-/** Assinatura dos primeiros bytes de cada tipo aceito. */
 function hasSignature(bytes: Buffer, mediaType: InboundMediaEvent['mediaType']): boolean {
   switch (mediaType) {
     case 'application/pdf':
@@ -121,11 +76,6 @@ function hasSignature(bytes: Buffer, mediaType: InboundMediaEvent['mediaType']):
   }
 }
 
-/**
- * Contrato do job enfileirado em `ai-response`, consumido pelo `AIResponseWorker` (US-3.5).
- * Não carrega texto/PII: o worker drena o `batchKey` sob RLS. `enqueuedAt` marca o início
- * do SLA submit→resposta (≤30s p95).
- */
 export interface AiResponseJob {
   readonly userId: string;
   readonly batchKey: string;
@@ -133,10 +83,6 @@ export interface AiResponseJob {
   readonly enqueuedAt: number;
 }
 
-/**
- * Uma entrega crua + de QUAL provedor ela veio. O `provider` não é lido do corpo (seria
- * controlável por quem entrega): vem da ROTA que recebeu a requisição.
- */
 export interface IngestInput extends RawDelivery {
   readonly provider: InboundProvider;
 }
@@ -163,11 +109,6 @@ export class WhatsappInboundService {
     this.logger.setContext(WhatsappInboundService.name);
   }
 
-  /**
-   * Processa uma entrega do webhook. Nunca lança para o chamador: toda rejeição é
-   * descartada em silêncio (200 no controller) + log. Métrica de ingestão via evento
-   * estruturado (Loki → Grafana; scrape Prometheus é infra de Henrique — US-3.1.3).
-   */
   async ingest(input: IngestInput): Promise<void> {
     this.logger.info(
       { event: 'webhook_received', provider: input.provider, correlationId: input.correlationId },
@@ -182,25 +123,19 @@ export class WhatsappInboundService {
 
     const verdict = edge.verify(input);
     if (!verdict.ok) {
-      // bad_signature/bad_token são o P2 de Sato §6.1 (tentativa de forjar) — alertáveis.
       this.reject(verdict.reason, input.correlationId, input.provider);
       return;
     }
 
-    // Espelho da aba "Conversas": registra a mensagem ANTES de qualquer filtro do pipeline
-    // (consentimento, orçamento, assinatura, IA). Não lança e não altera o fluxo abaixo.
     const captured = edge.capture(input.body);
     if (captured) await this.mirror.capture(captured);
 
     const messages = edge.normalize(input.body);
     if (messages === null) {
-      // Corpo autenticado mas fora do contrato do provedor: é rejeição, não descarte.
       this.reject('invalid_payload', input.correlationId, input.provider);
       return;
     }
     if (messages.length === 0) {
-      // Descarte LEGÍTIMO (eco `fromMe`, grupo, tipo não suportado, backlog antigo…). A
-      // razão específica já foi logada pela borda; aqui não é evento de segurança.
       this.logger.info(
         {
           event: 'webhook_no_message',
@@ -217,9 +152,6 @@ export class WhatsappInboundService {
     }
   }
 
-  /**
-   * Pipeline após a autenticação da entrega.
-   */
   private async process(
     message: NormalizedInbound,
     provider: InboundProvider,
@@ -228,9 +160,6 @@ export class WhatsappInboundService {
     const startedAt = Date.now();
     const { messageId, from } = message;
 
-    // Nonce de uso único: `SET NX` — se já existe, é replay dentro da janela. O messageId
-    // é hasheado para virar um segmento de chave válido (independe do formato do provedor)
-    // O namespace preserva a separação caso outro transporte seja adicionado no futuro.
     const nonceKey = this.keys.global('wa-nonce', provider.toLowerCase(), this.hash(messageId));
     const fresh = await this.redis.set(nonceKey, '1', 'EX', NONCE_TTL_SECONDS, 'NX');
     if (fresh !== 'OK') {
@@ -244,21 +173,10 @@ export class WhatsappInboundService {
       return;
     }
 
-    // Frase de revogação só é checável em mensagem de TEXTO — uma mensagem de voz ainda
-    // não foi transcrita aqui (transcrição custa dinheiro de verdade e só roda DEPOIS do
-    // orçamento abaixo passar). Áudio nunca ganha a isenção de orçamento da revogação por
-    // causa disso — trade-off aceito: o direito de revogar (LGPD Art. 18) continua 100%
-    // exercível por texto, e a frase dita por voz ainda é honrada mais abaixo, depois de
-    // transcrita, só não fura o orçamento pra chegar lá.
     const isTextRevocation =
       message.text !== undefined && this.isHealthConsentRevocation(message.text);
     const withinBudget = await this.consumeUserBudget(userId);
-    // O orçamento nunca pode bloquear o exercício de um direito do titular (LGPD Art. 18):
-    // a frase de revogação de consentimento passa mesmo com o orçamento estourado — ela
-    // não gera inferência de LLM, que é justamente o recurso protegido aqui.
     if (!withinBudget && !isTextRevocation) {
-      // Não é ataque externo (o remetente é um titular autenticado pelo próprio canal):
-      // log próprio, sem `reject()`, e nenhum job de IA enfileirado.
       this.logger.warn(
         { event: 'inbound_user_rate_limited', provider, userId, correlationId },
         'orçamento de mensagens do titular estourado — inbound descartado sem chamar IA',
@@ -266,7 +184,6 @@ export class WhatsappInboundService {
       return;
     }
 
-    // Foto ou PDF (exame): caminho próprio, depois do nonce, do titular e do orçamento.
     if (message.media) {
       await this.processMedia(
         message.media,
@@ -279,24 +196,15 @@ export class WhatsappInboundService {
       return;
     }
 
-    // Mensagem de voz (US audio, 2026-09-14): resolve `text` transcrevendo AGORA — só
-    // depois do nonce/titular/orçamento acima, porque transcrição é custo real de
-    // terceiro (nunca pago por uma entrega ainda não autenticada ou fora de orçamento).
-    // Qualquer falha já avisou o aluno e descartou dentro de `resolveAudioText`.
     const resolvedText =
       message.text ?? (await this.resolveAudioText(message, provider, userId, correlationId));
     if (resolvedText === null) return;
-    // Postgres não grava byte nulo em text/jsonb: um `\u0000` no texto (webhook adulterado ou
-    // transcrição) derrubaria a persistência do turno no worker e a retry até a DLQ.
     const text = resolvedText.replaceAll('\u0000', '');
     if (!text) return;
 
     const isRevocation =
       message.text !== undefined ? isTextRevocation : this.isHealthConsentRevocation(text);
 
-    // .slice(0, 40): igual à correção de `notifyFallback` — o hash cheio (64 chars)
-    // somado ao maior prefixo daqui ("health-consent-inactive-", 24 chars) estourava o
-    // limite de 64 chars do RedisKeyBuilder e derrubava a notificação de consentimento.
     const consentCommandId = this.hash(messageId).slice(0, 40);
 
     if (isRevocation) {
@@ -319,8 +227,6 @@ export class WhatsappInboundService {
       return;
     }
 
-    // Cancelar ou gerenciar a assinatura é assunto de cobrança, não de saúde: responde mesmo sem
-    // consentimento de saúde ativo e nunca chega à IA. O titular já foi autenticado pelo canal.
     const subscriptionHandled =
       (await this.events.request<InboundTextEvent, boolean>(SUBSCRIPTION_INBOUND_EVENT, {
         userId,
@@ -335,8 +241,6 @@ export class WhatsappInboundService {
       return;
     }
 
-    // Comandos tratados sem LLM: registro do ciclo menstrual (a revogação passa mesmo sem
-    // consentimento de saúde ativo, direito do titular) e conexão com o Strava.
     for (const event of [CYCLE_INBOUND_EVENT, WEARABLE_INBOUND_EVENT]) {
       const handled =
         (await this.events.request<InboundTextEvent, boolean>(event, {
@@ -358,20 +262,14 @@ export class WhatsappInboundService {
       return;
     }
 
-    // US-3.6 — toque num botão de feedback (👍/👎): registra o voto e NÃO enfileira resposta
-    // (não é pergunta). Escopado ao titular; não altera treino.
     const feedback = parseFeedback(message.buttonId);
     if (feedback) {
       await this.registerFeedback(userId, feedback, correlationId);
       return;
     }
 
-    // US-3.6 — engajamento: 2ª mensagem (real) do usuário no mesmo dia (meta ≥40%, Épico 4).
     await this.trackSecondMessageSameDay(userId, correlationId);
 
-    // Atendimento automático pausado pelo profissional (aba "Conversas"): a mensagem fica no
-    // histórico para ele ler e responder, e a IA não é acionada. Vem DEPOIS de revogação,
-    // consentimento, assinatura e treino de propósito — esses seguem valendo com a pausa.
     if (await this.attendance.isPaused(userId)) {
       await this.recordInboundWhilePaused(userId, text);
       this.logger.info(
@@ -381,7 +279,6 @@ export class WhatsappInboundService {
       return;
     }
 
-    // Debounce: empilha no buffer e enfileira UM job por janela (coalesce via SET NX).
     const batchKey = this.keys.forUser(userId, 'ai-response', 'batch');
     await this.redis.rpush(batchKey, JSON.stringify({ text, ts: startedAt, messageId }));
     await this.redis.expire(batchKey, BATCH_TTL_SECONDS);
@@ -412,7 +309,6 @@ export class WhatsappInboundService {
         'inbound enfileirado em ai-response',
       );
     } else {
-      // Mensagem chegou com a janela já aberta: coalesce (sem novo job).
       this.logger.info(
         { event: 'webhook_debounced', userId, correlationId },
         'inbound agregado à janela de debounce em curso',
@@ -420,18 +316,6 @@ export class WhatsappInboundService {
     }
   }
 
-  /**
-   * Resolve `text` de uma mensagem de voz (US audio — ADR-009, revisão 2026-09-14):
-   * teto de duração → download do áudio → transcrição via `AudioTranscriptionCascade`
-   * (OpenAI perna primária de produção, Groq fallback automático em produção E local),
-   * atrás de um gate de HEALTH PRÓPRIO por fornecedor, sempre separado de
-   * `LLM_OPENAI_HEALTH_DATA_APPROVED`.
-   *
-   * `null` = descartado. Toda saída `null` já avisou o aluno por `notifyFallback`
-   * antes de retornar — ninguém fica esperando uma resposta que nunca vai chegar.
-   *
-   * A EvolutionAPI entrega referências de áudio para transcrição após os gates.
-   */
   private async resolveAudioText(
     message: NormalizedInbound,
     provider: InboundProvider,
@@ -546,14 +430,7 @@ export class WhatsappInboundService {
     }
   }
 
-  /**
-   * Avisa o aluno quando um áudio ou arquivo não pôde virar resposta — reusa `CONVERSATION_MESSAGE` (texto
-   * livre, sem cabeçalho especial, ver `whatsapp-outbound.worker.ts::buildText`).
-   * `dedupeId` a partir do `messageId` evita duplicar o aviso se o BullMQ reentregar o job.
-   */
   private async notifyFallback(userId: string, messageId: string, text: string): Promise<void> {
-    // "audio-fallback-" (15) + 48 = 63 chars, dentro do limite de 64 do RedisKeyBuilder
-    // (SEGMENT_PATTERN) — hash cheio (64 chars) estourava o segmento e derrubava o job.
     const dedupeId = `audio-fallback-${this.hash(messageId).slice(0, 48)}`;
     await this.queues.enqueue(
       QUEUE.whatsappOutbound,
@@ -563,10 +440,6 @@ export class WhatsappInboundService {
     );
   }
 
-  /**
-   * Loga a rejeição sem vazar detalhe. `bad_signature`/`bad_token` sobem a warn (sinal de
-   * tentativa de forja, um por provedor).
-   */
   private reject(reason: string, correlationId: string, provider: InboundProvider): void {
     const level = reason === 'bad_signature' || reason === 'bad_token' ? 'warn' : 'info';
     this.logger[level](
@@ -575,11 +448,6 @@ export class WhatsappInboundService {
     );
   }
 
-  /**
-   * Consome uma unidade do orçamento do titular. `INCR` + `EXPIRE` só no primeiro
-   * incremento da janela (janela deslizante por blocos de 5 min — barato e suficiente:
-   * o objetivo é cortar abuso sustentado, não policiar rajada, que o debounce já coalesce).
-   */
   private async consumeUserBudget(userId: string): Promise<boolean> {
     const key = this.keys.forUser(userId, 'inbound-rate');
     const count = await this.redis.incr(key);
@@ -587,11 +455,6 @@ export class WhatsappInboundService {
     return count <= USER_RATE_LIMIT;
   }
 
-  /**
-   * Registra o voto de feedback (US-3.6): evento `ai_response_feedback` + persistência mínima
-   * como linha SYSTEM em `conversations` (reusa a tabela; não cria estado de treino). Sob RLS.
-   * ponytail: tabela dedicada de feedback se a análise de CSAT exigir agregação própria.
-   */
   private async registerFeedback(
     userId: string,
     vote: 'UP' | 'DOWN',
@@ -614,10 +477,6 @@ export class WhatsappInboundService {
     );
   }
 
-  /**
-   * Grava a mensagem do aluno no histórico quando a IA não vai tratá-la (atendimento pausado).
-   * Fica fora do painel: a linha-espelho já mostra a mensagem (e já avisou o painel).
-   */
   private async recordInboundWhilePaused(userId: string, text: string): Promise<void> {
     const content = await this.cipher.encryptText(text);
     await this.db.runAsUser(userId, 'USER', async (tx) => {
@@ -627,7 +486,6 @@ export class WhatsappInboundService {
     });
   }
 
-  /** Conta as mensagens reais do dia; ao chegar na 2ª, emite o evento de engajamento. */
   private async trackSecondMessageSameDay(userId: string, correlationId: string): Promise<void> {
     const day = new Date().toISOString().slice(0, 10);
     const key = this.keys.forUser(userId, 'msg-count', day);
@@ -641,7 +499,6 @@ export class WhatsappInboundService {
     }
   }
 
-  /** Telefone → `userId` num contexto SYSTEM (inbound não autenticado). `null` = desconhecido. */
   private async resolveUser(phone: string): Promise<string | null> {
     const [row] = await this.db.runAsSystem((tx) =>
       tx.select({ id: users.id }).from(users).where(eq(users.phoneNumber, phone)).limit(1),
@@ -649,7 +506,6 @@ export class WhatsappInboundService {
     return row?.id ?? null;
   }
 
-  /** Hash do messageId → segmento de chave Redis válido. */
   private hash(value: string): string {
     return createHash('sha256').update(value).digest('hex');
   }
@@ -676,10 +532,6 @@ export class WhatsappInboundService {
     );
   }
 
-  /**
-   * Foto ou PDF: baixa só depois dos gates (consentimento de saúde e atendimento ativo), confere
-   * tipo e tamanho pelo conteúdo (não pelo que o envelope diz) e entrega ao consumidor de exames.
-   */
   private async processMedia(
     media: NonNullable<NormalizedInbound['media']>,
     messageId: string,
@@ -693,7 +545,6 @@ export class WhatsappInboundService {
       await this.notifyConsentInactive(userId, commandId, correlationId);
       return;
     }
-    // Atendimento pausado: o profissional já vê a mídia no espelho da conversa.
     if (await this.attendance.isPaused(userId)) return;
 
     const mediaType = MEDIA_TYPES[media.mimetype.split(';')[0]?.trim().toLowerCase() ?? ''];

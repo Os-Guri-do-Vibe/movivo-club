@@ -1,10 +1,3 @@
-/**
- * O protocolo da prova no dia a dia da alimentação: nos dias de supercompensação, no dia da prova
- * e nos dias de teste no treino, as metas do plano alimentar passam a contar o carboidrato e o
- * líquido que o protocolo de suplementação pede. Assim o diário alimentar, o resumo do dia e o
- * acompanhamento semanal comparam o que o aluno comeu com o que ELE deveria comer naquele dia,
- * e a supercompensação não aparece como "excesso".
- */
 import { and, asc, desc, eq, gte, inArray, lte } from 'drizzle-orm';
 
 import type { DailyTargets, FuelingLimits, FuelingProtocol } from '@movivo/shared';
@@ -21,18 +14,15 @@ import type { TenantTransaction } from '../../core/database/tenant-database.serv
 export type RaceDay =
   | {
       kind: 'CARB_LOADING';
-      /** Carboidrato total do dia (g) pela faixa da metodologia e o peso do aluno. */
       carbsG: number;
     }
   | {
       kind: 'RACE_DAY' | 'TRIAL';
-      /** Carboidrato e líquido tomados durante a prova (ou o treino de teste). */
       duringCarbsG: number;
       duringFluidMl: number;
     };
 
 const KCAL_PER_G_CARB = 4;
-/** Na supercompensação, menos fibra (estômago leve) e um pouco mais de água. */
 const LOADING_FIBER_FACTOR = 0.6;
 const LOADING_EXTRA_WATER_ML = 500;
 const MAX_CARBS_G = 1_000;
@@ -41,7 +31,6 @@ const MIN_FIBER_G = 10;
 
 const mid = (range: { min: number; max: number }) => (range.min + range.max) / 2;
 
-/** Metas do dia ajustadas pelo protocolo da prova (sem dia de prova, as do plano). */
 export function adjustDayTargets(base: DailyTargets, day: RaceDay | null): DailyTargets {
   if (!day) return base;
   if (day.kind === 'CARB_LOADING') {
@@ -67,7 +56,6 @@ export function adjustDayTargets(base: DailyTargets, day: RaceDay | null): Daily
   };
 }
 
-/** Metas do dia a partir do plano: dia de prova e de teste contam como dia de treino. */
 export function targetsForDay(
   plan: { trainingDay: DailyTargets; restDay: DailyTargets },
   dayType: 'TRAINING' | 'REST',
@@ -77,7 +65,6 @@ export function targetsForDay(
   return adjustDayTargets(training ? plan.trainingDay : plan.restDay, day);
 }
 
-/** Dias do protocolo da prova num intervalo (datas `AAAA-MM-DD`, inclusive). */
 export function raceDaysOf(input: {
   from: string;
   to: string;
@@ -125,7 +112,6 @@ export function raceDaysOf(input: {
   return days;
 }
 
-/** Lê o protocolo vigente da prova-alvo e devolve os dias dele no intervalo. */
 export async function loadRaceDays(
   tx: TenantTransaction,
   userId: string,

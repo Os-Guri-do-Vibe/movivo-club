@@ -1,16 +1,6 @@
-/**
- * Falha de geração de protocolo em português do dia a dia.
- *
- * O agente reprova a própria saída com "violações" do tipo `meals.0.options.1.items.4.swaps.0:
- * texto`. Nem o id da tarefa (`nutrition.build_plan`) nem o caminho do campo dizem algo ao
- * profissional: aqui viram "Nutrição: montar o plano alimentar" e "Refeição 1 · opção 2 ·
- * alimento 5 · substituição 1". Usado ao abrir o caso (API) e ao exibir (web), para os casos
- * gravados antes desta tradução também saírem legíveis.
- */
 import { AGENT_TASK_LABELS } from './schemas/coaching/agent-profile.schema';
 import { humanizeSystemText } from './system-text';
 
-/** Item de lista (`campo.<n>`) e o campo inteiro, quando o caminho para nele. */
 const SEGMENTS: Readonly<Record<string, { item: string; whole: string }>> = {
   meals: { item: 'Refeição', whole: 'Refeições' },
   options: { item: 'opção', whole: 'opções' },
@@ -34,7 +24,6 @@ const SEGMENTS: Readonly<Record<string, { item: string; whole: string }>> = {
   avoidMuscleGroups: { item: 'grupo muscular', whole: 'grupos musculares a evitar' },
 };
 
-/** Campos simples (sem lista). O que não estiver aqui some do rótulo, nunca aparece cru. */
 const FIELDS: Readonly<Record<string, string>> = {
   '(raiz)': 'Resposta do agente',
   summary: 'Resumo',
@@ -83,7 +72,6 @@ const FIELDS: Readonly<Record<string, string>> = {
 
 const RAW_PATH = /^(?:\(raiz\)|[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)*)$/;
 
-/** `meals.0.options.1` → "Refeição 1 · opção 2". Caminho desconhecido nunca sai cru. */
 export function describeFieldPath(path: string): string {
   const parts = path.split('.').filter(Boolean);
   const labels: string[] = [];
@@ -112,12 +100,10 @@ export function describeFieldPath(path: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** Nome da etapa do agente em português ("Nutrição: montar o plano alimentar"). */
 export function describeAgentTask(taskId: string): string {
   return AGENT_TASK_LABELS[taskId] ?? 'Montagem automática do protocolo';
 }
 
-/** Um problema apontado pelo agente, com o campo traduzido: "Refeição 1 · opção 2: texto". */
 export function describeViolation(violation: { path: string; message: string }): string {
   return `${describeFieldPath(violation.path)}: ${violation.message.trim()}`;
 }
@@ -126,11 +112,6 @@ const FAILURE_PREFIX = 'Não foi possível gerar o plano automaticamente:';
 const LEGACY_MARKER = /o agente ([a-z_]+\.[a-z_]+) não produziu uma saída válida:?/;
 const MARKER = 'não produziu uma proposta válida.';
 
-/**
- * Resumo do caso de falha. Uma linha por problema (o texto do agente pode ter ";"). Ex.:
- * "Não foi possível gerar o plano automaticamente: a etapa “Nutrição: montar o plano
- * alimentar” não produziu uma proposta válida.\n- Refeições: a proteína soma 134 g; …"
- */
 export function formatAgentFailure(
   taskId: string,
   violations: readonly { path: string; message: string }[],
@@ -141,7 +122,6 @@ export function formatAgentFailure(
   );
 }
 
-/** "meals.0: texto" → "Refeição 1: texto"; texto sem caminho fica como está. */
 function humanizeProblem(problem: string): string {
   const colon = problem.indexOf(': ');
   if (colon > 0) {
@@ -153,11 +133,6 @@ function humanizeProblem(problem: string): string {
   return problem.trim();
 }
 
-/**
- * Separa o resumo gravado em frase principal + problemas, nos dois formatos: o novo (uma linha
- * por problema) e o antigo (`o agente x.y não produziu uma saída válida: a: b; c: d`), em que
- * só um "; " seguido de um caminho de campo começa um problema novo.
- */
 export function splitAgentFailure(summary: string): { headline: string; problems: string[] } {
   const text = summary.trim();
   const legacy = LEGACY_MARKER.exec(text);
@@ -182,7 +157,6 @@ export function splitAgentFailure(summary: string): { headline: string; problems
   };
 }
 
-/** Resumo em uma frase só (listas e cartões): frase principal + problemas em sequência. */
 export function humanizeCaseSummary(summary: string): string {
   if (!summary.trim().startsWith(FAILURE_PREFIX)) return humanizeSystemText(summary);
   const { headline, problems } = splitAgentFailure(summary);

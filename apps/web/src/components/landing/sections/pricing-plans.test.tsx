@@ -1,7 +1,3 @@
-/**
- * Oferta: plano único, período como a única escolha, valores vindos do catálogo, destaque
- * só onde é verdade e o período escolhido preservado até a anamnese.
- */
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

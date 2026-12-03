@@ -9,15 +9,11 @@ import styles from './media-slot.module.css';
 export type MediaFallbackVariant = 'ambient' | 'portrait' | 'custom';
 
 type MediaSlotProps = {
-  /** Caminho vindo de `movivoAssets`. `null` → fallback visual. */
   asset: AssetPath;
-  /** Proporção da moldura (ex.: `'4 / 5'`). Reserva o espaço: zero CLS com ou sem asset. */
   aspectRatio?: string;
   theme?: 'dark' | 'light';
   fallbackVariant?: MediaFallbackVariant;
-  /** Composição própria da seção para quando o asset não existe. */
   fallback?: ReactNode;
-  /** Monograma do fallback `portrait`. */
   monogram?: string;
   priority?: boolean;
   alt?: string;
@@ -27,11 +23,6 @@ type MediaSlotProps = {
   style?: CSSProperties;
 };
 
-/**
- * Moldura de mídia com fallback premium. Quando o asset existir no registro, a imagem
- * entra no lugar da composição sem mudar o layout. O visitante nunca vê "placeholder",
- * ícone quebrado ou caixa cinza.
- */
 export function MediaSlot({
   asset,
   aspectRatio,

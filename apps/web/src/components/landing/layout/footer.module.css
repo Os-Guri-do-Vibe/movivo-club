@@ -1,5 +1,4 @@
 .footer {
-  /* Corpo do cartão: Névoa com 8% de Musgo, um passo abaixo do fundo da página. */
   --footer-shell: #e9edea;
   --footer-radius: var(--radius-lg);
   position: relative;
@@ -14,8 +13,6 @@
   }
 }
 
-/* --- Cartões sobrepostos --------------------------------------------------- */
-/* O raio de fora = raio de dentro + a margem entre eles: as curvas ficam concêntricas. */
 .shell {
   overflow: hidden;
   border: var(--border-light);
@@ -49,7 +46,6 @@
   }
 }
 
-/* --- Marca ----------------------------------------------------------------- */
 .brand {
   display: grid;
   align-content: start;
@@ -127,7 +123,6 @@
   fill: currentColor;
 }
 
-/* --- Navegação ------------------------------------------------------------- */
 .columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -187,7 +182,6 @@
   }
 }
 
-/* --- Barra legal (no corpo, fora do cartão) -------------------------------- */
 .legal {
   display: flex;
   flex-direction: column;
@@ -228,12 +222,10 @@
   align-items: center;
 }
 
-/* Mobile: links lado a lado, só com espaço (sem separador que sobra ao quebrar a linha). */
 .legalLinks {
   column-gap: var(--space-6);
 }
 
-/* Tablet em diante: fio vertical entre os links, como separador. */
 @media (min-width: 768px) {
   .legalLinks {
     column-gap: 0;
@@ -263,7 +255,6 @@
   }
 }
 
-/* --- Assinatura em vidro ----------------------------------------------------- */
 .glass {
   position: relative;
   display: flex;
@@ -291,8 +282,6 @@
   overflow: visible;
 }
 
-/* Entrada: opacidade + escala 0,98 → 1 em 900ms. Só com o efeito ativo;
- * sem JS ou com movimento reduzido a assinatura já está no lugar. */
 .glass[data-motion-live] .glassWord {
   opacity: 0;
   transform: scale(0.98);
@@ -306,7 +295,6 @@
   transform: none;
 }
 
-/* "Preferências de cookies": botão com cara de link, igual aos vizinhos da barra legal. */
 .cookieButton {
   display: inline-flex;
   align-items: center;

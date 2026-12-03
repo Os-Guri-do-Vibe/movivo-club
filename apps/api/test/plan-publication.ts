@@ -1,8 +1,3 @@
-/**
- * Publicação do plano nos testes de integração. Todo protocolo gerado passa pela fila do
- * profissional: aqui a janela de revisão opcional vence e a decisão chega à ativação do plano,
- * como o dispatcher faria depois do commit.
- */
 import type { INestApplication } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { vi } from 'vitest';
@@ -18,7 +13,6 @@ import { ExceptionsService } from '../src/modules/exceptions/exceptions.service'
 import { PlanApprovalHandler } from '../src/modules/planning/plan-approval.handler';
 import { PlanGenerationService } from '../src/modules/planning/plan-generation.service';
 
-/** Vence a janela dos protocolos opcionais do aluno e ativa o que a fila liberou. */
 export async function releaseOptionalProtocols(
   app: INestApplication,
   userId: string,
@@ -54,7 +48,6 @@ export async function releaseOptionalProtocols(
   }
 }
 
-/** Gera o plano e libera os protocolos opcionais. `PUBLISHED` quando treino e dieta ficam ativos. */
 export async function generatePublished(
   app: INestApplication,
   userId: string,

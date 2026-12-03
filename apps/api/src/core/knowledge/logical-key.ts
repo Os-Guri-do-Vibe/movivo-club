@@ -1,10 +1,5 @@
 import { createHash } from 'node:crypto';
 
-/**
- * Chave lógica de um artigo: o título sem acento, em minúsculas e com hífens. Dois envios com o mesmo
- * título são versões do mesmo documento. É também o que a carga dos artigos padrão usa, para que um
- * artigo corrigido pela equipe (mesmo título) entre como nova versão e não conviva com o padrão.
- */
 export function logicalKeyFor(title: string): string {
   const key = title
     .normalize('NFD')

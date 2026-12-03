@@ -1,11 +1,3 @@
-/**
- * EvaluationService — roda os casos de referência de uma tarefa de agente com o modelo real e
- * grava o resultado em `eval_runs`.
- *
- * Cada caso fixa o Estado do Aluno e a entrada; a metodologia vem do próprio caso ou, na falta,
- * da versão publicada. É o gate antes de publicar metodologia, trocar o modelo de um tier ou
- * mudar um prompt: a decisão de seguir em frente olha `passed` desta execução.
- */
 import { Inject, Injectable, Optional, type OnModuleInit } from '@nestjs/common';
 import { z } from 'zod';
 
@@ -37,7 +29,6 @@ import {
 import { evalRuns, type EvalCaseResult } from '../../core/database/schema';
 import { TenantDatabase } from '../../core/database/tenant-database.service';
 
-/** Juiz por rubrica: só onde nenhuma checagem determinística é possível. */
 export const judgeTask = defineAgentTask({
   id: 'evaluation.judge',
   role: 'Avaliador rigoroso de qualidade das saídas dos especialistas da MOVIVO.',
@@ -59,15 +50,10 @@ const NO_CONTEXT: AgentContextSources = {
 
 export interface EvaluateOptions {
   caseIds?: readonly string[];
-  /**
-   * Metodologia em teste (rascunho), por domínio, no lugar da publicada. O texto do próprio caso
-   * continua tendo precedência — ele existe justamente para fixar o cenário.
-   */
   methodologyOverride?: Partial<
     Record<MethodologyDomain, { text: string; version: number; parameters?: MethodologyParameters }>
   >;
   routeOverride?: TierRoute;
-  /** Ficha do agente em teste (rascunho) no lugar da publicada. */
   profileOverride?: AgentProfileText;
   requestedBy?: string | null;
 }
@@ -88,36 +74,26 @@ export class EvaluationService implements OnModuleInit {
     private readonly registry: AgentTaskRegistry,
     private readonly runner: AgentRunner,
     private readonly db: TenantDatabase,
-    // `@Inject` explícito: um tipo `X | null` é emitido como `Object` nos metadados do Nest e a
-    // injeção falharia em silêncio (foi assim que o teste rodou num modelo caro por engano).
     @Inject(AppConfigService) private readonly config: AppConfigService,
     @Optional()
     @Inject(PUBLISHED_METHODOLOGY)
     private readonly published: PublishedMethodology | null = null,
   ) {}
 
-  /** Falha o boot (e o healthcheck) se a configuração do modelo de teste não chegou. */
   onModuleInit(): void {
     if (!this.config?.llm?.evalModel) {
       throw new Error('EvaluationService sem a configuração do modelo dos testes do painel');
     }
   }
 
-  /** Modelo dos testes do painel (o DeepSeek mais barato). */
   panelTestModel(): string {
     return this.config.llm.evalModel;
   }
 
-  /**
-   * Rota dos testes do painel (metodologia e fichas): o DeepSeek mais barato e NENHUM failover,
-   * para um erro nunca cair num modelo caro sem ninguém ver. Tarefas de imagem seguem a rota
-   * configurada, porque o DeepSeek não lê imagem.
-   */
   panelTestRoute(taskId: string): TierRoute | undefined {
     const { task } = this.registry.get(taskId);
     if (task.tier === 'VISION') return undefined;
     const base = defaultTierRoutes(this.config)[task.tier][0];
-    // Sem rota-base não há como montar o teste barato: falha, em vez de cair num modelo caro.
     if (!base) throw new Error(`sem rota-base para o tier ${task.tier}`);
     return { ...base, vendor: 'DEEPSEEK', model: this.config.llm.evalModel };
   }
@@ -230,7 +206,6 @@ export class EvaluationService implements OnModuleInit {
     };
   }
 
-  /** O caso fixa o estado; a metodologia vem do caso ou, na falta, da versão publicada. */
   private sourcesFor(
     evalCase: EvalCase,
     override: NonNullable<EvaluateOptions['methodologyOverride']>,

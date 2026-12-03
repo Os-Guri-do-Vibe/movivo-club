@@ -17,7 +17,6 @@ type State = SessionEntry | { error: string } | 'invalid' | null;
 const LINK_EXPIRED_MESSAGE =
   'O link pode ter expirado. Peça um novo pelo WhatsApp da MOVIVO e tente de novo.';
 
-/** Só rede, limite e instabilidade têm mensagem própria; o resto é link vencido ou inválido. */
 function resumeFailure(error: unknown): string {
   const transient =
     error instanceof AnamnesisApiError &&
@@ -25,14 +24,8 @@ function resumeFailure(error: unknown): string {
   return transient ? describeAnamnesisError(error, LINK_EXPIRED_MESSAGE) : LINK_EXPIRED_MESSAGE;
 }
 
-/**
- * Entrada da anamnese complementar (aluno que já existia). O token chega no FRAGMENTO da URL
- * (`#token=…`), que não vai para logs nem para o servidor; aqui ele é entregue ao BFF, que o
- * guarda em cookie httpOnly, e some da barra de endereço.
- */
 export function ComplementaryEntry() {
   const [state, setState] = React.useState<State>(null);
-  // O Strict Mode roda o efeito duas vezes e o fragmento só existe na primeira.
   const pending = React.useRef<Promise<SessionEntry> | null>(null);
 
   React.useEffect(() => {

@@ -16,21 +16,12 @@ import {
   maskRaceTime,
 } from './masks';
 
-/**
- * Primitivas de campo da anamnese. Cada pergunta é um bloco: título forte, uma linha discreta
- * de orientação (só quando há algo a dizer: "Opcional", "Escolha até 3 · 1 de 3"), o texto de
- * apoio e, logo abaixo, a resposta. Escolha única usa círculo (radio) e múltipla usa quadrado
- * (check), para que o formato do indicador já diga quantas opções cabem.
- */
-
 const QUESTION_TITLE_CLASS_NAME =
   'text-body font-semibold leading-snug tracking-[-0.005em] text-foreground';
 
-/** Entrada suave de um bloco que acabou de aparecer (pergunta condicional, erro). */
 const REVEAL_CLASS_NAME =
   'motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 motion-safe:duration-300 motion-safe:ease-out';
 
-/** Superfície comum de toda entrada de texto: altura, borda, foco e erro iguais. */
 const INPUT_CLASS_NAME = cn(
   'h-[52px] w-full rounded-xl border border-input bg-white px-4 text-body text-foreground outline-none placeholder:text-muted-foreground',
   'transition-[border-color,box-shadow] duration-150 hover:border-petroleo/60',
@@ -42,7 +33,6 @@ export function QuestionField({ className, ...props }: React.ComponentPropsWitho
   return (
     <div
       className={cn(
-        // A ajuda logo abaixo do título fica colada nele; a resposta ganha respiro.
         'flex flex-col gap-3 [&>[data-field-help]]:-mt-1.5',
         REVEAL_CLASS_NAME,
         className,
@@ -56,10 +46,6 @@ export function QuestionStack({ className, ...props }: React.ComponentPropsWitho
   return <div className={cn('flex flex-col gap-8', className)} {...props} />;
 }
 
-/**
- * Agrupa perguntas relacionadas de uma etapa: um título curto em caixa-alta e respiro, sem
- * caixa. Seções seguidas ganham um fio fino entre elas.
- */
 export function QuestionSection({
   title,
   description,
@@ -95,11 +81,6 @@ export function QuestionSection({
   );
 }
 
-/**
- * Orientação discreta sob o título. Toda pergunta é obrigatória salvo indicação, então só se
- * marca o que é opcional (padrão do GOV.UK Design System); em múltipla escolha vem o teto e a
- * contagem ("Escolha até 3 · 1 de 3"). Sem nada a dizer, não desenha nada.
- */
 export function QuestionMeta({
   optional = false,
   hint,
@@ -107,7 +88,6 @@ export function QuestionMeta({
 }: {
   optional?: boolean;
   hint?: string;
-  /** Anuncia mudanças (ex.: a contagem "1 de 3") a leitores de tela. */
   live?: boolean;
 }) {
   const text = [optional ? 'Opcional' : '', hint ?? ''].filter(Boolean).join(' · ');
@@ -122,10 +102,6 @@ export function QuestionMeta({
   );
 }
 
-/**
- * Orientação de uma pergunta de escolha. Escolha única não precisa de texto: o círculo já diz
- * "uma opção".
- */
 export function selectionHint(multi: boolean, max?: number, count = 0): string {
   if (!multi) return '';
   if (max === undefined) return 'Escolha quantas quiser';
@@ -181,10 +157,6 @@ export function FieldError({ message }: { message?: string }) {
   );
 }
 
-/**
- * Mensagem de formato ou faixa de um campo, exibida só depois que o aluno sai dele: enquanto
- * digita, um valor parcial ("1" a caminho de "170") não é erro.
- */
 export function FieldValidation({
   error,
   children,
@@ -201,8 +173,6 @@ export function FieldValidation({
   );
 }
 
-// Controle e inversão de direção (U+202A…U+202E, U+2066…U+2069) não têm uso legítimo aqui e
-// servem para disfarçar texto; quebra de linha e tabulação continuam valendo nos textos longos.
 // eslint-disable-next-line no-control-regex
 const UNSAFE_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F‪-‮⁦-⁩]/g;
 
@@ -281,18 +251,12 @@ export function TextArea({
   );
 }
 
-/** Um item de escolha (single ou multi). */
 export interface ChoiceItem<T extends string> {
   value: T;
   label: string;
-  /** Linha de apoio sob o rótulo (ajuda a se autoavaliar). */
   description?: string;
 }
 
-/**
- * Indicador de seleção, sempre à esquerda da opção: círculo com ponto para escolha única,
- * quadrado com check para múltipla.
- */
 export function SelectionIndicator({
   selected,
   multi = false,
@@ -344,7 +308,6 @@ interface ComboboxBase<T extends string> {
   items: readonly ChoiceItem<T>[];
   placeholder?: string;
   optional?: boolean;
-  /** Texto de apoio entre o título e a lista. */
   help?: React.ReactNode;
   disabled?: boolean;
 }
@@ -355,17 +318,11 @@ export type ComboboxProps<T extends string> = ComboboxBase<T> &
     | {
         multiple: true;
         value: readonly T[];
-        /** Liga/desliga um item. */
         onChange: (value: T) => void;
-        /** Teto de itens marcados. */
         max?: number;
       }
   );
 
-/**
- * Lista de seleção padronizada. Em `multiple` a lista continua aberta enquanto o aluno marca
- * vários itens.
- */
 export function Combobox<T extends string>(props: ComboboxProps<T>) {
   const {
     id,
@@ -401,7 +358,6 @@ export function Combobox<T extends string>(props: ComboboxProps<T>) {
     document.addEventListener('pointerdown', closeOnOutsideClick);
     optionRefs.current[Math.max(firstChosenIndex, 0)]?.focus();
     return () => document.removeEventListener('pointerdown', closeOnOutsideClick);
-    // Só ao abrir: marcar itens numa lista múltipla não pode devolver o foco ao primeiro.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -577,27 +533,14 @@ export function Combobox<T extends string>(props: ComboboxProps<T>) {
   );
 }
 
-/** Disposição das opções de um {@link ChoiceGroup}. */
-export type ChoiceLayout =
-  /** Duas colunas. */
-  | 'grid'
-  /** Duas colunas no celular e três a partir de `sm`. */
-  | 'columns'
-  /** Lista vertical, uma opção abaixo da outra. */
-  | 'stack';
+export type ChoiceLayout = 'grid' | 'columns' | 'stack';
 
 const LAYOUT_CLASS: Record<ChoiceLayout, string> = {
-  // `auto-rows-fr`: no mobile os rótulos quebram em 2 linhas e cada linha do grid
-  // ganhava uma altura diferente. Iguala todas as linhas à mais alta do grupo.
   grid: 'grid auto-rows-fr grid-cols-2 gap-2.5',
   columns: 'grid auto-rows-fr grid-cols-2 gap-2.5 sm:grid-cols-3',
   stack: 'grid grid-cols-1 gap-2.5',
 };
 
-/**
- * Sem `layout` explícito, rótulos longos ou com descrição vão em lista: em duas colunas, numa
- * tela de 360px, sobram ~12 caracteres por linha e a opção vira um bloco de três linhas.
- */
 const LONG_LABEL = 18;
 
 function autoLayout(items: readonly ChoiceItem<string>[]): ChoiceLayout {
@@ -606,7 +549,6 @@ function autoLayout(items: readonly ChoiceItem<string>[]): ChoiceLayout {
     : 'grid';
 }
 
-/** Grupo de opções — `multi` controla se mais de uma pode ficar marcada, `max` o teto. */
 export function ChoiceGroup<T extends string>({
   legend,
   help,
@@ -625,12 +567,9 @@ export function ChoiceGroup<T extends string>({
   selected: readonly T[];
   onToggle: (value: T) => void;
   multi?: boolean;
-  /** Teto de opções marcadas (só com `multi`); ao atingi-lo as demais ficam indisponíveis. */
   max?: number;
   optional?: boolean;
-  /** Itens indisponíveis permanecem focáveis, com `aria-disabled`, mas a ação fica inerte. */
   disabledValues?: readonly T[];
-  /** Sem valor, escolhe sozinho entre duas colunas e lista conforme o tamanho dos rótulos. */
   layout?: ChoiceLayout;
 }) {
   const legendId = React.useId();
@@ -638,7 +577,6 @@ export function ChoiceGroup<T extends string>({
   const optionsRef = React.useRef<HTMLDivElement>(null);
   const atLimit = multi && max !== undefined && selected.length >= max;
 
-  /** Setas movem o foco entre as opções, como num grupo de rádios nativo. */
   function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     const keys = ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft', 'Home', 'End'];
     if (!keys.includes(event.key)) return;
@@ -706,7 +644,6 @@ export function ChoiceGroup<T extends string>({
               onClick={() => !isDisabled && onToggle(item.value)}
               className={cn(
                 'flex min-h-[52px] w-full justify-start gap-3 rounded-xl border px-4 py-3 text-left text-body font-medium outline-none',
-                // Com descrição, o indicador acompanha a primeira linha em vez do meio do bloco.
                 item.description ? 'items-start' : 'items-center',
                 'transition-[background-color,border-color,box-shadow,transform] duration-150 ease-out',
                 'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-white',
@@ -768,10 +705,6 @@ export function YesNo({
   );
 }
 
-/**
- * Campo numérico com a unidade colada ao número enquanto se digita ("39.9 km"). O valor
- * guardado é só o número; a unidade é desenhada logo depois do texto digitado.
- */
 export function UnitInput({
   id,
   value,
@@ -784,7 +717,6 @@ export function UnitInput({
   id: string;
   value: string;
   onChange: (value: string) => void;
-  /** Texto fixo ou função do número digitado (ex.: singular/plural). */
   unit: string | ((value: string) => string);
   maxInteger?: number;
   decimals?: number;
@@ -816,17 +748,12 @@ export function UnitInput({
   );
 }
 
-/**
- * Valor em reais com a máscara `R$ 1.234,56` aplicada enquanto se digita. O valor guardado são
- * os dígitos em centavos (`"123456"`), que o rascunho converte em reais.
- */
 export function CurrencyInput({
   id,
   value,
   onChange,
 }: {
   id: string;
-  /** Centavos, só dígitos. */
   value: string;
   onChange: (cents: string) => void;
 }) {
@@ -844,10 +771,8 @@ export function CurrencyInput({
   );
 }
 
-/** Tipos de relógio aceitos por {@link ClockInput}. */
 export type ClockKind = 'hm' | 'sleep' | 'hms' | 'race';
 
-/** Campo de tempo com os `:` inseridos enquanto o aluno digita. */
 export function ClockInput({
   id,
   value,
@@ -880,10 +805,6 @@ export function ClockInput({
   );
 }
 
-/**
- * Caixa de confirmação em cartão: o cartão inteiro é o rótulo (alvo grande), e o quadrado segue
- * o mesmo desenho do check das escolhas múltiplas.
- */
 export function Checkbox({
   id,
   checked,

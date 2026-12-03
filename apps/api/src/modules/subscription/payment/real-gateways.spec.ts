@@ -58,8 +58,8 @@ describe('AsaasGateway — operações Sandbox', () => {
     async (plan, totalCents, months, chargeType) => {
       const fetchMock = vi
         .fn()
-        .mockResolvedValueOnce(json({ data: [] })) // cliente ainda não existe
-        .mockResolvedValueOnce(json({ id: 'cus_1' })) // cria o cliente
+        .mockResolvedValueOnce(json({ data: [] }))
+        .mockResolvedValueOnce(json({ id: 'cus_1' }))
         .mockResolvedValueOnce(
           json({
             id: 'chk_1',
@@ -97,7 +97,6 @@ describe('AsaasGateway — operações Sandbox', () => {
       expect(JSON.stringify(body)).not.toContain('411111');
       if (chargeType === 'RECURRENT') {
         expect(body.subscription.cycle).toBe('MONTHLY');
-        // Primeira cobrança hoje (data civil de Brasília): o cartão é cobrado no checkout.
         expect(body.subscription.nextDueDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       } else {
         expect(body.installment.maxInstallmentCount).toBe(months);
@@ -191,7 +190,6 @@ describe('AsaasGateway — operações Sandbox', () => {
 
     expect(result.externalPaymentId).toBe('pay_1');
     expect(result.qrCode?.payload).toBe('pix-copia-cola');
-    // Hora de Brasília do Asaas vira ISO em UTC (todo navegador lê igual).
     expect(result.qrCode?.expirationDate).toBe('2026-09-24T03:00:00.000Z');
     const body = JSON.parse(String((fetchMock.mock.calls[3]?.[1] as RequestInit).body));
     expect(body).toMatchObject({ billingType: 'PIX', value: 79.9 });
@@ -199,7 +197,7 @@ describe('AsaasGateway — operações Sandbox', () => {
 
   it('o QR que o Asaas deixa valer por um ano é exibido só até o fim do dia de vencimento', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-10-10T15:00:00Z')); // 10/10 12:00 em Brasília
+    vi.setSystemTime(new Date('2026-10-10T15:00:00Z'));
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(json({ data: [{ id: 'cus_1' }] }))
@@ -215,7 +213,6 @@ describe('AsaasGateway — operações Sandbox', () => {
       input({ method: 'PIX', installments: undefined }),
     );
 
-    // Vencimento 11/10 (amanhã): o aluno vê 11/10 23:59:59 de Brasília = 12/10 02:59:59 UTC.
     expect(result.qrCode?.expirationDate).toBe('2026-10-12T02:59:59.000Z');
     vi.useRealTimers();
   });
@@ -452,7 +449,6 @@ describe('AsaasGateway — webhook autenticado', () => {
     });
   });
 
-  /** Tipo normalizado, `IGNORED` para autenticado-sem-efeito, `null` para não autenticado. */
   function typeOf(body: unknown): string | null {
     const parsed = gateway.parseWebhookEvent(Buffer.from(JSON.stringify(body)), TOKEN, undefined);
     if (!parsed) return null;
@@ -471,9 +467,7 @@ describe('AsaasGateway — webhook autenticado', () => {
     expect(typeOf(event('PIX_AUTOMATIC_RECURRING_AUTHORIZATION_CANCELLED'))).toBe(
       'SUBSCRIPTION_CANCELED',
     );
-    // QR da primeira mensalidade expirou: falha do primeiro pagamento, não fim de contrato.
     expect(typeOf(event('PIX_AUTOMATIC_RECURRING_AUTHORIZATION_REFUSED'))).toBe('PAYMENT_FAILED');
-    // Fim natural em `finishDate`: quem encerra o acesso é a varredura do período pago.
     expect(typeOf(event('PIX_AUTOMATIC_RECURRING_AUTHORIZATION_EXPIRED'))).toBe('IGNORED');
   });
 
@@ -561,7 +555,7 @@ describe('AsaasGateway — datas civis e buscas idempotentes', () => {
 
   it('às 22h de Brasília a primeira cobrança do Checkout ainda é "hoje" (não o dia seguinte em UTC)', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-09-24T01:00:00Z')); // 23/09 22:00 em Brasília
+    vi.setSystemTime(new Date('2026-09-24T01:00:00Z'));
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(json({ data: [{ id: 'cus_1' }] }))

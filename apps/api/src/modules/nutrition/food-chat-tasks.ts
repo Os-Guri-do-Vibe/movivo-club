@@ -1,7 +1,3 @@
-/**
- * Retorno de cada refeição registrada pelo WhatsApp: a lista e os números vêm do código; o
- * nutricionista (na voz da persona) escreve só a observação curta que fecha a mensagem.
- */
 import { z } from 'zod';
 
 import { defineAgentTask, type Validator } from '../../core/agents/agent-task';
@@ -19,7 +15,6 @@ export const foodLogAckInputSchema = z.object({
     carbsG: z.number(),
     fatG: z.number(),
   }),
-  /** O que o plano previa para essa refeição (energia e proteína), se houver. */
   planned: z.object({ energyKcal: z.number(), proteinG: z.number() }).nullable(),
   dayTotals: z.object({
     energyKcal: z.number(),
@@ -30,16 +25,13 @@ export const foodLogAckInputSchema = z.object({
   dayTargets: z
     .object({ energyMinKcal: z.number(), energyMaxKcal: z.number(), proteinG: z.number() })
     .nullable(),
-  /** Refeições que ainda faltam no dia. */
   remainingMeals: z.array(z.string().max(40)).max(8),
-  /** Itens sem número nenhum (nem tabela, nem estimativa): os totais ficam subestimados. */
   unmatchedItems: z.number().int().min(0),
   source: z.enum(['TEXT', 'PHOTO']),
 });
 export type FoodLogAckInput = z.infer<typeof foodLogAckInputSchema>;
 
 export const foodLogAckOutputSchema = z.object({
-  /** Uma observação curta e útil, no máximo duas frases. */
   comment: z.string().trim().min(5).max(280),
 });
 export type FoodLogAckOutput = z.infer<typeof foodLogAckOutputSchema>;

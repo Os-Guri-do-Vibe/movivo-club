@@ -104,7 +104,6 @@ describe('ResultDashboard', () => {
     expect(within(kpis).getByRole('button', { name: /Resultado em novembro/ })).toHaveTextContent(
       'Sobrou dinheiro no mês (lucro)',
     );
-    // 16.500 / 30.000 = 55%: de cada R$ 100, sobram R$ 55.
     expect(within(kpis).getByRole('button', { name: /Margem/ })).toHaveTextContent(
       'sobram R$ 55,00',
     );
@@ -116,7 +115,6 @@ describe('ResultDashboard', () => {
     render(<ResultDashboard />);
     const table = await screen.findByRole('table', { name: 'Resultado mês a mês' });
     const rows = within(table).getAllByRole('row');
-    // cabeçalho + outubro + novembro (os meses zerados antes do primeiro movimento saem).
     expect(rows).toHaveLength(3);
     expect(within(table).getByText('− R$ 50,00')).toBeVisible();
   });

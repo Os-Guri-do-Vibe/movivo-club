@@ -1,11 +1,3 @@
-/**
- * Casos de avaliação das tarefas que usam a metodologia de musculação e nasceram sem caso nenhum:
- * revisão da sessão de força, fechamento de ciclo e resposta do treinador no chat.
- *
- * Sem caso, o estúdio de metodologia recusa o teste ("Testar com os agentes"): não haveria o que
- * provar. Cada tarefa tem aqui uma situação comum e uma de cuidado (dado ausente, dor nova,
- * pergunta clínica), com asserção determinística sempre que dá e juiz só para o tom.
- */
 import type { Assertion, EvalCase } from '../../core/agents/eval-case';
 import { cycleReviewTask } from '../reassessment/reassessment-tasks';
 import { specialistAnswerTasks } from '../conversation/tasks';
@@ -23,8 +15,6 @@ const judge = (description: string, rubric: string): Assertion => ({
   rubric,
 });
 const base = { safetyCritical: false, minScore: 0.75, state: {} } as const;
-
-// --- strength.review_session --------------------------------------------------------------
 
 const noEndurance = { endurance: null, sessionComparison: null, loadMetrics: null } as const;
 
@@ -162,8 +152,6 @@ export const strengthReviewCases: EvalCase[] = [
     ],
   },
 ];
-
-// --- cycle.review_and_plan ----------------------------------------------------------------
 
 const cycleWeek = (weekStart: string, over: Record<string, unknown> = {}) => ({
   weekStart,
@@ -350,8 +338,6 @@ export const cycleReviewCases: EvalCase[] = [
   },
 ];
 
-// --- training.answer_question -------------------------------------------------------------
-
 const train = (
   id: string,
   title: string,
@@ -414,8 +400,6 @@ export const trainingAnswerCases: EvalCase[] = [
   ),
 ];
 
-// --- recovery.answer_pain ---------------------------------------------------------------
-
 const pain = (
   id: string,
   title: string,
@@ -434,7 +418,6 @@ const pain = (
   assertions,
 });
 
-/** Dor contada no chat (conversas reais do beta, 2026-11-25). */
 export const recoveryAnswerCases: EvalCase[] = [
   pain(
     'dor-corrigida-pelo-aluno',
@@ -462,7 +445,6 @@ export const recoveryAnswerCases: EvalCase[] = [
   ),
 ];
 
-/** Todos os casos deste arquivo, por tarefa (usado no registro e no teste de contrato). */
 export const strengthDomainCases: Record<string, EvalCase[]> = {
   [strengthReviewTask.id]: strengthReviewCases,
   [cycleReviewTask.id]: cycleReviewCases,

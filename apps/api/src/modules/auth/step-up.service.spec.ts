@@ -64,7 +64,6 @@ describe('StepUpService', () => {
     expect(token).toMatch(/^[\w-]{40,}$/);
     expect(new Date(expiresAt).getTime() - Date.now()).toBeGreaterThan(290_000);
     await expect(service.assert(ACTOR, token)).resolves.toBeUndefined();
-    // Outra sessão do mesmo usuário não usa o token.
     await expect(service.assert({ ...ACTOR, jti: 'outra' }, token)).rejects.toBeInstanceOf(
       StepUpRequiredException,
     );

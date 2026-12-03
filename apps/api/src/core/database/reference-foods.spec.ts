@@ -2,10 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { loadReferenceFoods, seedReferenceFoods } from './reference-foods';
 
-/** Vitest roda a partir de `apps/api`, a mesma raiz que o `migrate.ts` usa. */
 const API_ROOT = process.cwd();
 
-/** `db.insert().values().onConflictDoNothing().returning()` que "grava" só as primeiras `fresh` linhas. */
 function fakeDb(fresh: (rows: unknown[]) => number) {
   const batches: Array<Record<string, unknown>[]> = [];
   const conflict = vi.fn();
@@ -38,7 +36,6 @@ describe('alimentos padrão (assets/foods)', () => {
       ['USDA-458', 'Leite, de vaca, integral'],
       ['Embrapa-591', 'Coco, verde, cru'],
     ]);
-    // 593 + 4: a tabela oficial inteira, sem nenhum alimento faltando.
     expect(
       new Set([...tacoFoods, ...complements].map((food) => food.sourceCode.split('-').pop())).size,
     ).toBe(597);
@@ -60,7 +57,6 @@ describe('alimentos padrão (assets/foods)', () => {
     });
     expect(byCode.get('472')?.per100g).toMatchObject({ energyKcal: 216, fatG: 0 });
     expect(byCode.get('517')?.per100g).toMatchObject({ energyKcal: 0, carbsG: 0 });
-    // Os 4 que a TACO retirou ("*") não entram como TACO.
     for (const code of ['450', '457', '458', '591']) expect(byCode.has(code)).toBe(false);
   });
 });

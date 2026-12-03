@@ -1,8 +1,3 @@
-/**
- * Chamadas de Marketing que alteram dados (investimento em anúncios e influenciadores).
- * Passam pelo BFF (`/api/dashboard/control/…`), que só encaminha os caminhos liberados em
- * `control-mutation-path.ts`. Mensagens de erro do backend já vêm em PT-BR.
- */
 import {
   adSpendLedgerResponseSchema,
   couponsResponseSchema,
@@ -66,8 +61,6 @@ export async function call<T>(
   }
 }
 
-// --- Investimento em anúncios -------------------------------------------------------------
-
 const adSpendLedgerSchema = adSpendLedgerResponseSchema;
 const adSpendWriteSchema = adSpendWriteResponseSchema;
 
@@ -84,8 +77,6 @@ export function reverseAdSpend(id: string, reason: string) {
     reason,
   });
 }
-
-// --- Influenciadores ------------------------------------------------------------------------
 
 export function getInfluencers(signal?: AbortSignal): Promise<InfluencersResponse> {
   return call('GET', 'marketing/influencers', influencersResponseSchema, undefined, signal);
@@ -176,8 +167,6 @@ export function sendInfluencerEmail(influencerId: string, input: InfluencerEmail
   );
 }
 
-// --- Cupons de desconto (marca e influenciadores) -------------------------------------------
-
 export function getCoupons(signal?: AbortSignal): Promise<CouponsResponse> {
   return call('GET', 'marketing/coupons', couponsResponseSchema, undefined, signal);
 }
@@ -190,7 +179,6 @@ export function updateBrandCoupon(couponId: string, input: CouponInput): Promise
   return call('PUT', `marketing/coupons/${couponId}`, couponsResponseSchema, input);
 }
 
-/** Ativa ou desativa o cupom (desativado sai do checkout na hora). */
 export function setCouponActive(couponId: string, active: boolean): Promise<CouponsResponse> {
   return call(
     'POST',
@@ -200,7 +188,6 @@ export function setCouponActive(couponId: string, active: boolean): Promise<Coup
   );
 }
 
-/** Exclui: nunca usado é apagado; com uso, sai da lista e do checkout e o histórico fica. */
 export function deleteCoupon(couponId: string): Promise<CouponsResponse> {
   return call('POST', `marketing/coupons/${couponId}/delete`, couponsResponseSchema, {});
 }

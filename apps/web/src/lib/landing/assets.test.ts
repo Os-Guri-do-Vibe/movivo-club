@@ -1,4 +1,3 @@
-/** Registro de mídia: todo caminho registrado existe (nada aponta para 404). */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 

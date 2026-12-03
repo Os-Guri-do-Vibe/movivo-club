@@ -95,7 +95,6 @@ describe('FoodChatService · consulta sem registro', () => {
     expect(reply.messages[0]).toMatch(/não registrei nada/);
     expect(foods.draftFromText).not.toHaveBeenCalled();
     expect(foods.confirm).not.toHaveBeenCalled();
-    // O que foi consultado fica guardado: "comi" depois vira registro sem repetir.
     expect(JSON.parse(store.get('meal-log:query') as string)).toEqual([
       { label: 'manga', grams: 200 },
     ]);
@@ -160,7 +159,6 @@ describe('FoodChatService · correção de qualquer refeição', () => {
     expect(foods.readText.mock.calls[0]?.[3]).toMatchObject({
       previous: { meal: 'BREAKFAST', items: [{ label: 'ovo', grams: 100 }] },
     });
-    // A refeição que o aluno citou vale mais que o palpite do modelo (também corrige o horário).
     expect(foods.replaceItems).toHaveBeenCalledWith(USER, 'log-cafe', 'BREAKFAST', [
       expect.objectContaining({ label: 'manga' }),
     ]);
@@ -168,7 +166,6 @@ describe('FoodChatService · correção de qualquer refeição', () => {
   });
 
   it('refeição citada sem registro: corrige o último do chat, nunca cria um segundo', async () => {
-    // Caso André (2026-11-25): o "almoço" tinha sido gravado como jantar.
     const latestLog = vi.fn().mockResolvedValue(null);
     const find = vi.fn().mockResolvedValue({ ...breakfast, id: 'log-jantar', meal: 'DINNER' });
     const { service, foods, store } = build({ latestLog, find });
@@ -204,7 +201,6 @@ describe('FoodChatService · correção de qualquer refeição', () => {
       NOW,
     );
     expect(latestLog).toHaveBeenCalledWith(USER, '2026-11-10', 'DINNER');
-    // A resposta mostra o dia do registro corrigido, não o de hoje.
     expect(foods.day).toHaveBeenLastCalledWith(USER, '2026-11-10', NOW);
   });
 

@@ -25,7 +25,6 @@ describe('TrafficDashboard', () => {
     expect(visitors).toHaveAttribute('aria-pressed', 'true');
     expect(visitors).toHaveTextContent('1.200');
     expect(visitors).toHaveTextContent('20%');
-    // Rejeição caiu 5 p.p.: é melhora.
     expect(within(kpis).getByText('40%')).toBeVisible();
     expect(within(kpis).getByText('5 p.p.')).toBeVisible();
     await userEvent.click(within(kpis).getByRole('button', { name: /Visualizações de página/ }));

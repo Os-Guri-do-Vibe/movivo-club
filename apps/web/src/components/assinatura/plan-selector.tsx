@@ -21,7 +21,6 @@ import { formatBRL, getCheckoutSummary, startCheckoutPayment } from '@/lib/subsc
 import { CouponBox } from './coupon-box';
 import styles from './plan-selector.module.css';
 
-/** Selo do checkout: a assinatura de marca da MOVIVO, definida pelos fundadores. */
 const SEAL = 'Treinos feitos para você. Tecnologia que potencializa. Ciência que orienta.';
 
 const METHODS: {
@@ -34,11 +33,9 @@ const METHODS: {
   { id: 'PIX', label: 'Pix à vista', description: 'QR Code na própria página', icon: QrCode },
 ];
 
-/** FORM → (Pix) PENDING | (cartão) REDIRECTING → volta do Asaas em CONFIRMING → SUCCESS. */
 type CheckoutState =
   'FORM' | 'SUBMITTING' | 'PENDING' | 'REDIRECTING' | 'CONFIRMING' | 'SUCCESS' | 'ERROR';
 
-/** Quanto tempo a tela espera o webhook antes de avisar que a confirmação pode demorar. */
 const CONFIRMING_SLOW_MS = 90_000;
 
 const onlyDigits = (value: string, limit?: number) => value.replace(/\D/g, '').slice(0, limit);
@@ -63,7 +60,6 @@ function maskPostalCode(value: string): string {
   return digits.length <= 5 ? digits : `${digits.slice(0, 5)}-${digits.slice(5)}`;
 }
 
-/** Lê e remove `?retorno=` (volta do Checkout do Asaas) sem recarregar a página. */
 function consumeReturnParam(): 'sucesso' | 'cancelado' | 'expirado' | null {
   if (typeof window === 'undefined') return null;
   const url = new URL(window.location.href);
@@ -76,7 +72,6 @@ function consumeReturnParam(): 'sucesso' | 'cancelado' | 'expirado' | null {
 
 export function PlanSelector({ token }: { token: string }) {
   const [server, setServer] = React.useState<CheckoutSummary>();
-  // Plano escolhido na tela: nasce no plano persistido (o da landing) e o aluno pode trocá-lo.
   const [selectedPlan, setSelectedPlan] = React.useState<SubscriptionPlanId>();
   const [method, setMethod] = React.useState<PaymentMethodId>('CARD');
   const [state, setState] = React.useState<CheckoutState>('FORM');
@@ -87,7 +82,6 @@ export function PlanSelector({ token }: { token: string }) {
   const [copied, setCopied] = React.useState(false);
   const [secondsLeft, setSecondsLeft] = React.useState<number>();
   const [slowConfirmation, setSlowConfirmation] = React.useState(false);
-  // O próximo envio de cartão abre uma sessão nova (a anterior expirou ou foi abandonada).
   const [regenerateCard, setRegenerateCard] = React.useState(false);
   const redirecting = React.useRef(false);
   const paymentRef = React.useRef<HTMLElement>(null);
@@ -126,7 +120,6 @@ export function PlanSelector({ token }: { token: string }) {
     () => (server ? summaryFor(server, selectedPlan ?? server.plan) : undefined),
     [server, selectedPlan],
   );
-  // Sem os links dos documentos legais não há o que aceitar: o checkout não abre.
   const checkoutOpen = Boolean(LEGAL_LINKS.terms && LEGAL_LINKS.privacy);
 
   React.useEffect(() => {
@@ -136,14 +129,12 @@ export function PlanSelector({ token }: { token: string }) {
     });
   }, [loadSummary]);
 
-  // Pix pendente ou volta do Asaas: pergunta ao servidor até o webhook confirmar o pagamento.
   React.useEffect(() => {
     if (state !== 'PENDING' && state !== 'CONFIRMING') return;
     const timer = window.setInterval(() => void loadSummary().catch(() => undefined), 3_000);
     return () => window.clearInterval(timer);
   }, [loadSummary, state]);
 
-  // No celular o pagamento fica abaixo do plano: ao gerar o Pix (ou voltar do Asaas), leva o aluno até ele.
   React.useEffect(() => {
     if (state === 'FORM' || state === 'SUBMITTING' || state === 'ERROR') return;
     paymentRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
@@ -199,7 +190,6 @@ export function PlanSelector({ token }: { token: string }) {
       phone: onlyDigits(String(data.get('phone') ?? ''), 11),
     };
     try {
-      // O cartão nunca é digitado aqui: só o Asaas o recebe, na página dele.
       const body: CreateCheckoutBody =
         method === 'CARD'
           ? {
@@ -222,8 +212,6 @@ export function PlanSelector({ token }: { token: string }) {
       setState(next.status === 'REFUSED' || next.status === 'EXPIRED' ? 'ERROR' : 'PENDING');
       if (next.status === 'REFUSED') setError('O pagamento não foi aprovado. Revise os dados.');
     } catch (cause) {
-      // Cupom desativado ou excluído depois de aplicado: nada foi cobrado. O preço volta ao de
-      // tabela no servidor; a tela recarrega o valor e o aluno confirma antes de pagar.
       if (cause instanceof Error && cause.message.endsWith('_422')) {
         await loadSummary().catch(() => undefined);
         setError(
@@ -243,7 +231,6 @@ export function PlanSelector({ token }: { token: string }) {
     }
   }
 
-  /** Leva o aluno ao Checkout hospedado do Asaas, na mesma aba (melhor no navegador do WhatsApp). */
   function openHostedCheckout(url: string) {
     setState('REDIRECTING');
     if (redirecting.current) return;
@@ -318,7 +305,6 @@ export function PlanSelector({ token }: { token: string }) {
                 onChange={() => {
                   setSelectedPlan(option.id);
                   setError('');
-                  // Trocou de plano com um pagamento aberto: o valor mudou, então volta ao formulário.
                   if (state === 'ERROR' || state === 'PENDING') backToForm();
                 }}
               />
@@ -376,7 +362,6 @@ export function PlanSelector({ token }: { token: string }) {
               setServer(next);
               setSelectedPlan(next.plan);
               setError('');
-              // O valor mudou: um Pix/cartão aberto com o preço antigo não vale mais.
               if (state === 'ERROR' || state === 'PENDING') backToForm();
             }}
           />
@@ -706,7 +691,6 @@ function PixPending({
   );
 }
 
-/** Aguardando o Asaas: indo para a página dele (cartão) ou confirmando o pagamento na volta. */
 function Waiting({
   confirming,
   slow,
@@ -760,10 +744,6 @@ function ctaLabel(method: PaymentMethodId) {
   return method === 'PIX' ? 'Gerar Pix' : 'Continuar para o pagamento seguro';
 }
 
-/**
- * Resumo do plano escolhido na tela. O plano persistido usa o snapshot do contrato (preço
- * que o aluno viu); outro plano usa o catálogo — o mesmo que o backend aplica ao trocar.
- */
 function summaryFor(server: CheckoutSummary, plan: SubscriptionPlanId): CheckoutSummary {
   if (plan === server.plan) return server;
   const option = SUBSCRIPTION_PLANS.find((candidate) => candidate.id === plan);
@@ -793,7 +773,6 @@ function renewalExplanation(method: PaymentMethodId, summary: CheckoutSummary): 
 
 function formatDuration(seconds?: number): string {
   if (seconds === undefined) return '—';
-  // Acima de uma hora, "2673:52" não diz nada: mostra horas e minutos.
   if (seconds >= 3_600) {
     const hours = Math.floor(seconds / 3_600);
     const minutes = Math.floor((seconds % 3_600) / 60);

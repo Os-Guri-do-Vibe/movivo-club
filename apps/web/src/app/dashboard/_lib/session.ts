@@ -21,13 +21,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/**
- * Checagem segura próxima da página, além do RBAC do BFF/backend.
- *
- * Server Components não podem rotacionar cookies. Quando o access de 15 minutos
- * expira, redirecionamos ao Route Handler de sessão, que faz a rotação e volta ao
- * dashboard. O identificador retornado por `/auth/me` não é serializado ao cliente.
- */
 export interface ServerDashboardSession {
   role: DashboardRole;
   capabilities: DashboardCapability[];
@@ -42,7 +35,6 @@ export async function requireDashboardRole(
   const access = store.get(BFF_ACCESS_COOKIE)?.value;
   const refresh = store.get(BFF_REFRESH_COOKIE)?.value;
 
-  // Sem sessão: entrar e voltar para a página pedida (ex.: autorizar o conector).
   const login =
     nextPath === '/dashboard' ? '/entrar' : `/entrar?next=${encodeURIComponent(nextPath)}`;
   if (!access) {
@@ -81,9 +73,6 @@ export async function requireDashboardCapability(
   nextPath: string,
 ): Promise<ServerDashboardSession> {
   const session = await requireDashboardRole(nextPath);
-  // AND: mesma semântica de `roleHasCapabilities` no backend — todas as capacidades
-  // declaradas pela rota são exigidas. Um OR aqui renderizaria páginas que o backend
-  // responderia com 403.
   const expected = Array.isArray(required) ? required : [required];
   if (!hasAllCapabilities(session.capabilities, ...expected)) {
     redirect('/dashboard?erro=sem-permissao');

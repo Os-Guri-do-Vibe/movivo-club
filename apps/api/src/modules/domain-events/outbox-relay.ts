@@ -8,26 +8,15 @@ import { QUEUE } from '../jobs/jobs.config';
 import { QueueManager } from '../jobs/queue-manager.service';
 import { WorkerFactory } from '../jobs/worker.factory';
 
-/** Job do dispatcher: só o id — o consumidor relê o evento no banco. */
 export interface DomainEventJob {
   eventId: string;
 }
 
 type RelayJob = { kind: 'SCAN' | 'KICK' };
 
-/** Eventos publicados por execução do relé. */
 const RELAY_BATCH = 200;
-/** Varredura de segurança: pega o que um `flushSoon` perdido deixou para trás. */
 const RELAY_SCAN_EVERY_MS = 10_000;
 
-/**
- * Relé do outbox: lê `domain_events` não publicados e enfileira um job por evento na fila
- * `domain-events`, com `jobId` = id do evento (o BullMQ não duplica um job ainda presente).
- *
- * O SELECT usa `FOR UPDATE SKIP LOCKED`: duas execuções simultâneas nunca publicam o mesmo
- * lote. Se o enqueue der certo e o commit falhar, o evento volta a sair no próximo ciclo — o
- * recibo por consumidor no dispatcher absorve a duplicata.
- */
 @Injectable()
 export class OutboxRelay implements OnModuleInit {
   constructor(
@@ -52,10 +41,6 @@ export class OutboxRelay implements OnModuleInit {
       );
   }
 
-  /**
-   * Pede uma publicação imediata (chamar DEPOIS do commit da transação que gravou o evento).
-   * Pedidos simultâneos colapsam num só job via deduplicação do BullMQ.
-   */
   async flushSoon(): Promise<void> {
     await this.queues.enqueue(
       QUEUE.outboxRelay,
@@ -67,7 +52,6 @@ export class OutboxRelay implements OnModuleInit {
     );
   }
 
-  /** Publica um lote. Devolve quantos eventos saíram. */
   async relay(): Promise<number> {
     return this.db.runAsSystem(async (tx) => {
       const pending = await tx.execute<{ id: string; type: string }>(

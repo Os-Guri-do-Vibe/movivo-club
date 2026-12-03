@@ -266,12 +266,10 @@ beforeEach(() => {
 const startEditing = async () =>
   userEvent.click(await screen.findByRole('button', { name: 'Editar' }));
 
-/** A sessão (cabeçalho recolhível) pelo título: o nome do botão começa com ele. */
 const sessionToggle = (title: string) =>
   screen.getByRole('button', { name: new RegExp(`^${title}`) });
 const openSession = async (title: string) => userEvent.click(sessionToggle(title));
 
-/** O bloco de um dia da semana do protocolo. */
 const dayBlock = (name: string) =>
   within(screen.getByRole('list', { name: 'Semana do protocolo' })).getByRole('listitem', { name });
 const titlesIn = (name: string) =>
@@ -363,7 +361,6 @@ describe('ProtocolReview — edição do treino', () => {
     expect(screen.getByText('Alterações não salvas')).toBeInTheDocument();
     expect(onStateChange).toHaveBeenLastCalledWith({ editing: true, dirty: true });
 
-    // Voltar para "Ver" com alterações pede confirmação.
     await userEvent.click(screen.getByRole('button', { name: 'Ver' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Descartar alterações' }));
     expect(screen.queryByText('Alterações não salvas')).toBeNull();
@@ -421,12 +418,10 @@ describe('ProtocolReview — edição do treino', () => {
     expect(titlesIn('Sábado')).toEqual(['Corrida leve']);
     expect(screen.getByText('Sessão Corrida leve movida para Sábado.')).toBeInTheDocument();
     expect(sessionToggle('Corrida leve')).toHaveAttribute('aria-expanded', 'true');
-    // O foco acompanha o botão depois que o cartão muda de bloco.
     expect(
       screen.getByRole('button', { name: 'Mover sessão Corrida leve para o próximo dia' }),
     ).toHaveFocus();
     expect(screen.getByText('Alterações não salvas')).toBeInTheDocument();
-    // Quem não foi tocado continua no mesmo dia.
     expect(titlesIn('Quarta-feira')).toEqual(['Força A']);
 
     await userEvent.click(
@@ -490,7 +485,6 @@ describe('ProtocolReview — edição do treino', () => {
     const times = screen.getByLabelText('Vezes por semana da sessão Força A');
     await userEvent.clear(times);
     await userEvent.type(times, '2');
-    // A segunda vez ainda não tem dia: fica à vista, em "Sem dia definido".
     const unplaced = screen.getByRole('region', { name: 'Sessões sem dia definido' });
     expect(within(unplaced).getAllByRole('article')).toHaveLength(1);
     expect(unplaced).toHaveTextContent('Força A');
@@ -505,7 +499,6 @@ describe('ProtocolReview — edição do treino', () => {
     expect(titlesIn('Quarta-feira')).toEqual(['Força A']);
     expect(screen.queryByRole('region', { name: 'Sessões sem dia definido' })).toBeNull();
 
-    // Sem repetir a mesma sessão no mesmo dia: da segunda vai para a terça, mas não para a quarta.
     const next = () =>
       screen.getAllByRole('button', {
         name: 'Mover sessão Força A para o próximo dia',
@@ -539,7 +532,6 @@ describe('ProtocolReview — edição do treino', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Primeiro exercício da nova sessão' });
     await userEvent.click(within(dialog).getByRole('button', { name: /Leg press/ }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    // A sessão nova (resumo "Novo treino") abre; a original continua recolhida.
     const created = screen.getByRole('button', { name: /Novo treino/ });
     expect(created).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('button', { name: /Corpo inteiro/ })).toHaveAttribute(
@@ -594,7 +586,6 @@ describe('ProtocolReview — edição do treino', () => {
     await userEvent.click(down);
     expect(exerciseNames()).toEqual(['Remada baixa', 'Agachamento']);
     expect(screen.getByText('Agachamento movido para a posição 2 de 2.')).toBeInTheDocument();
-    // No fim da lista o ↓ desabilita e o foco passa para o ↑ do mesmo exercício.
     expect(screen.getByRole('button', { name: 'Descer Agachamento' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Subir Agachamento' })).toHaveFocus();
   });
@@ -609,7 +600,6 @@ describe('ProtocolReview — edição do treino', () => {
     expect(exerciseNames()).toEqual(['Remada baixa', 'Agachamento']);
     expect(screen.getByRole('button', { name: /Reordenar Remada baixa/ })).toHaveFocus();
 
-    // Arrastar: pressionar a alça arma a linha; soltar sobre a outra move para lá.
     const rows = within(
       screen.getByRole('list', { name: 'Exercícios da sessão Força A' }),
     ).getAllByRole('listitem');
@@ -628,7 +618,6 @@ describe('ProtocolReview — edição do treino', () => {
     await openSession('Força A');
     await userEvent.click(screen.getByRole('button', { name: 'Adicionar exercício do catálogo' }));
     const dialog = await screen.findByRole('dialog', { name: 'Adicionar exercício' });
-    // Quem já está na sessão aparece, mas desabilitado.
     expect(within(dialog).getByRole('button', { name: /Agachamento/ })).toBeDisabled();
     await userEvent.selectOptions(within(dialog).getByLabelText('Grupo muscular'), 'core');
     expect(within(dialog).getByRole('status')).toHaveTextContent('1 exercício');
@@ -637,7 +626,6 @@ describe('ProtocolReview — edição do treino', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: /Prancha/ }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(exerciseNames()).toEqual(['Agachamento', 'Remada baixa', 'Prancha']);
-    // Por tempo: o campo vira "Tempo (s)".
     expect(screen.getByLabelText('Tempo em segundos de Prancha')).toHaveValue(30);
 
     await userEvent.click(screen.getByRole('button', { name: 'Remover Remada baixa' }));
@@ -689,7 +677,6 @@ describe('ProtocolReview — edição do treino', () => {
     await openSession('Força A');
     await userEvent.clear(screen.getByLabelText('Duração em minutos da sessão Força A'));
     await userEvent.type(screen.getByLabelText('Duração em minutos da sessão Força A'), '55');
-    // Recolhida, a sessão com problema se abre sozinha ao voltar o erro do servidor.
     await openSession('Força A');
     expect(screen.queryByLabelText('Séries de Agachamento')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Salvar edição' }));

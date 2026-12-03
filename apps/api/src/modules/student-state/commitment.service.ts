@@ -1,7 +1,3 @@
-/**
- * Compromissos do aluno: o passo combinado na conversa da semana, o prazo e o que aconteceu.
- * Cada especialista só enxerga e reavalia os seus. Roda sob a sessão RLS do próprio aluno.
- */
 import { Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, inArray, isNull, lt, lte } from 'drizzle-orm';
 
@@ -15,7 +11,6 @@ import {
   type OpenCommitment,
 } from './commitments';
 
-/** Quantos dias depois de combinado o aluno recebe o lembrete do meio da semana. */
 export const NUDGE_AFTER_DAYS = 3;
 const MAX_OPEN = 3;
 
@@ -27,7 +22,6 @@ export interface NudgeableCommitment extends OpenCommitment {
 export class CommitmentService {
   constructor(private readonly db: TenantDatabase) {}
 
-  /** Passos em aberto combinados antes de hoje: os que o especialista precisa reavaliar agora. */
   async openForReview(
     userId: string,
     sources: readonly CommitmentSource[],
@@ -56,7 +50,6 @@ export class CommitmentService {
     }));
   }
 
-  /** Registra o novo passo; o anterior da mesma origem que ficou sem veredito é encerrado. */
   async record(
     userId: string,
     source: CommitmentSource,
@@ -109,7 +102,6 @@ export class CommitmentService {
     return review.length;
   }
 
-  /** Passos com 3 dias ou mais de vida, ainda dentro do prazo e sem lembrete. */
   async dueForNudge(userId: string, today: string): Promise<NudgeableCommitment[]> {
     const rows = await this.db.runAsUser(userId, 'USER', (tx) =>
       tx

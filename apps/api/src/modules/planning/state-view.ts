@@ -1,10 +1,3 @@
-/**
- * Visão tipada do Estado do Aluno para o planejamento.
- *
- * O `StudentStateReader` devolve fatias genéricas (JSON compacto para o prompt). Aqui elas viram
- * uma estrutura com tipo, lida de forma defensiva: dado ausente vira `null`/vazio e o
- * planejador decide se dá para seguir ou se abre um caso para a equipe.
- */
 import type {
   AvailabilityWindow,
   DeclaredGoal,
@@ -41,7 +34,6 @@ export interface StateView {
   availability: {
     windows: AvailabilityWindow[];
     variesWeekly: boolean;
-    /** Sessões próprias (da MOVIVO) por semana, sem o esporte externo. */
     maxSessionsPerWeek: number;
   } | null;
   dietaryRestrictions: string[];
@@ -51,20 +43,16 @@ export interface StateView {
     externalSports: ExternalSportPractice[];
     venues: TrainingVenue[];
     executions: ExecutionRow[];
-    /** Mesociclo de musculação do plano ativo; na renovação, define o próximo. */
     activeMesocycle: Mesocycle | null;
   };
   body: Record<string, { latest: number; on: string }>;
-  /** Leitura visual por foto (faixa de gordura corporal em %), quando o aluno enviou fotos. */
   bodyComposition: {
     assessedOn: string;
     bodyFatRange: { min: number; max: number } | null;
     confidence: string;
     comparison: string | null;
     observations: string[];
-    /** Grupos musculares lidos na foto: pontos fortes e a desenvolver. */
     muscleGroups: { region: string; status: string; note: string }[];
-    /** Alterações de alinhamento observadas (só as visíveis); para o profissional confirmar. */
     posture: { region: string; finding: string; degree: string }[];
     symmetry: string | null;
     strengths: string[];
@@ -161,7 +149,6 @@ export function parseStateView(slices: Record<string, unknown>): StateView {
   };
 }
 
-/** Preferência declarada de um domínio/chave (ex.: `FOOD`/`meals_per_day`). */
 export function preferenceOf(view: StateView, domain: string, key: string) {
   return view.preferences.find((p) => p.domain === domain && p.key === key)?.value;
 }

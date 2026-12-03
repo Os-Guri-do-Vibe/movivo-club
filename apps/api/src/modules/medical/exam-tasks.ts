@@ -1,10 +1,3 @@
-/**
- * Medicina: leitura do exame (visão, sobre PDF ou foto) e comentário cauteloso ao aluno.
- *
- * O comentário explica o que está dentro ou fora da referência do PRÓPRIO laudo e indica quando
- * procurar avaliação médica e com qual especialidade. Não afirma doença, não indica remédio e
- * não substitui consulta: o médico (CRM) da equipe lê cada exame pelo painel.
- */
 import { z } from 'zod';
 
 import {
@@ -18,8 +11,6 @@ import {
 import { defineAgentTask, type Validator, type Violation } from '../../core/agents/agent-task';
 import type { Assertion, EvalCase } from '../../core/agents/eval-case';
 import { fold, outputLanguageViolations } from '../planning/tasks/common';
-
-// --- Leitura (visão) -----------------------------------------------------------------------
 
 export const examReadInputSchema = z.object({
   fileKind: z.enum(['PDF', 'PHOTO']),
@@ -52,8 +43,6 @@ Regras:
   maxCorrectionRounds: 2,
 });
 
-// --- Comentário ao aluno -------------------------------------------------------------------
-
 export const examCommentInputSchema = z.object({
   examType: z.string().trim().max(80).nullable(),
   examDate: z.iso.date().nullable(),
@@ -61,9 +50,7 @@ export const examCommentInputSchema = z.object({
 });
 export type ExamCommentInput = z.infer<typeof examCommentInputSchema>;
 
-/** Orientação de remédio, dose ou suspensão nunca sai daqui. */
 const MEDICATION_ADVICE = /\b(dose|dosagem|posologia|suspend|interromp|parar de tomar)/;
-/** A mensagem manda procurar um médico; nunca promete que alguém da MOVIVO vai analisar o exame. */
 const INTERNAL_REVIEW_PROMISE =
   /\b(medic[oa]|equipe|profissional|profissionais|time)\b[^.]{0,40}\b(movivo|nosso|nossa|daqui)\b[^.]{0,40}\b(vai|vao|ira|irao)\b[^.]{0,20}\b(olhar|analisar|avaliar|ler|revisar|ver)\b|\b(vou|vamos) (encaminhar|passar|mandar)\b[^.]{0,30}\b(equipe|medic[oa]|profissional)/;
 
@@ -138,8 +125,6 @@ Regras:
   validators: examCommentValidators,
   maxCorrectionRounds: 2,
 });
-
-// --- Casos de avaliação --------------------------------------------------------------------
 
 const path = (
   p: string,

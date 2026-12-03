@@ -1,18 +1,5 @@
 'use client';
 
-/**
- * Tela do caso de PUBLICAÇÃO de protocolo (treino ou alimentar) na Fila do Profissional.
- *
- * Hierarquia (de relance → sob demanda):
- * 1. resumo do aluno (limpo, só os dados);
- * 2. "Detalhes e auditoria", recolhido e em colunas quando aberto;
- * 3. o plano (protagonista), com Ver/Editar — `ProtocolReview`;
- * 4. a barra de decisão fixa embaixo: regerar do zero, pedir ajuste (com orientação), recusar
- *    (com nota) e aprovar e liberar. Some durante a edição (a barra de salvar toma o lugar).
- *
- * Nenhum código técnico no corpo: o que serve à auditoria aparece traduzido, com o código pequeno
- * e separado dentro do painel.
- */
 import {
   ageInYears,
   type AnamnesisAnswersView,
@@ -120,7 +107,6 @@ function ProtocolStudentProfile({
       : 'Não informado';
   const answer = (step: number, id: string) =>
     answers ? (answerText(reading, step, id) ?? 'Não informado') : 'Não informado';
-  // Mesmos campos da revisão da v1; no plano alimentar a estratégia ocupa o lugar do mesociclo.
   const left: (readonly [string, string])[] = [
     ['Nome do Aluno', reading?.studentName ?? detail.student?.name ?? 'Aluno sem nome'],
     ['Idade', answers ? (answerAge(answers) ?? 'Não informado') : 'Não informado'],
@@ -313,10 +299,6 @@ function BackToQueue({ dirty, onLeave }: { dirty: boolean; onLeave: () => void }
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* Decisão                                                                    */
-/* -------------------------------------------------------------------------- */
-
 function DecisionBar({
   caseId,
   kind,
@@ -440,10 +422,6 @@ function DecisionBar({
     </div>
   );
 }
-
-/* -------------------------------------------------------------------------- */
-/* Detalhes e auditoria                                                       */
-/* -------------------------------------------------------------------------- */
 
 function AuditPanel({
   detail,

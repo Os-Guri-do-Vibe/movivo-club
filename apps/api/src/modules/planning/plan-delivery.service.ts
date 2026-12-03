@@ -1,11 +1,3 @@
-/**
- * Entrega dos protocolos ao aluno pelo WhatsApp. Usado tanto pela publicação automática quanto
- * pela aprovação do profissional.
- *
- * Fluxo v2 (copy do Bruno, 2026-11-10): a MOVIVO entrega DOIS protocolos, treino e alimentar, como
- * dois PDFs gerados na hora do envio e mandados como arquivo. NENHUMA mensagem leva link (nem página
- * do plano, nem comunidade): o aluno guarda os PDFs e tira dúvidas respondendo a conversa.
- */
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { and, eq, inArray } from 'drizzle-orm';
 
@@ -22,10 +14,6 @@ import {
 import { PlanViewService } from './plan-view.service';
 import { nutritionPlanPdf, protocolPdfFileName, trainingPlanPdf } from './protocol-pdf';
 
-/**
- * Primeira entrega: UMA bolha de texto (aviso + oferta de ajuste) e, em seguida, um PDF por
- * protocolo, cada um com a sua legenda.
- */
 export function protocolsReadyBubbles(firstName: string | null): string[] {
   return [
     [
@@ -48,10 +36,6 @@ export const PROTOCOLS_READY_DOCUMENTS: readonly WhatsappDocument[] = [
   },
 ];
 
-/**
- * Atualização de um protocolo só. Não diz quem revisou: o ajuste pode vir do profissional ou do
- * agente (a nutricionista autônoma refaz o alimentar), e o texto continua verdadeiro nos dois casos.
- */
 export function protocolUpdatedBubbles(
   domain: 'TRAINING' | 'NUTRITION',
   firstName: string | null,
@@ -86,7 +70,6 @@ export class PlanDelivery implements OnModuleInit {
     private readonly planDocuments: PlanDocumentRegistry,
   ) {}
 
-  /** O envio pelo WhatsApp pede o PDF por aqui: gerado na hora, a partir do protocolo vigente. */
   onModuleInit(): void {
     this.planDocuments.register({ render: (userId, kind) => this.renderPdf(userId, kind) });
   }
@@ -113,7 +96,6 @@ export class PlanDelivery implements OnModuleInit {
       : null;
   }
 
-  /** Envia só quando treino e alimentação estão ativos: o aluno nunca recebe o plano pela metade. */
   async sendWhenComplete(userId: string, idempotencyKey?: string): Promise<boolean> {
     const active = await this.db.runAsSystem(async (tx) => {
       const [training] = await tx
@@ -131,10 +113,6 @@ export class PlanDelivery implements OnModuleInit {
     return active ? this.sendProtocols(userId, idempotencyKey) : false;
   }
 
-  /**
-   * Depois de publicar um plano: o primeiro plano do aluno segue o fluxo completo (os dois PDFs).
-   * Se ele já tinha um plano daquele domínio, é uma atualização: só o PDF do que mudou.
-   */
   async sendAfterPublish(
     userId: string,
     domain: 'TRAINING' | 'NUTRITION',
@@ -145,10 +123,6 @@ export class PlanDelivery implements OnModuleInit {
       : this.sendWhenComplete(userId, idempotencyKey);
   }
 
-  /**
-   * `idempotencyKey` (o id do plano publicado) torna a mensagem idempotente: repetir a chamada
-   * para o mesmo plano reaproveita o mesmo `dedupeId` e o aluno recebe uma vez só.
-   */
   async sendUpdate(
     userId: string,
     domain: 'TRAINING' | 'NUTRITION',
@@ -168,7 +142,6 @@ export class PlanDelivery implements OnModuleInit {
     return true;
   }
 
-  /** Primeira entrega: a mensagem de texto e os dois PDFs (treino e alimentar), sem link. */
   async sendProtocols(userId: string, idempotencyKey?: string): Promise<boolean> {
     const dedupeId = `plan-ready_${userId}_${idempotencyKey ?? Date.now()}`;
     const job: WhatsappOutboundJob = {
@@ -182,7 +155,6 @@ export class PlanDelivery implements OnModuleInit {
     return true;
   }
 
-  /** O aluno já teve um plano publicado desse domínio (ativo substituído ou ainda ativo)? */
   private async hadPreviousPlan(userId: string, domain: 'TRAINING' | 'NUTRITION') {
     const table = domain === 'TRAINING' ? trainingPlans : nutritionPlans;
     const rows = await this.db.runAsSystem((tx) =>

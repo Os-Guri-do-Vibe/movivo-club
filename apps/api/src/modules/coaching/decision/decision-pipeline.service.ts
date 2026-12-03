@@ -1,12 +1,3 @@
-/**
- * Pipeline de decisão: PROPOSTA (agente) → DECISÃO (motor de políticas) → EXECUÇÃO (comando de
- * domínio). Cada passo deixa uma linha, com a versão da política aplicada — é o que permite
- * responder "por que a MOVIVO fez isso?" e atender a revisão humana (LGPD art. 20).
- *
- * Tudo roda DENTRO da transação de quem chama: a proposta, a decisão e a execução (que muda o
- * estado) são atômicas, e os eventos saem pelo outbox. O que NÃO é `EXECUTE` não é executado:
- * abre um caso na fila da equipe com o resumo do que foi proposto e por quê.
- */
 import { Injectable } from '@nestjs/common';
 import { and, eq, gt } from 'drizzle-orm';
 
@@ -40,29 +31,19 @@ import {
 import { reviewWindowMs } from '../policy/protocol-review-window';
 import { PublishedPolicies } from '../policy/published-policies';
 
-/** Quanto tempo uma proposta pendente de resposta humana continua válida. */
 const PROPOSAL_TTL_DAYS = 7;
 const DAY_MS = 86_400_000;
 
 export interface DecideInput {
   userId: string;
-  /** Tarefa de agente que produziu a proposta (ex.: `goals.define_strategy`). */
   taskId: string;
   triggerEventId: string | null;
   proposal: CoachingProposal;
-  /** Versão do Estado do Aluno lida pelo agente. */
   stateVersion: number;
   modelRunId: string | null;
-  /** Só para `SHORTEN_SESSION`: duração prevista da sessão. */
   sessionPlannedMinutes?: number;
-  /** Só para `ADD_SESSION`: treinos a mais já incluídos naquela semana. */
   extraSessionsThisWeek?: number;
-  /**
-   * Rascunho montado pelo próprio profissional (do zero ou a partir de uma geração que falhou):
-   * nunca sai sozinho; vai para a Fila como revisão obrigatória até ele aprovar.
-   */
   professionalDraft?: boolean;
-  /** Protocolo de prova com caso clínico: revisão obrigatória do nutricionista. */
   clinicalNutritionReview?: boolean;
 }
 
@@ -201,7 +182,6 @@ export class DecisionPipeline {
     };
   }
 
-  /** Registra o resultado da execução de uma decisão `EXECUTE`. */
   async recordExecution(
     tx: TenantTransaction,
     input: {
@@ -235,9 +215,6 @@ export class DecisionPipeline {
     verdict: DecisionVerdict,
   ): Promise<string> {
     const domain = ACTION_DOMAIN[input.proposal.action.type];
-    // O que a IA muda no protocolo do aluno entra na Fila do Profissional: obrigatória (só sai
-    // com a liberação humana) ou opcional (liberada sozinha ao fim da janela). O resto da
-    // exceção vai para Alertas.
     const action = input.proposal.action;
     const protocol = isProtocolChange(action);
     const optional = hasAutoRelease(action) && verdict === 'ASK';
@@ -253,7 +230,6 @@ export class DecisionPipeline {
         subject: { proposalId, decisionId },
         reviewUrgency: protocol ? (optional ? 'OPTIONAL' : 'MANDATORY') : null,
         autoReleaseAt: optional ? new Date(Date.now() + reviewWindowMs(action)) : null,
-        // Em português: nem o tipo da ação nem o código da política aparecem crus no painel.
         summary: humanizeSystemText(
           input.professionalDraft
             ? `Protocolo montado pelo profissional, em edição. ${input.proposal.rationale.join(' ')}`
@@ -283,7 +259,6 @@ export class DecisionPipeline {
     return exception.id;
   }
 
-  /** Abre um caso na fila da equipe (revisão a pedido, dúvida que exige profissional, falha). */
   async openCase(
     tx: TenantTransaction,
     input: {
@@ -299,7 +274,6 @@ export class DecisionPipeline {
       summary: string;
       subject: Record<string, string>;
       priority?: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
-      /** Caso da Fila do Profissional sem proposta (ex.: troca sem equivalente seguro). */
       mandatoryReview?: boolean;
       diagnostics?: Record<string, unknown>;
     },
@@ -313,7 +287,6 @@ export class DecisionPipeline {
         priority: input.priority ?? 'NORMAL',
         domain: input.domain,
         subject: input.subject,
-        // Geração que falhou: o aluno não recebe nada até um profissional refazer (revisão obrigatória).
         reviewUrgency: mandatory ? 'MANDATORY' : null,
         summary: input.summary.slice(0, 1_500),
         diagnostics: input.diagnostics ?? null,
@@ -333,7 +306,6 @@ export class DecisionPipeline {
     return exception.id;
   }
 
-  /** Abre um caso para falha de geração (o agente não produziu saída válida, dado faltando). */
   openFailureCase(
     tx: TenantTransaction,
     input: {
@@ -342,7 +314,6 @@ export class DecisionPipeline {
       summary: string;
       subject: Record<string, string>;
       priority?: 'LOW' | 'NORMAL' | 'HIGH';
-      /** Tarefa, violações e saída reprovada do agente (ver `exception_cases.diagnostics`). */
       diagnostics?: Record<string, unknown>;
     },
   ): Promise<string> {

@@ -81,7 +81,6 @@ describe('PainSection', () => {
       expect(option).toHaveClass('justify-start');
       expect(option?.firstElementChild).toHaveClass('rounded-full');
     }
-    // Regiões são múltipla escolha: o indicador é o quadrado de check.
     expect(region).toHaveClass('justify-start');
     expect(region.firstElementChild).toHaveClass('rounded-md');
   });

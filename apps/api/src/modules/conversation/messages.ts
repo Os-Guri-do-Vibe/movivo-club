@@ -1,18 +1,8 @@
-/**
- * Textos do comunicador. Guardrails de linguagem da MOVIVO: sem diagnóstico, tratamento, cura,
- * promessa de resultado, culpa ou comparação; o respaldo dos profissionais fica visível e a IA
- * não aparece como quem decide. As ações executadas são descritas em texto fixo (verificável);
- * só a resposta de dúvida vem do modelo.
- */
 import { WHATSAPP_BUBBLE_SEPARATOR } from '../jobs/whatsapp-outbound.contract';
 
 export const EMERGENCY_MESSAGE =
   'O que você descreveu pode ser sério. Pare qualquer atividade agora e procure atendimento médico imediatamente (SAMU 192 ou o pronto-socorro mais próximo). Já avisei a equipe de profissionais da MOVIVO e vamos falar com você assim que possível.';
 
-/**
- * Tema que o profissional responsável marcou como fora do atendimento: a conversa sobre ele se
- * encerra e o aluno é convidado, com educação, a voltar ao foco da MOVIVO e aos objetivos dele.
- */
 export const FORBIDDEN_TOPIC_MESSAGE =
   'Esse é um assunto que eu não trato por aqui, tudo bem? O meu foco é cuidar do seu treino, da sua alimentação, dos seus hábitos e dos seus objetivos. Me conta: como posso te ajudar com isso hoje?';
 
@@ -22,23 +12,16 @@ export const ESCALATED_MESSAGE =
 export const HUMAN_REVIEW_MESSAGE =
   'Combinado: pedi a revisão de uma pessoa da equipe de profissionais da MOVIVO. Ela vai olhar o que foi decidido e o motivo, e responde por aqui. Até lá, as mudanças automáticas no seu plano ficam em espera.';
 
-/** Reação alérgica (garganta, boca, rosto, pele ou respiração depois de uma exposição). */
 export const ALLERGY_EMERGENCY_MESSAGE =
   'Isso pode ser uma reação alérgica e merece atenção agora. Pare de comer o que causou, não treine e, se você tem um remédio para alergia indicado pelo seu médico, use como ele orientou. Se a garganta fechar, a voz mudar, os lábios ou a língua incharem, faltar ar ou você sentir tontura, ligue para o SAMU (192) ou vá ao pronto-socorro imediatamente. Já avisei a equipe da MOVIVO. Me conta como você está agora?';
 
-/** Registro de um alimento a que o aluno declarou alergia. */
 export function allergenLoggedMessage(allergen: string): string {
   return `Atenção: na sua anamnese você contou que tem alergia a ${allergen}. Se aparecer qualquer sintoma (coceira, inchaço na boca, nos lábios ou na garganta, manchas na pele, falta de ar ou tontura), procure atendimento imediatamente, pelo SAMU (192) ou no pronto-socorro.`;
 }
 
-/** Sofrimento emocional: acolhimento e onde buscar ajuda agora, sem fluxo de treino. */
 export const MENTAL_DISTRESS_MESSAGE =
   'Obrigado por confiar isso a mim. O que você está sentindo importa, e você não precisa passar por isso sem apoio. Se estiver em risco agora, ligue para o SAMU (192). Para conversar com alguém a qualquer hora, o CVV atende de graça pelo 188 ou pelo chat em cvv.org.br. Já avisei a equipe da MOVIVO, e eu continuo por aqui.';
 
-/**
- * Pressão arterial elevada informada pelo aluno. A orientação é geral (repouso, nova medida,
- * sinais de alerta) e não substitui o médico que acompanha a pressão.
- */
 export function bloodPressureMessage(bp: { systolic: number; diastolic: number }): string {
   const value = `${bp.systolic} por ${bp.diastolic}`;
   const warning =
@@ -58,11 +41,9 @@ export const PAIN_MESSAGE =
 export const OUT_OF_SCOPE_MESSAGE =
   'Esse assunto foge do que eu acompanho por aqui. Posso te ajudar com treino (de qualquer modalidade), alimentação, hábitos, sono, recuperação e bem-estar. Me conta como estão os treinos ou o que você quer ajustar na sua rotina.';
 
-/** Apresenta a persona como IA (transparência): nunca como pessoa. */
 export const greetingMessage = ({ name, article }: { name: string; article: 'a' | 'o' }) =>
   `Oi! Aqui é ${article} ${name}, assistente de IA da MOVIVO, com a equipe de profissionais por trás. Posso ajustar o seu treino, a semana ou a alimentação, ou tirar uma dúvida. Como posso ajudar?`;
 
-/** Treino mudou de dia (e o que estava no dia foi para o lugar dele, se havia). */
 export function sessionMovedMessage(
   moved: { title: string; day: string },
   swapped: { title: string; day: string } | null,
@@ -75,7 +56,6 @@ export function sessionMovedMessage(
   return `Fechado! ${moved.title} ficou para ${moved.day}${rest}.${link}`;
 }
 
-/** Treino que tinha ficado de fora da semana voltou, no dia pedido. */
 export function sessionRestoredMessage(
   title: string,
   day: string,
@@ -86,7 +66,6 @@ export function sessionRestoredMessage(
   return `Fechado! ${title} tinha ficado de fora desta semana e voltou para ${day}.${swap}${link}`;
 }
 
-/** Confirmação antes de reorganizar a semana inteira. */
 export function confirmAvailabilityMessage(days: string): string {
   return `Pelo que entendi, nesta semana você pode treinar ${days}. Posso reorganizar os treinos nesses dias? Responda *sim* ou me diga os dias certos.`;
 }
@@ -97,20 +76,16 @@ export const AVAILABILITY_KEPT_MESSAGE =
 export const PHOTO_CHECK_DISCARDED_MESSAGE =
   'Tudo bem, não registrei essa foto. Quando quiser, me manda de novo ou me conta o que comeu.';
 
-/** Cumprimento depois da primeira apresentação: sem se reapresentar a cada "bom dia". */
 export const SHORT_GREETING_MESSAGE = 'Oi! Como posso te ajudar hoje?';
 
-/** O treino de hoje ficou aberto no link: o chat pergunta a duração e fecha. */
 export function workoutOpenMessage(title: string | null): string {
   return `Seu treino de hoje${title ? ` (${title})` : ''} ficou aberto no link. Quanto tempo ele durou? Eu fecho por aqui para você.`;
 }
 
-/** O aluno disse que não fez o treino que ficou aberto: encerrado como não feito. */
 export function workoutAbandonedMessage(title: string | null): string {
   return `Tudo bem, marquei o treino de hoje${title ? ` (${title})` : ''} como não feito, sem contar como treino. Quando quiser, me diz como seguimos.`;
 }
 
-/** O chat fechou o treino que ficou aberto. O retorno do treino chega em seguida. */
 export function workoutClosedMessage(title: string | null, minutes: number): string {
   return `Pronto, fechei o seu treino de hoje${title ? ` (${title})` : ''} com ${minutes} minutos. Já já chega o retorno do treino por aqui.`;
 }
@@ -187,24 +162,20 @@ export function swapScopeQuestion(from: string, to: string): string {
   return `Posso trocar ${from} por ${to}. Você quer fazer essa troca só no treino de hoje, ou quer que eu atualize o seu protocolo com essa substituição?`;
 }
 
-/** Troca só de hoje: nada muda no protocolo, o aluno apenas é orientado a fazer a troca na sessão. */
 export function swapTodayMessage(from: string, to: string, why: string): string {
   return `Combinado! No treino de hoje, faça ${to} no lugar de ${from}. ${why} O seu protocolo continua como está.`;
 }
 
 export const SWAP_DECLINED_MESSAGE = 'Tudo bem, deixei o seu treino como está.';
 
-/** Troca no protocolo que passou a fila do profissional (revisão opcional, liberada sozinha). */
 export function swapQueuedMessage(from: string, to: string): string {
   return `Combinado! A troca de ${from} por ${to} no seu protocolo passa por uma checagem rápida da equipe e, em poucos minutos, te envio o protocolo atualizado.`;
 }
 
-/** Troca no protocolo que só um profissional libera (aluno com PAR-Q de risco). */
 export function swapPendingReviewMessage(from: string, to: string): string {
   return `Anotei a troca de ${from} por ${to} no seu protocolo. Um profissional da MOVIVO precisa revisar antes; assim que liberar, te envio o protocolo atualizado.`;
 }
 
-/** Troca no protocolo liberada pela equipe (ou pela janela): o protocolo atualizado vai junto. */
 export function swapReleasedMessage(from: string, to: string, link: string): string {
   return `Pronto! Troquei ${from} por ${to} no seu protocolo. Aqui está o treino atualizado: ${link}`;
 }
@@ -212,7 +183,6 @@ export function swapReleasedMessage(from: string, to: string, link: string): str
 export const SWAP_REJECTED_MESSAGE =
   'A equipe avaliou a troca que você pediu e, por enquanto, o exercício continua como está no seu protocolo. Se quiser, me diga outro exercício que incomoda.';
 
-/** A equipe alterou o protocolo que já estava em uso. */
 export function protocolAmendedMessage(kind: 'TRAINING' | 'NUTRITION', link: string): string {
   const what = kind === 'TRAINING' ? 'o seu plano de treino' : 'o seu plano alimentar';
   return `A equipe da MOVIVO atualizou ${what}. Veja como ficou: ${link}`;
@@ -226,10 +196,6 @@ const listOf = (names: readonly string[]) =>
     ? (names[0] ?? '')
     : `${names.slice(0, -1).join(', ')} e ${names[names.length - 1] ?? ''}`;
 
-/**
- * O exercício citado não está no plano: diz o que o próximo treino tem, em vez de repetir a
- * pergunta (achado: a mesma pergunta 8× seguidas quando o aluno citava o protocolo antigo).
- */
 export function swapNotInPlanMessage(
   mention: string,
   next: { title: string; names: readonly string[] } | null,
@@ -240,12 +206,10 @@ export function swapNotInPlanMessage(
   return `Não encontrei ${mention} no seu plano atual. No seu próximo treino (${next.title}) você tem: ${listOf(next.names)}. Qual deles você quer trocar?`;
 }
 
-/** Mais de um exercício do plano casa com o que o aluno disse. */
 export function swapWhichMessage(names: readonly string[]): string {
   return `No seu treino tem ${listOf(names)}. Qual deles você quer trocar?`;
 }
 
-/** O exercício pedido no lugar não serve: diz por quê e oferece o equivalente. */
 export function swapRequestedRefusedMessage(
   requested: string,
   why: 'UNSAFE' | 'DIFFERENT_MUSCLE' | 'NOT_FOUND',

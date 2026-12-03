@@ -1,4 +1,3 @@
-/** Mensagens do registro alimentar pelo WhatsApp: a lista e os números vêm do código. */
 import { MEAL_SLOT_LABELS, type MealSlot } from '@movivo/shared';
 
 import { WHATSAPP_BUBBLE_SEPARATOR } from '../jobs/whatsapp-outbound.contract';
@@ -14,7 +13,6 @@ export interface ListedItem {
 const listOf = (items: readonly ListedItem[]) =>
   items.map((item) => `- ${num(item.grams)} g de ${item.label}`).join('\n');
 
-/** Os quatro números de uma refeição, um por linha (o aluno bate o olho e entende). */
 export function macroLines(totals: DayTotals): string {
   return [
     `Calorias: ${num(totals.energyKcal)} kcal`,
@@ -31,10 +29,6 @@ const namesOf = (labels: readonly string[]) =>
     ? (labels[0] ?? '')
     : `${labels.slice(0, -1).join(', ')} e ${labels.at(-1) as string}`;
 
-/**
- * Transparência sobre o que não veio da tabela de alimentos: o que entrou por estimativa e o que
- * ficou sem número nenhum (e por isso não está nos totais).
- */
 export function tableNotes(input: {
   estimatedLabels: readonly string[];
   unmatchedLabels: readonly string[];
@@ -61,7 +55,6 @@ function todayLine(day: {
   return `Hoje até agora: ${num(day.totals.energyKcal)} kcal${day.targetKcal ? ` (meta ~${num(day.targetKcal)})` : ''} · ${num(day.totals.proteinG)} g de proteína${day.targetProteinG ? ` (meta ${num(day.targetProteinG)})` : ''}`;
 }
 
-/** "seu almoço", "sua ceia" (achado: "Registrei seu ceia"). */
 export function mealWithArticle(meal: MealSlot): string {
   const label = MEAL_SLOT_LABELS[meal].toLowerCase();
   return `${meal === 'SUPPER' ? 'sua' : 'seu'} ${label}`;
@@ -73,11 +66,9 @@ export function foodLogMessage(input: {
   mealTotals: DayTotals;
   day: { totals: DayTotals; targetKcal: number | null; targetProteinG: number | null };
   comment: string | null;
-  /** As porções vieram de foto (estimativa visual). */
   portionsEstimated: boolean;
   estimatedLabels?: readonly string[];
   unmatchedLabels?: readonly string[];
-  /** Registro de outro dia (correção de ontem): a linha "hoje até agora" não se aplica. */
   otherDay?: boolean;
 }): string {
   const { meal, items, mealTotals, day, comment } = input;
@@ -97,7 +88,6 @@ export function foodLogMessage(input: {
   return blocks.join(WHATSAPP_BUBBLE_SEPARATOR);
 }
 
-/** Consulta ("quantas calorias tem isso?"): responde os números e deixa claro que nada foi registrado. */
 export function foodQueryMessage(input: {
   items: readonly ListedItem[];
   totals: DayTotals;
@@ -115,13 +105,6 @@ export function foodQueryMessage(input: {
   return blocks.join(WHATSAPP_BUBBLE_SEPARATOR);
 }
 
-// --- Plausibilidade da leitura por foto --------------------------------------------------------
-
-/**
- * Teto de energia por refeição para uma leitura de FOTO (achado do teste de 2026-11-25: um lanche
- * de pão de queijo com café virou 2.444 kcal, com 350 g de pão de queijo e 100 g de açúcar). Acima
- * disso, ou de 3× o previsto no plano, a estimativa pede conferência antes de entrar no dia.
- */
 const PHOTO_KCAL_CEILING: Readonly<Record<MealSlot, number>> = {
   BREAKFAST: 1_400,
   MORNING_SNACK: 1_000,
@@ -146,7 +129,6 @@ export function photoLooksImplausible(input: {
   return input.energyKcal > ceiling;
 }
 
-/** Leitura de foto acima do plausível: mostra o que foi visto e pede para conferir. */
 export function photoPortionCheckMessage(input: {
   meal: MealSlot;
   items: readonly ListedItem[];
@@ -161,7 +143,6 @@ Isso daria cerca de ${num(input.energyKcal)} kcal, bem acima do comum para essa 
   ].join(WHATSAPP_BUBBLE_SEPARATOR);
 }
 
-/** Registro apagado a pedido do aluno. */
 export function foodLogRemovedMessage(input: {
   meal: MealSlot;
   day: { totals: DayTotals; targetKcal: number | null; targetProteinG: number | null };

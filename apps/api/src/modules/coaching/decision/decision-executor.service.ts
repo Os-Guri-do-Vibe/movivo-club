@@ -9,16 +9,11 @@ import {
 import { OutboxRelay } from '../../domain-events/outbox-relay';
 import { DecisionPipeline, type DecisionOutcome } from './decision-pipeline.service';
 
-/** O que um comando de domínio devolve ao ser executado: o nome e os ids do que mudou. */
 export interface CommandResult {
   command: string;
   result: Record<string, unknown>;
 }
 
-/**
- * Proposta → decisão → execução, tudo na mesma transação: a decisão, a mudança de estado e os
- * eventos são atômicos. Só quem tem a decisão `EXECUTE` em mãos roda o comando.
- */
 @Injectable()
 export class DecisionExecutor {
   constructor(

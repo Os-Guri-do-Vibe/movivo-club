@@ -7,12 +7,6 @@ import type { ConsentItemView } from '@/lib/anamnesis-api';
 import { Checkbox, QuestionStack } from './fields';
 import { ConsentLabel } from './step1-registration';
 
-/**
- * Primeira tela da anamnese complementar: quem já era aluno aceitou textos anteriores, e a
- * versão atual do serviço descreve plano de treino e de alimentação, vários profissionais e IA
- * dentro de regras publicadas. Um aceite de texto antigo não prova consentimento ao texto novo,
- * então os obrigatórios são aceitos de novo, com o corpo completo à vista.
- */
 export function ComplementaryConsents({
   consents,
   saving,

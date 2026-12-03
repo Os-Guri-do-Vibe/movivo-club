@@ -1,8 +1,3 @@
-/**
- * Rascunhos (estado de formulário, com números como texto) de cada etapa da anamnese e a
- * conversão para o payload que a API valida. Tudo aqui é função pura: o servidor continua sendo
- * a autoridade, e esta camada só evita enviar o que ele recusaria.
- */
 import type {
   DeclaredGoalKind,
   DaySlot,
@@ -37,32 +32,24 @@ const orUndefined = <T>(text: string, build: (clean: string) => T): T | undefine
   return clean === '' ? undefined : build(clean);
 };
 
-/** Opção da lista cujo valor numérico fica mais perto de `value`. */
 function nearestOption(options: readonly string[], value: number): string {
   return options.reduce((best, option) =>
     Math.abs(Number(option) - value) < Math.abs(Number(best) - value) ? option : best,
   );
 }
 
-/** Hoje no calendário do aluno, `AAAA-MM-DD`. */
 export function todayIso(now = new Date()): string {
   const month = String(now.getMonth() + 1).padStart(2, '0');
   const day = String(now.getDate()).padStart(2, '0');
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
-// --- Validação de faixa e formato (mensagens exibidas ao aluno) ---------------------------
-//
-// Campo vazio nunca é erro aqui: obrigatoriedade é do `*Complete`, que trava o "Continuar".
-
-/** Número preenchido fora de `[min, max]` (ou com casas, quando `integer`). */
 function outOfRange(text: string, min: number, max: number, integer = false): boolean {
   if (text.trim() === '') return false;
   const value = num(text);
   return value === undefined || value < min || value > max || (integer && !Number.isInteger(value));
 }
 
-/** Tempo `mm:ss`, `h:mm:ss` ou `hh:mm:ss` incompleto ou fora de `[min, max]` segundos. */
 function timeInvalid(text: string, minSeconds: number, maxSeconds: number): boolean {
   if (text.trim() === '') return false;
   if (!/^\d{1,2}(:\d{2}){1,2}$/.test(text.trim())) return true;
@@ -72,7 +59,6 @@ function timeInvalid(text: string, minSeconds: number, maxSeconds: number): bool
 
 const MAX_EVENT_YEARS_AHEAD = 3;
 
-/** Último dia aceito para um evento: 31/12 de daqui a 3 anos (o mesmo teto do calendário). */
 export function lastEventDate(now = new Date()): Date {
   return new Date(now.getFullYear() + MAX_EVENT_YEARS_AHEAD, 11, 31);
 }
@@ -111,7 +97,6 @@ export const sportDurationError = (text: string) =>
 export const mealsOutsideError = (text: string) =>
   outOfRange(text, 0, 21, true) ? 'Informe de 0 a 21 refeições por semana.' : undefined;
 
-/** Teto do orçamento aceito pela API: R$ 1.000.000,00, em centavos. */
 const MAX_FOOD_BUDGET_CENTS = 100_000_000;
 
 export function foodBudgetError(cents: string): string | undefined {
@@ -125,8 +110,6 @@ export function measurementError(kind: MeasurementKind, text: string): string | 
   const [min, max] = MEASUREMENT_BOUNDS[kind];
   return outOfRange(text, min, max) ? `Informe entre ${min} e ${max} cm.` : undefined;
 }
-
-// --- 2. Objetivos -------------------------------------------------------------------------
 
 export type GoalEmphasis = 'AESTHETICS' | 'PERFORMANCE' | 'HEALTH' | 'BALANCED';
 export type EventKind = 'RUNNING_RACE' | 'HYROX_RACE' | 'STRENGTH_EVENT' | 'OTHER_EVENT';
@@ -211,22 +194,16 @@ export function goalsFromBlock(block: unknown): GoalsDraft {
   };
 }
 
-// --- 3. Seu treino com a MOVIVO -----------------------------------------------------------
-
 export type CoachedModalityKey = 'STRENGTH' | 'RUNNING' | 'HYROX';
 
 export interface ModalityDraft {
   selected: boolean;
-  /** `true` = já pratica; `false` = quer começar; `null` = ainda não respondeu. */
   practicing: boolean | null;
   level: Exclude<ExperienceLevel, 'NONE'> | null;
-  /** Onde faz a maior parte dos treinos da modalidade (pratique ou queira começar). */
   venue: TrainingVenue | null;
   weeklyKm: string;
-  /** `mm:ss` ou `h:mm:ss`. */
   fiveK: string;
   hyroxRaces: string;
-  /** `hh:mm:ss`. */
   hyroxBest: string;
 }
 
@@ -278,7 +255,6 @@ export function modalitiesPayload(d: ModalitiesDraft) {
           ...(key === 'HYROX'
             ? {
                 hyroxRaces: Math.round(num(m.hyroxRaces) ?? 0),
-                // Sem prova feita não há melhor tempo (o campo some da tela, o valor também).
                 ...((num(m.hyroxRaces) ?? 0) > 0
                   ? { hyroxBestSeconds: clockToTotal(m.hyroxBest) }
                   : {}),
@@ -318,7 +294,6 @@ export function modalitiesFromBlock(block: unknown): ModalitiesDraft {
   const data = block as
     | {
         modalities?: Array<Record<string, unknown>>;
-        /** Blocos antigos: um local para todas as modalidades. */
         venues?: TrainingVenue[];
       }
     | undefined;
@@ -341,18 +316,10 @@ export function modalitiesFromBlock(block: unknown): ModalitiesDraft {
   return { modalities };
 }
 
-// --- 4. Sua semana -------------------------------------------------------------------------
-//
-// Ordem da etapa: o que já ocupa a semana (esporte externo), quando dá para treinar, o teto de
-// treinos e, por último, sono e estresse. Tudo é informação: a MOVIVO decide o resto.
-
 export interface ExternalSportDraft {
   sport: ExternalSport | null;
-  /** Nome do esporte, digitado quando o aluno escolhe "Outro". */
   sportOther: string;
-  /** Dias por semana (1 a 7). */
   sessions: string;
-  /** Duração média de uma sessão: `mm:ss` (45:00) ou `h:mm:ss` a partir de uma hora. */
   duration: string;
   rpe: number | null;
   fixedDays: Weekday[];
@@ -370,19 +337,16 @@ export const newExternalSport = (): ExternalSportDraft => ({
 const MIN_SESSION_MINUTES = 10;
 const MAX_SESSION_MINUTES = 600;
 
-/** Mais dias fixos do que dias por semana não faz sentido. */
 export function fixedDaysExceedSessions(sessions: string, fixedDays: readonly Weekday[]): boolean {
   const days = num(sessions);
   return days !== undefined && fixedDays.length > days;
 }
 
-/** Duração digitada como `mm:ss` / `h:mm:ss` → minutos. */
 function durationMinutes(text: string): number | undefined {
   const seconds = clockToTotal(text);
   return seconds === undefined ? undefined : Math.round(seconds / 60);
 }
 
-/** Em "Outro" o nome do esporte é obrigatório: sem ele a MOVIVO não sabe o que planejar. */
 export const sportOtherError = (s: Pick<ExternalSportDraft, 'sport' | 'sportOther'>) =>
   s.sport === 'OTHER' && s.sportOther.trim() === '' ? 'Informe qual é o esporte.' : undefined;
 
@@ -424,7 +388,6 @@ function externalSportsPayload(sports: readonly ExternalSportDraft[]) {
 function externalSportsFromBlock(sports: Array<Record<string, unknown>>): ExternalSportDraft[] {
   return sports.map((s) => ({
     sport: s.sport as ExternalSport,
-    // O nome digitado só existe em "Outro"; nos demais o rótulo é o do próprio esporte.
     sportOther: s.sport === 'OTHER' && typeof s.label === 'string' ? s.label : '',
     sessions: s.sessionsPerWeek ? String(s.sessionsPerWeek) : '',
     duration: s.minutesPerSession ? secondsToRaceTime(Number(s.minutesPerSession) * 60) : '',
@@ -442,22 +405,14 @@ export interface DayWindowDraft {
 }
 
 export interface RoutineDraft {
-  /** `undefined` = ainda não respondeu; `false` = não pratica outro esporte. */
   practicesOtherSport: boolean | undefined;
-  /** Esportes que o aluno já pratica por fora: a MOVIVO planeja em volta deles. */
   externalSports: ExternalSportDraft[];
-  /** Dias da semana em que o aluno pode treinar. */
   days: Weekday[];
-  /** Período da maioria dos dias marcados (padrão). */
   slot: DaySlot | null;
-  /** Tempo por treino na maioria dos dias marcados (padrão). */
   availableMinutes: string;
-  /** `true` = algum dia tem período ou tempo próprio; sem resposta vale como não. */
   hasDayOverrides: boolean | undefined;
-  /** Período e tempo dos dias que fogem do padrão. */
   overrides: Partial<Record<Weekday, DayWindowDraft>>;
   variesWeekly: boolean | undefined;
-  /** Horas de sono, `hh:mm`. */
   sleep: string;
   stress: '' | 'LOW' | 'MODERATE' | 'HIGH';
 }
@@ -475,7 +430,6 @@ export const EMPTY_ROUTINE: RoutineDraft = {
   stress: '',
 };
 
-/** Período e tempo valendo num dia: o próprio, quando há, senão o padrão. */
 export function dayWindow(d: RoutineDraft, day: Weekday) {
   const own = d.hasDayOverrides === true ? d.overrides[day] : undefined;
   return { slot: own?.slot ?? d.slot, minutes: own?.minutes || d.availableMinutes };
@@ -506,7 +460,6 @@ export function routinePayload(d: RoutineDraft) {
   };
 }
 
-/** Horas de sono fora da faixa que a API aceita. */
 export function sleepOutOfRange(text: string): boolean {
   const hours = sleepHours(text);
   return hours !== undefined && (hours < MIN_SLEEP_HOURS || hours > MAX_SLEEP_HOURS);
@@ -530,7 +483,6 @@ export function routineComplete(d: RoutineDraft): boolean {
   );
 }
 
-/** Valor mais repetido; no empate, o que aparece primeiro. */
 function mostFrequent<T>(values: readonly T[]): T | undefined {
   const count = (value: T) => values.filter((v) => v === value).length;
   return values.reduce<T | undefined>(
@@ -541,10 +493,6 @@ function mostFrequent<T>(values: readonly T[]): T | undefined {
 
 type SportsBlock = { externalSports?: Array<Record<string, unknown>> } | undefined;
 
-/**
- * Esporte externo salvo: o da etapa 4; em sessão salva antes da mudança, o da etapa 3. Sem
- * nenhum dos dois, a pergunta fica sem resposta.
- */
 function savedExternalSports(routine: SportsBlock, legacyModalities: SportsBlock) {
   const sports = routine?.externalSports ?? legacyModalities?.externalSports;
   if (!sports) return { practicesOtherSport: undefined, externalSports: [] };
@@ -552,10 +500,6 @@ function savedExternalSports(routine: SportsBlock, legacyModalities: SportsBlock
   return { practicesOtherSport: externalSports.length > 0, externalSports };
 }
 
-/**
- * Etapa 4 salva → rascunho. `legacyModalities` é o bloco da etapa 3: sessões salvas antes da
- * mudança guardavam lá o esporte externo.
- */
 export function routineFromBlock(block: unknown, legacyModalities?: unknown): RoutineDraft {
   const data = block as
     | {
@@ -601,8 +545,6 @@ export function routineFromBlock(block: unknown, legacyModalities?: unknown): Ro
   };
 }
 
-// --- 5. Preferências de treino e saúde geral ----------------------------------------------
-
 export interface PreferencesDraft {
   priority: 'MAX_RESULT' | 'BALANCED' | 'ENJOYMENT' | null;
   muscleEmphasis: MuscleEmphasisRegion[];
@@ -646,7 +588,6 @@ export function preferencesPayload(d: PreferencesDraft) {
   };
 }
 
-/** Pergunta de sim ou não: respondida e, com "sim", com o texto preenchido. */
 function answeredWithText(answer: boolean | undefined, text: string): boolean {
   return answer !== undefined && (!answer || text.trim() !== '');
 }
@@ -671,8 +612,6 @@ export function preferencesFromBlock(block: unknown): PreferencesDraft {
     muscleEmphasis: (prefs.muscleEmphasis as MuscleEmphasisRegion[] | undefined) ?? [],
   };
 }
-
-// --- 6. Dores e limitações ----------------------------------------------------------------
 
 export { EMPTY_PAIN };
 
@@ -712,8 +651,6 @@ export function painComplete(pain: PainData): boolean {
   );
 }
 
-// --- 7. Alimentação -----------------------------------------------------------------------
-
 export type DietaryRestriction =
   'VEGETARIAN' | 'VEGAN' | 'LACTOSE_FREE' | 'GLUTEN_FREE' | 'HALAL' | 'KOSHER';
 export type Supplement =
@@ -727,7 +664,6 @@ export interface AllergyDraft {
 export interface NutritionDraft {
   cookingCapacity: 'NONE' | 'BASIC' | 'GOOD' | null;
   mealsOutsideHomePerWeek: string;
-  /** Orçamento mensal para alimentação, em centavos (só dígitos). */
   foodBudgetCents: string;
   usualMeals: MealSlot[];
   dietaryRestrictions: DietaryRestriction[];
@@ -760,7 +696,6 @@ export function nutritionPayload(d: NutritionDraft) {
     cookingCapacity: d.cookingCapacity,
     mealsOutsideHomePerWeek: Math.round(num(d.mealsOutsideHomePerWeek) ?? 0),
     foodBudgetMonthlyBrl: Number(d.foodBudgetCents) / 100,
-    // O número de refeições é a quantidade marcada: o aluno responde uma pergunta só.
     mealsPerDay: d.usualMeals.length,
     usualMeals: d.usualMeals,
     dietaryRestrictions: d.dietaryRestrictions,
@@ -815,8 +750,6 @@ export function nutritionFromBlock(block: unknown): NutritionDraft {
   };
 }
 
-// --- 8. Corpo (opcional) ------------------------------------------------------------------
-
 export const BODY_FIELDS: readonly MeasurementKind[] = [
   'WAIST',
   'HIP',
@@ -837,7 +770,6 @@ export function bodyPayload(d: BodyDraft, measuredOn: string) {
   };
 }
 
-/** A etapa é opcional: só bloqueia medida preenchida fora da faixa plausível. */
 export function bodyValid(d: BodyDraft): boolean {
   return BODY_FIELDS.every((kind) => !measurementError(kind, d[kind] ?? ''));
 }

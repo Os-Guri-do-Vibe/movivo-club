@@ -1,21 +1,4 @@
 import { migrationPostgresTls } from '../src/core/database/postgres-tls';
-/**
- * Teste de integração da ANAMNESE (US-1.3 / valida TASK-1.3.1..1.3.4 + achados do Sato).
- *
- * Roda contra o stack real, **como a aplicação** (`movivo_app` via PgBouncer 5433).
- * Prova:
- *   (feliz)   start→3 blocos→submit: usuário criado (ONBOARDING), consentimento
- *             migrado, PAR-Q LIBERADO;
- *   (bloqueio) PAR-Q de risco → BLOQUEADO_AGUARDANDO_CLEARANCE + requires_professional_review;
- *   (gate)    bloco 2 barrado sem consentimento de saúde (nada persistido);
- *   (cifra)   `data_block_2` no banco é bytea, não contém o plaintext;
- *   (IDOR)    token A não acessa a sessão B;
- *   (72h)     sessão IN_PROGRESS expirada → EXPIRED com data_block_2 descartado;
- *   (Sato #1) RLS anônima isola por sessão: escopado à sessão A, a linha órfã de B
- *             não é lida nem alterada (o achado 1 não reproduz mais).
- *
- * Pré-requisito: `pnpm run infra:up` + `db:migrate`.
- */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -70,9 +53,7 @@ const appClient = postgres({
   max: 3,
   prepare: false,
   idle_timeout: 5,
-  onnotice: () => {
-    /* notices podem conter valores — nunca vão para o log do teste. */
-  },
+  onnotice: () => {},
 });
 const db = drizzle(appClient) as unknown as DrizzleClient;
 const tenant = new TenantDatabase(db);
@@ -90,11 +71,6 @@ const logger = {
   warn: () => undefined,
   setContext: () => undefined,
 } as never;
-/**
- * Fake da fila: este teste exercita o onboarding, não o pipeline de protocolo (US-2.4).
- * Captura os jobs para conseguir ler o código de verificação enviado ao WhatsApp — é a
- * única forma de o teste "receber" o código, já que ele nunca é persistido em claro.
- */
 const enqueued: Array<{ queue: string; payload: Record<string, unknown> }> = [];
 const queues = {
   enqueue: async (queue: string, _name: string, payload: Record<string, unknown>) => {
@@ -134,9 +110,7 @@ const adminClient = postgres({
 
   max: 1,
   idle_timeout: 5,
-  onnotice: () => {
-    /* notices podem conter valores — nunca vão para o log do teste. */
-  },
+  onnotice: () => {},
 });
 
 let seq = 0;
@@ -166,7 +140,6 @@ async function acceptRequired(token: string) {
   );
 }
 
-/** Prova a posse do número lendo o código do job enfileirado (nunca do banco). */
 async function verifyPhone(token: string, phoneNumber: string) {
   const before = enqueued.length;
   await service.sendPhoneCode(token, phoneNumber);
@@ -175,7 +148,6 @@ async function verifyPhone(token: string, phoneNumber: string) {
   await service.verifyPhoneCode(token, job.payload.code as string);
 }
 
-/** Etapa 1 completa: consentimentos + número provado + cadastro persistido. */
 async function completeStep1(token: string, data = step1()) {
   await acceptRequired(token);
   await verifyPhone(token, data.phoneNumber);
@@ -209,7 +181,6 @@ describe('ANAMNESE em 9 etapas — fluxo completo', () => {
     await completeSteps(service, token);
 
     const result = await service.submit(token);
-    // A UI recebe SOMENTE o outcome — nunca o estado clínico nem as respostas.
     expect(result).toEqual({ status: 'SUBMITTED', outcome: 'READY' });
 
     const [user] = await adminClient<Array<{ id: string; status: string; requires: boolean }>>`
@@ -217,14 +188,12 @@ describe('ANAMNESE em 9 etapas — fluxo completo', () => {
         FROM users WHERE phone_number = ${b1.phoneNumber}`;
     expect(user).toMatchObject({ status: 'ONBOARDING', requires: false });
 
-    // Consentimento de saúde migrado para o titular.
     const [consent] = await adminClient<Array<{ user_id: string }>>`
       SELECT user_id FROM consents
         WHERE anamnesis_session_id = (SELECT id FROM anamnesis_sessions WHERE token = ${token})
           AND consent_type = 'HEALTH_DATA'`;
     expect(consent.user_id).toBe(user.id);
 
-    // Estado do Aluno projetado.
     const [profile] = await adminClient<
       Array<{ profile: { heightCm: number; modalities: unknown[] } }>
     >`
@@ -248,7 +217,6 @@ describe('ANAMNESE em 9 etapas — fluxo completo', () => {
       SELECT type FROM domain_events WHERE user_id = ${user.id} AND type = 'OnboardingCompleted'`;
     expect(event?.type).toBe('OnboardingCompleted');
 
-    // Confirmação no WhatsApp e início do trial; o protocolo legado não é mais disparado.
     const jobs = enqueued.slice(before).map((j) => j.queue);
     expect(jobs).toContain('whatsapp-outbound');
     expect(jobs).toContain('conversion-sequence');
@@ -263,7 +231,6 @@ describe('ANAMNESE em 9 etapas — fluxo completo', () => {
     const { token } = await service.start({});
     await completeStep1(token);
 
-    // Sem o consentimento próprio, nada é gravado.
     await expect(photos.put(token, 'FRONT', jpeg)).rejects.toThrow(/Autorize/);
 
     await consents.recordForSessionToken(
@@ -279,7 +246,7 @@ describe('ANAMNESE em 9 etapas — fluxo completo', () => {
     );
     await photos.put(token, 'FRONT', jpeg);
     await photos.put(token, 'LEFT', jpeg);
-    await photos.put(token, 'LEFT', jpeg); // substitui, não duplica
+    await photos.put(token, 'LEFT', jpeg);
     await photos.remove(token, 'LEFT');
 
     const view = await service.getByToken(token);
@@ -438,7 +405,6 @@ describe('ANAMNESE — PAR-Q de risco', () => {
     const [signal] = await adminClient<Array<{ kind: string; status: string }>>`
       SELECT kind, status FROM safety_events WHERE user_id = ${user.id}`;
     expect(signal).toMatchObject({ kind: 'PARQ_POSITIVE', status: 'ACTIVE' });
-    // A revisão do PAR-Q é o protocolo (Fila do Profissional, obrigatório): não há caso SAFETY.
     const exceptions = await adminClient<Array<{ kind: string }>>`
       SELECT kind FROM exception_cases WHERE user_id = ${user.id}`;
     expect(exceptions.filter((e) => e.kind === 'SAFETY')).toEqual([]);
@@ -516,7 +482,6 @@ describe('ANAMNESE COMPLEMENTAR — aluno que já existia', () => {
     await service.submit(first);
     const [user] = await adminClient<Array<{ id: string }>>`
       SELECT id FROM users WHERE phone_number = ${b1.phoneNumber}`;
-    // Volta o aluno ao estado de quem aceitou só o texto de saúde antigo.
     await adminClient`DELETE FROM consents WHERE user_id = ${user.id}::uuid`;
     await adminClient`
       INSERT INTO consents (user_id, consent_type, version, accepted)
@@ -573,7 +538,6 @@ describe('ANAMNESE COMPLEMENTAR — aluno que já existia', () => {
     await service.submit(token);
     const [user] = await adminClient<Array<{ id: string }>>`
       SELECT id FROM users WHERE phone_number = ${b1.phoneNumber}`;
-    // Anamnese antiga (3 etapas) do mesmo aluno, para o pré-preenchimento.
     await adminClient`
       INSERT INTO anamnesis_sessions (token, user_id, status, expires_at, submitted_at, data_block_1, data_block_3)
       VALUES (${`legado-${RUN}-${user.id.slice(0, 8)}`}, ${user.id}, 'SUBMITTED', now(), now() - interval '1 day',

@@ -1,9 +1,3 @@
-/**
- * Integração — Strava. Pré-requisito: `pnpm run infra:up`, com o contêiner `movivo-api` parado.
- * A API do Strava é falsa (fetch); o que se prova com Postgres real: o link do WhatsApp leva ao
- * OAuth, a volta guarda os tokens cifrados (link de uso único), a atividade do webhook vira treino
- * registrado uma vez só e a desautorização apaga a conexão.
- */
 import 'reflect-metadata';
 
 import { type INestApplication } from '@nestjs/common';

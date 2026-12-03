@@ -1,4 +1,3 @@
-/** Alunos elegíveis ao link diário e utilidades de fuso local. */
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 
 import { CONSENT_TEXTS } from '@movivo/shared';
@@ -12,20 +11,11 @@ export interface EligibleStudent {
   timezone: string;
 }
 
-/**
- * Opções das varreduras. `force` ignora o horário (execução manual pelo painel); `userIds`
- * restringe a varredura a esses alunos (execução para alunos específicos). Sem `userIds`, a
- * varredura passa por toda a base elegível, como no agendamento.
- */
 export interface ScanOptions {
   force?: boolean;
   userIds?: readonly string[];
 }
 
-/**
- * Plano de treino ativo, assinatura ativa/em trial e consentimento de saúde vigente. Com
- * `onlyUserIds`, só entre esses alunos (quem não cumpre as regras continua de fora).
- */
 export function loadEligibleStudents(
   db: TenantDatabase,
   onlyUserIds?: readonly string[],
@@ -56,7 +46,6 @@ export function loadEligibleStudents(
   );
 }
 
-/** Data (`YYYY-MM-DD`) e hora (`HH:mm`) locais; `null` se o fuso do aluno for inválido. */
 export function localParts(now: Date, timezone: string): { date: string; time: string } | null {
   try {
     const parts = new Intl.DateTimeFormat('en-CA', {

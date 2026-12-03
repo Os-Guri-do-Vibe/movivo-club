@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * Abas de acompanhamento do painel de agentes: Testes (as tarefas estão acertando?), Modelos (qual
- * IA atende cada tipo de tarefa) e Custos (quanto a IA gastou). Todas seguem o mesmo molde da
- * lista de agentes: cartão com borda fina, linhas separadas, colunas iguais em todas as linhas e
- * um cabeçalho que só aparece quando o painel é largo o bastante para virar tabela.
- */
 import type { ReactNode } from 'react';
 import type { AgentCosts, AgentsOverview, ModelTierName } from '@movivo/shared';
 
@@ -55,10 +49,6 @@ function Empty({ children }: { children: ReactNode }) {
     </p>
   );
 }
-
-/* -------------------------------------------------------------------------- */
-/* Testes                                                                     */
-/* -------------------------------------------------------------------------- */
 
 const TESTS_COLUMNS = '@3xl:grid-cols-[minmax(0,2fr)_9rem_minmax(0,2fr)]';
 
@@ -122,10 +112,6 @@ export function TestsTab({ tasks }: { tasks: AgentsOverview['tasks'] }) {
     </div>
   );
 }
-
-/* -------------------------------------------------------------------------- */
-/* Modelos                                                                    */
-/* -------------------------------------------------------------------------- */
 
 export function ModelsTab({
   overview,
@@ -206,10 +192,6 @@ export function ModelsTab({
     </div>
   );
 }
-
-/* -------------------------------------------------------------------------- */
-/* Custos                                                                     */
-/* -------------------------------------------------------------------------- */
 
 const COSTS_COLUMNS =
   '@3xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_7rem]';

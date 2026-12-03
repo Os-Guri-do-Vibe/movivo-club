@@ -1,9 +1,3 @@
-/*
- * Ato 03. Fundo escuro e a fotografia da página: quatro painéis altos (2:3) em P&B, com
- * cortina de cima para baixo na primeira vez que aparecem. O híbrido é um painel
- * tipográfico — a soma das outras duas. No mobile, faixa com rolagem lateral (snap).
- */
-
 .modalities {
   overflow: hidden;
 }
@@ -34,17 +28,11 @@
   max-width: 40ch;
 }
 
-/* --- Painéis ---------------------------------------------------------------
- * Mobile: grade 2 × 2 com as quatro modalidades visíveis (a coluna da direita um passo
- * acima, como no desktop). Desktop: quatro colunas, com o desnível animado pelo `lift`.
- */
 .rail {
   --lift: 28px;
   padding-top: var(--lift);
 }
 
-/* Desnível alternado: Corrida e Treino híbrido um passo acima de Musculação e HYROX
- * (no desktop, o efeito `lift` parte deles alinhados e os leva até aqui com o scroll). */
 .panel[data-lift] {
   translate: 0 calc(-1 * var(--lift));
 }
@@ -135,11 +123,6 @@
   color: var(--color-text-primary-dark);
 }
 
-/* --- Para quem é ------------------------------------------------------------
- * Comparação lado a lado, sem cartões: duas colunas que dividem a mesma grade (subgrid),
- * então a linha N de um lado tem a mesma altura da linha N do outro. Linhas finas entre os
- * itens e um divisor vertical no meio; verde marca o "é", Coral Vivo marca o "não é".
- */
 .audience {
   display: grid;
   justify-items: center;

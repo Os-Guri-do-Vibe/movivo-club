@@ -1,9 +1,5 @@
 'use client';
 
-/**
- * Contagem de casos abertos da Fila do Profissional e dos Alertas (sino do cabeçalho e selos do menu). Um só
- * `fetch` periódico alimenta os dois; falha de rede mantém o último número (nunca zera).
- */
 import {
   createContext,
   useCallback,
@@ -29,9 +25,7 @@ const EMPTY: ExceptionsSummary = {
 
 interface SummaryContext {
   summary: ExceptionsSummary;
-  /** Relê agora (ao abrir o sino), sem esperar a próxima rodada. */
   refresh: () => Promise<void>;
-  /** Troca o resumo pelo que o servidor devolveu (ex.: depois de "marcar todas como lidas"). */
   replace: (summary: ExceptionsSummary) => void;
 }
 
@@ -62,7 +56,6 @@ export function ExceptionsSummaryProvider({ children }: { children: ReactNode })
     };
   }, [refresh]);
 
-  // Função estável: quem relê ao abrir o sino não dispara de novo a cada resumo novo.
   const refreshNow = useCallback(() => refresh(), [refresh]);
   const value = useMemo(
     () => ({ summary, refresh: refreshNow, replace: setSummary }),

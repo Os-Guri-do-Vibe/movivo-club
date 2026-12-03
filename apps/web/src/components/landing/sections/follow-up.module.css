@@ -14,7 +14,6 @@
   max-width: 15ch;
 }
 
-/* --- Ritmo: vertical no mobile, horizontal no desktop ---------------------- */
 .rhythmWrap {
   --node: 14px;
   position: relative;
@@ -146,7 +145,6 @@
   }
 }
 
-/* --- Quando algo muda ------------------------------------------------------ */
 .changes {
   display: grid;
   gap: var(--space-8);
@@ -205,7 +203,6 @@
   text-align: center;
 }
 
-/* Bloco da largura do botão: a nota fica centralizada embaixo dele. */
 @media (min-width: 640px) {
   .cta {
     width: fit-content;

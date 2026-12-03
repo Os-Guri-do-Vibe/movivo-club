@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * Plano alimentar na revisão: metas do dia (treino × descanso, mesma grade nas duas) e as
- * refeições com o cardápio em opções A/B/C — alimento, quantidade como o aluno mede e energia, em
- * colunas alinhadas. Orientações, suplementos e refeições livres ficam em painéis sob demanda.
- * Na edição: metas, parte da energia e proteína de cada refeição, orientação, e o cardápio
- * (alimento da base, quantidade, trocas). Nutrientes, totais e trocas o servidor recalcula.
- */
 import {
   mealEnergyIssue,
   normalizeFoodName,
@@ -42,10 +35,6 @@ type NutritionProtocol = Extract<Protocol, { kind: 'NUTRITION' }>;
 type FoodOption = NonNullable<NutritionProtocol['foodOptions']>[number];
 
 const ITEM_COLS = 'grid-cols-[minmax(0,1fr)_5.5rem_5rem]';
-
-/* -------------------------------------------------------------------------- */
-/* Leitura                                                                    */
-/* -------------------------------------------------------------------------- */
 
 function TargetsCard({ title, targets }: { title: string; targets: DailyTargets }) {
   return (
@@ -316,10 +305,6 @@ export function NutritionPlanView({
     </div>
   );
 }
-
-/* -------------------------------------------------------------------------- */
-/* Edição                                                                     */
-/* -------------------------------------------------------------------------- */
 
 const ICON = cn(
   FOCUS_RING,

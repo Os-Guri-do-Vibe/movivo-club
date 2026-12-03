@@ -9,7 +9,6 @@ import { useLandingPortal } from '../ui/use-landing-portal';
 
 import styles from './trust.module.css';
 
-/** Área à esquerda, grau e situação à direita; "em andamento" fica mais discreto. */
 function CredentialList({ items }: { items: readonly Credential[] }) {
   return (
     <ul className={styles.drawerList}>
@@ -25,7 +24,6 @@ function CredentialList({ items }: { items: readonly Credential[] }) {
   );
 }
 
-/** Formação completa do Responsável Técnico em um drawer (ESC, foco preso, retorno do foco). */
 export function LeonardoDetails() {
   const portal = useLandingPortal();
   const professional = RESPONSIBLE_PROFESSIONAL;

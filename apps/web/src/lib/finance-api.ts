@@ -1,7 +1,3 @@
-/**
- * Escritas do Financeiro (lançar e estornar despesa). Passam pelo BFF, que só encaminha os
- * caminhos liberados em `control-mutation-path.ts`; o backend exige `FINANCE_WRITE`.
- */
 import { expenseWriteResponseSchema, type CreateExpenseInput } from '@movivo/shared';
 
 import { call } from './marketing-api';

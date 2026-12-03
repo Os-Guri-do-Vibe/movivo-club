@@ -13,7 +13,6 @@ export const tierRouteSchema = z.object({
   vision: z.boolean(),
 });
 
-/** Rotas de um nível, em ordem de failover (a primeira é a preferida). */
 export const saveTierRoutesRequestSchema = z
   .object({ routes: z.array(tierRouteSchema).min(1).max(4) })
   .refine((v) => new Set(v.routes.map((r) => `${r.vendor}:${r.model}`)).size === v.routes.length, {

@@ -34,10 +34,8 @@ describe('DailySeriesChart', () => {
     );
     const total = newStudentsDaily.reduce((sum, point) => sum + point.value, 0);
     expect(screen.getByText(`${total} em 30 dias`)).toBeVisible();
-    // Um título por dia: o desenho nunca é a única via para o número.
     expect(screen.getAllByTitle(/novos alunos$/)).toHaveLength(30);
     expect(screen.getByTitle('13/07: 0 novos alunos')).toBeInTheDocument();
-    // A linha do shadcn/Recharts existe e usa a cor da série do design system.
     const line = document.querySelector('.recharts-line-curve');
     expect(line).toHaveAttribute('stroke', 'var(--color-value)');
   });

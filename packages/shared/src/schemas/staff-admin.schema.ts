@@ -1,9 +1,3 @@
-/**
- * Sistema → Administração: a equipe interna. Convidar (link para criar senha), mudar papel,
- * desativar/reativar, resetar MFA e encerrar sessões. Tudo exige `control_center.staff.manage`
- * (só ADMIN) e reconfirmação de identidade; o último ADMIN ativo não pode ser rebaixado nem
- * desativado.
- */
 import { z } from 'zod';
 
 import { controlCenterMetaSchema } from './control-center.schema';
@@ -62,7 +56,6 @@ export type StaffListResponse = z.infer<typeof staffListResponseSchema>;
 export const staffInviteInputSchema = z.object({
   name: z.string().trim().min(2, { error: 'Informe o nome.' }).max(120),
   email: z.email({ error: 'E-mail inválido.' }).max(255),
-  /** Telefone com DDI, só dígitos (ex.: 5511912345678). */
   phone: z
     .string()
     .transform((value) => value.replace(/\D/g, ''))
@@ -76,13 +69,11 @@ export const staffRoleInputSchema = z.object({ role: z.enum(STAFF_ROLES) });
 export const staffActionResponseSchema = z.object({
   data: z.object({
     message: z.string(),
-    /** Link do convite: mostrado uma vez a quem convidou, para enviar se o e-mail não sair. */
     inviteLink: z.string().nullable().optional(),
   }),
   meta: controlCenterMetaSchema,
 });
 
-/** Senha de conta interna: 12+ caracteres, com letra e número. */
 export const staffPasswordSchema = z
   .string()
   .min(12, { error: 'Use pelo menos 12 caracteres.' })

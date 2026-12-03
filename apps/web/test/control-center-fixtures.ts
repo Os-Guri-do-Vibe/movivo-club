@@ -1,11 +1,3 @@
-/**
- * Fixtures das projeções do Control Center (PR #67).
- *
- * Os objetos são deliberadamente válidos contra `control-center.schema.ts`, para que o
- * mesmo dado sirva ao teste de contrato (`control-center-api.test.ts`) e ao teste de
- * renderização dos setores. Métricas com `status: 'UNAVAILABLE'` e `value: null` existem
- * aqui porque "sem amostra" é um estado de produto — nunca deve virar zero inventado.
- */
 import type {
   ControlCenterComplianceResponse,
   ControlCenterFinanceResponse,
@@ -39,31 +31,22 @@ export function metric(overrides: Partial<ControlCenterMetric> = {}): ControlCen
   };
 }
 
-/** Métrica sem fonte de dado: valor nulo e status explicitamente indisponível. */
 export const unavailableMetric = metric({
   value: null,
   status: 'UNAVAILABLE',
   definition: 'Ainda não há fonte auditável para este número.',
 });
 
-/** Grade 7x24 completa: só a segunda-feira às 8h concentra eventos, o resto é baixo. */
 const heatmapCells: ControlCenterMarketingResponse['data']['signupSeasonality'] = Array.from(
   { length: 7 },
   (_, dayOfWeek) =>
     Array.from({ length: 24 }, (_, hour) => ({
       dayOfWeek,
       hour,
-      // Célula publicável é 0 ou >= 10 (k-anonimato): o backend já suprime as de 1 a 9.
       value: dayOfWeek === 1 && hour === 8 ? 40 : ((dayOfWeek + hour) % 5) * 10,
     })),
 ).flat();
 
-/**
- * Visão Geral (US-7.8): 5 linhas-resumo, uma por pilar. Cada `headline`/`details`
- * reaproveita o formato de métrica dos próprios pilares — é o mesmo contrato. O desenho
- * segue o recorte "mais importante e essencial" por pilar (North Star, MRR, cadastros,
- * bloqueio da IA e pior SLO como âncoras), com `signals` para o que não é número.
- */
 export const overviewResponse: ControlCenterOverviewResponse = {
   data: {
     pillars: [
@@ -319,7 +302,6 @@ export const financeResponse: ControlCenterFinanceResponse = {
         costBrl: 2.02,
       },
     ],
-    // US-8.4 — despesa lançada, custo por categoria/mês e resultado do período.
     totalExpense: metric({ value: 180, unit: 'BRL' }),
     expensePerActiveUser: metric({ value: 4.29, unit: 'BRL' }),
     costByCategory: [
@@ -370,8 +352,6 @@ export const financeResponse: ControlCenterFinanceResponse = {
       whatsappUnitsTotal: 284,
       unpricedAiJobs: 0,
     },
-    // US-8.5 — receita RECEBIDA. Série separada da contratada (`renewalCalendar`) de
-    // propósito: são grandezas diferentes e a tela nunca as soma.
     receivedRevenueByMonth: [
       { month: '2026-07', grossBrl: 1400, netBrl: 1344, settlements: 36 },
       { month: '2026-08', grossBrl: 1500, netBrl: 1440, settlements: 39 },
@@ -527,7 +507,6 @@ export const marketingResponse: ControlCenterMarketingResponse = {
   meta: { ...controlCenterMeta, dataQuality: [] },
 };
 
-/** Tráfego do site (PostHog) já agregado pela API, período de 30 dias. */
 export const webAnalyticsResponse: ControlCenterWebAnalyticsResponse = {
   data: {
     status: 'OK',
@@ -595,7 +574,6 @@ export const webAnalyticsResponse: ControlCenterWebAnalyticsResponse = {
 const countMetric = (value: number | null) =>
   value === null ? unavailableMetric : metric({ value });
 
-/** Insights de aquisição do banco, período de 30 dias. */
 export const marketingInsightsResponse: ControlCenterMarketingInsightsResponse = {
   data: {
     periodDays: 30,
@@ -713,8 +691,6 @@ export const studentDetailResponse: ControlCenterStudentDetailResponse = {
         goal: 'HYPERTROPHY',
         modalities: ['STRENGTH'],
       },
-      // Timeline com as origens fora de ordem de origem, mas já ordenada por tempo:
-      // é exatamente o que o backend entrega.
       timeline: [
         {
           at: '2026-08-10T13:00:00.000Z',
@@ -845,10 +821,6 @@ export const complianceResponse: ControlCenterComplianceResponse = {
   meta: { ...controlCenterMeta, dataQuality: [...controlCenterMeta.dataQuality] },
 };
 
-/**
- * Cap table fechado (10.000 bps) com lucro apurado. As ressalvas vêm da constante do
- * contrato, não de texto solto: é assim que a rota real responde.
- */
 const RODRIGO_ID = '33333333-3333-4333-8333-333333333333';
 const PEDRO_ID = '44444444-4444-4444-8444-444444444444';
 
@@ -991,7 +963,6 @@ export const partnerDistributionResponse: PartnerDistributionResponse = {
   meta: { ...controlCenterMeta, dataQuality: [...controlCenterMeta.dataQuality] },
 };
 
-/** Um documento em quarentena, ainda não indexado — o estado padrão do corpus. */
 export const knowledgeDocumentsResponse: KnowledgeDocumentsResponse = {
   data: {
     documents: [

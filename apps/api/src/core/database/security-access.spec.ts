@@ -8,8 +8,6 @@ import {
 } from './security-policies';
 
 describe('controles de acesso e trilha no banco', () => {
-  // A fila é do CARGO, não da pessoa: qualquer profissional ativo lê titular com
-  // consentimento de saúde ativo.
   it('qualquer profissional le users/anamnese com consentimento ativo, mas nao recebe UPDATE amplo', () => {
     const sql = buildRlsPoliciesSql();
     expect(sql).toContain("= 'PROFESSIONAL' AND public.has_active_health_consent");
@@ -21,14 +19,10 @@ describe('controles de acesso e trilha no banco', () => {
       .find((statement) => statement.includes('CREATE POLICY "anamnesis_sessions_rls_update"'));
     expect(usersUpdate).not.toContain('professional_assignments');
     expect(anamnesisUpdate).not.toContain('professional_assignments');
-    // Leitura/escrita de titular não passa mais por EXISTS em professional_assignments.
     const usersSelect = sql
       .split(';')
       .find((statement) => statement.includes('CREATE POLICY "users_rls_select"'));
     expect(usersSelect).not.toContain('professional_assignments');
-    // has_active_health_consent tem seu PRÓPRIO gate de ator (chamado de dentro da
-    // policy) — sem soltar o EXISTS aqui também, ele travaria de volta o acesso que
-    // a policy acima acabou de liberar pra qualquer profissional.
     const consentFn = buildProfessionalAccessSql('movivo_app')
       .split('CREATE OR REPLACE FUNCTION')
       .find((chunk) => chunk.includes('public.has_active_health_consent'));

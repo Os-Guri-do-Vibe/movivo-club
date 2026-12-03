@@ -1,18 +1,3 @@
-/**
- * Busca nos artigos da Base de Conhecimento (a metade de "recuperação" do RAG).
- *
- * A pergunta do aluno vira um vetor (embedding) e uma consulta textual. As duas buscas correm no
- * mesmo SQL e se fundem por RRF (Reciprocal Rank Fusion): o vetor pega o sentido ("quanto de
- * proteína" ≈ "ingestão proteica"); o texto pega o termo exato ("creatina", "RIR") e vale mesmo
- * sem acento. Um trecho só entra se tiver similaridade mínima com a pergunta (`RAG_MIN_COSINE`),
- * então pergunta fora do corpus devolve NADA — e "nada" é um resultado correto.
- *
- * Princípios:
- * - Quem chama nunca fica pior do que sem RAG: desligado, sem corpus, abaixo do piso, lento ou com
- *   erro, o resultado é uma lista vazia e a resposta segue como antes.
- * - A pergunta pode ter dado de saúde: é anonimizada antes de ir ao provedor de embedding e NUNCA
- *   vai para o log (só ids e notas dos trechos).
- */
 import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { PinoLogger } from 'nestjs-pino';
@@ -29,37 +14,28 @@ import {
   type QueryHint,
 } from './rag-text';
 
-/** O que o modelo recebe de cada trecho. */
 export interface EvidenceChunk {
   id: string;
   title: string;
   text: string;
 }
 
-/** O que a busca devolve, com as notas que a avaliação offline e o log precisam. */
 export interface RetrievedChunk extends EvidenceChunk {
   documentId: string | null;
   chunkIndex: number | null;
-  /** Similaridade de cosseno entre a pergunta e o trecho (0–1). */
   cosine: number;
-  /** Nota RRF (vetor + texto): só serve para ordenar. */
   score: number;
 }
 
 export interface SearchOptions {
   topK?: number;
   minCosine?: number;
-  /** Contexto de assunto que vai só no vetor (ver `QUERY_HINTS`); a busca textual não muda. */
   hint?: QueryHint;
 }
 
-/** Perguntas curtas demais ("e jejum?") não carregam sentido para buscar. */
 const MIN_QUESTION_CHARS = 8;
-/** Dois trechos do mesmo artigo repetem a mesma ideia; mais que isso tira o lugar de outra fonte. */
 const MAX_CHUNKS_PER_DOCUMENT = 2;
-/** Constante clássica do RRF: suaviza a diferença entre as primeiras posições. */
 const RRF_K = 60;
-/** A resposta ao aluno não espera a busca mais que isso: passou, segue sem evidência. */
 const RETRIEVAL_TIMEOUT_MS = 4_000;
 
 interface Row {
@@ -95,10 +71,6 @@ export class KnowledgeRetrievalService {
     return this.config.rag.enabled;
   }
 
-  /**
-   * A evidência que o agente recebe para responder `question`. Lista vazia quando o RAG está
-   * desligado ou nada passa do piso de similaridade. Nunca lança.
-   */
   async evidenceFor(
     question: string,
     options: { hint?: QueryHint } = {},
@@ -107,11 +79,6 @@ export class KnowledgeRetrievalService {
     return this.retrieve(question, 'question', options.hint);
   }
 
-  /**
-   * A evidência para uma mensagem proativa (revisão semanal): `topic` é uma consulta montada pelo
-   * código a partir de rótulos fixos dos sinais, NUNCA texto do aluno nem dado de saúde. Exige
-   * `RAG_ENABLED` e `RAG_PROACTIVE_ENABLED`. Nunca lança.
-   */
   async evidenceForTopic(topic: string): Promise<EvidenceChunk[]> {
     if (!this.enabled || !this.config.rag.proactiveEnabled) return [];
     return this.retrieve(topic, 'proactive');
@@ -147,10 +114,6 @@ export class KnowledgeRetrievalService {
     }
   }
 
-  /**
-   * A busca completa, ignorando a chave `RAG_ENABLED`: a avaliação offline (`rag:eval`) precisa
-   * medi-la antes de o RAG ser ligado.
-   */
   async search(question: string, options: SearchOptions = {}): Promise<RetrievedChunk[]> {
     const { topK: defaultTopK, minCosine: defaultMinCosine, candidates } = this.config.rag;
     const topK = options.topK ?? defaultTopK;
@@ -160,7 +123,6 @@ export class KnowledgeRetrievalService {
     const lexical = lexicalQuery(text);
     if (text.length < MIN_QUESTION_CHARS || lexical === '') return [];
 
-    // O contexto de assunto só entra no vetor: a busca textual segue só com as palavras da pergunta.
     const vector = await this.embedding.embed(
       options.hint ? `${text}\n${QUERY_HINTS[options.hint]}` : text,
     );

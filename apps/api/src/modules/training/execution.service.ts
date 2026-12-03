@@ -1,10 +1,3 @@
-/**
- * Execução do treino: o que o aluno vê no dia e o que registra, em qualquer modalidade.
- *
- * Tudo roda sob a sessão RLS do próprio aluno (`runAsUser`): um id de outro titular simplesmente
- * não existe. A carga interna é sRPE (PSE × minutos) para força, corrida, HYROX e esporte
- * externo. Relato de dor passa pela sentinela de segurança na mesma transação do fechamento.
- */
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, min, or } from 'drizzle-orm';
 
@@ -63,7 +56,6 @@ export class ExecutionService {
     private readonly runner: AgentRunner,
   ) {}
 
-  /** Check-in do dia sem treino: o aluno responde rápido e os agentes leem junto do resto. */
   async saveRestDayCheckIn(
     userId: string,
     checkIn: DailyCheckIn,
@@ -76,7 +68,6 @@ export class ExecutionService {
         .where(eq(users.id, userId));
       const onDate = todayIn(user?.timezone ?? null, now);
       await saveDailyCheckIn(tx, userId, onDate, checkIn, 'DAILY');
-      // Os especialistas leem o dia assim que o check-in chega, não na revisão da semana.
       await this.events.record(tx, {
         userId,
         type: 'CheckInSubmitted',
@@ -87,8 +78,6 @@ export class ExecutionService {
     await this.outbox.flushSoon();
     return saved;
   }
-
-  // --- Leitura ---------------------------------------------------------------------------
 
   async day(userId: string, requested?: string, now: Date = new Date()): Promise<TrainingDay> {
     return this.db.runAsUser(userId, 'USER', async (tx) => {
@@ -171,7 +160,6 @@ export class ExecutionService {
           };
         });
 
-      // As perguntas do dia vêm antes do treino: respondidas uma vez por dia (água sozinha não conta).
       const [answered] = await tx
         .select({ id: dailyCheckIns.id })
         .from(dailyCheckIns)
@@ -190,7 +178,6 @@ export class ExecutionService {
           ),
         );
 
-      // Até onde a seta de semana anterior pode voltar: o primeiro treino agendado do aluno.
       const [first] = await tx
         .select({ on: min(scheduledSessions.scheduledOn) })
         .from(scheduledSessions)
@@ -202,7 +189,6 @@ export class ExecutionService {
         date,
         week,
         selected,
-        // Semana sem treino antes do plano existir não é "plano em preparo": o aluno já tem plano.
         hasPlan: rows.length > 0 || Boolean(first?.on),
         firstScheduledOn: first?.on ?? null,
         checkedInToday: Boolean(answered),
@@ -210,9 +196,6 @@ export class ExecutionService {
     });
   }
 
-  // --- Escrita ---------------------------------------------------------------------------
-
-  /** Abre (ou devolve) a execução de uma sessão agendada. */
   async start(userId: string, scheduledSessionId: string, now: Date = new Date()) {
     return this.db.runAsUser(userId, 'USER', async (tx) => {
       const [scheduled] = await tx
@@ -298,7 +281,6 @@ export class ExecutionService {
     });
   }
 
-  /** Lê um `.fit`/`.gpx`: grava as métricas SEM confirmação — o aluno confere antes de fechar. */
   async importFile(userId: string, executionId: string, filename: string, bytes: Uint8Array) {
     const lower = filename.toLowerCase();
     let parsed: ReturnType<typeof parseFit>;
@@ -330,10 +312,6 @@ export class ExecutionService {
     });
   }
 
-  /**
-   * Print do relógio/app → métricas lidas pela visão, SEM confirmação: o aluno confere os números
-   * antes de concluir. Imagem que não é treino é recusada, e a imagem não é guardada.
-   */
   async importScreenshot(
     userId: string,
     executionId: string,
@@ -434,7 +412,6 @@ export class ExecutionService {
     return view;
   }
 
-  /** Treino fora do plano (esporte externo, sessão avulsa): nasce concluído. */
   async logExternal(userId: string, request: LogExternalRequest, now: Date = new Date()) {
     const view = await this.db.runAsUser(userId, 'USER', async (tx) => {
       const [user] = await tx
@@ -495,11 +472,6 @@ export class ExecutionService {
     return view;
   }
 
-  /**
-   * Atividade de plataforma externa (Strava): entra concluída, com métricas confirmadas (vêm do
-   * relógio, não da visão) e cumpre a sessão do plano daquele dia e modalidade, se houver uma em
-   * aberto. A mesma atividade (`externalId`) entra uma vez só: repetição devolve `null`.
-   */
   async importActivity(
     userId: string,
     activity: {
@@ -579,8 +551,6 @@ export class ExecutionService {
     return result;
   }
 
-  // --- Internos ---------------------------------------------------------------------------
-
   private async afterClose(
     tx: TenantTransaction,
     userId: string,
@@ -595,7 +565,6 @@ export class ExecutionService {
         modality: execution.modality,
         status: request.status,
         load: execution.load,
-        // O agente de recuperação só é chamado quando há dor para interpretar.
         painCount: request.painReports.length,
         maxPain: request.painReports.reduce((max, report) => Math.max(max, report.intensity), 0),
       },
@@ -621,7 +590,6 @@ export class ExecutionService {
     if (signals.length > 0) await this.safety.raiseIn(tx, userId, signals, 'RULE');
   }
 
-  /** Abre a execução para escrita; a trava de linha serializa conclusões simultâneas. */
   private async open(tx: TenantTransaction, userId: string, executionId: string) {
     const [execution] = await tx
       .select()

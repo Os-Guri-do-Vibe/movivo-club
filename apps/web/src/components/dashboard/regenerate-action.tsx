@@ -1,10 +1,5 @@
 'use client';
 
-/**
- * 🔄 Regerar o protocolo INTEIRO, do zero (decisão do fundador): só em publicação de treino ou
- * alimentar, ou numa geração que falhou. Nunca para ajuste nem troca — esses usam o lápis ou o
- * "Pedir ajuste". Sempre com confirmação. Compartilhado pela Fila e pela tela do caso.
- */
 import { RefreshCw } from 'lucide-react';
 
 import { regenerateProtocol, resolveException } from '@/lib/control-center-api';
@@ -23,7 +18,6 @@ export function RegenerateProtocolAction({
   caseId: string;
   target: RegenerateTarget;
   onDone: () => Promise<void>;
-  /** Como o profissional muda só uma parte nesta tela (fecha a descrição da confirmação). */
   editHint?: string;
 }) {
   const failed = target === 'FAILURE';

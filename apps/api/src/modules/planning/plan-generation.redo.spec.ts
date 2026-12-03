@@ -1,8 +1,3 @@
-/**
- * Refazer o protocolo a partir de um caso encerrado na Fila: com a orientação do profissional
- * (`adjustFromCase`) ou do zero (`regenerateFromCase`). Os dois descartam o rascunho e passam pelo
- * mesmo `adjust`; só a regeneração vai sem orientação.
- */
 import { describe, expect, it, vi } from 'vitest';
 
 import { nutritionPlans, trainingPlans } from '../../core/database/schema';
@@ -12,7 +7,6 @@ const PLAN_ID = '33333333-3333-4333-8333-333333333333';
 
 type Row = Record<string, unknown>;
 
-/** `rows`: uma linha para toda consulta ou, em lista, uma por consulta (na ordem). */
 function setup(rows: Row | Row[] | undefined) {
   const queue = Array.isArray(rows) ? [...rows] : null;
   const updates: Array<{ table: unknown; values: unknown }> = [];
@@ -38,20 +32,19 @@ function setup(rows: Row | Row[] | undefined) {
     }),
   };
   const db = { runAsSystem: <T>(work: (t: typeof tx) => Promise<T>) => work(tx) };
-  // Só o banco e o logger importam aqui; o `adjust` (agentes, políticas) é espionado.
   const unused = {} as never;
   const service = new PlanGenerationService(
     db as never,
-    unused, // runner
-    unused, // stateReader
-    unused, // methodology
-    unused, // catalog
-    unused, // pipeline
-    unused, // publisher
-    unused, // foods
-    unused, // delivery
-    unused, // outbox
-    unused, // physique
+    unused,
+    unused,
+    unused,
+    unused,
+    unused,
+    unused,
+    unused,
+    unused,
+    unused,
+    unused,
     { setContext: vi.fn() } as never,
   );
   const adjust = vi

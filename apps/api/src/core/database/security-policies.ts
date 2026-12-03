@@ -1,79 +1,19 @@
 import { CONSENT_TEXTS, ControlCenterRole } from '@movivo/shared';
 
 import { sqlIdentifier } from './sql-identifier';
-/**
- * Políticas de Row-Level Security (US-1.1 / TASK-1.1.2 / TASK-1.1.4 — Sato §4).
- *
- * ## Por que aqui, e não numa migração versionada do drizzle-kit
- * O `drizzle-kit` não emite `FORCE ROW LEVEL SECURITY` nem políticas que dependem
- * de `current_setting('app.current_user_id')`. Seguimos o **mesmo padrão** que a
- * Sprint 0 já adotou para as coisas que o gerador não expressa (extensões e grants
- * em `migrate.ts`): reconciliar por SQL **idempotente** no runner de migração. Assim
- * `db:generate` continua sem diff residual (a RLS não está no schema TS) e a política
- * é reaplicada de forma determinística em todo banco (dev, CI, staging, prod).
- *
- * ## Contexto de tenant (GUCs de sessão)
- * O `TenantDatabase` emite, por transação, via `set_config(..., is_local := true)`:
- *  - `app.current_user_id` — UUID do titular (ausente/NULL nos contextos anônimo e sistema);
- *  - `app.current_role`    — `USER` | `PROFESSIONAL` | `ADMIN` | `SYSTEM` | `ANONYMOUS`.
- *
- * `current_setting(name, true)` usa o 2º argumento `true` → devolve NULL quando o
- * GUC não foi setado, em vez de erro. NULL em qualquer comparação ⇒ falso ⇒
- * **fail-closed**: sem contexto, nenhuma linha é visível.
- *
- * ## Fase anônima da anamnese (TASK-1.1.4) + escopo por sessão (Sato — achado 1)
- * Enquanto `anamnesis_sessions.user_id IS NULL`, a linha não tem titular para a RLS
- * comparar. O token opaco (CSPRNG, 256 bits) é passado por `runAsToken` ao GUC
- * `app.current_anamnesis_token`: lookup e INSERT exigem o token na própria RLS,
- * mesmo quando a consulta não tem WHERE. Depois do lookup, `runAsTokenScoped`
- * usa `app.current_anamnesis_session_id` para leitura e UPDATE da sessão e para
- * SELECT/INSERT dos consentimentos. Sem token ou escopo, nenhuma órfã é visível.
- * No submit o `user_id` é vinculado (contexto `SYSTEM`) e a linha passa a RLS por titular.
- */
 
-/**
- * Tabelas de Sprint 1 sob RLS e a coluna-âncora do titular em cada uma.
- * `users` ancora pela própria PK (`id`); as demais, por `user_id`.
- */
 interface TenantTable {
   table: string;
-  /** Coluna-âncora do titular (RLS por `user_id`). `users` ancora pela PK. */
   column: string;
-  /**
-   * Configuração da fase anônima (anamnese/consent). `scope` é a coluna comparada
-   * ao GUC `app.current_anamnesis_session_id`; `scopeAtInsert` exige o escopo já no
-   * INSERT (consents) — quando o INSERT cria a própria sessão (`id` gerado no banco)
-   * o escopo não é aplicável (anamnesis_sessions), então fica `false`.
-   */
   anon?: { scope: string; scopeAtInsert: boolean };
-  /**
-   * Acesso a QUALQUER profissional ativo (de qualquer conselho), com consentimento de
-   * saúde do titular ativo: a fila de exceções é do cargo, não da pessoa. O recorte por
-   * domínio (treino, nutrição, médico) é feito pela API a partir do conselho do staff.
-   */
   professional?: 'read' | 'write';
-  /**
-   * Leitura operacional do papel `SUPPORT` (Control Center — aba de suporte), restrita
-   * a linhas cujo titular tem `users.role = 'USER'`. Nunca é concedida a tabela com dado
-   * de saúde (anamnese, PAR-Q, protocolo, check-in, conversa): apenas cadastro (`users`)
-   * e status de assinatura (`subscriptions`). Somente SELECT — nunca INSERT/UPDATE/DELETE.
-   */
   support?: true;
-  /** A coluna denormalizada deve ter o mesmo titular do recurso-pai. */
   parents?: ReadonlyArray<{ table: string; column: string }>;
 }
 
 const TENANT_TABLES: ReadonlyArray<TenantTable> = [
   { table: 'users', column: 'id', professional: 'read', support: true },
-  // Conta da Plataforma Interna (login, dashboard) — não é dado de titular, então
-  // sem `professional`/`support`/`anon`: o predicado genérico já é o certo aqui —
-  // cada staff vê a própria linha, ADMIN/SYSTEM veem todas, e só ADMIN/SYSTEM
-  // inserem (não há auto-cadastro público de staff).
   { table: 'staff', column: 'id' },
-  // `consents` tem fase anônima pelo mesmo motivo da anamnese (US-1.2): o
-  // consentimento de saúde é registrado na tela-ponte, ANTES de o `users` existir
-  // (que só nasce no submit). A âncora nessa fase é `anamnesis_session_id`, escopada
-  // ao GUC da sessão — o INSERT do consentimento já nasce preso à sessão do token.
   {
     table: 'consents',
     column: 'user_id',
@@ -85,34 +25,24 @@ const TENANT_TABLES: ReadonlyArray<TenantTable> = [
     anon: { scope: 'id', scopeAtInsert: false },
     professional: 'read',
   },
-  // Fotos do corpo enviadas na anamnese: dado de saúde cifrado, preso à sessão enquanto
-  // anônimo. Sem acesso de profissional: quem lê é o fluxo do próprio titular.
   {
     table: 'anamnesis_session_photos',
     column: 'user_id',
     anon: { scope: 'anamnesis_session_id', scopeAtInsert: true },
   },
   { table: 'auth_sessions', column: 'user_id' },
-  // Sprint 4 (US-4.1): assinatura/dado financeiro do titular — sob a mesma FORCE RLS.
   { table: 'subscriptions', column: 'user_id', professional: 'read', support: true },
   { table: 'conversations', column: 'user_id', professional: 'read' },
   { table: 'audit_logs', column: 'user_id', professional: 'write' },
   { table: 'access_link_tokens', column: 'user_id' },
   { table: 'training_access_tokens', column: 'user_id' },
-  // Sprint 8 (US-8.3): sequência de marcos do ciclo de vida do titular. Append-only
-  // (ver `buildStatusTransitionsImmutabilitySql`) e sob a mesma FORCE RLS por titular.
   { table: 'user_status_transitions', column: 'user_id', professional: 'read' },
-  // Sprint 8 (US-8.5): liquidação recebida do gateway. Dado financeiro do titular, como
-  // `subscriptions`. Linha órfã (conciliação sem assinatura) tem `user_id` nulo e por isso
-  // não casa com nenhuma política de titular — fica visível só a SYSTEM/ADMIN, que é
-  // exatamente quem trata a fila de exceção. Append-only (`buildPaymentsImmutabilitySql`).
   {
     table: 'payments',
     column: 'user_id',
     professional: 'read',
     parents: [{ table: 'subscriptions', column: 'subscription_id' }],
   },
-  // --- Estado do Aluno. Plano/objetivo são `write`: a equipe ajusta ao resolver uma exceção.
   { table: 'student_profiles', column: 'user_id', professional: 'read' },
   { table: 'student_health_records', column: 'user_id', professional: 'read' },
   { table: 'student_goals', column: 'user_id', professional: 'write' },
@@ -132,7 +62,6 @@ const TENANT_TABLES: ReadonlyArray<TenantTable> = [
   { table: 'student_preferences', column: 'user_id', professional: 'read' },
   { table: 'student_observations', column: 'user_id', professional: 'read' },
   { table: 'student_state_snapshots', column: 'user_id', professional: 'read' },
-  // --- Treino integrado.
   { table: 'training_plans', column: 'user_id', professional: 'write' },
   {
     table: 'plan_sessions',
@@ -162,12 +91,10 @@ const TENANT_TABLES: ReadonlyArray<TenantTable> = [
     professional: 'read',
     parents: [{ table: 'session_executions', column: 'execution_id' }],
   },
-  // --- Nutrição, corpo e check-ins.
   { table: 'nutrition_plans', column: 'user_id', professional: 'write' },
   { table: 'food_logs', column: 'user_id', professional: 'read' },
   { table: 'daily_check_ins', column: 'user_id', professional: 'read' },
   { table: 'student_memories', column: 'user_id', professional: 'read' },
-  // Acompanhamento premium: observações, estudo do dia, snapshots, compromissos, contatos e qualidade.
   { table: 'student_reports', column: 'user_id', professional: 'read' },
   { table: 'student_day_digests', column: 'user_id', professional: 'read' },
   { table: 'session_snapshots', column: 'user_id', professional: 'read' },
@@ -181,11 +108,8 @@ const TENANT_TABLES: ReadonlyArray<TenantTable> = [
   { table: 'body_assessments', column: 'user_id', professional: 'read' },
   { table: 'check_ins', column: 'user_id', professional: 'read' },
   { table: 'weekly_reviews', column: 'user_id', professional: 'read' },
-  // Exames enviados pelo aluno (cifrados); o médico da equipe lê.
   { table: 'medical_exams', column: 'user_id', professional: 'read' },
-  // Tokens OAuth do Strava (cifrados): só o titular e o sistema.
   { table: 'wearable_connections', column: 'user_id' },
-  // Provas, protocolo de suplementação (o nutricionista edita e libera) e testes nos treinos.
   { table: 'student_races', column: 'user_id', professional: 'write' },
   {
     table: 'race_fueling_protocols',
@@ -202,7 +126,6 @@ const TENANT_TABLES: ReadonlyArray<TenantTable> = [
       { table: 'race_fueling_protocols', column: 'protocol_id' },
     ],
   },
-  // --- Trilha de decisões e fila por exceção. A equipe decide (`write`) e resolve sinais/casos.
   { table: 'coaching_proposals', column: 'user_id', professional: 'read' },
   {
     table: 'coaching_decisions',
@@ -218,35 +141,24 @@ const TENANT_TABLES: ReadonlyArray<TenantTable> = [
   },
   { table: 'safety_events', column: 'user_id', professional: 'write' },
   { table: 'exception_cases', column: 'user_id', professional: 'write' },
-  // Outbox: só o sistema lê e publica (sem acesso profissional).
   { table: 'domain_events', column: 'user_id' },
-  // Registro de cada chamada de modelo (custo e auditoria por aluno; sem conteúdo do prompt).
   { table: 'model_runs', column: 'user_id', professional: 'read' },
 ];
 
-// `nullif(..., '')` é OBRIGATÓRIO, não cosmético: sob PgBouncer transaction mode,
-// um GUC customizado setado via `SET LOCAL` numa transação anterior reverte, no
-// backend reusado, para **string vazia** (`''`) — não para "não-setado". Sem o
-// `nullif`, `<guc> IS NULL` daria falso (`'' IS NULL` = false) e as políticas de
-// fase anônima esconderiam a própria linha recém-criada. `nullif('', '')` = NULL
-// restaura a semântica "ausente ⇒ NULL ⇒ fail-closed".
 const UID = `nullif(current_setting('app.current_user_id', true), '')`;
 const ROLE = `nullif(current_setting('app.current_role', true), '')`;
 const AUTHENTICATED_ROLE = `${ROLE} IN (${Object.values(ControlCenterRole)
   .map((role) => `'${role}'`)
   .join(', ')})`;
-/** GUC de escopo da sessão anônima (Sato — achado 1). NULL quando não setado. */
 const SESSION = `nullif(current_setting('app.current_anamnesis_session_id', true), '')`;
 const ANAMNESIS_TOKEN = `nullif(current_setting('app.current_anamnesis_token', true), '')`;
 const HEALTH_CONSENT_VERSION = CONSENT_TEXTS.HEALTH_DATA.version.replaceAll("'", "''");
 const MARKETING_CONSENT_VERSION = CONSENT_TEXTS.MARKETING.version.replaceAll("'", "''");
 const TERMS_CONSENT_VERSION = CONSENT_TEXTS.TERMS_OF_SERVICE.version.replaceAll("'", "''");
-/** Sprint 6 (Alexandre §5.4): ciência do uso de IA — mesmo mecanismo de prova, não revogável. */
 const AI_DISCLOSURE_VERSION = CONSENT_TEXTS.AI_DISCLOSURE.version.replaceAll("'", "''");
 const BODY_PHOTOS_VERSION = CONSENT_TEXTS.BODY_PHOTOS.version.replaceAll("'", "''");
 const MENSTRUAL_CYCLE_VERSION = CONSENT_TEXTS.MENSTRUAL_CYCLE.version.replaceAll("'", "''");
 
-/** Nomes de política determinísticos por tabela (permite DROP idempotente). */
 function policyNames(table: string) {
   return {
     select: `${table}_rls_select`,
@@ -256,19 +168,7 @@ function policyNames(table: string) {
   };
 }
 
-/**
- * SQL idempotente que ativa RLS `FORCE` e (re)cria as políticas de todas as
- * tabelas de titular de Sprint 1. Roda como `movivo_migrator` (dono das tabelas)
- * no runner de migração, logo após os grants.
- *
- * `FORCE ROW LEVEL SECURITY` sujeita **até o dono** à RLS — por isso a role de
- * manutenção (`movivo_migrator`) precisa de `BYPASSRLS` para seeds e migrações de
- * dados (ver `infra/postgres/init/02-roles.sh`). A role de runtime `movivo_app`
- * permanece `NOBYPASSRLS` e não-dona: para ela, a RLS é inescapável.
- */
 export function buildRlsPoliciesSql(): string {
-  // Essas tabelas são geridas exclusivamente por este catálogo. Policies extras
-  // permissivas se somariam por OR e poderiam anular o isolamento de titular.
   const statements: string[] = [
     `DO $$ DECLARE policy record; BEGIN
     FOR policy IN SELECT schemaname, tablename, policyname FROM pg_policies
@@ -285,13 +185,8 @@ export function buildRlsPoliciesSql(): string {
     const system = `(${ROLE} = 'SYSTEM')`;
     const admin = `(${ROLE} = 'ADMIN')`;
     const base = `${self} OR ${system} OR ${admin}`;
-    // A fila é do CARGO (qualquer profissional ativo), não da PESSOA: só checa role +
-    // consentimento de saúde do titular.
     const linkedProfessional = `(${ROLE} = 'PROFESSIONAL' AND public.has_active_health_consent("${table}"."${column}"))`;
 
-    // Fase anônima escopada por sessão (Sato — achado 1):
-    //  - leitura: GUC ausente (lookup token→sessão) OU coluna de escopo == GUC;
-    //  - escrita: exige o GUC batendo a sessão (nenhuma linha órfã de outra sessão).
     let anonRead = '';
     let anonWrite = '';
     let anonInsert = '';
@@ -300,18 +195,11 @@ export function buildRlsPoliciesSql(): string {
       const scoped = `"${anon.scope}"::text = ${SESSION}`;
       anonRead = ` OR (${orphan} AND (${scoped}${table === 'anamnesis_sessions' ? ` OR "token" = ${ANAMNESIS_TOKEN}` : ''}))`;
       anonWrite = ` OR (${orphan} AND ${scoped})`;
-      // INSERT: consents nasce preso à sessão (scopeAtInsert); a sessão nova não
-      // tem `id` ainda, então seu INSERT é liberado pela condição de órfã.
       anonInsert = anon.scopeAtInsert
         ? ` OR (${orphan} AND ${scoped})`
         : ` OR (${orphan} AND "token" = ${ANAMNESIS_TOKEN})`;
     }
 
-    // Leitura do papel `SUPPORT`, só para linhas de titular final (`users.role = 'USER'`).
-    // Em `users` a checagem compara a própria coluna: um EXISTS sobre `users` dentro da
-    // policy de `users` reentraria na mesma policy ("infinite recursion detected in policy").
-    // Nas demais tabelas o titular é resolvido por EXISTS — que também passa pela policy de
-    // `users`, logo continua fail-closed se o SUPPORT perder o acesso ao cadastro.
     const supportRead = support
       ? table === 'users'
         ? ` OR (${ROLE} = 'SUPPORT' AND "users"."role" = 'USER')`
@@ -334,8 +222,6 @@ export function buildRlsPoliciesSql(): string {
     const visibleRead = `${base}${professional ? ` OR ${linkedProfessional}` : ''}${supportRead}${anonRead}`;
     const visibleWrite = `${base}${professional === 'write' ? ` OR ${linkedProfessional}` : ''}${anonWrite}`;
 
-    // Cadastro de aluno/staff é bootstrap explícito de SYSTEM/ADMIN. Contexto
-    // ausente não autoriza INSERT; o onboarding usa runAsSystem após verificação.
     const insertCheck =
       table === 'users' || table === 'staff'
         ? `${system} OR ${admin}`
@@ -343,7 +229,6 @@ export function buildRlsPoliciesSql(): string {
 
     statements.push(
       `ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY`,
-      // FORCE vale até para o dono — defesa contra ownership virar escape de RLS.
       `ALTER TABLE "${table}" FORCE ROW LEVEL SECURITY`,
       `DROP POLICY IF EXISTS "${p.select}" ON "${table}"`,
       `DROP POLICY IF EXISTS "${p.insert}" ON "${table}"`,
@@ -354,10 +239,6 @@ export function buildRlsPoliciesSql(): string {
       `CREATE POLICY "${p.update}" ON "${table}" FOR UPDATE USING (${visibleWrite}) WITH CHECK ((${visibleWrite})${parentCheck})`,
     );
 
-    // DELETE: `consents` é append-only (revogação = UPDATE em `revoked_at`), então
-    // **não** recebe policy de DELETE — todo DELETE é negado (fail-closed), o que
-    // reforça a trilha de prova de consentimento (Sato §11 / schema `consents.ts`).
-    // As demais só permitem DELETE em contexto de sistema/admin (expurgo/limpeza).
     if (table !== 'consents') {
       statements.push(
         `CREATE POLICY "${p.delete}" ON "${table}" FOR DELETE USING (${system} OR ${admin})`,
@@ -366,26 +247,15 @@ export function buildRlsPoliciesSql(): string {
   }
 
   statements.push(
-    // Mesmo com acesso a audit_logs, o ator nao pode forjar a identidade de auditoria.
-    // O terceiro disjunto cobre o evento de acesso EM MASSA (listagens do Control Center):
-    // nao existe um titular unico a apontar, entao o ator registra o evento SOBRE SI MESMO
-    // (`actor_id = user_id = contexto atual`). Continua impossivel forjar outro ator ou
-    // atribuir o evento a outro titular. O primeiro disjunto acompanha o `linkedProfessional`
-    // acima: a fila é do cargo, então qualquer profissional ativo com consentimento grava a
-    // trilha da própria ação.
     `DROP POLICY IF EXISTS "audit_logs_rls_insert" ON "audit_logs"`,
     `CREATE POLICY "audit_logs_rls_insert" ON "audit_logs" FOR INSERT WITH CHECK ((actor_id::text = ${UID} AND ${ROLE} = 'PROFESSIONAL' AND public.has_active_health_consent(audit_logs.user_id)) OR (actor_id::text = ${UID} AND user_id::text = ${UID} AND ${AUTHENTICATED_ROLE}) OR ${ROLE} = 'SYSTEM' OR (actor_id::text = ${UID} AND ${ROLE} = 'ADMIN'))`,
   );
 
-  // `;` como separador — executado por `sql.unsafe` (simple query, multi-statement),
-  // o mesmo caminho já usado pelos grants em `migrate.ts`.
   return statements.map((s) => `${s};`).join('\n');
 }
 
-/** Tabelas cobertas — reutilizado pelo teste de integração de isolamento (US-1.8). */
 export const RLS_TENANT_TABLES = TENANT_TABLES.map((t) => t.table);
 
-/** Integridade criptografica e imutabilidade da trilha, impostas no banco. */
 export function buildAuditIntegritySql(appRole: string): string {
   return `
     CREATE OR REPLACE FUNCTION public.audit_logs_chain_before_insert()
@@ -425,7 +295,6 @@ export function buildAuditIntegritySql(appRole: string): string {
   `;
 }
 
-/** FAQ é configuração global e append-only; correção/rollback sempre cria nova versão. */
 export function buildFaqEntriesImmutabilitySql(appRole: string): string {
   return `
     CREATE OR REPLACE FUNCTION public.faq_entries_reject_mutation()
@@ -448,7 +317,6 @@ export function buildFaqEntriesImmutabilitySql(appRole: string): string {
   `;
 }
 
-/** Guardrails L1 são globais e append-only; a action no banco admite somente FLAG. */
 export function buildAiGuardrailRulesImmutabilitySql(appRole: string): string {
   return `
     CREATE OR REPLACE FUNCTION public.ai_guardrail_rules_reject_mutation()
@@ -471,17 +339,6 @@ export function buildAiGuardrailRulesImmutabilitySql(appRole: string): string {
   `;
 }
 
-/**
- * `ai_forbidden_topics` append-only, imposto no banco (Sprint 10).
- *
- * Mesmo molde de `ai_guardrail_rules`, com um motivo a mais para as duas barreiras: aqui o
- * match **bloqueia** a resposta ao aluno, em vez de só sinalizá-la. Uma linha editada depois
- * do fato mudaria retroativamente o que a agente se recusou a responder, sem deixar rastro —
- * e o histórico de aprovação do RT CREF (`approved_by`) deixaria de provar o que aprovou.
- *
- * `REVOKE UPDATE` também é o que impede a role de runtime de contornar o `CHECK` de
- * trilha de aprovação reescrevendo `approved_by` numa linha já gravada.
- */
 export function buildAiForbiddenTopicsImmutabilitySql(appRole: string): string {
   return `
     CREATE OR REPLACE FUNCTION public.ai_forbidden_topics_reject_mutation()
@@ -506,16 +363,6 @@ export function buildAiForbiddenTopicsImmutabilitySql(appRole: string): string {
   `;
 }
 
-/**
- * `user_status_transitions` append-only, imposto no banco (US-8.3 / TASK-8.3.1).
- *
- * Mesmo molde de `audit_logs`, pelo mesmo motivo: uma transição editada
- * depois do fato reescreve a coorte e a taxa de conversão retroativamente, sem deixar rastro
- * — o painel do fundador e a planilha do CFO passariam a divergir em silêncio. Duas barreiras:
- *  1. trigger que levanta exceção em UPDATE/DELETE/TRUNCATE (vale até para quem tem grant);
- *  2. REVOKE do privilégio na role de runtime (vale até se a trigger for derrubada).
- * Diferente de `audit_logs`, esta tabela **também** entra na RLS por titular (é dado de aluno).
- */
 export function buildStatusTransitionsImmutabilitySql(appRole: string): string {
   return `
     CREATE OR REPLACE FUNCTION public.user_status_transitions_reject_mutation()
@@ -540,7 +387,6 @@ export function buildStatusTransitionsImmutabilitySql(appRole: string): string {
   `;
 }
 
-/** Mutacoes profissionais estreitas, sem conceder UPDATE amplo em users/anamnese. */
 export function buildProfessionalAccessSql(appRole: string): string {
   return `
     CREATE OR REPLACE FUNCTION public.has_active_health_consent(target_user uuid)
@@ -759,22 +605,6 @@ export function buildProfessionalAccessSql(appRole: string): string {
   `;
 }
 
-/**
- * `expenses` append-only, imposto no banco (US-8.4 / TASK-8.4.2).
- *
- * Mesma dupla barreira de `audit_logs`, pelo motivo do livro-caixa:
- * **correcao e estorno, nunca edicao**. Um valor de despesa alterado em silencio muda o
- * lucro apurado de um periodo ja fechado sem deixar rastro conferivel contra o extrato.
- *  1. trigger que levanta excecao em UPDATE/DELETE/TRUNCATE (vale ate para quem tem grant);
- *  2. REVOKE do privilegio na role de runtime (vale ate se a trigger for derrubada).
- *
- * Fora da RLS por titular: e dado da empresa, nao de aluno. Quem escreve e definido por
- * capability na API (`FINANCE_WRITE`), e toda escrita passa por `AuditService.append`.
- *
- * `model_pricing` NAO entra aqui de proposito: fechar vigencia e literalmente
- * `UPDATE valid_to`. La a garantia de historico imutavel vem da vigencia por data, nao
- * da imutabilidade da linha.
- */
 export function buildExpensesImmutabilitySql(appRole: string): string {
   return `
     CREATE OR REPLACE FUNCTION public.expenses_reject_mutation()
@@ -797,22 +627,6 @@ export function buildExpensesImmutabilitySql(appRole: string): string {
   `;
 }
 
-/**
- * `payments` append-only, imposto no banco (US-8.5 / TASK-8.5.1).
- *
- * Quarta aplicacao do mesmo molde (`audit_logs`, `user_status_transitions`,
- * `expenses`) e a mais sensivel: `payments` e escrita a partir de um evento **externo**.
- * Um valor de liquidacao alterado depois muda a receita apurada de um periodo fechado e,
- * pela US-8.7, muda a base de distribuicao de lucro entre os socios.
- *  1. trigger que levanta excecao em UPDATE/DELETE/TRUNCATE (vale ate para quem tem grant);
- *  2. REVOKE do privilegio na role de runtime (vale ate se a trigger for derrubada).
- *
- * Estorno e chargeback sao **linha nova de sinal contrario**, nunca alteracao da original —
- * por isso a imutabilidade nao atrapalha a correcao: ela e o que a torna auditavel.
- *
- * A regra vale tambem para a conciliacao: o vinculo com a assinatura e resolvido ANTES do
- * insert (no worker), nunca por um UPDATE posterior. Ver `payments.ts`.
- */
 export function buildPaymentsImmutabilitySql(appRole: string): string {
   return `
     CREATE OR REPLACE FUNCTION public.payments_reject_mutation()
@@ -835,18 +649,6 @@ export function buildPaymentsImmutabilitySql(appRole: string): string {
   `;
 }
 
-/**
- * `ad_spend` append-only, imposto no banco (US-8.6 / TASK-8.6.1).
- *
- * Quinta aplicacao do mesmo molde, pelo motivo de `expenses`: investimento em midia e o
- * NUMERADOR do CAC. Alterar um valor em silencio muda o CAC e o ROAS de um periodo ja
- * lido, e a decisao de escalar ou cortar um anuncio foi tomada sobre o numero antigo.
- * Correcao e estorno (linha negativa com `reverses_ad_spend_id`) + relancamento.
- *
- * Fora da RLS por titular: dado de negocio, nao de titular — igual a `expenses` e
- * `model_pricing`. Quem escreve e definido por capability na API (`MARKETING_WRITE`), e
- * toda escrita passa por `AuditService.append` na mesma transacao.
- */
 export function buildAdSpendImmutabilitySql(appRole: string): string {
   return `
     CREATE OR REPLACE FUNCTION public.ad_spend_reject_mutation()
@@ -869,7 +671,6 @@ export function buildAdSpendImmutabilitySql(appRole: string): string {
   `;
 }
 
-/** Metadados/revisoes RAG sao historico; publicacao exige revisao profissional ou ADMIN. */
 export function buildKnowledgeDocumentsSecuritySql(appRole: string): string {
   const histories = [
     'knowledge_documents',

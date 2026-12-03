@@ -144,7 +144,6 @@ export class FaqAdminService {
     const normalizedQuestion = normalizeFaqQuestion(parsed.canonicalQuestion);
 
     await this.db.runAsSystem(async (tx) => {
-      // Serializa publicações concorrentes da mesma entrada e da mesma pergunta normalizada.
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`faq:${faqKey}`}, 0))`);
       await tx.execute(
         sql`SELECT pg_advisory_xact_lock(hashtextextended(${`faq-question:${normalizedQuestion}`}, 0))`,

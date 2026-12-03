@@ -12,7 +12,6 @@
   max-width: 11ch;
 }
 
-/* O palco com scroll é só do desktop; no mobile, `HowItWorksSteps` mostra os passos. */
 .layout {
   display: none;
 }
@@ -26,7 +25,6 @@
   }
 }
 
-/* --- Palco sticky (desktop): o aparelho mostra a tela do passo em leitura --- */
 .stage {
   display: none;
 }
@@ -47,7 +45,6 @@
   --phone-w: clamp(260px, calc((100svh - var(--nav-height) - 160px) * 0.482), 330px);
 }
 
-/* A anamnese tem o topo petróleo: barra de status em branco nessa tela. */
 .layout[data-active-act='0'] .stagePhone {
   --status-color: #fff;
 }
@@ -59,7 +56,6 @@
   flex-direction: column;
 }
 
-/* Troca de tela: crossfade com 2px de desfoque, que esconde a sobreposição das duas. */
 .stage .screenLayer {
   opacity: 0;
   filter: blur(2px);
@@ -115,7 +111,6 @@
   background: var(--color-petroleo);
 }
 
-/* --- Passos -------------------------------------------------------------- */
 .acts {
   display: grid;
   gap: var(--space-20);
@@ -131,7 +126,6 @@
     min-height: 62vh;
   }
 
-  /* O primeiro passo começa alinhado ao topo do aparelho, sem vão acima. */
   .act:first-child {
     align-content: start;
     min-height: 52vh;
@@ -174,7 +168,6 @@
   }
 }
 
-/* --- Fechamento: o canal ------------------------------------------------------ */
 .whatsapp {
   display: grid;
   gap: var(--space-10);
@@ -183,7 +176,6 @@
   border-top: 1px solid var(--color-grafite);
 }
 
-/* Selo em linha própria; título e os três pontos lado a lado, centralizados entre si. */
 @media (min-width: 1024px) {
   .whatsapp {
     grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);

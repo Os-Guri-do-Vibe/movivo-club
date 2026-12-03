@@ -1,20 +1,3 @@
-/**
- * `AnamnesisService` — anamnese em 9 etapas (cadastro novo) e anamnese complementar (aluno que
- * já existia completa o que falta), salvas etapa a etapa.
- *
- * Invariantes:
- *  - **Token é credencial de dado de saúde**: CSPRNG de 256 bits, prazo de validade, nunca
- *    aceita `user_id`/`sessionId` do cliente (IDOR — ADR-006).
- *  - **Cadastro só fecha com o número provado** e com os consentimentos obrigatórios aceitos.
- *  - **18+ é regra de servidor**, com a mensagem exata do fundador.
- *  - **Saúde e texto livre só cifrados** (`sensitive`, `HealthCipherService`), com o
- *    consentimento de saúde **reavaliado a cada etapa** (cobre revogação no meio do funil).
- *    O conteúdo sensível nunca volta ao cliente — a UI só sabe QUAIS etapas foram salvas.
- *  - **PAR-Q é trava, não flag**: avaliado de forma determinística no envio; resposta de
- *    risco vira sinal de segurança, que suspende a autonomia até a equipe avaliar.
- *  - **O envio projeta tudo no Estado do Aluno e grava `OnboardingCompleted` na mesma
- *    transação** — a estratégia e o plano nascem do evento, nunca do formulário.
- */
 import {
   BadRequestException,
   ConflictException,
@@ -81,12 +64,9 @@ import {
 import { evaluateParq } from './parq';
 import { PhoneVerificationService, type SendCodeResult } from './phone-verification.service';
 
-/** Validade do link do cadastro novo. */
 const SESSION_TTL_MS = 72 * 60 * 60 * 1000;
-/** Validade do link da anamnese complementar (aluno já ativo, sem pressa de funil). */
 const COMPLEMENTARY_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
-/** Chave de bloco de cada etapa. */
 const ANAMNESIS_STEP_TITLES: Readonly<Record<OnboardingStepNumber, string>> = {
   1: 'Cadastro',
   2: 'Objetivos',
@@ -111,7 +91,6 @@ const BLOCK_KEY: Readonly<Record<OnboardingStepNumber, string>> = {
   9: 'parq',
 };
 
-/** Campos de cada etapa que são sensíveis (saúde ou texto livre) — vão só para o cifrado. */
 const SENSITIVE_FIELDS: Readonly<Partial<Record<OnboardingStepNumber, readonly string[] | 'ALL'>>> =
   {
     2: ['motivation'],
@@ -127,10 +106,6 @@ const SENSITIVE_FIELDS: Readonly<Partial<Record<OnboardingStepNumber, readonly s
     9: 'ALL',
   };
 
-/**
- * Textos opcionais sem pergunta-porta. A parte sensível nunca volta ao navegador, então ao
- * reenviar uma etapa retomada o campo vem vazio: omitido mantém o salvo, `""` apaga.
- */
 const KEPT_WHEN_OMITTED: Readonly<Partial<Record<OnboardingStepNumber, readonly string[]>>> = {
   2: ['motivation'],
   7: ['likedFoods', 'dislikedFoods'],
@@ -155,7 +130,6 @@ export interface StartResult {
   currentStep: number;
 }
 
-/** Item de consentimento que a etapa de cadastro renderiza — texto vem do backend. */
 export interface ConsentItemView {
   type: ConsentTypeWithText;
   version: string;
@@ -172,20 +146,11 @@ export interface SessionView {
   completedSteps: number[];
   phoneVerified: boolean;
   primaryGoal: string | null;
-  /** Consentimentos a exibir, na ordem definida pelo jurídico. Nunca pré-marcados. */
   consents: ConsentItemView[];
-  /**
-   * Só na anamnese complementar: os textos vigentes ainda não foram aceitos nesta sessão. O
-   * aluno que já existia aceitou versões anteriores; a v2 do serviço exige novo aceite.
-   */
   consentsPending: boolean;
-  /** Consentimento próprio das fotos do corpo (mostrado só a quem decide enviar fotos). */
   bodyPhotosConsent: ConsentItemView;
-  /** O aluno já aceitou o texto vigente do consentimento das fotos nesta sessão. */
   bodyPhotosConsentAccepted: boolean;
-  /** Posições que já têm foto enviada (o conteúdo nunca volta ao cliente). */
   photos: string[];
-  /** Parte COMUM de cada etapa salva (ou pré-preenchida). Nunca a parte sensível. */
   blocks: Record<string, unknown>;
   outcome: OnboardingOutcome | null;
   expiresAt: Date;
@@ -193,11 +158,9 @@ export interface SessionView {
 
 export interface SubmitResult {
   status: 'SUBMITTED';
-  /** Único sinal clínico que a UI recebe. */
   outcome: OnboardingOutcome;
 }
 
-/** Fotos do corpo (etapa do corpo) e ciclo menstrual (WhatsApp) têm consentimento próprio, fora do cadastro. */
 const CONSENT_ORDER = (Object.keys(CONSENT_TEXTS) as ConsentTypeWithText[]).filter(
   (type) => type !== 'BODY_PHOTOS' && type !== 'MENSTRUAL_CYCLE',
 );
@@ -211,7 +174,6 @@ function parseStep(step: OnboardingStepNumber, data: unknown): Record<string, un
   return parsed.data as Record<string, unknown>;
 }
 
-/** Separa a etapa em parte comum e parte sensível. */
 export function splitStep(step: OnboardingStepNumber, data: Record<string, unknown>) {
   const sensitive = SENSITIVE_FIELDS[step];
   if (sensitive === 'ALL') return { common: null, sensitive: data };
@@ -245,7 +207,6 @@ export class AnamnesisService {
     this.logger.setContext(AnamnesisService.name);
   }
 
-  /** `POST /anamnesis/start`: cria sessão anônima com token CSPRNG. */
   async start(input: StartAnamnesisInput): Promise<StartResult> {
     const token = randomBytes(32).toString('hex');
     const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
@@ -266,10 +227,6 @@ export class AnamnesisService {
     return { token, expiresAt, currentStep: 1 };
   }
 
-  /**
-   * Anamnese complementar de quem já é aluno: pré-preenche a parte comum a partir da anamnese
-   * antiga e devolve o token do link. Chamado pela campanha de corte (sistema), nunca pelo aluno.
-   */
   async startComplementary(userId: string): Promise<StartResult> {
     const token = randomBytes(32).toString('hex');
     const expiresAt = new Date(Date.now() + COMPLEMENTARY_TTL_MS);
@@ -284,8 +241,6 @@ export class AnamnesisService {
           and(
             eq(anamnesisSessions.userId, userId),
             eq(anamnesisSessions.status, 'SUBMITTED'),
-            // Só a anamnese antiga (3 etapas) tem os blocos legados; uma sessão de 9 etapas
-            // enviada depois não serve de base ao pré-preenchimento.
             isNotNull(anamnesisSessions.dataBlock3),
           ),
         )
@@ -303,7 +258,6 @@ export class AnamnesisService {
     return { token, expiresAt, currentStep: 2 };
   }
 
-  /** Atribuição de primeiro toque — escrita única, nunca derruba o cadastro. */
   async recordFirstTouch(sessionId: string, input: AttributionInput | undefined): Promise<void> {
     const attribution = normalizeAttribution(attributionInputSchema.parse(input ?? {}));
     try {
@@ -318,7 +272,6 @@ export class AnamnesisService {
     }
   }
 
-  /** `GET /anamnesis/session/{token}`: retomada da sessão. */
   async getByToken(token: string): Promise<SessionView> {
     const row = await this.lookup(token);
     if (!row) throw new NotFoundException('Sessão de anamnese não encontrada.');
@@ -333,7 +286,6 @@ export class AnamnesisService {
     });
   }
 
-  /** Complementar: faltam aceites obrigatórios, na versão vigente, nesta sessão. */
   private async consentsPending(row: SessionRow): Promise<boolean> {
     if (row.flow !== 'COMPLEMENTARY') return false;
     return (await this.missingRequiredConsents(row)).length > 0;
@@ -347,8 +299,6 @@ export class AnamnesisService {
     return CONSENT_ORDER.filter((type) => CONSENT_TEXTS[type].required && !accepted.includes(type));
   }
 
-  // --- Verificação do número (cadastro novo) ------------------------------------------------
-
   async sendPhoneCode(token: string, phoneNumber: string): Promise<SendCodeResult> {
     return this.phone.sendCode(await this.requireActiveSession(token), phoneNumber);
   }
@@ -358,9 +308,6 @@ export class AnamnesisService {
     return { phoneVerified: true };
   }
 
-  // --- Etapas -------------------------------------------------------------------------------
-
-  /** `PATCH /anamnesis/session/{token}/step/{n}`: valida, separa, cifra e salva a etapa. */
   async patchStep(
     token: string,
     step: OnboardingStepNumber,
@@ -370,7 +317,6 @@ export class AnamnesisService {
     if (step === 1 && initial.flow === 'COMPLEMENTARY') {
       throw new BadRequestException('O cadastro já existe: comece pela etapa de objetivos.');
     }
-    // Consentimento primeiro: sem base legal nem o formato da resposta é avaliado.
     if (step !== 1) await this.assertHealthConsent(initial);
     const payload = parseStep(step, data);
     if (step === 1) await this.assertRegistration(initial, payload);
@@ -389,7 +335,6 @@ export class AnamnesisService {
       const key = BLOCK_KEY[step];
       const blocks = { ...row.blocks };
       if (step === 3) {
-        // A etapa 3 nova não traz o esporte externo: o da 3 antiga vai para a 4 já salva.
         const moved = withExternalSportsInWeek(
           blocks.modalities as Record<string, unknown> | undefined,
           blocks.routine as Record<string, unknown> | undefined,
@@ -432,7 +377,6 @@ export class AnamnesisService {
     });
   }
 
-  /** Cadastro: 18+ antes de tudo, consentimentos obrigatórios e número provado. */
   private async assertRegistration(row: SessionRow, payload: Record<string, unknown>) {
     const registration = onboardingStep1Schema.parse(payload);
     if (ageInYears(registration.birthDate) < MIN_AGE_YEARS) {
@@ -447,10 +391,6 @@ export class AnamnesisService {
     }
   }
 
-  /**
-   * `POST /anamnesis/session/{token}/submit`: avalia o PAR-Q, cria o titular (cadastro novo),
-   * projeta tudo no Estado do Aluno e grava `OnboardingCompleted` — numa transação só.
-   */
   async submit(token: string): Promise<SubmitResult> {
     const initial = await this.requireActiveSession(token);
     await this.assertHealthConsent(initial);
@@ -540,10 +480,6 @@ export class AnamnesisService {
     return { status: 'SUBMITTED', outcome: this.toOutcome(gate.parqState) };
   }
 
-  /**
-   * As fotos do corpo enviadas na anamnese passam a ser do titular: a linha ganha o `user_id`
-   * e entra na galeria de evolução (`body_photos`), presa ao consentimento próprio das fotos.
-   */
   private async adoptPhotos(
     tx: TenantTransaction,
     sessionId: string,
@@ -568,7 +504,6 @@ export class AnamnesisService {
       )
       .limit(1);
     if (!consent) {
-      // Sem consentimento vigente a foto não pode ficar: nunca deveria chegar aqui.
       await tx
         .delete(anamnesisSessionPhotos)
         .where(eq(anamnesisSessionPhotos.anamnesisSessionId, sessionId));
@@ -589,7 +524,6 @@ export class AnamnesisService {
     );
   }
 
-  /** Expurgo de sessões vencidas sem envio: a parte sensível é descartada. */
   async purgeExpiredSessions(): Promise<number> {
     return this.db.runAsSystem(async (tx) => {
       const purged = (await tx
@@ -614,16 +548,10 @@ export class AnamnesisService {
     });
   }
 
-  // --- helpers ------------------------------------------------------------------------------
-
   private toOutcome(parqState: ParqStateType | null): OnboardingOutcome {
     return parqState === 'LIBERADO' ? 'READY' : 'PENDING_REVIEW';
   }
 
-  /**
-   * Sessão pelo token. A do cadastro novo é órfã (sem titular) e só aparece sob o GUC do token;
-   * a complementar já tem titular e é lida pelo sistema — o token de 256 bits é a credencial.
-   */
   private async lookup(token: string): Promise<SessionRow | undefined> {
     const anonymous = await this.db.runAsToken(
       async (tx) =>
@@ -654,16 +582,13 @@ export class AnamnesisService {
     return row;
   }
 
-  /** Transação no escopo certo: anônima pelo id da sessão, complementar como o próprio aluno. */
   private inSession<T>(row: SessionRow, cb: (tx: TenantTransaction) => Promise<T>): Promise<T> {
     return row.flow === 'COMPLEMENTARY' && row.userId
       ? this.db.runAsUser(row.userId, 'USER', cb)
       : this.db.runAsTokenScoped(row.id, cb);
   }
 
-  /** Consentimento de saúde reavaliado no momento da coleta (cobre revogação no meio). */
   private async assertHealthConsent(row: SessionRow): Promise<void> {
-    // Complementar: vale o aceite vigente do titular ou o que acabou de ser dado nesta sessão.
     const valid =
       (row.flow === 'COMPLEMENTARY' &&
         row.userId !== null &&
@@ -679,7 +604,6 @@ export class AnamnesisService {
     return JSON.parse(await this.cipher.decryptHealth(ciphertext)) as Record<string, unknown>;
   }
 
-  /** Junta parte comum e sensível de cada etapa e revalida contra os contratos. */
   private async answersOf(row: SessionRow): Promise<OnboardingAnswers> {
     const secret = await this.readSensitive(row.sensitive);
     const merged = (step: OnboardingStepNumber) => {
@@ -703,11 +627,6 @@ export class AnamnesisService {
     };
   }
 
-  /**
-   * Respostas da anamnese enviada mais recente do aluno, para o profissional que revisa o
-   * protocolo. Etapa que o fluxo não pede (cadastro, na complementar) ou que não passa mais no
-   * contrato atual fica de fora em vez de derrubar a tela. A leitura é auditada por quem chama.
-   */
   async submittedAnswersOf(userId: string): Promise<AnamnesisAnswersView | null> {
     const [row] = await this.db.runAsSystem((tx) =>
       tx
@@ -727,7 +646,6 @@ export class AnamnesisService {
       ...(row.blocks[BLOCK_KEY[step]] as Record<string, unknown> | undefined),
       ...(secret[BLOCK_KEY[step]] as Record<string, unknown> | undefined),
     });
-    // Anamnese antiga: o esporte externo aparece na semana (etapa 4), como no formulário atual.
     const week = withExternalSportsInWeek(mergedOf(3), mergedOf(4));
     for (const step of [1, 2, 3, 4, 5, 6, 7, 8, 9] as const) {
       const merged =
@@ -740,7 +658,6 @@ export class AnamnesisService {
             ? withSessionsWithinDays(merged)
             : merged,
       );
-      // Etapa que não passa mais no contrato atual aparece como foi respondida.
       const data = (parsed.success ? parsed.data : merged) as Record<string, unknown>;
       steps.push({ step, title: ANAMNESIS_STEP_TITLES[step], data });
     }
@@ -758,7 +675,6 @@ export class AnamnesisService {
 
   private assertActive(row: SessionRow): void {
     if (this.isExpired(row.status, row.expiresAt)) {
-      // Expira em background (best-effort): a resposta ao cliente é o 410.
       this.expire(row).catch((err: unknown) => {
         this.logger.warn({ err, anamnesisSessionId: row.id }, 'expire best-effort falhou');
       });
@@ -770,7 +686,6 @@ export class AnamnesisService {
   }
 
   private async expire(row: SessionRow): Promise<void> {
-    // As fotos do corpo vão junto com a sessão vencida (o contexto anônimo não apaga).
     await this.db.runAsSystem((tx) =>
       tx
         .delete(anamnesisSessionPhotos)
@@ -803,7 +718,6 @@ export class AnamnesisService {
           name: registration.name,
           phoneNumber: registration.phoneNumber,
           email: registration.email ?? null,
-          // Decide qual persona publicada atende o titular (`AgentPersonaService`).
           biologicalSex: registration.biologicalSex,
           status: 'ONBOARDING',
           requiresProfessionalReview,
@@ -854,7 +768,6 @@ export class AnamnesisService {
   }
 }
 
-/** Violação de unicidade (23505) em qualquer profundidade de `.cause` (o drizzle embrulha). */
 function isUniqueViolation(error: unknown, depth = 0): boolean {
   if (depth > 5 || typeof error !== 'object' || error === null) return false;
   if ('code' in error && error.code === '23505') return true;

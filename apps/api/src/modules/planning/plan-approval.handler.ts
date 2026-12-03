@@ -1,9 +1,3 @@
-/**
- * Publica o plano que o profissional aprovou na fila. A aprovação grava a decisão (`DecisionMade`,
- * decidida pela equipe); este consumidor ativa o rascunho, monta a agenda a partir de hoje e,
- * quando treino e alimentação estão ativos, envia o plano ao aluno. Idempotente: só ativa
- * rascunho, e a publicação automática (decisão do motor de políticas) não passa por aqui.
- */
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { PinoLogger } from 'nestjs-pino';
@@ -69,7 +63,6 @@ export class PlanApprovalHandler implements OnModuleInit {
     );
   }
 
-  /** Ação de publicar plano liberada na fila; `null` para qualquer outra decisão. */
   private async approvedPublishAction(decisionId: string): Promise<PublishPlanAction | null> {
     const [row] = await this.db.runAsSystem((tx) =>
       tx
@@ -78,7 +71,6 @@ export class PlanApprovalHandler implements OnModuleInit {
         .innerJoin(coachingProposals, eq(coachingProposals.id, coachingDecisions.proposalId))
         .where(eq(coachingDecisions.id, decisionId)),
     );
-    // A equipe aprova na fila, ou a janela de revisão opcional vence e a fila libera sozinha.
     if (!row || (row.decidedBy !== 'STAFF' && row.decidedBy !== 'AUTO_RELEASE')) return null;
     return isPublishPlanAction(row.action) ? row.action : null;
   }
@@ -99,7 +91,6 @@ export class PlanApprovalHandler implements OnModuleInit {
         .where(draftOf(trainingPlans, planId, userId))
         .for('update');
       if (!plan) return false;
-      // A agenda começa no dia da aprovação, não no da geração do rascunho.
       await tx.update(trainingPlans).set({ startsOn: today }).where(eq(trainingPlans.id, planId));
       await this.publisher.activateTraining(tx, {
         userId,

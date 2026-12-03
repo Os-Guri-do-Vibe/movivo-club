@@ -1,7 +1,3 @@
-/**
- * `ConversationModule` — a conversa com o aluno pelo WhatsApp: classifica, executa dentro das
- * políticas e responde. Módulo-folha: só o `AppModule` o importa.
- */
 import { Module } from '@nestjs/common';
 
 import { AnamnesisModule } from '../anamnesis/anamnesis.module';

@@ -135,7 +135,6 @@ describe('AgentsPanel', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Visualizar Mariana' }));
 
     const dialog = await screen.findByRole('dialog');
-    // a ficha aparece formatada (seções e destaques), não como texto cru em markdown
     expect(await within(dialog).findByRole('heading', { name: 'Quem sou' })).toBeVisible();
     expect(within(dialog).getByText(/persona de inteligência artificial/)).toBeVisible();
     expect(dialog.textContent).not.toMatch(/^## |\*\*/m);

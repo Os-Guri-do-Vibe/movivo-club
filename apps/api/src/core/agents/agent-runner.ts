@@ -1,14 +1,3 @@
-/**
- * AgentRunner — executa uma tarefa de agente de ponta a ponta.
- *
- * Monta o prompt em camadas (o código monta, o modelo não busca contexto):
- *   system  = constituição + papel + tarefa + metodologia publicada + schema de saída
- *   usuário = <dados> fatias do Estado do Aluno + entrada da tarefa </dados>
- * Chama o gateway no tier da tarefa, valida a saída contra o schema e os validadores
- * determinísticos e, havendo violações, devolve ao modelo a lista exata do que corrigir — até
- * `maxCorrectionRounds`. A saída aprovada é sempre uma PROPOSTA: quem executa é o motor de
- * políticas, fora daqui.
- */
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { z } from 'zod';
@@ -35,55 +24,39 @@ import { CONSTITUTION } from './constitution';
 import { fitLongTexts } from './fit-texts';
 
 export interface AgentRunOptions {
-  /** Titular sobre quem é a tarefa (nulo em tarefas sem aluno). */
   userId: string | null;
   scrubUser?: ScrubUser;
   sources: AgentContextSources;
-  /** Só avaliação: força o modelo (comparação antes de trocar a configuração do tier). */
   routeOverride?: TierRoute;
-  /**
-   * Operação: roda a tarefa só neste modelo, sem reserva de outro fornecedor, com os limites
-   * (tokens, timeout, temperatura) que ele tem no tier da tarefa (ou no REASONING).
-   */
   pinnedModel?: PinnedModel;
-  /** Imagens ou PDFs da tarefa de visão (base64): vão junto do texto, nunca dentro do JSON de dados. */
   images?: readonly Extract<MessagePart, { type: 'image' | 'document' }>[];
-  /** Só avaliação: a ficha do agente em teste (rascunho) no lugar da publicada. */
   profileOverride?: AgentProfileText;
-  /** Quem fala com o aluno: a ficha da persona (pelo sexo do aluno) entra depois da do agente. */
   persona?: PersonaKey;
 }
 
 export interface AgentRunResult<O> {
   output: O;
-  /** Uma por chamada ao modelo (inclui as rodadas de correção). */
   modelRunIds: string[];
   correctionRounds: number;
   stateVersion: number;
   methodologyVersions: MethodologyContext['versions'];
   costBrl: number;
-  /** Código da tarefa + versão da ficha do agente usada. */
   promptVersion: string;
 }
 
 export interface PinnedModel {
   vendor: ModelVendor;
   model: string;
-  /** Liga o raciocínio (thinking) com este esforço. */
   reasoningEffort?: ReasoningEffort;
-  /** Teto de saída desta execução (o raciocínio conta nele); ausente = o da rota do tier. */
   maxOutputTokens?: number;
-  /** Timeout de cada chamada desta execução; ausente = o da rota do tier. */
   timeoutMs?: number;
 }
 
-/** A tarefa não produziu saída válida dentro das rodadas de correção. */
 export class AgentTaskError extends Error {
   constructor(
     readonly taskId: string,
     readonly violations: Violation[],
     readonly modelRunIds: string[],
-    /** Texto da última resposta reprovada (a das `violations`), para diagnosticar o caso. */
     readonly rejectedOutput: string | null = null,
   ) {
     super(`${taskId}: saída inválida após as rodadas de correção`);
@@ -91,7 +64,6 @@ export class AgentTaskError extends Error {
   }
 }
 
-/** Extrai o JSON da resposta (tolera cercas de código que alguns modelos insistem em usar). */
 export function extractJson(text: string): unknown {
   const trimmed = text.trim();
   const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/.exec(trimmed);
@@ -103,7 +75,6 @@ export function extractJson(text: string): unknown {
 
 const jsonSchemas = new WeakMap<object, Parameters<typeof fitLongTexts>[1]>();
 
-/** Resposta do modelo como JSON, com os textos longos demais cortados no limite do contrato. */
 function parseOutput<I, O>(task: AgentTask<I, O>, text: string): unknown {
   let schema = jsonSchemas.get(task);
   if (!schema) {
@@ -142,11 +113,6 @@ export function composeSystem(
     .join('\n\n');
 }
 
-/**
- * A REGRA que reprovou a saída, sem o dado: índices viram `*`, números viram `#` e o que está
- * entre aspas some. Serve para medir quais regras mais custam rodadas de correção (cada rodada
- * é uma chamada inteira ao modelo) sem levar nome de alimento, exercício ou valor do aluno ao log.
- */
 export function violationRule(violation: Violation): string {
   const path = violation.path.replace(/\.\d+(?=\.|$)/g, '.*');
   const message = violation.message
@@ -165,9 +131,6 @@ function correctionMessage(violations: Violation[]): string {
 export class AgentRunner {
   constructor(
     private readonly gateway: ModelGateway,
-    // `@Inject` explícito nos opcionais: com o tipo `X | null`, o TypeScript emite `Object` nos
-    // metadados e o Nest não acha o provedor. O parâmetro ficava sempre nulo, em silêncio: as
-    // fichas dos agentes e as personas publicadas nunca chegavam ao prompt.
     @Optional()
     @Inject(PublishedAgentProfiles)
     private readonly profiles: PublishedAgentProfiles | null = null,
@@ -210,7 +173,6 @@ export class AgentRunner {
     let violations: Violation[] = [];
     let rejectedOutput: string | null = null;
 
-    /** As rodadas de correção numa rota (a do tier, ou uma rota fixa). */
     const attempt = async (route?: TierRoute): Promise<AgentRunResult<O> | null> => {
       const conversation = [...messages];
       let previous: string | null = null;
@@ -238,7 +200,6 @@ export class AgentRunner {
         );
         if (violations.length > 0) {
           rejectedOutput = result.text;
-          // Cada reprovação custa uma chamada inteira: o log diz quais regras a causaram.
           this.logger?.info(
             {
               event: 'agent_output_rejected',
@@ -264,7 +225,6 @@ export class AgentRunner {
             promptVersion,
           };
         }
-        // Resposta idêntica à da rodada anterior: o modelo não está corrigindo; insistir só gasta.
         if (result.text === previous) return null;
         previous = result.text;
         conversation.push({ role: 'assistant', content: result.text });
@@ -278,10 +238,6 @@ export class AgentRunner {
       (options.pinnedModel ? await this.pinnedRoute(task.tier, options.pinnedModel) : undefined);
     const first = await attempt(fixedRoute);
     if (first) return first;
-    // O modelo principal não convergiu nas rodadas de correção: uma nova tentativa, do zero, com o
-    // modelo reserva do tier (outro fornecedor erra de outro jeito). Rota fixa (avaliação) não troca.
-    // Cada reserva de outro fornecedor, na ordem do tier: fornecedor fora do ar ou sem crédito
-    // (erro na chamada) passa para o próximo.
     if (!fixedRoute) {
       const routes = await this.gateway.routesFor(task.tier);
       const primary = routes[0]?.vendor;
@@ -293,7 +249,6 @@ export class AgentRunner {
     throw new AgentTaskError(task.id, violations, modelRunIds, rejectedOutput);
   }
 
-  /** A rota configurada do modelo fixado: no tier da tarefa e, se ele não estiver lá, no REASONING. */
   private async pinnedRoute(
     tier: AgentTask<unknown, unknown>['tier'],
     pinned: PinnedModel,

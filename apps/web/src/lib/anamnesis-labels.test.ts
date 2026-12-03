@@ -62,7 +62,6 @@ const PARQ_NO = ['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6', 'Q7', 'Q8', 'Q9'].map((ques
   answer: false,
 }));
 
-/** Anamnese inicial completa, como o servidor manda (códigos e chaves técnicas). */
 function fullView(overrides: Partial<Record<number, Record<string, unknown>>> = {}) {
   const steps: AnamnesisAnswersView['steps'] = [
     {
@@ -205,7 +204,6 @@ function rowOf(reading: AnamnesisReading, label: string): AnswerRow {
 const textOf = (value: AnswerValue | null) =>
   value && (value.kind === 'text' || value.kind === 'paragraph') ? value.text : null;
 
-/** Tudo o que a tela escreveria, para procurar código vazado. */
 function visibleStrings(value: unknown): string[] {
   if (typeof value === 'string') return [value];
   if (Array.isArray(value)) return value.flatMap(visibleStrings);

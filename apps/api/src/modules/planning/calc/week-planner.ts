@@ -1,13 +1,3 @@
-/**
- * Agenda de uma semana (sem LLM): atribui as sessões do plano aos dias respeitando a
- * disponibilidade do aluno e, só quando a semana combina modalidades, as regras de interferência
- * da metodologia HYBRID. Regra de uma metodologia nunca vale para quem não treina a modalidade.
- *
- * Busca exaustiva com poda (poucas variáveis: no máximo ~14 ocorrências em 7 dias), maximizando
- * o peso das sessões encaixadas — a sessão-chave nunca perde para uma complementar — e, no
- * empate, a distribuição mais uniforme. Regra explícita: sessão que não cabe é DESCARTADA da
- * semana com o motivo; nunca é "compensada" empilhando treinos nos dias seguintes.
- */
 import type { DaySlot, SessionPriority, Weekday } from '@movivo/shared';
 
 import { hybridRulesFor, type HybridRules } from './params';
@@ -15,25 +5,14 @@ import { at } from './util';
 
 export interface WeekOccurrence {
   planSessionKey: string;
-  /** Índice da ocorrência na semana (1..frequência). */
   occurrence: number;
   priority: SessionPriority;
   minutes: number;
   intense: boolean;
   heavyLower: boolean;
-  /**
-   * Grupos de inferiores carregados (ver `loadedLowerGroups`). Duas sessões pesadas de inferiores
-   * só precisam de 48 h entre si se dividem um grupo; ausente = sem dado, vale sempre a regra.
-   */
   lowerGroups?: readonly string[] | null;
-  /** Corrida intensa: sofre a interferência de uma sessão de inferiores pesada. */
   intenseRun: boolean;
-  /**
-   * Sessão de musculação. Os dias leves entre sessões intensas vêm da metodologia de CORRIDA
-   * (qualidade) e não valem entre musculações: entre elas vale o descanso de 48 h do mesmo grupo de inferiores.
-   */
   strength?: boolean;
-  /** Dia fixo (esporte externo com dia marcado). */
   fixedOn?: string;
 }
 
@@ -43,20 +22,12 @@ export interface WindowOfDay {
 }
 
 export interface WeekInput {
-  /** Segunda-feira da semana (YYYY-MM-DD). */
   weekStart: string;
-  /** Primeiro dia em que se pode agendar (a semana de início pode começar no meio). */
   notBefore: string;
   windows: Readonly<Partial<Record<Weekday, readonly WindowOfDay[]>>>;
   occurrences: readonly WeekOccurrence[];
-  /** Regras da metodologia HYBRID publicada (só valem se `modalities` combinar 2+). */
   rules: HybridRules;
-  /**
-   * Dias leves entre duas sessões intensas, da metodologia de CORRIDA: só valem se o plano tem
-   * corrida (0 = só não no mesmo dia).
-   */
   minEasyDaysBetweenIntense: number;
-  /** Modalidades do plano inteiro (não só das sessões desta semana), com o esporte externo. */
   modalities: readonly string[];
 }
 
@@ -105,10 +76,6 @@ interface Placed {
   slot: DaySlot;
 }
 
-/**
- * Atribui uma janela distinta do dia a cada sessão (ajuste pelo menor suficiente, das maiores
- * para as menores). Devolve os slots NA ORDEM de `minutes`, ou `null` se não couber.
- */
 function fitSlots(windows: readonly WindowOfDay[], minutes: readonly number[]): DaySlot[] | null {
   const free = windows.map((w, index) => ({ ...w, index }));
   const result: DaySlot[] = new Array(minutes.length);
@@ -125,7 +92,6 @@ function fitSlots(windows: readonly WindowOfDay[], minutes: readonly number[]): 
   return result;
 }
 
-/** Sem dado de grupos em alguma das duas, vale o critério conservador (dividem). */
 function shareLowerGroup(a: WeekOccurrence, b: WeekOccurrence): boolean {
   if (!a.lowerGroups || !b.lowerGroups) return true;
   return a.lowerGroups.some((group) => b.lowerGroups?.includes(group));
@@ -172,7 +138,6 @@ export function planWeek(input: WeekInput): WeekPlan {
 
   const dayWindows = (day: number) => input.windows[at(WEEKDAYS, day)] ?? [];
 
-  /** Regras entre a nova colocação e as já feitas. */
   function compatible(placed: readonly Placed[], day: number, occ: WeekOccurrence): boolean {
     const sameDay = placed.filter((p) => p.day === day);
     if (sameDay.length > 0 && !rules.allowTwoSessionsSameDay) return false;
@@ -189,7 +154,6 @@ export function planWeek(input: WeekInput): WeekPlan {
       ) {
         return false;
       }
-      // Duas sessões pesadas de inferiores no MESMO grupo: ao menos 48 h entre elas.
       if (
         occ.heavyLower &&
         other.occurrence.heavyLower &&
@@ -260,7 +224,6 @@ export function planWeek(input: WeekInput): WeekPlan {
     fixed.reduce((s, p) => s + PRIORITY_WEIGHT[p.occurrence.priority], 0),
   );
 
-  // Dias de descanso mínimos: remove as sessões menos prioritárias até a regra valer.
   let result = best.placed;
   const occupiedDays = () => new Set(result.map((p) => p.day)).size;
   const availableDays = 7 - firstDay;
@@ -279,7 +242,6 @@ export function planWeek(input: WeekInput): WeekPlan {
   const placedKeys = new Set(
     result.map((p) => `${p.occurrence.planSessionKey}#${p.occurrence.occurrence}`),
   );
-  // Esporte externo com dia fixo entra na agenda como ocorrência já posicionada.
   const assignments: Assignment[] = result
     .map((p) => ({
       planSessionKey: p.occurrence.planSessionKey,

@@ -9,14 +9,12 @@ interface OpenAiEmbeddingResponse {
   data?: Array<{ index?: number; embedding?: number[] }>;
 }
 
-/** Embedding real da base/RAG. O fake permanece restrito a teste ou desenvolvimento sem chave. */
 export class OpenAiEmbedding implements EmbeddingPort {
   constructor(
     private readonly apiKeySource: SecretSource,
     private readonly timeoutMs: number,
   ) {}
 
-  /** Lida a cada chamada: trocar pelo painel vale sem reiniciar a API. */
   private get apiKey(): string {
     return resolveSecret(this.apiKeySource) ?? '';
   }

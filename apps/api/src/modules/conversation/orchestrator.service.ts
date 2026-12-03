@@ -1,13 +1,3 @@
-/**
- * Orquestrador conversacional: da mensagem do aluno à ação executada (ou à pergunta, ou ao caso
- * para a equipe) e à resposta.
- *
- *   idempotência → sentinela (regras + detector de texto) → classificação → fluxo da intenção →
- *   proposta → motor de políticas → EXECUTAR | PERGUNTAR | ESCALAR | BLOQUEAR → resposta.
- *
- * O modelo classifica e responde dúvidas; QUEM executa é o código, com a decisão do motor de
- * políticas na mesma transação. As respostas às ações são texto fixo (verificável).
- */
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { and, asc, desc, eq, gte, inArray } from 'drizzle-orm';
 import { Redis } from 'ioredis';
@@ -131,34 +121,17 @@ import {
 import { ExecutionService } from '../training/execution.service';
 
 const PROCESSED_TTL_SECONDS = 86_400;
-/**
- * A mensagem fixa de emergência (e a de sofrimento emocional) sai uma vez nesta janela; as
- * mensagens seguintes vão para o especialista, com o sinal no contexto (achado: 6 vezes a mesma
- * mensagem do SAMU, inclusive para "pode colocar meu descanso hoje").
- */
 const ALERT_REPEAT_WINDOW_SECONDS = 30 * 60;
-/** A apresentação da persona é do primeiro contato (guardado por um ano). */
 const GREETING_INTRO_TTL_SECONDS = 365 * 86_400;
-/** O link do treino não é reenviado a cada relato: uma vez nesta janela. */
 const WORKOUT_LINK_TTL_SECONDS = 3 * 3600;
-/** Dias da semana à espera da confirmação do aluno para reorganizar. */
 const PENDING_AVAILABILITY_TTL_SECONDS = 2 * 3600;
-/** Treino aberto à espera da duração para o chat fechar. */
 const OPEN_WORKOUT_TTL_SECONDS = 2 * 3600;
-/**
- * Janela em que a mesma pergunta fixa não sai de novo (achado da bateria 2: "Qual treino você quer
- * mudar de dia?" 11×, "Não encontrei X" 13×, "quanto tempo durou?" 6×). Na segunda vez, quem
- * responde é o especialista, com a pergunta pendente como contexto.
- */
 const ASKED_ONCE_TTL_SECONDS = 30 * 60;
-/** Esclarecimento de agenda pendente: a resposta curta do aluno volta para o mesmo agente. */
 const SCHEDULE_CLARIFY_TTL_SECONDS = 30 * 60;
-/** Acima disso, o pedido de mudar o treino de dia vai ao agente (há mais coisa na mensagem). */
 const MOVE_FAST_PATH_MAX_WORDS = 20;
 
 type AnswerTopic = 'TRAINING' | 'NUTRITION' | 'MOTIVATION' | 'HEALTH' | 'RECOVERY' | 'GENERAL';
 
-/** Qual especialista responde cada tipo de dúvida. */
 function topicOf(intent: string): AnswerTopic {
   if (intent === 'TRAINING_QUESTION') return 'TRAINING';
   if (intent === 'NUTRITION_QUESTION' || intent === 'FOOD_DIFFICULTY') return 'NUTRITION';
@@ -167,10 +140,8 @@ function topicOf(intent: string): AnswerTopic {
 }
 
 export { mealByClock } from './meal-clock';
-/** Uma troca "só hoje ou no protocolo?" nasce de uma situação do momento: passadas horas, caduca. */
 const PENDING_SWAP_TTL_SECONDS = 3 * 3600;
 
-/** Troca já escolhida pelo agente, à espera de o aluno dizer o alcance. */
 interface PendingSwap {
   planSessionKey: string;
   fromExerciseId: string;
@@ -179,10 +150,8 @@ interface PendingSwap {
   toName: string;
   reason: 'EQUIPMENT' | 'DISCOMFORT' | 'PREFERENCE' | 'DIFFICULTY' | 'OTHER';
   why: string;
-  /** O aluno pediu esse exercício no lugar (vai na proposta, para a Fila ver o contexto). */
   requestedByStudent?: boolean;
 }
-/** O próximo treino de musculação (os exercícios vêm em ordem de data). */
 function nextSessionOf(
   exercises: readonly PlanExercise[],
 ): { title: string; names: string[] } | null {
@@ -217,13 +186,8 @@ export interface HandleInput {
 
 export interface HandleResult {
   status: 'DUPLICATE' | 'EMERGENCY' | 'EXECUTED' | 'ASKED' | 'ESCALATED' | 'ANSWERED' | 'INFORMED';
-  /** Texto a enviar ao aluno (`null` = nada a enviar). */
   reply: string | null;
   intent?: string;
-  /**
-   * Situação identificada (emergência, alergia, cumprimento…): o especialista escreve a resposta
-   * e `reply` fica só de reserva para quando o modelo falhar. Nunca chega a quem chama `handle`.
-   */
   situation?: { topic: AnswerTopic; situation: Situation };
 }
 
@@ -271,13 +235,9 @@ export class ConversationOrchestrator {
     private readonly forbiddenTopics: ForbiddenTopicsService,
     private readonly guardrails: L1GuardrailService,
     private readonly logger: PinoLogger,
-    /** Busca nos artigos (RAG). Opcional: sem ela, ou com `RAG_ENABLED=false`, a resposta é a de antes. */
-    // `@Inject` explícito: com o tipo `X | null` o Nest não acha o provedor pelos metadados e a
-    // busca ficava sempre nula, mesmo com `RAG_ENABLED=true`.
     @Optional()
     @Inject(KnowledgeRetrievalService)
     private readonly retrieval: KnowledgeRetrievalService | null = null,
-    /** Barramento para o módulo de provas (cadastro de prova e retorno do teste de suplementação). */
     @Optional()
     @Inject(DomainEventBus)
     private readonly bus: DomainEventBus | null = null,
@@ -285,10 +245,6 @@ export class ConversationOrchestrator {
     this.logger.setContext(ConversationOrchestrator.name);
   }
 
-  /**
-   * Trata a mensagem. Em situações delicadas ou de conversa (emergência, alergia, luto,
-   * cumprimento, "passa pela equipe"), o texto é do especialista; o fixo é só a reserva.
-   */
   async handle(input: HandleInput): Promise<HandleResult> {
     const result = await this.route(input);
     if (!result.situation) return result;
@@ -312,7 +268,6 @@ export class ConversationOrchestrator {
     const { userId, text } = input;
     const now = input.now ?? new Date();
 
-    // Idempotência: mensagem já tratada (reentrega do webhook, retry do job) não decide de novo.
     const fresh: string[] = [];
     for (const id of input.messageIds) {
       const key = this.keys.forUser(userId, 'conversation', 'processed', id);
@@ -332,8 +287,6 @@ export class ConversationOrchestrator {
     const today = todayIn(timezone ?? null, now);
     const weekday = WEEKDAYS[new Date(`${today}T00:00:00Z`).getUTCDay()] ?? 'MON';
 
-    // 1. Sentinela: regras sempre; o detector de texto só acrescenta (emergência, só com o
-    // sintoma escrito). Alergia declarada na anamnese conta como exposição.
     const allergens = healthRecords(stateRead.slices as Record<string, unknown>)
       .filter((record) => record.kind === 'FOOD_ALLERGY')
       .map((record) => record.summary.replace(/\s*\(.*\)\s*$/, '').trim());
@@ -342,24 +295,18 @@ export class ConversationOrchestrator {
     const safetyReply = await this.safetyReply(userId, text, raised, sources, persona);
     if (safetyReply) return safetyReply;
 
-    // 1b. Governança dos profissionais: tema proibido encerra; FAQ publicado responde sem modelo.
     const governed = await this.governance(userId, text);
     if (governed) return governed;
 
-    // 1c. Resposta à pergunta de alcance de uma troca de exercício (só hoje ou no protocolo).
     const answered = await this.swapScopeAnswer(userId, text, today, sources, persona);
     if (answered) return answered;
 
-    // 1d. Resposta à confirmação dos dias da semana (reorganização).
     const confirmedWeek = await this.availabilityAnswer(userId, text, view, today, now);
     if (confirmedWeek) return confirmedWeek;
 
-    // 1e. Resposta à pergunta "quanto tempo durou?" de um treino que ficou aberto.
     const closed = await this.openWorkoutAnswer(userId, text, now);
     if (closed) return closed;
 
-    // 1e2. Resposta curta a um esclarecimento de agenda ("1", "peito", "sábado"): volta ao agente
-    // que perguntou, com a conversa, em vez de recomeçar o fluxo do zero.
     const clarified = await this.scheduleClarifyAnswer(
       userId,
       text,
@@ -371,7 +318,6 @@ export class ConversationOrchestrator {
     );
     if (clarified) return clarified;
 
-    // 1f. Resposta à conferência de uma foto de comida com estimativa alta demais.
     const photoChecked = await this.foodChat.answerPhotoCheck(userId, text, now);
     if (photoChecked) {
       return {
@@ -381,11 +327,9 @@ export class ConversationOrchestrator {
       };
     }
 
-    // 1g. Prova com resposta pendente (rascunho, pergunta que fizemos ou retorno do teste).
     const racePending = await this.raceRoute(userId, text, 'PENDING', persona, now);
     if (racePending) return racePending;
 
-    // 2. Classificação.
     const classified = await this.runner.run(
       classifyTask,
       { message: text, todayWeekday: weekday },
@@ -396,18 +340,13 @@ export class ConversationOrchestrator {
       { userId, intent: intent.intent, event: 'conversation_classified' },
       'mensagem classificada',
     );
-    // O que o aluno conta do dia dele (sono, estresse, energia…) vira dado, em qualquer intenção.
     await this.captureReports(userId, intent, today, input.correlationId);
 
-    // Acontecimento de vida (luto, internação, término): acolher vem antes de qualquer agenda.
     if (intent.intent === 'LIFE_EVENT' || isLifeEvent(text)) {
       return this.answer(userId, text, 'MOTIVATION', sources, persona, 'LIFE_EVENT', {
         situation: { kind: 'LIFE_EVENT', facts: {}, mustInclude: [] },
       });
     }
-    // Dor e lesão não travam a conversa: o alerta já foi aberto para o profissional, a troca de
-    // exercício segue (o catálogo seguro já exclui o que é contraindicado) e, no resto, quem
-    // responde é o especialista de recuperação, com o que o aluno perguntou e corrigiu.
     const pain =
       intent.intent === 'PAIN_OR_SYMPTOM' || raised.some((signal) => PAIN_KINDS.has(signal.kind));
     if (pain && intent.intent !== 'EXERCISE_SWAP') {
@@ -419,7 +358,6 @@ export class ConversationOrchestrator {
     ) {
       return this.answer(userId, text, 'HEALTH', sources, persona, intent.intent);
     }
-    // "Esqueci de finalizar o treino" vai para o fechamento do treino aberto, não para a equipe.
     if (
       (intent.intent === 'RECORD_UPDATE' || intent.intent === 'WORKOUT_REPORT') &&
       mentionsUnfinishedWorkout(text)
@@ -427,7 +365,6 @@ export class ConversationOrchestrator {
       return this.workoutReport(userId, text, sources, persona, today, now, intent.intent);
     }
 
-    // 3. Fluxo da intenção.
     switch (intent.intent) {
       case 'PAIN_OR_SYMPTOM':
         return this.painAnswer(userId, text, sources, persona, intent.intent);
@@ -466,7 +403,6 @@ export class ConversationOrchestrator {
       case 'MEAL_SUGGESTION':
         return this.mealSuggestion(userId, text, intent, view, now, timezone ?? null);
       case 'FOOD_LOG': {
-        // "Quantas calorias tem…? não vou comer agora" é consulta: responde e não registra.
         if (isFoodQuestion(text)) {
           const queried = await this.foodChat.queryText(userId, text, now);
           return {
@@ -483,7 +419,6 @@ export class ConversationOrchestrator {
         };
       }
       case 'FOOD_QUERY': {
-        // Consulta ("quantas calorias tem isso?"): responde os números e não registra nada.
         const queried = await this.foodChat.queryText(userId, text, now);
         return {
           status: queried.status === 'ANSWERED' ? 'ANSWERED' : 'ASKED',
@@ -525,8 +460,6 @@ export class ConversationOrchestrator {
           intent: intent.intent,
         };
       case 'HUMAN_REVIEW':
-        // Só o pedido explícito de falar com uma pessoa abre revisão humana (e segura o
-        // protocolo por 24 h). O resto ("perfeito, combinado", "vou receber outro?") é conversa.
         if (!isExplicitHumanRequest(text)) {
           return this.answer(userId, text, 'GENERAL', sources, persona, intent.intent);
         }
@@ -547,11 +480,8 @@ export class ConversationOrchestrator {
           },
         };
       case 'WELLBEING_REPORT':
-        // Quem responde é o especialista, em tempo real, com o relato já lido como dado.
         return { status: 'INFORMED', reply: null, intent: intent.intent };
       case 'GREETING': {
-        // O especialista responde o cumprimento no contexto da conversa e só se apresenta no
-        // primeiro contato (achado: "Oi! Aqui é a Mariana…" 7× seguidas para agradecimentos).
         const introKey = this.keys.forUser(userId, 'conversation', 'greeting-intro');
         const firstContact =
           (await this.redis.set(introKey, '1', 'EX', GREETING_INTRO_TTL_SECONDS, 'NX')) !== null;
@@ -590,11 +520,6 @@ export class ConversationOrchestrator {
     }
   }
 
-  /**
-   * Resposta da sentinela, antes de qualquer outro fluxo: emergência (uma vez; depois o
-   * especialista de saúde segue com o sinal no contexto), reação alérgica, sofrimento emocional e
-   * pressão alta, cada um com a sua orientação. Dor não entra aqui: não trava a conversa.
-   */
   private async safetyReply(
     userId: string,
     text: string,
@@ -621,8 +546,6 @@ export class ConversationOrchestrator {
       }
       return this.answer(userId, text, 'HEALTH', sources, persona, 'EMERGENCY_FOLLOW_UP');
     }
-    // Luto e outros acontecimentos de vida pedem acolhimento, não o protocolo de crise: só a
-    // regra (ideação, desesperança escritas) dispara o CVV; o detector sozinho, num luto, não.
     const distressByRule = textSignals(text).some((signal) => signal.kind === 'MENTAL_DISTRESS');
     if (
       raised.some((signal) => signal.kind === 'MENTAL_DISTRESS') &&
@@ -662,17 +585,11 @@ export class ConversationOrchestrator {
     return null;
   }
 
-  /** `true` na primeira vez do alerta dentro da janela (as seguintes vão ao especialista). */
   private async firstAlertOf(userId: string, kind: string): Promise<boolean> {
     const key = this.keys.forUser(userId, 'conversation', 'alert-sent', kind);
     return (await this.redis.set(key, '1', 'EX', ALERT_REPEAT_WINDOW_SECONDS, 'NX')) !== null;
   }
 
-  /**
-   * Dor contada no chat: o especialista de recuperação conduz (responde o que o aluno perguntou e
-   * usa as correções dele). A frase fixa fica só para quando o especialista não responde. Se o
-   * aluno pediu o link junto, ele vai na mesma resposta.
-   */
   private async painAnswer(
     userId: string,
     text: string,
@@ -688,7 +605,6 @@ export class ConversationOrchestrator {
     return { ...result, reply: `${result.reply}${WHATSAPP_BUBBLE_SEPARATOR}${link}` };
   }
 
-  /** O treino mais recente de ontem e de hoje (para saber se está aberto, fechado ou não começou). */
   private async recentExecutions(userId: string, today: string) {
     return this.db.runAsUser(userId, 'USER', (tx) =>
       tx
@@ -711,11 +627,6 @@ export class ConversationOrchestrator {
     );
   }
 
-  /**
-   * O aluno conta do treino. Aberto no link → fecha com a duração dita (ou pergunta); já fechado
-   * hoje → o treinador comenta o relato; não começou → o link, uma vez (achado: "registre aqui"
-   * 51× em 10 alunos, inclusive com o treino fechado e com o relato série a série).
-   */
   private async workoutReport(
     userId: string,
     text: string,
@@ -737,7 +648,6 @@ export class ConversationOrchestrator {
         'EX',
         OPEN_WORKOUT_TTL_SECONDS,
       );
-      // A duração é perguntada uma vez por treino; depois, o treinador conversa sobre o relato.
       if (await this.askedBefore(userId, 'open-workout', open.id)) {
         return this.answer(userId, text, 'TRAINING', sources, persona, intentLabel, {
           situation: {
@@ -765,7 +675,6 @@ export class ConversationOrchestrator {
         intent: intentLabel,
       };
     }
-    // Treino já registrado (ou link mandado há pouco): o relato vira conversa com o treinador.
     return this.answer(userId, text, 'TRAINING', sources, persona, intentLabel);
   }
 
@@ -773,7 +682,6 @@ export class ConversationOrchestrator {
     return this.keys.forUser(userId, 'conversation', 'open-workout');
   }
 
-  /** O aluno respondeu quanto durou o treino que ficou aberto: fecha pelo mesmo caminho do link. */
   private async openWorkoutAnswer(
     userId: string,
     text: string,
@@ -788,7 +696,6 @@ export class ConversationOrchestrator {
     return null;
   }
 
-  /** "Hoje não consegui fazer": o treino aberto é encerrado como não feito, sem inventar números. */
   private async abandonOpenWorkout(
     userId: string,
     open: { id: string; title: string | null },
@@ -815,10 +722,6 @@ export class ConversationOrchestrator {
     };
   }
 
-  /**
-   * `true` se esta mesma pergunta fixa (fluxo + assinatura) já saiu na janela; senão marca e
-   * devolve `false`. Assim nenhuma pergunta fixa sai duas vezes seguidas para o mesmo aluno.
-   */
   private async askedBefore(userId: string, flow: string, signature: string): Promise<boolean> {
     const key = this.keys.forUser(userId, 'conversation', 'asked', flow);
     const previous = await this.redis.get(key);
@@ -862,11 +765,6 @@ export class ConversationOrchestrator {
     };
   }
 
-  /**
-   * Grava os relatos do dia como observações e acorda os especialistas. Relato puro
-   * (WELLBEING_REPORT) é respondido por eles na hora; relato dentro de outro assunto só é lido.
-   * Falhar aqui nunca atrapalha o atendimento.
-   */
   private async captureReports(
     userId: string,
     intent: ClassifyOutput,
@@ -906,8 +804,6 @@ export class ConversationOrchestrator {
     }
   }
 
-  // --- Fluxos ---------------------------------------------------------------------------
-
   private async unavailability(
     userId: string,
     intent: ClassifyOutput,
@@ -919,8 +815,6 @@ export class ConversationOrchestrator {
     if (!intent.availableWeekdays || intent.availableWeekdays.length === 0) {
       return { status: 'ASKED', reply: msg.ASK_AVAILABLE_DAYS_MESSAGE, intent: intent.intent };
     }
-    // Reorganizar a semana inteira mexe em vários treinos: confirma os dias antes (achado: o
-    // aluno disse que domingo trabalha e o treino foi para domingo, sem pergunta nenhuma).
     if (!confirmed) {
       await this.redis.set(
         this.pendingAvailabilityKey(userId),
@@ -937,7 +831,6 @@ export class ConversationOrchestrator {
     const weekStart = mondayOf(today);
     const windows = windowsFor(intent.availableWeekdays, view.availability?.windows ?? []);
 
-    // 1) registra a exceção da semana (estado, AUTO)…
     const recorded = await this.executor.decideAndRun(
       userId,
       'conversation.unavailability',
@@ -962,7 +855,6 @@ export class ConversationOrchestrator {
     );
     if (recorded.verdict !== 'EXECUTE') return this.notExecuted(recorded, intent.intent);
 
-    // 2) …e reorganiza o que resta da semana com a exceção valendo.
     const action = await this.schedule.proposeWeek(userId, now);
     if (!action)
       return { status: 'EXECUTED', reply: msg.NOTHING_TO_MOVE_MESSAGE, intent: intent.intent };
@@ -978,7 +870,6 @@ export class ConversationOrchestrator {
     );
     if (moved.verdict !== 'EXECUTE') return this.notExecuted(moved, intent.intent);
 
-    // Título também das que saíram da semana (achado: "B e EXT_1 não couberam" vazava a chave).
     const titles = await this.titlesOf(userId, [
       ...action.assignments.map((a) => a.planSessionKey),
       ...action.dropped,
@@ -1000,7 +891,6 @@ export class ConversationOrchestrator {
     return this.keys.forUser(userId, 'conversation', 'availability-pending');
   }
 
-  /** "sim" à confirmação dos dias: reorganiza. "não": descarta. Outra coisa: segue o fluxo. */
   private async availabilityAnswer(
     userId: string,
     text: string,
@@ -1033,7 +923,6 @@ export class ConversationOrchestrator {
     );
   }
 
-  /** Os treinos ainda planejados desta semana, de hoje em diante (ou os que ficaram de fora). */
   private async weekSessions(
     userId: string,
     today: string,
@@ -1069,15 +958,6 @@ export class ConversationOrchestrator {
     }));
   }
 
-  /**
-   * Um treino muda de dia ("hoje quero fazer o treino B"): troca de lugar com o que estava no dia
-   * de destino, sem tirar nada da semana. Passa pela política como toda reorganização.
-   *
-   * Só o pedido inequívoco (treino e dia claros, mensagem curta) é resolvido direto. O resto
-   * (treino que não está na semana, dia que falta, troca de descanso, divisão própria do aluno) vai
-   * ao treinador (`training.schedule_request`), que lê a conversa: achado da bateria 2, a pergunta
-   * fixa "Qual treino você quer mudar de dia?" saiu 11× seguidas para o mesmo aluno.
-   */
   private async moveSession(
     userId: string,
     classified: ClassifyOutput,
@@ -1088,7 +968,6 @@ export class ConversationOrchestrator {
     sources: AgentContextSources,
     persona: PersonaKey,
   ): Promise<HandleResult> {
-    // O que o modelo não preencheu sai do texto do aluno ("hoje quero fazer o treino B").
     const intent = {
       ...classified,
       moveSession: classified.moveSession ?? text,
@@ -1109,7 +988,6 @@ export class ConversationOrchestrator {
     const week = await this.weekSessions(userId, today);
     const match = resolveSession(intent.moveSession ?? null, week, today);
     const target = resolveDay(intent.moveTo ?? null, today);
-    // Treino que ficou de fora desta semana ("B não coube"): o aluno quer fazer, ele volta.
     if (match.kind !== 'HIT') {
       const skipped = resolveSession(
         intent.moveSession ?? null,
@@ -1131,7 +1009,6 @@ export class ConversationOrchestrator {
     return this.applyMove(userId, match.session, target, week, today, intent.intent, null);
   }
 
-  /** Muda o treino de dia; se o dia de destino tem treino, os dois trocam de lugar. */
   private async applyMove(
     userId: string,
     session: WeekSession,
@@ -1182,7 +1059,6 @@ export class ConversationOrchestrator {
     return this.keys.forUser(userId, 'conversation', 'schedule-clarify');
   }
 
-  /** Resposta curta ao esclarecimento de agenda: volta ao treinador com a conversa. */
   private async scheduleClarifyAnswer(
     userId: string,
     text: string,
@@ -1208,11 +1084,6 @@ export class ConversationOrchestrator {
     );
   }
 
-  /**
-   * Treino a mais nesta semana ou mudança de rotina: o treinador decide (tarefa
-   * `training.schedule_request`) e a mudança passa pelo motor de políticas. Mudança de rotina grava
-   * a disponibilidade e o pedido; o planejamento refaz o protocolo a partir do evento.
-   */
   private async scheduleRequest(
     userId: string,
     text: string,
@@ -1422,11 +1293,9 @@ export class ConversationOrchestrator {
       return { status: 'EXECUTED', reply: decided.reply, intent: intentLabel };
     }
 
-    // Atividade avulsa ou recusa: a resposta do treinador é a conversa.
     return { status: 'ANSWERED', reply: decided.reply, intent: intentLabel };
   }
 
-  /** Volta para a semana um treino que tinha ficado de fora, no dia pedido (troca com o do dia). */
   private async restoreSession(
     userId: string,
     session: WeekSession,
@@ -1516,8 +1385,6 @@ export class ConversationOrchestrator {
     if (shortenFactor(session.minutes, minutes) >= 0.95)
       return { status: 'INFORMED', reply: msg.ALREADY_FITS_MESSAGE, intent: intent.intent };
 
-    // O motor de políticas limita a redução automática; pedir mais que isso viraria escalonamento
-    // à toa, então a proposta já vem no máximo que a política permite.
     const limit = (await this.policies.autonomy())?.byAction.SHORTEN_SESSION?.limit ?? 0;
     const action = {
       type: 'SHORTEN_SESSION' as const,
@@ -1561,25 +1428,20 @@ export class ConversationOrchestrator {
   ): Promise<HandleResult> {
     const pendingRaw = await this.redis.get(this.pendingSwapKey(userId));
     const pendingSwap = pendingRaw ? (JSON.parse(pendingRaw) as PendingSwap) : null;
-    // O aluno conta a troca que já fez no treino: o treinador comenta, nada é oferecido.
     if (reportsDoneSwap(text)) {
       await this.redis.del(this.pendingSwapKey(userId));
       return this.answer(userId, text, 'TRAINING', sources, persona, intent.intent);
     }
-    // Escolheu ficar com o que tem ("vou optar pelo terra romeno mesmo"): a oferta sai de cena.
     if (pendingSwap && declinesSwap(text)) {
       await this.redis.del(this.pendingSwapKey(userId));
       return { status: 'INFORMED', reply: msg.SWAP_DECLINED_MESSAGE, intent: intent.intent };
     }
 
-    // Todo o protocolo (o próximo treino primeiro), não só os treinos marcados desta semana.
     const sessions = await this.planStrength(userId, today);
     const mention = intent.exerciseMention?.trim() ?? '';
     let requested = intent.swapTarget?.trim() || null;
     let match: PlanMatch = mention ? matchPlanExercise(mention, sessions) : { kind: 'NONE' };
 
-    // Troca já oferecida e o aluno responde com outro destino ("faço escada", "vou no hack"):
-    // refaz a troca pendente com o exercício que ele quer, em vez de perguntar o nome de novo.
     if (match.kind !== 'HIT' && pendingSwap) {
       const alternative = requested ?? (mention || null);
       if (alternative) {
@@ -1594,9 +1456,6 @@ export class ConversationOrchestrator {
         };
       }
     }
-    // Nome que não está no plano, ou pergunta da técnica que caiu aqui ("barra fixa com peso",
-    // "drop-set"): a pergunta fixa sai no máximo uma vez; depois, o treinador responde ao que o
-    // aluno quis dizer, sabendo o que o protocolo tem.
     const notInPlan = (): Promise<HandleResult> =>
       this.answer(userId, text, 'TRAINING', sources, persona, intent.intent, {
         situation: {
@@ -1640,7 +1499,6 @@ export class ConversationOrchestrator {
     };
     const disliked = dislikedExerciseIds(view, this.catalog.getAll());
 
-    // O exercício que o aluno pediu no lugar vale se for seguro para ele e mantiver a musculatura.
     let refusal: string | null = null;
     let requestedTo: CatalogExercise | null = null;
     if (requested) {
@@ -1659,7 +1517,6 @@ export class ConversationOrchestrator {
       disliked,
       liked: exercisePreference(view, 'LIKES'),
     })
-      // "não tenho barra": tira o que usa o equipamento citado.
       .filter(
         (c) =>
           !(
@@ -1670,8 +1527,6 @@ export class ConversationOrchestrator {
 
     const reason = intent.swapReason ?? pendingSwap?.reason ?? 'OTHER';
     if (!requestedTo && candidates.length === 0) {
-      // Sem equivalente seguro no catálogo: caso obrigatório na Fila do Profissional, onde a
-      // equipe escolhe um exercício ou adiciona um novo ao catálogo e libera a troca.
       await this.openCase(
         userId,
         'PROTOCOL_REVIEW',
@@ -1720,7 +1575,6 @@ export class ConversationOrchestrator {
       why,
       ...(requestedTo ? { requestedByStudent: true } : {}),
     };
-    // O aluno já disse o alcance ("só hoje", "no protocolo")? Senão pergunta, como sempre.
     const stated = swapScopeOf(text);
     if (stated) {
       await this.redis.del(this.pendingSwapKey(userId));
@@ -1735,7 +1589,6 @@ export class ConversationOrchestrator {
       'EX',
       PENDING_SWAP_TTL_SECONDS,
     );
-    // A mesma oferta não sai de novo: o treinador responde ao que o aluno disse sobre ela.
     if (await this.askedBefore(userId, 'swap-offer', `${target.id}>${to.id}`)) {
       return this.pendingSwapAnswer(userId, text, pending, sources, persona, intent.intent);
     }
@@ -1751,11 +1604,6 @@ export class ConversationOrchestrator {
     return this.keys.forUser(userId, 'conversation', 'swap-pending');
   }
 
-  /**
-   * A mensagem responde à pergunta de alcance? Então aplica. Recusa ou "vou manter" encerra a
-   * oferta. Pergunta sobre a oferta ("qual das duas?") vai ao treinador, com a oferta como
-   * contexto. O resto segue o fluxo normal.
-   */
   private async swapScopeAnswer(
     userId: string,
     text: string,
@@ -1766,7 +1614,6 @@ export class ConversationOrchestrator {
     const raw = await this.redis.get(this.pendingSwapKey(userId));
     if (!raw) return null;
     const pending = JSON.parse(raw) as PendingSwap;
-    // Só resposta curta confirma: mensagem longa é outro assunto, mesmo citando "protocolo".
     if (!isShortAnswer(text)) return null;
     if (declinesSwap(text)) {
       await this.redis.del(this.pendingSwapKey(userId));
@@ -1781,7 +1628,6 @@ export class ConversationOrchestrator {
     return this.applySwap(userId, pending, scope, 'EXERCISE_SWAP', today);
   }
 
-  /** O treinador responde ao que o aluno disse sobre a troca oferecida, sem repetir a oferta. */
   private pendingSwapAnswer(
     userId: string,
     text: string,
@@ -1799,12 +1645,6 @@ export class ConversationOrchestrator {
     });
   }
 
-  /**
-   * Troca só de hoje (pouco tempo, aparelho cheio ou em manutenção): nada muda no protocolo, o
-   * aluno só é orientado a fazer a troca na sessão. Troca no protocolo: passa pela Fila do
-   * Profissional (revisão opcional liberada em minutos; obrigatória para PAR-Q de risco) e o
-   * protocolo atualizado vai ao aluno quando a troca é liberada.
-   */
   private async applySwap(
     userId: string,
     pending: PendingSwap,
@@ -1857,11 +1697,6 @@ export class ConversationOrchestrator {
     };
   }
 
-  /**
-   * O aluno pediu, com clareza, para corrigir ou atualizar um dado dele (série do treino,
-   * check-in, peso, gosto, cadastro): o agente aponta o registro, o código confere e grava. O que
-   * o chat não altera (objetivo, agenda-base, saúde) vai para a equipe.
-   */
   private async recordUpdate(
     userId: string,
     text: string,
@@ -1885,11 +1720,6 @@ export class ConversationOrchestrator {
     };
   }
 
-  /**
-   * Sugestão de refeição dentro do planejamento: o aluno pede uma opção que o cardápio não
-   * trouxe. O agente escolhe alimentos da lista permitida; o código ajusta as porções à meta da
-   * refeição, calcula os nutrientes e o custo. É só orientação: o plano não muda.
-   */
   private async mealSuggestion(
     userId: string,
     text: string,
@@ -1908,7 +1738,6 @@ export class ConversationOrchestrator {
       timezone,
       now,
     });
-    // A orientação passa pelas mesmas travas de segurança das respostas de dúvida.
     const flags = await this.guardrails.evaluate('', coached.reply);
     if (flags.length > 0) {
       await this.openCase(
@@ -1940,13 +1769,7 @@ export class ConversationOrchestrator {
           ? 'GENERAL'
           : 'TRAINING';
     const task = topic === 'GENERAL' ? answerTask : specialistAnswerTasks[topic];
-    // Guardrail L1 de entrada: pergunta que cai numa regra dos profissionais nem chega ao modelo.
     const inputFlags = await this.guardrails.evaluate(text, '');
-    // Evidência dos artigos curados (RAG) para dúvida de treino, de nutrição e também de motivação
-    // e constância (hábitos, retomada de rotina). Pergunta retida pelos guardrails nem chega a
-    // gastar a busca, e conversa sem assunto (cumprimento) não passa por aqui.
-    // Em motivação a mensagem é coloquial ("parei de treinar, tô sem vontade") e não usa as palavras
-    // dos artigos de hábitos: um contexto fixo de assunto, só no vetor, traz a evidência certa.
     const evidence =
       inputFlags.length > 0
         ? []
@@ -1986,7 +1809,6 @@ export class ConversationOrchestrator {
         intent: intent.intent,
       };
     }
-    // Na situação identificada, o caso (se houver) já foi aberto por quem identificou.
     if (run.output.needsProfessional && !options.situation) {
       await this.openCase(
         userId,
@@ -2000,12 +1822,10 @@ export class ConversationOrchestrator {
     return { status: 'ANSWERED', reply: run.output.reply, intent: intent.intent };
   }
 
-  /** Tema proibido e FAQ: regras determinísticas que os profissionais publicam no painel. */
   private async governance(userId: string, text: string): Promise<HandleResult | null> {
     try {
       const hit = await this.forbiddenTopics.evaluate(text);
       if (hit) {
-        // O assunto se encerra aqui: nada é prometido ao aluno e nada vai para a fila da equipe.
         this.logger.info(
           { userId, topic: hit.label, event: 'forbidden_topic_redirected' },
           'tema fora do atendimento: aluno redirecionado ao foco da MOVIVO',
@@ -2018,14 +1838,11 @@ export class ConversationOrchestrator {
       }
     } catch (err: unknown) {
       if (!(err instanceof ForbiddenTopicsUnavailableError)) throw err;
-      // Sem a lista de temas não dá para garantir o limite: resposta segura, sem gerar nada.
       return { status: 'ESCALATED', reply: msg.FALLBACK_MESSAGE };
     }
     const faq = await this.faq.match(text);
     return faq ? { status: 'ANSWERED', reply: faq.answer, intent: 'FAQ' } : null;
   }
-
-  // --- Apoio ------------------------------------------------------------------------------
 
   private sources(userId: string, now: Date): AgentContextSources {
     return {
@@ -2034,7 +1851,6 @@ export class ConversationOrchestrator {
     };
   }
 
-  /** Mensagem de prova vai para o módulo de provas; `null` quando ele não a tratou. */
   private async raceRoute(
     userId: string,
     text: string,
@@ -2054,7 +1870,6 @@ export class ConversationOrchestrator {
     return { status: result.status, reply: result.reply, intent: result.intent };
   }
 
-  /** Regras sempre; o detector de texto só acrescenta (e a falha dele nunca derruba o fluxo). */
   private async detectSignals(
     userId: string,
     text: string,
@@ -2070,8 +1885,6 @@ export class ConversationOrchestrator {
       const run = await this.runner.run(riskTask, { message: text }, { userId, sources });
       for (const s of run.output.signals) {
         if (found.has(s.kind)) continue;
-        // Emergência só com o sintoma escrito: o detector sugere, a regra confirma. Pressão
-        // alta só com os valores na mensagem (a regra já leu).
         if (EMERGENCY_KINDS.has(s.kind) && !emergencySymptomConfirmed(s.kind, text)) {
           this.logger.info(
             { userId, kind: s.kind, event: 'risk_detector_unconfirmed' },
@@ -2109,8 +1922,6 @@ export class ConversationOrchestrator {
           source,
         );
       } catch (err: unknown) {
-        // Falhar ao GRAVAR o alerta nunca pode calar a orientação ao aluno (achado 2026-11-26:
-        // a reação alérgica ficou sem resposta porque o banco recusou o tipo novo de sinal).
         this.logger.error(
           {
             userId,
@@ -2125,7 +1936,6 @@ export class ConversationOrchestrator {
     return built;
   }
 
-  /** A ação não saiu sozinha: o especialista explica (com o motivo); o fixo é reserva. */
   private notExecuted(outcome: DecisionOutcome, intent: string): HandleResult {
     if (outcome.verdict === 'BLOCK') {
       return {
@@ -2187,12 +1997,6 @@ export class ConversationOrchestrator {
     return new Map(rows.map((r) => [r.key, r.title]));
   }
 
-  /** Exercícios de força das próximas ocorrências planejadas (semana corrente em diante). */
-  /**
-   * Os exercícios de força de TODO o protocolo ativo, na ordem dos próximos treinos (achado da
-   * bateria 2: "Não encontrei afundo" para um exercício do treino de sábado, porque a busca olhava
-   * só os treinos marcados).
-   */
   private async planStrength(userId: string, today: string): Promise<PlanExercise[]> {
     const { sessions, upcoming } = await this.db.runAsUser(userId, 'USER', async (tx) => {
       const sessions = await tx
@@ -2232,7 +2036,6 @@ export class ConversationOrchestrator {
   }
 }
 
-/** Resumo do caso de resposta retida; sem regras nomeadas, sem parênteses vazios. */
 function heldReplySummary(labels: readonly string[]): string {
   const named = labels.filter((label) => label.trim().length > 0);
   return named.length > 0

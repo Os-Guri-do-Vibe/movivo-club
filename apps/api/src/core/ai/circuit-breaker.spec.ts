@@ -1,6 +1,3 @@
-/**
- * Unit — CircuitBreaker (US-2.2 / TASK-2.2.2). Relógio injetado para determinismo.
- */
 import { describe, expect, it } from 'vitest';
 
 import { CircuitBreaker } from './circuit-breaker';
@@ -27,7 +24,7 @@ describe('CircuitBreaker', () => {
     b.recordSuccess();
     now = 2000;
     for (let i = 0; i < 4; i++) b.recordFailure();
-    expect(b.state()).toBe('CLOSED'); // só 4 falhas após o reset
+    expect(b.state()).toBe('CLOSED');
   });
 
   it('falhas fora da janela de 30s não somam para abrir', () => {
@@ -35,7 +32,7 @@ describe('CircuitBreaker', () => {
     const b = new CircuitBreaker(() => now);
     for (let i = 0; i < 4; i++) {
       b.recordFailure();
-      now += 10_000; // 4 falhas espalhadas por 40s
+      now += 10_000;
     }
     expect(b.state()).toBe('CLOSED');
   });
@@ -44,11 +41,11 @@ describe('CircuitBreaker', () => {
     let now = 1000;
     const b = new CircuitBreaker(() => now);
     for (let i = 0; i < 5; i++) b.recordFailure();
-    expect(b.allow()).toBe(false); // OPEN
+    expect(b.allow()).toBe(false);
     now += 30_000;
     expect(b.state()).toBe('HALF_OPEN');
-    expect(b.allow()).toBe(true); // probe liberado
-    expect(b.allow()).toBe(false); // só 1 probe por vez
+    expect(b.allow()).toBe(true);
+    expect(b.allow()).toBe(false);
   });
 
   it('probe do HALF_OPEN que falha reabre; que passa fecha', () => {
@@ -57,12 +54,12 @@ describe('CircuitBreaker', () => {
     for (let i = 0; i < 5; i++) b.recordFailure();
     now += 30_000;
     b.allow();
-    b.recordFailure(); // probe falhou
+    b.recordFailure();
     expect(b.state()).toBe('OPEN');
 
     now += 30_000;
     b.allow();
-    b.recordSuccess(); // probe passou
+    b.recordSuccess();
     expect(b.state()).toBe('CLOSED');
   });
 });

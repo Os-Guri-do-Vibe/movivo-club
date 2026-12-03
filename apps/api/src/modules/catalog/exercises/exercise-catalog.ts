@@ -1,66 +1,5 @@
-/**
- * Base de referência de exercícios (US-2.1 / TASK-2.1.1).
- *
- * ⚠️ RASCUNHO — A VALIDAR PELO RT CREF. Este catálogo foi elaborado como ponto de
- * partida do MVP para destravar o desenvolvimento; o profissional de Educação Física
- * (Responsável Técnico, CREF) ainda precisa revisar e assinar clinicamente cada
- * exercício, contraindicação e substituto antes de qualquer uso com pessoas reais.
- * Nada aqui é orientação clínica definitiva.
- *
- * Duplo papel (decisão do fundador 2026-07):
- *  1. **Contexto do prompt** (US-2.1): a IA só pode usar `id`s que existem aqui.
- *  2. **Gabarito do validador** (US-2.3): exercício/local/equipamento/contraindicação
- *     fora do catálogo é rejeitado — a base é a rede de segurança, não o prompt.
- *
- * Versionado: uma mudança na base gera nova `CATALOG_VERSION` (rastreabilidade clínica).
- *
- * ⚠️ v4 (2026-08): o mapeamento de `PREGNANCY` neste catálogo é **conservador e
- * provisório** — marcado por posição corporal (decúbito dorsal/ventral) e impacto, na
- * dúvida sempre a favor de excluir. Pende validação clínica do RT CREF responsável antes
- * de qualquer uso com pessoas reais; não é orientação obstétrica.
- *
- * v5 (2026-09): até aqui o catálogo tinha só 1 exercício com barra (`bench_press`) — em
- * "academia completa" a IA acabava priorizando peso do corpo/halteres por falta de
- * vocabulário de barra/máquina convencional pros levantamentos principais (agachamento,
- * supino, remada, terra, desenvolvimento), mesmo quando o local oferece equipamento pleno.
- * Adicionados: `barbell_back_squat`/`smith_machine_squat`, `barbell_deadlift`,
- * `barbell_row`, `barbell_overhead_press`/`shoulder_press_machine`, `chest_press_machine`.
- *
- * v6 (2026-09, achado ao vivo): LUNGE e CORE tinham só 2 entradas cada, nenhuma com
- * equipamento — em academia completa a IA continuava caindo em `dead_bug`/`band_hip_abduction`
- * por não ter opção melhor catalogada, não por escolha ruim. Reforça LUNGE/CORE/ISOLATION com
- * equivalentes de máquina/cabo/halteres (ver bloco "v6" ao final do array). **A partir desta
- * versão este array vira só o SEED de bootstrap do `ExerciseCatalogProvider`** — o runtime
- * (gerador, validador, substituição) passa a ler `exercise_catalog_entries` no banco, não
- * este arquivo diretamente. Editar um exercício publicado é feito pelo Control Center
- * (`/control-center/ai/exercise-catalog`), não por deploy de código.
- *
- * v7 (2026-09, decisão do fundador — "marco 0" do catálogo): substitui o array inteiro
- * pela Biblioteca de Exercícios MOVIVO fornecida pelo fundador (51→69→**413** exercícios).
- * Este é agora o "marco 0" oficial — o `ensureBootstrap()` do `ExerciseCatalogProvider`
- * sempre semeia a partir DESTE array quando `exercise_catalog_entries` está vazia, em
- * qualquer ambiente (dev local, CI, staging, produção nova).
- *
- * Gerado programaticamente a partir do documento-fonte (parser + motor de classificação
- * em regras, não digitado à mão — 413 entradas é inviável de curar uma a uma). `pattern`,
- * `minLevel` e `contraindicatedFor` são inferidos por padrão de nome/cabeçalho/equipamento,
- * seguindo a MESMA lógica já usada nas entradas v1-v6 (ex.: todo `HORIZONTAL_PUSH` leva
- * `SHOULDER`+`ELBOW`; toda `LUNGE` leva `KNEE`+`HIP`+`ANKLE`+`BALANCE_FALL_RISK`) — é uma
- * classificação sistemática e defensável, **não** uma revisão clínica exercício a
- * exercício. Continua valendo o aviso do topo deste arquivo: RASCUNHO A VALIDAR PELO RT
- * CREF, agora mais do que nunca, dado o volume.
- *
- * Exclusões deliberadas do documento-fonte (achado ao vivo, decisão de segurança): a
- * família de levantamento olímpico técnico (Clean, Snatch, Clean and Jerk, Power
- * Clean/Snatch, Hang Clean/Snatch, Split Jerk, Press Under) exige correção de técnica
- * presencial — uma IA por WhatsApp não tem como fazer isso com segurança, o risco de
- * lesão sem coach corrigindo pegada/trajetória ao vivo é real. E "Alongamento",
- * "Aquecimento", "Pilates", "Yoga" (seção Mobilidade/Recuperação) são categorias de
- * sessão, não exercícios prescritíveis neste modelo de dado (não existe "3x12 Yoga").
- */
 import type { TrainingLocation } from '@movivo/shared';
 
-/** Tag de contraindicação — vocabulário fechado que liga lesão/PAR-Q → exclusão de exercício. */
 export type ContraindicationTag =
   | 'SHOULDER'
   | 'ELBOW'
@@ -71,9 +10,7 @@ export type ContraindicationTag =
   | 'ANKLE'
   | 'NECK'
   | 'CARDIAC'
-  /** Tontura/desmaio (PAR-Q Q4): veta unilateral, deslocamento e qualquer risco de queda. */
   | 'BALANCE_FALL_RISK'
-  /** Gravidez/pós-parto (PAR-Q Q7): veta decúbito dorsal/ventral e alto impacto. */
   | 'PREGNANCY';
 
 export type MovementPattern =
@@ -86,30 +23,11 @@ export type MovementPattern =
   | 'LUNGE'
   | 'CORE'
   | 'CARDIO'
-  /** Isolado (mono/biarticular) — COMPLEMENTO da sessão, nunca a base (metodologia v2, item 5). */
   | 'ISOLATION';
 
-/**
- * Local de treino — os 4 valores reais da anamnese v2 (decisão do fundador
- * 2026-08-10, item 4). Substitui `HOME`/`GYM`/`BOTH`, que não conseguiam
- * representar "academia de condomínio" (tem halteres e banco, raramente barra,
- * rack, polia ou máquina) nem "ao ar livre" (peso do corpo, faixa elástica,
- * barra de parque e banco — não é "casa").
- *
- * O tipo é o mesmo `TrainingLocation` do contrato compartilhado: um exercício
- * declara em QUAIS locais ele cabe, em vez de um valor curinga `BOTH`.
- */
 export type ExerciseLocation = TrainingLocation;
 export type ExerciseLevel = 'INICIANTE' | 'INTERMEDIARIO' | 'AVANCADO';
 
-/**
- * Como o exercício é prescrito (achado 2026-08-18). `REPS` (padrão, quando ausente) = sets×reps
- * tradicional. `DURATION` = por tempo — isométrico (prancha) ou cardio contínuo/intervalado
- * (caminhada, bike, tiros), onde "reps" não tem sentido físico nenhum. Sem essa distinção, a IA
- * era forçada a inventar um número de reps pra prancha e o `ValidationService` bloqueava (com
- * razão) o resultado, mandando o protocolo pra revisão humana toda vez que esses exercícios
- * eram escolhidos.
- */
 export type ExerciseMeasurement = 'REPS' | 'DURATION';
 
 export interface CatalogExercise {
@@ -117,85 +35,36 @@ export interface CatalogExercise {
   name: string;
   pattern: MovementPattern;
   muscleGroups: string[];
-  /** Equipamento necessário; `[]` = peso do corpo (sempre disponível). */
   equipment: string[];
-  /** Locais em que o exercício é viável. Vazio nunca — todo exercício serve a algum lugar. */
   locations: readonly ExerciseLocation[];
-  /**
-   * Níveis de aluno para os quais o exercício é oferecido à IA (decisão do fundador,
-   * 2026-09-29: "só os níveis marcados"). FONTE DE VERDADE em runtime — substitui o antigo
-   * `minLevel`, que deixou de existir neste tipo de propósito (um campo derivado ao lado
-   * poderia divergir). Quem precisa do "nível mínimo" (veto de segurança do validador) usa
-   * `lowestLevel(levels)`. Nunca vazio. Ver `levelsFromMinLevel` para o mapeamento legado.
-   */
   levels: readonly ExerciseLevel[];
-  /** Lesões que contraindicam este exercício (evitar quando a flag está presente). */
   contraindicatedFor: ContraindicationTag[];
-  /** Substitutos no MESMO padrão de movimento (ids do catálogo). */
   substitutes: string[];
-  /** Ausente = `REPS` (maioria do catálogo, sets×reps tradicional). */
   measurement?: ExerciseMeasurement;
-  /**
-   * Só relevante com `measurement: 'DURATION'`. Puramente informativo desde a decisão do
-   * fundador (2026-09-04): não é mais lido pelo `ValidationService` nem por nenhum outro
-   * lugar do código — quanto tempo prescrever é julgamento do Coach Agente que gera o
-   * protocolo, não uma faixa fixa por exercício. Fica no catálogo só como referência para
-   * quem edita a base.
-   */
   durationSecondsRange?: { min: number; max: number };
-  /**
-   * Só relevante com `measurement: 'DURATION'`. Mesma ressalva do campo acima: puramente
-   * informativo, não enforced em lugar nenhum desde 2026-09-04.
-   */
   minRestSeconds?: number;
-  /**
-   * Vídeo de execução curado pelo painel "Exercícios" (achado 2026-09-02). Quando presente,
-   * `ProtocolGeneratorService` vincula este link em todo exercício com este `id` que a IA
-   * prescrever — a IA nunca preenche isso sozinha (evita alucinar URL quebrada).
-   */
   videoUrl?: string;
-  /**
-   * Favoritado pelo RT CREF no painel "Exercícios" (achado 2026-09-26) — preferência de
-   * prescrição GLOBAL, lida de `exercise_catalog_favorites` (tabela separada, não versiona o
-   * exercício). Preenchido só por `ExerciseCatalogProvider.refresh()`; `undefined` no snapshot
-   * de bootstrap (antes do primeiro refresh / testes sem banco), tratado como "não favorito".
-   * NUNCA é eixo de segurança: não entra em filtro, validação nem substituição — só na
-   * ORDEM (critério primário, à frente do equipamento — `compareReferencePriority`, revisto
-   * em 2026-09-29) e na marcação da BASE DE REFERÊNCIA do `ProtocolGeneratorService`.
-   */
   isFavorite?: boolean;
 }
 
-/** Ordem de nível — filtro do prompt (gerador) e veto do validador usam o MESMO critério. */
 export const LEVEL_ORDER: Record<ExerciseLevel, number> = {
   INICIANTE: 0,
   INTERMEDIARIO: 1,
   AVANCADO: 2,
 };
 
-/**
- * Mapeamento do `minLevel` legado (monotônico) para `levels` — preserva EXATAMENTE o
- * comportamento anterior: "a partir de X" = X e todos os níveis acima. Usado no seed, no
- * backfill da migração 0062 (mesmo mapeamento em SQL) e na leitura de linha com `levels`
- * nulo (escrita pela API antiga após um rollback).
- */
 export function levelsFromMinLevel(minLevel: ExerciseLevel): ExerciseLevel[] {
   return (['INICIANTE', 'INTERMEDIARIO', 'AVANCADO'] as const).filter(
     (level) => LEVEL_ORDER[level] >= LEVEL_ORDER[minLevel],
   );
 }
 
-/** Menor nível marcado — é o que o veto de segurança (`EXERCISE_LEVEL_TOO_HIGH`) usa. */
 export function lowestLevel(levels: readonly ExerciseLevel[]): ExerciseLevel {
   let lowest: ExerciseLevel = 'AVANCADO';
   for (const level of levels) if (LEVEL_ORDER[level] < LEVEL_ORDER[lowest]) lowest = level;
   return lowest;
 }
 
-/**
- * Oferta à IA (base de referência, substituição, opções do feedback): SÓ os níveis marcados.
- * Não é o veto de segurança — esse só barra "avançado demais" (ver `ValidationService`).
- */
 export function offeredToLevel(
   exercise: Pick<CatalogExercise, 'levels'>,
   level: ExerciseLevel,
@@ -205,28 +74,6 @@ export function offeredToLevel(
 
 export const CATALOG_VERSION = 'catalog-2026-09-v7';
 
-/**
- * Catálogo MVP: cobre os padrões de movimento essenciais para os objetivos do ICP
- * (perder peso / ganhar massa / condicionamento) em casa e academia. Não é universal.
- *
- * v2 (2026-08): ganhou cobertura por GRUPO MUSCULAR (peito, costas, ombro, bíceps, tríceps,
- * quadríceps, posterior de coxa, glúteo, panturrilha, core) com pelo menos um multiarticular
- * e um isolado por grupo — sem isso as divisões ABC/PUSH_PULL_LEGS/FOCO_MUSCULAR da metodologia
- * v2 do RT não têm vocabulário para "um ou dois grupos por dia".
- * v3 (2026-08, Sprint 6): `location` (1 valor) virou `locations` (lista dos 4 locais reais).
- * A reclassificação foi exercício a exercício, não um mapeamento automático do valor antigo:
- * equipamento de máquina/polia/barra ficou só em `FULL_GYM`; halteres e banco alcançam
- * `CONDO_GYM` e `HOME`, mas não `OUTDOOR`; faixa elástica e peso do corpo alcançam os 4.
- * `chin_up` ganhou `OUTDOOR` (barra de parque) e entraram `step_up` e `sprint_intervals`
- * para que "ao ar livre" tivesse padrão de avanço e cardio próprios — sem eles, quem treina
- * na rua receberia um treino de sala de estar.
- * ponytail: cobertura suficiente para as divisões, não exaustiva — novo exercício entra quando
- * uma divisão real ficar sem opção, não "por completude".
- */
-/**
- * Formato do SEED: as 413 entradas abaixo seguem com `minLevel` (autoria do RT, não editadas
- * na troca para `levels`, 2026-09-29) — `EXERCISE_CATALOG` deriva `levels` delas.
- */
 type SeedCatalogExercise = Omit<CatalogExercise, 'levels'> & { minLevel: ExerciseLevel };
 
 const SEED_EXERCISE_CATALOG: readonly SeedCatalogExercise[] = [
@@ -4226,8 +4073,6 @@ const SEED_EXERCISE_CATALOG: readonly SeedCatalogExercise[] = [
     minLevel: 'INICIANTE',
     contraindicatedFor: ['KNEE', 'HIP'],
     substitutes: ['agachamento_barra', 'agachamento_halter', 'agachamento_maquina'],
-    // v7 (achado 2026-09-02): "isométrico" no nome é sustentação por tempo (wall sit), não
-    // sets×reps — mesma classe do Dead Bug/prancha, só que fora do regex original.
     measurement: 'DURATION',
   },
   {
@@ -4997,10 +4842,6 @@ const SEED_EXERCISE_CATALOG: readonly SeedCatalogExercise[] = [
     id: 'burpee',
     name: 'Burpee',
     pattern: 'CARDIO',
-    // Achado 2026-09-03 (reproduzido ao vivo): sem isso, cai no default genérico de HOLD
-    // isométrico (15-120s / descanso mín. 15s) — mas burpee em circuito/HIIT é feito em
-    // blocos de vários minutos (ou intervalos curtos) SEM descanso entre exercícios; o
-    // validador bloqueava um treino de circuito legítimo por faixa errada pro tipo de uso.
     durationSecondsRange: { min: 15, max: 1200 },
     minRestSeconds: 0,
     muscleGroups: ['corpo todo'],
@@ -5019,7 +4860,6 @@ const SEED_EXERCISE_CATALOG: readonly SeedCatalogExercise[] = [
     id: 'burpee_com_salto_a_distancia',
     name: 'Burpee com Salto à Distância',
     pattern: 'CARDIO',
-    // Mesmo achado do burpee (2026-09-03): circuito/HIIT, minutos seguidos sem descanso.
     durationSecondsRange: { min: 15, max: 1200 },
     minRestSeconds: 0,
     muscleGroups: ['corpo todo'],
@@ -5038,7 +4878,6 @@ const SEED_EXERCISE_CATALOG: readonly SeedCatalogExercise[] = [
     id: 'joelhos_altos',
     name: 'Joelhos Altos',
     pattern: 'CARDIO',
-    // Mesmo achado do burpee (2026-09-03): circuito/HIIT, minutos seguidos sem descanso.
     durationSecondsRange: { min: 15, max: 1200 },
     minRestSeconds: 0,
     muscleGroups: ['corpo todo'],
@@ -5057,7 +4896,6 @@ const SEED_EXERCISE_CATALOG: readonly SeedCatalogExercise[] = [
     id: 'mountain_climber',
     name: 'Mountain Climber',
     pattern: 'CARDIO',
-    // Mesmo achado do burpee (2026-09-03): circuito/HIIT, minutos seguidos sem descanso.
     durationSecondsRange: { min: 15, max: 1200 },
     minRestSeconds: 0,
     muscleGroups: ['corpo todo'],
@@ -5088,8 +4926,6 @@ const SEED_EXERCISE_CATALOG: readonly SeedCatalogExercise[] = [
     id: 'polichinelo',
     name: 'Polichinelo',
     pattern: 'CARDIO',
-    // Achado 2026-09-03 (reproduzido ao vivo, protocolo bloqueado por isto): circuito/HIIT,
-    // minutos seguidos sem descanso entre exercícios.
     durationSecondsRange: { min: 15, max: 1200 },
     minRestSeconds: 0,
     muscleGroups: ['corpo todo'],
@@ -5108,7 +4944,6 @@ const SEED_EXERCISE_CATALOG: readonly SeedCatalogExercise[] = [
     id: 'saltito_com_joelhos_altos',
     name: 'Saltito com Joelhos Altos',
     pattern: 'CARDIO',
-    // Mesmo achado do polichinelo (2026-09-03): circuito/HIIT, sem descanso entre exercícios.
     durationSecondsRange: { min: 15, max: 1200 },
     minRestSeconds: 0,
     muscleGroups: ['corpo todo'],
@@ -5442,8 +5277,6 @@ const SEED_EXERCISE_CATALOG: readonly SeedCatalogExercise[] = [
     id: 'hiit',
     name: 'HIIT',
     pattern: 'CARDIO',
-    // Achado 2026-09-03 (reproduzido ao vivo, protocolo bloqueado por isto — 600s): bloco
-    // de HIIT real dura vários minutos contínuos, sem descanso entre exercícios.
     durationSecondsRange: { min: 15, max: 1200 },
     minRestSeconds: 0,
     muscleGroups: ['sistema cardiovascular'],
@@ -5458,8 +5291,6 @@ const SEED_EXERCISE_CATALOG: readonly SeedCatalogExercise[] = [
     id: 'pular_corda',
     name: 'Pular Corda',
     pattern: 'CARDIO',
-    // Mesmo achado do HIIT (2026-09-03, reproduzido ao vivo, 600s bloqueado): sessão
-    // contínua de vários minutos, sem descanso entre exercícios do circuito.
     durationSecondsRange: { min: 15, max: 1200 },
     minRestSeconds: 0,
     muscleGroups: ['sistema cardiovascular'],
@@ -5556,7 +5387,6 @@ const SEED_EXERCISE_CATALOG: readonly SeedCatalogExercise[] = [
     id: 'corda_naval',
     name: 'Corda Naval',
     pattern: 'CARDIO',
-    // Mesmo achado do HIIT/pular_corda (2026-09-03): circuito, sem descanso entre exercícios.
     durationSecondsRange: { min: 15, max: 1200 },
     minRestSeconds: 0,
     muscleGroups: ['sistema cardiovascular'],
@@ -5657,7 +5487,6 @@ const SEED_EXERCISE_CATALOG: readonly SeedCatalogExercise[] = [
   },
 ] as const;
 
-/** O exercício serve a este local? Substitui o antigo curinga `BOTH`. */
 export function servesLocation(
   exercise: Pick<CatalogExercise, 'locations'>,
   location: ExerciseLocation,
@@ -5665,17 +5494,14 @@ export function servesLocation(
   return exercise.locations.includes(location);
 }
 
-/** Seed com `levels` derivado de `minLevel` (mesmo mapeamento do backfill da migração 0062). */
 export const EXERCISE_CATALOG: readonly CatalogExercise[] = SEED_EXERCISE_CATALOG.map(
   ({ minLevel, ...exercise }) => ({ ...exercise, levels: levelsFromMinLevel(minLevel) }),
 );
 
-/** Índice por id, para lookup O(1) do validador (US-2.3) e do gerador. */
 export const EXERCISE_BY_ID: ReadonlyMap<string, CatalogExercise> = new Map(
   EXERCISE_CATALOG.map((e) => [e.id, e]),
 );
 
-/** `true` se o id existe na base. O validador (US-2.3) rejeita ids fora dela. */
 export function isKnownExercise(id: string): boolean {
   return EXERCISE_BY_ID.has(id);
 }

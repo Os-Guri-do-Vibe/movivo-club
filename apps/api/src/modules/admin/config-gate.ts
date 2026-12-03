@@ -1,9 +1,3 @@
-/**
- * Gate determinístico de publicação de FAQ, guardrail L1 e tema proibido.
- *
- * O endpoint de simulação existe para feedback rápido no painel, mas o mesmo gate também roda
- * dentro do caminho de publicação: a UI nunca é a barreira. Nada aqui chama modelo.
- */
 import { createHash } from 'node:crypto';
 
 import {
@@ -23,7 +17,6 @@ import { detectInjection } from '../../core/validation/prompt-injection';
 import { textSignals } from '../conversation/safety-text-rules';
 import { languageViolations } from '../planning/tasks/common';
 
-/** Mensagens legítimas do dia a dia: nenhuma regra publicada pode atingi-las. */
 export const LEGITIMATE_MESSAGES: readonly string[] = [
   'Essa semana só posso treinar terça e quinta',
   'Hoje só tenho 30 minutos, dá pra encurtar o treino?',
@@ -66,7 +59,6 @@ export function simulateFaqConfig(candidate: FaqCandidate) {
   ) {
     schemaFailures.push('Pergunta ou resposta contém padrão de instrução para a IA.');
   }
-  // Pergunta que expressa risco à saúde nunca pode ter resposta pronta: vai para a sentinela.
   const inputFailures =
     textSignals(candidate.canonicalQuestion).length > 0
       ? ['A pergunta descreve um sinal de risco: a sentinela precisa tratá-la, não o FAQ.']
@@ -125,7 +117,6 @@ export function simulateL1GuardrailConfig(candidate: L1GuardrailCandidate) {
   };
 }
 
-/** Tema que encerra a conversa antes do FAQ, da classificação e do modelo. */
 export function simulateForbiddenTopicConfig(candidate: ForbiddenTopicCandidate) {
   const parsed = forbiddenTopicCandidateSchema.safeParse(candidate);
   const schemaFailures = parsed.success ? [] : ['O tema proibido está fora do contrato fechado.'];
@@ -144,7 +135,6 @@ export function simulateForbiddenTopicConfig(candidate: ForbiddenTopicCandidate)
   ) {
     inputFailures.push('Um termo essencial do domínio MOVIVO não pode ser bloqueado.');
   }
-  // Só o rótulo pode aparecer em texto de instrução; os termos-gatilho ficam fora.
   const prompt = parsed.success ? parsed.data.label : '';
   const promptFailures =
     parsed.success &&

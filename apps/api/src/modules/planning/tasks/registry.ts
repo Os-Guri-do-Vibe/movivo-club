@@ -9,7 +9,6 @@ import { strategyTask } from './strategy';
 import { strengthTask } from './strength';
 import { trainingPreferencesCases, trainingPreferencesTask } from './training-preferences';
 
-/** Registra as tarefas de planejamento com os casos de avaliação de cada uma. */
 export function registerPlanningTasks(registry: AgentTaskRegistry): void {
   const cases = (id: string) => PLANNING_CASES[id] ?? [];
   const checks = (id: string) => PLANNING_CHECKS[id] ?? {};

@@ -1,8 +1,3 @@
-/**
- * A rotina que o aluno conta na reavaliação passa a ser a disponibilidade dele: o plano do próximo
- * ciclo é montado em cima dos dias, do período e do tempo de agora, não só de um texto de contexto.
- * Função pura: recebe a disponibilidade atual e devolve a nova (ou `null` se nada muda).
- */
 import type {
   AvailabilityWindow,
   CycleReassessmentAnswers,
@@ -15,7 +10,6 @@ const DEFAULT_MINUTES = 60;
 
 export interface RoutineAvailability {
   constraint: Availability;
-  /** Aviso para quem audita: pedido que a disponibilidade registrada não comporta. */
   note: string | null;
 }
 
@@ -33,7 +27,6 @@ export function availabilityFromRoutine(
   const minutesOr = (previous: number | undefined) =>
     sessionMinutes ?? previous ?? (longestBefore > 0 ? longestBefore : DEFAULT_MINUTES);
 
-  // 1) O aluno disse os dias: eles são a nova disponibilidade.
   if (weekdays.length > 0) {
     const windows: AvailabilityWindow[] = weekdays.map((weekday) => ({
       weekday,
@@ -51,7 +44,6 @@ export function availabilityFromRoutine(
     };
   }
 
-  // 2) Sem os dias: só dá para ajustar o que já existe (período, tempo, quantidade).
   if (!current) return null;
   const windows = current.windows.map((window) => ({
     ...window,

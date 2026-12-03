@@ -69,7 +69,6 @@ describe('StudentDetail — ficha do Estado do Aluno', () => {
       'href',
       '/dashboard/alunos',
     );
-    // Sinal de risco vem nomeado: número sozinho não gera ação.
     expect(screen.getByText('Check-in enviado há 4 dias e ainda sem resposta')).toBeVisible();
 
     const labels = [
@@ -155,7 +154,6 @@ describe('StudentDetail — ficha do Estado do Aluno', () => {
     await screen.findByRole('heading', { name: 'Ana Souza' });
     expect(screen.getByRole('button', { name: 'Editar treino' })).toBeVisible();
 
-    // Alimentação sem plano entregue: a última proposta da IA abre como rascunho no editor.
     await userEvent.click(screen.getByRole('button', { name: 'Editar alimentação' }));
     expect(startManualProtocol).toHaveBeenCalledWith(ID, {
       kind: 'NUTRITION',

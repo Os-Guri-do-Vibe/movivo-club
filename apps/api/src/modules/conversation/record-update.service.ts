@@ -1,16 +1,3 @@
-/**
- * Atualização de registros pelo WhatsApp: o aluno diz, com clareza, que um dado dele está errado
- * ou mudou ("marquei errado a última série do supino, foram 40 kg", "não gosto de peixe", "meu
- * peso é 82") e a MOVIVO corrige o registro.
- *
- *   retrato dos registros editáveis (código) → agente propõe operações → validadores conferem
- *   alvo e valores → o código grava e responde em texto fixo, mostrando o antes e o depois.
- *
- * O agente nunca grava nada: ele só aponta para registros que o código mostrou. Gostos e
- * restrições alimentares passam pelo motor de políticas (viram contexto do aluno e valem para as
- * próximas sugestões e planos); séries, check-in, peso e cadastro são correções do próprio
- * registro do aluno. Dado de saúde nunca é alterado aqui.
- */
 import { Injectable } from '@nestjs/common';
 import { and, desc, eq, gte, inArray, isNull } from 'drizzle-orm';
 import { PinoLogger } from 'nestjs-pino';
@@ -51,17 +38,12 @@ const MAX_WORKOUTS = 8;
 export interface RecordUpdateResult {
   status: 'EXECUTED' | 'ASKED' | 'INFORMED';
   reply: string;
-  /** O que o aluno pediu e o chat não altera: quem chama passa para a equipe. */
   unsupported: string | null;
 }
 
 export const RECORD_UPDATE_UNCLEAR_MESSAGE =
   'Quero corrigir isso para você, mas não consegui identificar exatamente o quê. Me diga qual registro (o treino e o exercício, o check-in ou o dado do cadastro) e o valor certo, em números.';
 
-/**
- * O que o chat não altera. O texto do classificador ("Registrar boxe com personal…") não vai
- * para o aluno: ele vira o caso da equipe (achado: "Sobre Registrar boxe…: isso eu não consigo").
- */
 export function unsupportedMessage(_what: string): string {
   return 'Essa mudança eu não consigo fazer direto por aqui, então passei o seu pedido para a equipe da MOVIVO, que ajusta e te avisa.';
 }
@@ -69,7 +51,6 @@ export function unsupportedMessage(_what: string): string {
 const num = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
-/** "30 kg × 10" (o que estiver registrado). */
 export function setLabel(set: { reps: number | null; loadKg: number | null }): string {
   const load = set.loadKg !== null ? `${num(set.loadKg)} kg` : null;
   const reps = set.reps !== null ? `${num(set.reps)} repetições` : null;
@@ -95,7 +76,6 @@ const RESTRICTION_LABELS: Record<string, string> = {
 };
 const COOKING_LABELS = { NONE: 'não cozinha', BASIC: 'cozinha o básico', GOOD: 'cozinha bem' };
 
-/** Chave estável da preferência de comida: `food:peixe`, `food:pao_integral`. */
 export function foodPreferenceKey(food: string): string {
   const slug = fold(food)
     .replace(/[^a-z0-9]+/g, '_')
@@ -195,8 +175,6 @@ export class RecordUpdateService {
       unsupported: output.unsupported,
     };
   }
-
-  // --- Retrato do que pode ser alterado ----------------------------------------------------
 
   private async snapshot(userId: string, now: Date): Promise<Snapshot> {
     const identity = (await this.state.read(userId, ['identity'], now)).slices.identity as
@@ -361,9 +339,6 @@ export class RecordUpdateService {
     });
   }
 
-  // --- Gravação ----------------------------------------------------------------------------
-
-  /** Aplica uma operação já validada e devolve a linha da resposta (`null` = nada mudou). */
   private async apply(
     userId: string,
     operation: RecordOperation,
@@ -419,7 +394,6 @@ export class RecordUpdateService {
             .set({
               rpe,
               durationMinutes,
-              // A carga interna (esforço × minutos) acompanha a correção.
               ...(rpe !== null && durationMinutes !== null
                 ? { load: sessionLoad(rpe, durationMinutes) }
                 : {}),
@@ -470,7 +444,6 @@ export class RecordUpdateService {
             measuredOn: input.today,
           }),
         );
-        // A pesagem anterior dá o contexto (achado: "perdi quase 1 kg!" recebia só o número).
         const previous = [...input.weights]
           .filter((w) => w.date < input.today)
           .sort((a, b) => b.date.localeCompare(a.date))[0];
@@ -586,7 +559,6 @@ export class RecordUpdateService {
     }
   }
 
-  /** Preferência declarada pelo aluno: passa pelo motor de políticas e substitui a anterior. */
   private async recordPreference(userId: string, preference: StudentPreference): Promise<boolean> {
     const outcome = await this.executor.decideAndRun(
       userId,

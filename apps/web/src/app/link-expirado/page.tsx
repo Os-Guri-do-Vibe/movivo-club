@@ -13,7 +13,6 @@ export const metadata: Metadata = {
 
 const CODE_PATTERN = /^[A-Za-z0-9]{24}$/;
 
-/** Destino dos links curtos vencidos (`/checkout/<código>` e `/cancelar/<código>`). */
 export default async function LinkExpiradoPage({
   searchParams,
 }: {

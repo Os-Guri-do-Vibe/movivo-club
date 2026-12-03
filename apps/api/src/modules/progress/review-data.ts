@@ -1,4 +1,3 @@
-/** Números das semanas fechadas de um aluno, lidos do banco (leitura sob RLS do titular). */
 import { and, eq, gte, inArray, lte } from 'drizzle-orm';
 
 import type { CheckInAnswers, WeekMetrics } from '@movivo/shared';
@@ -29,11 +28,6 @@ const empty = (weekStart: string): WeekMetrics => ({
   checkIn: null,
 });
 
-/**
- * `count` semanas terminando em `lastWeekStart` (segunda-feira), da mais antiga à mais nova.
- * Sessão ainda `PLANNED` numa semana já fechada conta como perdida; `SKIPPED` e `MOVED` não
- * entram (o que a agenda tirou da semana não é falta do aluno).
- */
 export async function collectWeeks(
   tx: TenantTransaction,
   userId: string,

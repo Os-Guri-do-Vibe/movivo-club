@@ -10,17 +10,8 @@ import { publicEnv, secureCookies } from '@/lib/env';
 
 import { trustedOrigins } from '../../_lib/trusted-origins';
 
-/**
- * BFF da anamnese. O token da sessão é credencial de acesso a dado de saúde (Sato §8.1):
- * fica num cookie httpOnly, que script nenhum da página lê, e só este servidor o coloca
- * no PATH das chamadas à API (ADR-006). O navegador fala apenas com `/api/anamnesis/*`.
- *
- * Cookie de sessão (sem `Max-Age`): some quando o navegador fecha. A sessão em si vale
- * 72h na API; um cookie que sobreviva a ela recebe 404 e é descartado aqui.
- */
 const API_BASE = (process.env.MOVIVO_API_URL?.trim() || publicEnv.apiUrl).replace(/\/$/, '');
 const COOKIE = 'movivo_anamnesis_session';
-/** Só as rotas do BFF recebem o cookie; nenhuma página o carrega. */
 const COOKIE_PATH = '/api/anamnesis';
 const PRIVATE_HEADERS = {
   'Cache-Control': 'private, no-store, max-age=0',
@@ -48,18 +39,10 @@ export function assertSameOrigin(request: NextRequest): void {
   }
 }
 
-/** Referência não secreta da sessão: identifica o cadastro sem servir como credencial. */
 export function sessionRef(token: string): string {
   return createHash('sha256').update(token).digest('base64url').slice(0, 22);
 }
 
-/**
- * Cabeçalhos do visitante para a API. Sem eles, toda chamada sairia com o IP e o
- * user-agent deste servidor: o rate limit por IP de `/anamnesis/*` viraria um limite
- * global e o consentimento (LGPD) seria gravado com a origem errada. Em produção o
- * Nginx sobrescreve `X-Real-IP` com o IP do visitante e o web não tem porta pública;
- * a API confia em um salto de proxy (`trust proxy` = 1), que é este BFF.
- */
 function upstreamHeaders(request: NextRequest): Headers {
   const headers = new Headers({ 'Content-Type': 'application/json' });
   const ip = request.headers.get('x-real-ip');
@@ -73,7 +56,6 @@ async function readJson(response: Response): Promise<unknown> {
   return response.json().catch(() => null);
 }
 
-/** Uma etapa da anamnese tem poucos KB; acima disto é abuso, não resposta. */
 const MAX_JSON_BODY_BYTES = 64 * 1024;
 const UPSTREAM_TIMEOUT_MS = 20_000;
 const UPSTREAM_PHOTO_TIMEOUT_MS = 60_000;
@@ -93,10 +75,6 @@ async function readLimitedText(request: NextRequest): Promise<string> {
   return text;
 }
 
-/**
- * Chamada à API com prazo. O log leva só a rota lógica (`step/3`, `photo/FRONT`…): a URL
- * real carrega o token da sessão e nunca é registrada.
- */
 async function upstream(
   url: string,
   init: RequestInit,
@@ -123,7 +101,6 @@ async function upstream(
   }
 }
 
-/** Repassa a resposta da API; erro interno dela vira mensagem genérica (nada de detalhe técnico). */
 async function relay(response: Response): Promise<NextResponse> {
   if (response.status >= 500) {
     return json({ message: 'Não foi possível concluir agora.' }, response.status);
@@ -156,7 +133,6 @@ function sessionUrl(token: string, action?: string): string {
   return action ? `${base}/${action}` : base;
 }
 
-/** Estado da sessão + referência para a aba. O token nunca vai na resposta. */
 async function sessionView(request: NextRequest, token: string): Promise<NextResponse> {
   const response = await upstream(
     sessionUrl(token),
@@ -187,10 +163,6 @@ export async function startSession(request: NextRequest): Promise<NextResponse> 
   return sessionView(request, payload.token);
 }
 
-/**
- * Retomada da anamnese complementar: o token chega do link (fragmento da URL → corpo desta
- * chamada), é conferido na API — token inválido não deixa cookie — e passa a viver só no cookie.
- */
 export async function resumeSession(request: NextRequest): Promise<NextResponse> {
   assertSameOrigin(request);
   const body = (await readJson(new Response(await readLimitedText(request)))) as {
@@ -209,10 +181,6 @@ export async function currentSession(request: NextRequest): Promise<NextResponse
   return sessionView(request, await readToken());
 }
 
-/**
- * Escrita na sessão do cookie (`action` fixo, definido por cada rota — nunca vindo do
- * cliente). Exige a referência da aba: cookie trocado por outra aba → 412.
- */
 export async function forwardSessionAction(
   request: NextRequest,
   action: string,
@@ -235,15 +203,10 @@ export async function forwardSessionAction(
   return relay(response);
 }
 
-/** Teto do corpo de uma foto: um pouco acima do limite da API (5 MB), que dá a mensagem de erro. */
 const MAX_PHOTO_REQUEST_BYTES = 6 * 1024 * 1024;
 const PHOTO_ANGLES = new Set(['FRONT', 'RIGHT', 'BACK', 'LEFT']);
 const PHOTO_CONTENT_TYPE = /^image\/(jpeg|png|webp)$/;
 
-/**
- * Foto do corpo da posição (`PUT` envia os bytes, `DELETE` apaga). A posição e o tipo são
- * conferidos aqui antes de qualquer byte seguir para a API.
- */
 export async function forwardSessionPhoto(
   request: NextRequest,
   angle: string,
@@ -262,7 +225,6 @@ export async function forwardSessionPhoto(
     if (!PHOTO_CONTENT_TYPE.test(contentType)) {
       throw new AnamnesisBffError(415, 'Use uma imagem JPG, PNG ou WebP.');
     }
-    // O tamanho declarado é conferido antes de ler: um corpo gigante nem entra na memória.
     if (declaredLength(request) > MAX_PHOTO_REQUEST_BYTES) {
       throw new AnamnesisBffError(413, 'A imagem passa de 5 MB.');
     }
@@ -283,7 +245,6 @@ export async function forwardSessionPhoto(
 
 export function failure(error: unknown): NextResponse {
   if (error instanceof AnamnesisBffError) return json({ message: error.message }, error.status);
-  // Só o tipo do erro: mensagem e pilha podem carregar URL com token ou dado do aluno.
   console.error('anamnesis_bff_failed', {
     kind: error instanceof Error ? error.name : typeof error,
   });

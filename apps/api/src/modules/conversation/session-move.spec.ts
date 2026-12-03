@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { dayLabel, resolveDay, resolveSession, type WeekSession } from './session-move';
 
-// Quarta-feira, 25/11/2026.
 const TODAY = '2026-11-25';
 const week: WeekSession[] = [
   {

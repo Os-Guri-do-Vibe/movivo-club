@@ -1,14 +1,5 @@
 'use client';
 
-/**
- * Como o profissional chega ao editor de protocolo quando ainda não há um entregue para emendar:
- *
- * - **Novo protocolo (modalidades)**: escolhe as modalidades (o aluno pediu outra, ou uma
- *   combinação) e então "Gerar com IA" (os agentes refazem; o protocolo chega à Fila) ou
- *   "Montar do zero" (um rascunho com uma sessão de exemplo por modalidade abre no editor).
- * - **Editar alimentação sem plano entregue**: a última proposta da IA que falhou vira o rascunho
- *   no editor, com os problemas apontados.
- */
 import type { CoachedModality } from '@movivo/shared';
 import { Dumbbell, Footprints, Sparkles, Timer, Wrench } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -42,7 +33,6 @@ export const MODALITY_LABEL: Readonly<Record<CoachedModality, string>> = {
   HYROX: 'HYROX',
 };
 
-/** "Musculação e Corrida". */
 export function modalityList(modalities: readonly CoachedModality[]): string {
   const names = modalities.map((m) => MODALITY_LABEL[m]);
   return names.length <= 1
@@ -65,11 +55,8 @@ export function ModalityProtocolDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   studentId: string;
-  /** Modalidades de hoje (vêm marcadas). */
   current: readonly CoachedModality[];
-  /** Falha de geração que o rascunho "do zero" substitui (fecha sem nova tentativa). */
   failureCaseId?: string;
-  /** "Gerar com IA" foi pedido: os agentes trabalham em segundo plano. */
   onQueued?: () => void;
 }) {
   const router = useRouter();
@@ -243,10 +230,6 @@ export function ModalityProtocolDialog({
   );
 }
 
-/**
- * Plano alimentar sem versão entregue: a última proposta da IA que falhou vira o rascunho no
- * editor. Devolve a função que dispara e o estado (para o botão mostrar "Abrindo…" e o erro).
- */
 export function useNutritionDraftFromFailure(studentId: string) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);

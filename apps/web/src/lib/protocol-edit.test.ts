@@ -117,7 +117,6 @@ describe('reordenar', () => {
 
   it('reordena exercícios', () => {
     expect(ids(moveExercise(plan, 0, 2, 0))).toEqual(['c', 'a', 'b']);
-    // Sessão que não é de força não tem exercício para mover.
     expect(moveExercise(plan, 1, 0, 1)).toBe(plan);
   });
 });
@@ -247,7 +246,6 @@ describe('estado da edição', () => {
 });
 
 describe('semana por dia', () => {
-  // A (1×), corrida (2×) e um esporte externo: 4 ocorrências na semana-modelo.
   const week: TrainingPlanStructure = {
     ...plan,
     sessions: [
@@ -306,7 +304,6 @@ describe('semana por dia', () => {
   it('mover uma ocorrência fixa a semana inteira e não mexe em quem não foi tocado', () => {
     const moved = moveOccurrence(week, model, { key: 'RUN_EASY', occurrence: 1 }, 'SAT');
     expect(moved?.sessions.find((s) => s.key === 'RUN_EASY')?.weekdays).toEqual(['TUE', 'SAT']);
-    // A semana toda ficou marcada: o que não foi tocado segue onde estava.
     expect(moved?.sessions.find((s) => s.key === 'STR_A')?.weekdays).toEqual(['MON']);
     expect(moved?.sessions.find((s) => s.key === 'EXT_1')?.weekdays).toBeUndefined();
     expect(dayOf(moved as TrainingPlanStructure, 'RUN_EASY')).toEqual(['TUE', 'SAT']);
@@ -328,7 +325,6 @@ describe('semana por dia', () => {
     );
     expect(dayOf(swapped as TrainingPlanStructure, 'STR_A')).toEqual(['FRI']);
     expect(dayOf(swapped as TrainingPlanStructure, 'RUN_EASY')).toEqual(['MON', 'TUE']);
-    // Trocar com a própria sessão no mesmo dia não faz nada.
     expect(
       swapOccurrences(
         week,

@@ -51,7 +51,6 @@ function gpx(points: { lat: number; lon: number; ele: number; t: string; hr?: nu
 }
 
 describe('parseGpx', () => {
-  // ~0,001° de latitude ≈ 111 m.
   const track = [0, 1, 2, 3, 4].map((i) => ({
     lat: -23.5 + i * 0.001,
     lon: -46.6,

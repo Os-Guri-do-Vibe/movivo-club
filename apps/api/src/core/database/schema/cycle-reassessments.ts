@@ -1,9 +1,3 @@
-/**
- * Reavaliação de fim de ciclo: no dia em que o protocolo vence o aluno recebe um link com um
- * formulário; as respostas e a análise dos agentes (comparando o começo com o agora) alimentam o
- * protocolo do próximo ciclo, que segue pela Fila do Profissional. Respostas e análise são
- * cifradas (podem conter saúde). Uma linha por aluno e ciclo.
- */
 import { date, index, pgTable, unique, uuid, varchar } from 'drizzle-orm/pg-core';
 
 import {
@@ -34,7 +28,6 @@ export const cycleReassessments = pgTable(
     userId: userIdColumn()
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    /** Protocolos que venceram (qualquer um dos dois pode faltar). */
     trainingPlanId: uuid('training_plan_id').references(() => trainingPlans.id, {
       onDelete: 'set null',
     }),
@@ -45,9 +38,7 @@ export const cycleReassessments = pgTable(
     status: varchar('status', { length: 12 }).notNull().default('SENT'),
     sentAt: eventTimestamp('sent_at').notNull().defaultNow(),
     submittedAt: eventTimestamp('submitted_at'),
-    /** `CycleReassessmentAnswers` em JSON cifrado. */
     answers: bytea('answers'),
-    /** Análise dos agentes (JSON cifrado). */
     analysis: bytea('analysis'),
     nextTrainingPlanId: uuid('next_training_plan_id').references(() => trainingPlans.id, {
       onDelete: 'set null',

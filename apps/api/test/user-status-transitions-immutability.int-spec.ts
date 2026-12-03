@@ -1,26 +1,4 @@
 import { migrationPostgresTls } from '../src/core/database/postgres-tls';
-/**
- * Teste de integração da imutabilidade de `user_status_transitions` (US-8.3/TASK-8.3.1).
- *
- * Espelha literalmente o spec de imutabilidade de `audit_logs` — o padrão foi provado contra
- * Postgres real na Sprint 7 e não há razão para inventar um mecanismo novo. Prova as duas
- * barreiras de `buildStatusTransitionsImmutabilitySql` **separadamente, contra a role certa**:
- *
- *   (a) REVOKE UPDATE/DELETE/TRUNCATE da role de runtime (`movivo_app`) — é a barreira que a
- *       aplicação encontra de verdade. O Postgres checa privilégio ANTES do trigger, então
- *       para essa role o erro é sempre 42501 ("permission denied"), nunca 55000;
- *   (b) trigger `trg_user_status_transitions_immutable` — vale até para quem tem grant (defesa
- *       em profundidade se o REVOKE for revertido por engano). Só é observável por uma role
- *       que ainda detém o privilégio, por isso a parte (b) usa `movivo_migrator`, e nela o
- *       erro é 55000 com o UPDATE de fato nunca aplicado.
- *
- * Sem teardown de DELETE: a própria garantia provada aqui (append-only) torna a linha
- * impossível de apagar por SQL comum — mesmo padrão já aceito em `audit_logs`.
- * O titular é sintético (`+5555…`, ver `seed.ts`) e nunca entra em funil/coorte real de dev
- * além de somar 1 em `TRIAL_STARTED`.
- *
- * Pré-requisito: `pnpm run infra:up` + `db:migrate`.
- */
 import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
@@ -34,7 +12,6 @@ import { recordLifecycleTransition } from '../src/modules/subscription/subscript
 const { env } = loadEnv();
 const RUN = Date.now().toString().slice(-8);
 
-// --- Cliente de APLICAÇÃO: exatamente o caminho de runtime (movivo_app @ 5433) ---
 const appClient = postgres({
   host: env.DATABASE_HOST ?? 'localhost',
   ssl: migrationPostgresTls(env, env.DATABASE_HOST ?? 'localhost'),
@@ -46,15 +23,11 @@ const appClient = postgres({
   max: 3,
   prepare: false,
   idle_timeout: 5,
-  onnotice: () => {
-    /* notices podem conter valores — nunca vão para o log do teste. */
-  },
+  onnotice: () => {},
 });
 const db = drizzle(appClient) as unknown as DrizzleClient;
 const tenant = new TenantDatabase(db);
 
-// --- Cliente de MIGRATION: única role que ainda tem grant de UPDATE/DELETE,
-// necessário para observar o trigger isoladamente (ver cabeçalho). ---
 const migratorClient = postgres({
   host: env.MIGRATION_DATABASE_HOST ?? 'localhost',
   ssl: migrationPostgresTls(env, env.MIGRATION_DATABASE_HOST ?? 'localhost'),
@@ -66,9 +39,7 @@ const migratorClient = postgres({
   max: 1,
   prepare: false,
   idle_timeout: 5,
-  onnotice: () => {
-    /* notices podem conter valores — nunca vão para o log do teste. */
-  },
+  onnotice: () => {},
 });
 
 let userId = '';
@@ -91,8 +62,6 @@ afterAll(async () => {
 
 describe('user_status_transitions — append-only imposto no banco (US-8.3)', () => {
   it('INSERT funciona pela role de runtime (a via legítima de emissão)', async () => {
-    // GUCs de tenant e INSERT precisam da MESMA transação (SET LOCAL) — o pool pode
-    // servir conexões diferentes a duas chamadas soltas, e a RLS é fail-closed.
     const rows = await appClient.begin(async (tx) => {
       await tx`SELECT set_config('app.current_role', 'SYSTEM', true)`;
       return tx<{ id: string }[]>`

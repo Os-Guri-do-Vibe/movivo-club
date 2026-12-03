@@ -58,7 +58,6 @@ const CONTENT =
 
 const PDF_BYTES = Buffer.from('%PDF-1.7\n' + 'conteúdo '.repeat(20));
 
-/** Arquivo como o multer entrega ao controller. */
 function articleFile(
   overrides: Partial<{ originalname: string; mimetype: string; buffer: Buffer }> = {},
 ) {
@@ -109,13 +108,6 @@ function listRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
-/**
- * `executes` é consumido em ordem pelas chamadas a `tx.execute` dentro de uma única
- * invocação de serviço; o item que sobrar repete via `mockImplementation` (fallback
- * `documents`). Métodos que mutam terminam chamando `this.list(actor)`, que abre um
- * novo `runAsUser` reaproveitando o mesmo `tx` mockado e soma mais uma chamada de
- * `execute` (a query de listagem) ao final da sequência.
- */
 function knowledgeWith(
   options: {
     executes?: unknown[][];
@@ -127,7 +119,6 @@ function knowledgeWith(
   const inserted: unknown[] = [];
   const execute = vi.fn();
   for (const rows of executes) execute.mockImplementationOnce(async () => rows);
-  // Fallback: a purga devolve vazio e a listagem devolve os documentos.
   execute.mockImplementation(async () => documents);
   const tx = {
     execute,
@@ -228,7 +219,6 @@ describe('KnowledgeAdminService.list', () => {
 describe('KnowledgeAdminService.upload', () => {
   it('salva o artigo científico com título do arquivo, sha256 do original e enfileira o processamento', async () => {
     const { service, inserted, audit, queues } = knowledgeWith({
-      // duplicidade por sha256, lock, max(version), blob, evento QUARANTINED, list().
       executes: [[], [], [{ version: 0 }], [], [], [listRow()]],
     });
 
@@ -310,7 +300,6 @@ describe('KnowledgeAdminService.upload', () => {
 
   it('reenviar um artigo excluído o reativa sem reprocessar', async () => {
     const { service, inserted, audit, queues } = knowledgeWith({
-      // duplicidade (ARCHIVED), lock, evento PUBLISHED, list().
       executes: [
         [{ id: DOCUMENT_ID, status: 'ARCHIVED' }],
         [],
@@ -344,7 +333,6 @@ describe('KnowledgeAdminService.upload', () => {
 describe('KnowledgeAdminService.remove', () => {
   it('exclui de verdade pela função de purga e audita sem conteúdo', async () => {
     const { service, audit, execute } = knowledgeWith({
-      // lock, estado atual, identidade do documento, delete_knowledge_document, list().
       executes: [
         [],
         [{ status: 'PUBLISHED', stage: 'PUBLISHED', error_code: null }],
@@ -361,7 +349,6 @@ describe('KnowledgeAdminService.remove', () => {
       expect.anything(),
       expect.objectContaining({
         action: 'knowledge.delete',
-        // Hash e chave lógica ficam na trilha (a lápide do artigo padrão); título e texto, nunca.
         changes: {
           previousStatus: 'PUBLISHED',
           chunksRemoved: 12,
@@ -437,10 +424,6 @@ const READY_STATE = [{ status: 'READY_FOR_REVIEW', stage: 'REVIEW', error_code: 
 const EXTRACTION_OK = [{ ok: 1 }];
 
 describe('KnowledgeAdminService.review', () => {
-  // Sequência de `tx.execute` para ADMIN: lock,
-  // currentKnowledgeState, checagem de extração canônica, appendKnowledgeEvent —
-  // a publicação de fato (embeddings + `publish_knowledge_document`) roda depois,
-  // de forma assíncrona, no `KnowledgeProcessingWorker.index()`.
   it('aprovação registra o parecer e enfileira a indexação', async () => {
     const { service, inserted, audit, queues } = knowledgeWith({
       executes: [

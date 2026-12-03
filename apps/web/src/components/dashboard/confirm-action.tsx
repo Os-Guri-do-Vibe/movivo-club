@@ -21,12 +21,7 @@ export function ConfirmAction({
   confirmDisabled = false,
   renderTrigger,
 }: {
-  /** Texto do gatilho. Vira `aria-label`/rótulo `sr-only` quando `triggerIcon` é passado. */
   triggerLabel: string;
-  /**
-   * Gatilho vira botão só-ícone (ex.: lixeira numa linha de tabela) — `triggerLabel`
-   * continua obrigatório, só passa a ser rótulo acessível em vez de texto visível.
-   */
   triggerIcon?: LucideIcon;
   title: string;
   description: string;
@@ -34,24 +29,11 @@ export function ConfirmAction({
   onConfirm: () => Promise<void>;
   destructive?: boolean;
   disabled?: boolean;
-  /**
-   * Variante do GATILHO, quando ela precisa divergir da variante do botão de confirmação.
-   * "Descartar alterações" no cartão do agente é um exemplo: a ação é destrutiva (e o
-   * botão dentro do diálogo é vermelho), mas o gatilho divide a linha com a ação primária
-   * da página — dois botões sólidos ali competiriam pelo mesmo olhar.
-   */
   triggerVariant?: 'default' | 'outline' | 'destructive' | 'ghost';
   triggerSize?: 'default' | 'sm' | 'lg' | 'icon';
-  /** Ajuste fino do gatilho (ex.: alinhar o botão só-ícone ao tamanho dos vizinhos da linha). */
   triggerClassName?: string;
-  /** Conteúdo extra entre a descrição e as ações (ex.: decisão a reconhecer antes de assinar). */
   children?: ReactNode;
-  /** Mantém o botão de confirmação desabilitado (ex.: enquanto a decisão não foi marcada). */
   confirmDisabled?: boolean;
-  /**
-   * Gatilho próprio (ex.: botão de ícone com dica da Fila). Recebe a função que abre o diálogo;
-   * quando passado, substitui o botão padrão.
-   */
   renderTrigger?: (open: () => void) => ReactNode;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);

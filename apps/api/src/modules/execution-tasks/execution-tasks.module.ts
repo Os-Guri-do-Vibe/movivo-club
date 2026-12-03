@@ -72,11 +72,6 @@ import {
 } from '../progress/meal-routine-tasks';
 import { strengthDomainCases } from './strength-domain-cases';
 
-/**
- * Catálogo das tarefas do dia a dia do aluno (leitura de print de treino, foto e texto de
- * refeição, classificação e resposta de conversa, sentinela de texto, revisão semanal e preferências), com os casos de avaliação. Sem workers nem controladores: a aplicação e a linha de
- * comando de avaliação registram as MESMAS tarefas.
- */
 @Module({})
 export class ExecutionTasksModule implements OnModuleInit {
   constructor(private readonly registry: AgentTaskRegistry) {}

@@ -4,7 +4,6 @@ import { useId, useState } from 'react';
 
 import type { DailyCheckIn } from '@movivo/shared';
 
-/** Botão de uma escala: alvo grande para o polegar, verde quando escolhido (padrão do check-in). */
 export const CHOICE_CLASS =
   'min-h-12 rounded-xl border text-label font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
 export const choiceState = (selected: boolean) =>
@@ -12,10 +11,6 @@ export const choiceState = (selected: boolean) =>
     ? 'border-primary bg-primary text-primary-foreground'
     : 'border-input bg-card text-foreground hover:bg-muted';
 
-/**
- * Escala de 1 a 5 em um toque, da pior para a melhor resposta (da esquerda para a direita). As
- * pontas dizem o que cada lado significa e a palavra da escolha aparece ao lado da pergunta.
- */
 export function Scale({
   legend,
   words,
@@ -24,9 +19,7 @@ export function Scale({
   onChange,
 }: {
   legend: string;
-  /** O que cada ponto significa, do 1 ao 5 (as pontas aparecem embaixo da escala). */
   words?: readonly [string, string, string, string, string];
-  /** Uma linha de ajuda no lugar das palavras (formulários mais antigos). */
   hint?: string;
   value: number | null;
   onChange: (value: number) => void;
@@ -65,24 +58,15 @@ export function Scale({
   );
 }
 
-/** Menos e mais horas aceitas (o mesmo limite da API). */
 export const SLEEP_MIN_MINUTES = 60;
 export const SLEEP_MAX_MINUTES = 960;
 
-/**
- * Máscara de horas enquanto o aluno digita: só números, até 4 dígitos, e os dois últimos viram
- * os minutos ("730" → "7:30", "0745" → "07:45"). Quem digitar os dois-pontos também é aceito.
- */
 export function maskHours(raw: string): string {
   const digits = raw.replace(/\D/g, '').slice(0, 4);
   if (digits.length <= 2) return digits;
   return `${digits.slice(0, -2)}:${digits.slice(-2)}`;
 }
 
-/**
- * "7:30" → 450 minutos; "8" → 480. Devolve `null` para formato inválido, minutos acima de 59 ou
- * fora do intervalo de 1 h a 16 h.
- */
 export function parseHours(text: string): number | null {
   const match = /^(\d{1,2})(?::(\d{2}))?$/.exec(text.trim());
   if (!match) return null;
@@ -96,7 +80,6 @@ export function parseHours(text: string): number | null {
 const hoursText = (minutes: number | null | undefined) =>
   minutes ? `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}` : '';
 
-/** Quantas horas dormiu, com a máscara h:mm e a validação na hora. */
 function SleepHoursField({
   value,
   onChange,
@@ -157,14 +140,8 @@ export const EMPTY_CHECK_IN: DailyCheckIn = {
   stress: null,
 };
 
-/** As cinco perguntas do dia (preenchidas para continuar). */
 export const CHECK_IN_KEYS = ['sleep', 'sleepMinutes', 'energy', 'stress', 'mood'] as const;
 
-/**
- * As perguntas do dia, antes do treino ou no dia de descanso. Alimentação fica na aba própria.
- * O estresse aparece do "muito estressado" (1) ao "pouco estressado" (5), como as outras escalas
- * (pior à esquerda), mas é gravado como sempre: 1 = sem estresse, 5 = muito estressado.
- */
 export function CheckInFields({
   value,
   onChange,

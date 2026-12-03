@@ -16,7 +16,6 @@ describe('consentimento versionado (Alexandre §5 — onboarding v2)', () => {
     expect(CONSENT_TEXTS.HEALTH_DATA.version).toBe('consent-health-2026-10-v4');
     const body = CONSENT_TEXTS.HEALTH_DATA.body.join(' ');
     expect(body).toContain('REVOGAR CONSENTIMENTO DE SAÚDE');
-    // Escopo novo da v2 da anamnese: sem estes termos, o consentimento não cobre o que se coleta.
     expect(body).toContain('dores atuais');
     expect(body).toContain('acompanhamento com médico ou fisioterapeuta');
   });
@@ -33,7 +32,6 @@ describe('consentimento versionado (Alexandre §5 — onboarding v2)', () => {
     expect(isRevocableConsent('AI_DISCLOSURE')).toBe(false);
     expect(isRevocableConsent('HEALTH_DATA')).toBe(true);
     expect(isRevocableConsent('MARKETING')).toBe(true);
-    // Termos também não se "revogam" (equivale a cancelar) — §5.8.
     expect(isRevocableConsent('TERMS_OF_SERVICE')).toBe(false);
   });
 

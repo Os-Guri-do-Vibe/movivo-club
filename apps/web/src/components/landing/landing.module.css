@@ -1,13 +1,4 @@
-/* =============================================================================
- * MOVIVO — landing pública: tokens, tipografia, grid e primitivas de layout.
- *
- * Tudo é escopado em `.root` (a landing), nunca em `:root`: painel, onboarding e
- * protocolo continuam com o design system "O Pulso" de `globals.css`. As seções
- * consomem apenas estes tokens — nenhuma cor, fonte ou espaçamento solto.
- * ========================================================================== */
-
 .root {
-  /* --- Paleta oficial ----------------------------------------------------- */
   --color-petroleo: #06302a;
   --color-pulso: #25e27e;
   --color-coral: #ff6a3d;
@@ -16,7 +7,6 @@
   --color-musgo: #5b6b63;
   --color-white: #ffffff;
 
-  /* --- Derivados ---------------------------------------------------------- */
   --color-bg-deep: #03110e;
   --color-bg-dark: #071713;
   --color-bg-light: #f4f7f3;
@@ -39,14 +29,11 @@
   --color-pulso-32: rgba(37, 226, 126, 0.32);
   --color-pulso-64: rgba(37, 226, 126, 0.64);
 
-  /* --- Tipografia ---------------------------------------------------------- */
   --font-brand: var(--font-satoshi), 'Helvetica Neue', Arial, sans-serif;
   --font-display: var(--font-cabinet), 'Cabinet Grotesk', 'Helvetica Neue', Arial, sans-serif;
   --font-body: var(--font-satoshi), 'Satoshi', 'Helvetica Neue', Arial, system-ui, sans-serif;
 
-  /* Hero: 52–64px no mobile (15vw), 72–140px do tablet em diante (8vw). */
   --text-hero: clamp(3.25rem, 15vw, 4rem);
-  /* Cartaz: um momento por ato, nunca dois na mesma tela. */
   --text-poster: clamp(3rem, 1rem + 8.6vw, 10.5rem);
   --text-h2: clamp(2.35rem, 1.2rem + 4.4vw, 5rem);
   --text-h3: clamp(1.75rem, 1.2rem + 2.6vw, 3rem);
@@ -55,7 +42,6 @@
   --text-small: 0.875rem;
   --text-eyebrow: clamp(0.7rem, 0.66rem + 0.14vw, 0.78rem);
 
-  /* --- Grid e espaçamento (base 4px) -------------------------------------- */
   --container-max: 1440px;
   --content-max: 1280px;
   --gutter: clamp(20px, 4vw, 72px);
@@ -78,7 +64,6 @@
   --section-pad-compact: clamp(64px, 7vw, 112px);
   --nav-height: 68px;
 
-  /* --- Raios, bordas, sombras -------------------------------------------- */
   --radius-xs: 8px;
   --radius-sm: 12px;
   --radius-md: 18px;
@@ -90,17 +75,11 @@
   --shadow-premium: 0 24px 80px rgba(0, 0, 0, 0.14);
   --glow-pulso: 0 0 0 1px var(--color-pulso-32), 0 12px 40px -12px var(--color-pulso-64);
 
-  /* --- Curvas -------------------------------------------------------------
-   * Duas curvas fortes para a página inteira. `--ease-out` para tudo que entra ou responde
-   * (resposta imediata no começo); `--ease-in-out` para o que já está na tela e se move
-   * (raro). Nunca `ease-in` em interface: atrasa o momento que a pessoa está olhando. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  /* Retorno ao toque e troca de estado: rápido, abaixo de 200ms. */
   --dur-press: 160ms;
   --dur-state: 220ms;
 
-  /* --- Camadas ------------------------------------------------------------ */
   --z-background: 0;
   --z-media: 10;
   --z-overlay: 20;
@@ -111,7 +90,6 @@
   --z-menu: 70;
   --z-preloader: 90;
 
-  /* Anel de foco por tema: Verde Pulso no escuro, Petróleo no claro (contraste 3:1+). */
   --focus-ring: var(--color-pulso);
 
   position: relative;
@@ -169,7 +147,6 @@
   color: var(--color-bg-dark);
 }
 
-/* --- Temas de seção ------------------------------------------------------ */
 .themeDeep {
   background: var(--color-bg-deep);
   color: var(--color-text-primary-dark);
@@ -206,7 +183,6 @@
   --focus-ring: var(--color-petroleo);
 }
 
-/* --- Layout ------------------------------------------------------------- */
 .container {
   width: 100%;
   max-width: calc(var(--content-max) + 2 * var(--gutter));
@@ -249,7 +225,6 @@
   padding-block: var(--section-pad-compact);
 }
 
-/* --- Tipografia ---------------------------------------------------------- */
 .eyebrow {
   display: flex;
   align-items: center;
@@ -263,7 +238,6 @@
   color: var(--color-text-secondary-dark);
 }
 
-/* Detalhe de Coral Vivo da identidade: o traço que abre o rótulo de cada seção. */
 .eyebrow::before {
   content: '';
   width: 18px;
@@ -288,7 +262,6 @@
   text-wrap: balance;
 }
 
-/* Tipografia de cartaz: tracking mais fechado quanto maior o corpo. */
 .poster {
   font-family: var(--font-display);
   font-size: var(--text-poster);
@@ -330,11 +303,9 @@
   color: var(--color-text-secondary-light);
 }
 
-/* Máscara de linha para o reveal de títulos (o texto continua semântico). */
 .line {
   display: block;
   overflow: hidden;
-  /* Folga para descendentes/acentos não serem cortados pela máscara. */
   padding-block: 0.12em 0.2em;
   margin-block: -0.12em -0.2em;
 }
@@ -343,11 +314,6 @@
   display: block;
 }
 
-/*
- * Reveals (só títulos de cartaz e fotografias). O estado escondido só existe quando o
- * runtime marcou o elemento como pendente (`data-reveal-pending`): sem JS, com movimento
- * reduzido ou já visível na abertura, nada fica escondido.
- */
 @media (prefers-reduced-motion: no-preference) {
   .root [data-reveal-lines][data-reveal-pending] .lineInner {
     transform: translateY(105%);
@@ -420,7 +386,6 @@
   transform: translateY(0);
 }
 
-/* Grão fotográfico discreto (SVG procedural, sem arquivo). */
 .grain {
   position: absolute;
   inset: 0;

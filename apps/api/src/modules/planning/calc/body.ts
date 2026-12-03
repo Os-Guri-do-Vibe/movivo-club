@@ -1,13 +1,3 @@
-/**
- * Indicadores corporais derivados das medidas do aluno (determinísticos).
- *
- * A adiposidade usada na estratégia sai daqui, com os limiares publicados pelo nutricionista,
- * pela ordem de confiabilidade: % de gordura medido; faixa estimada pela avaliação visual das
- * fotos (ponto médio da faixa); relação cintura/altura. A foto sozinha é estimativa e não
- * "decide": ela entra como a melhor leitura disponível quando não há medida direta, e a
- * `adiposityBasis` informa de onde veio. Sem dado suficiente o resultado é `UNKNOWN` — e o
- * agente deve dizer o que falta saber em vez de supor.
- */
 import type { NutritionRules } from './params';
 
 export type Adiposity = 'LOW' | 'MODERATE' | 'HIGH' | 'UNKNOWN';

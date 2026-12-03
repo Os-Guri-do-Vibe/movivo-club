@@ -5,7 +5,6 @@ import { assessRace, distanceDemand, minWeeksFor, type FeasibilityInput } from '
 const NOW = new Date('2026-11-30T12:00:00Z');
 const TODAY = '2026-11-30';
 
-/** Corridas semanais regulares nas últimas `weeks` semanas. */
 function runs(weeks: number, perWeek: { meters: number; seconds: number }[]) {
   const out: FeasibilityInput['runs'][number][] = [];
   for (let week = 0; week < weeks; week += 1) {
@@ -59,7 +58,6 @@ describe('assessRace', () => {
     expect(assessment.classification).toBe('INCOMPATIBLE');
     expect(assessment.recommendedGoal).toBe('TIME');
     expect(assessment.recommendedTargetSeconds).not.toBeNull();
-    // A meta do plano fica dentro da faixa plausível, longe de 1h30.
     const range = assessment.projectedRange;
     expect(range).not.toBeNull();
     expect(assessment.recommendedTargetSeconds ?? 0).toBeGreaterThanOrEqual(

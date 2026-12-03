@@ -1,10 +1,3 @@
-/**
- * Tarefas de visão: ler um print de treino (relógio/app) e identificar itens de uma refeição.
- *
- * A visão só PROPÕE: os números de treino viram métricas NÃO confirmadas (o aluno confere com
- * um toque) e os itens da refeição viram um rascunho cujos totais saem da base de alimentos.
- * Micronutriente nunca é "visto" numa foto, e valor que não está legível na tela fica de fora.
- */
 import { z } from 'zod';
 
 import { enduranceMetricsSchema, mealSlotSchema } from '@movivo/shared';
@@ -12,10 +5,7 @@ import { enduranceMetricsSchema, mealSlotSchema } from '@movivo/shared';
 import { defineAgentTask, type Validator, type Violation } from '../../core/agents/agent-task';
 import { outputLanguageViolations } from '../planning/tasks/common';
 
-// --- Print de treino ----------------------------------------------------------------------
-
 export const workoutScreenshotInputSchema = z.object({
-  /** Modalidade que o aluno esperava registrar (ajuda a desambiguar; não é prova). */
   expectedModality: z.enum(['RUNNING', 'HYROX', 'STRENGTH', 'EXTERNAL_SPORT']).nullable(),
 });
 export type WorkoutScreenshotInput = z.infer<typeof workoutScreenshotInputSchema>;
@@ -30,10 +20,8 @@ export const workoutScreenshotOutputSchema = z.object({
     'OTHER_WORKOUT',
     'NOT_A_WORKOUT',
   ]),
-  /** Só o que está LEGÍVEL na imagem. Campo ausente na tela fica ausente aqui. */
   metrics: enduranceMetricsSchema,
   confidence: z.enum(['LOW', 'MEDIUM', 'HIGH']),
-  /** Linhas principais lidas, como aparecem na tela (para o aluno conferir). */
   visibleText: z.array(z.string().trim().min(1).max(120)).max(10),
   note: z.string().trim().max(200).nullable(),
 });
@@ -107,11 +95,8 @@ Regras:
   maxCorrectionRounds: 2,
 });
 
-// --- Foto de refeição ---------------------------------------------------------------------
-
 export const mealPhotoInputSchema = z.object({
   mealHint: mealSlotSchema.nullable(),
-  /** Descrição que o aluno escreveu junto da foto, se houver. */
   caption: z.string().trim().max(200).nullable(),
 });
 export type MealPhotoInput = z.infer<typeof mealPhotoInputSchema>;
@@ -122,9 +107,7 @@ export const mealPhotoOutputSchema = z.object({
   items: z
     .array(
       z.object({
-        /** Nome do alimento em português, como na tabela de composição (ex.: "arroz branco cozido"). */
         label: z.string().trim().min(1).max(80),
-        /** Porção estimada em gramas (estimativa visual, o aluno ajusta). */
         estimatedGrams: z.number().min(5).max(1_500),
         confidence: z.enum(['LOW', 'MEDIUM', 'HIGH']),
       }),
@@ -179,14 +162,10 @@ Regras:
   maxCorrectionRounds: 2,
 });
 
-// --- Que foto é essa? (WhatsApp) ---------------------------------------------------------------
-
 export const IMAGE_KINDS = ['MEAL', 'EXAM', 'WORKOUT_SCREEN', 'BODY', 'OTHER'] as const;
 
 export const imageKindInputSchema = z.object({
-  /** Legenda que o aluno escreveu junto da foto, se houver. */
   caption: z.string().trim().max(200).nullable(),
-  /** Refeição do último lembrete: o aluno costuma responder a ele com a foto do prato. */
   expectingMeal: z.boolean(),
 });
 export type ImageKindInput = z.infer<typeof imageKindInputSchema>;
@@ -194,10 +173,6 @@ export type ImageKindInput = z.infer<typeof imageKindInputSchema>;
 export const imageKindOutputSchema = z.object({
   kind: z.enum(IMAGE_KINDS),
   confidence: z.enum(['LOW', 'MEDIUM', 'HIGH']),
-  /**
-   * Só para MEAL: LOG = registrar (padrão, inclusive sem legenda); QUERY = a legenda só pergunta
-   * sobre o alimento, sem dizer que comeu.
-   */
   mealIntent: z.enum(['LOG', 'QUERY']).nullish(),
 });
 export type ImageKindOutput = z.infer<typeof imageKindOutputSchema>;

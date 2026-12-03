@@ -56,12 +56,10 @@ describe('LoginForm', () => {
 });
 
 const TOKEN = 'a'.repeat(64);
-// Fixture óbvia (não é segredo): montada por repetição para não parecer uma chave real ao scanner.
 const FAKE_SECRET = 'ABCD'.repeat(8);
 
 type Handler = (body: Record<string, unknown>) => { ok: boolean; json: unknown };
 
-/** `fetch` roteado por URL: cada rota do BFF responde o que o teste definir. */
 function routedFetch(routes: Record<string, Handler>) {
   const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
@@ -101,12 +99,10 @@ describe('LoginForm — segundo fator (MFA)', () => {
     expect(replace).not.toHaveBeenCalled();
     expect(screen.queryByLabelText('Senha')).not.toBeInTheDocument();
 
-    // A senha digitada NÃO pode reaparecer no campo do código (reuso de <input> pelo React).
     expect(screen.getByLabelText('Código')).toHaveValue('');
     await userEvent.type(screen.getByLabelText('Código'), '123456');
     await userEvent.click(screen.getByRole('button', { name: /verificar e entrar/i }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard'));
-    // o desafio vai junto do código; a senha não é reenviada
     expect(calls[1]).toEqual({
       url: '/api/dashboard/session/mfa/verify',
       body: { challengeToken: TOKEN, code: '123456' },
@@ -193,7 +189,6 @@ describe('LoginForm — segundo fator (MFA)', () => {
     await userEvent.type(screen.getByLabelText(/código de 6 dígitos/i), '123456');
     await userEvent.click(screen.getByRole('button', { name: /ativar e entrar/i }));
 
-    // Só depois de ver (e confirmar guardar) os códigos o painel abre.
     expect(await screen.findByText('AAAAA-BBBBB')).toBeInTheDocument();
     expect(screen.getByText('CCCCC-DDDDD')).toBeInTheDocument();
     expect(replace).not.toHaveBeenCalled();

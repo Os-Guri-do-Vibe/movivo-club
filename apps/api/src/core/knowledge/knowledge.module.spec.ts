@@ -25,8 +25,6 @@ function config(overrides: {
 
 describe('createEmbedding — gate neutro de dados', () => {
   it('só libera o endpoint externo quando chave e aprovação HEALTH existem', () => {
-    // `BatchingEmbedding` agrupa `embed()` concorrentes numa única chamada ao provedor
-    // real (ver doc do decorator) — o provedor real ainda precisa ser o `OpenAiEmbedding`.
     const embedding = createEmbedding(config({ key: 'sk-test', approved: true }));
     expect(embedding).toBeInstanceOf(BatchingEmbedding);
     expect((embedding as BatchingEmbedding).inner).toBeInstanceOf(OpenAiEmbedding);

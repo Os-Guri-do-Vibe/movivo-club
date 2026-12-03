@@ -1,11 +1,3 @@
-/**
- * Entradas das tarefas de planejamento, montadas pelo CÓDIGO a partir do Estado do Aluno.
- *
- * O modelo não busca contexto: tudo que ele recebe (universo de exercícios permitido, limites
- * de energia, orçamento de sessões, fase da preparação) é calculado aqui, de forma
- * determinística e testável. É também aqui que a segurança entra antes do modelo — exercício
- * contraindicado nem chega à lista de candidatos.
- */
 import {
   defaultVenueOf,
   eligibleRunningWorkouts,
@@ -82,19 +74,10 @@ const median = (values: number[]): number => {
   return sorted[Math.floor(sorted.length / 2)] ?? 0;
 };
 
-// --- Disponibilidade e orçamento de sessões -----------------------------------------------
-
 export function distinctAvailableDays(view: StateView): number {
   return new Set(view.availability?.windows.map((w) => w.weekday)).size;
 }
 
-/**
- * Teto de sessões próprias por semana, calculado em código: o aluno informa os dias em que PODE
- * treinar; quantas sessões fazem sentido, quem decide é a MOVIVO (agente de estratégia), sempre
- * abaixo deste teto. Respeita o descanso mínimo da metodologia e só conta sessão dupla (mais de
- * uma no mesmo dia) quando a metodologia a permite: no máximo uma dupla a cada dois dias de treino.
- */
-/** Modalidades da semana do aluno: as que ele treina e o esporte externo, se houver. */
 export function modalitiesOfView(view: StateView): string[] {
   return [
     ...view.training.modalities.map((m) => m.modality),
@@ -103,7 +86,6 @@ export function modalitiesOfView(view: StateView): string[] {
 }
 
 export function sessionLimitsOf(view: StateView, hybrid: HybridRules): SessionLimits {
-  // Descanso e sessão dupla da HYBRID só valem para quem combina modalidades.
   const rules = hybridRulesFor(hybrid, modalitiesOfView(view));
   const stored = view.availability?.maxSessionsPerWeek ?? 3;
   const availableDays = distinctAvailableDays(view) || Math.min(7, stored);
@@ -119,7 +101,6 @@ export function sessionLimitsOf(view: StateView, hybrid: HybridRules): SessionLi
   };
 }
 
-/** Duração típica de uma sessão: a janela mediana do aluno, limitada pela preferência dele (inferida das conversas). */
 export function minutesPerSession(view: StateView, min: number, max: number): number {
   const windows = view.availability?.windows.map((w) => w.maxMinutes) ?? [];
   const typical = windows.length > 0 ? median(windows) : 60;
@@ -128,15 +109,12 @@ export function minutesPerSession(view: StateView, min: number, max: number): nu
   return Math.max(min, Math.min(max, target));
 }
 
-// --- Estratégia -----------------------------------------------------------------------------
-
 export function levelOf(view: StateView, modality: CoachedModality): RulesLevel {
   return rulesLevel(
     view.training.modalities.find((m) => m.modality === modality)?.level as ExperienceLevel,
   );
 }
 
-/** Local da modalidade: o escolhido na anamnese ou, em perfil antigo, o mais completo entre os locais. */
 export function venueOf(view: StateView, modality: CoachedModality): TrainingVenue {
   return (
     view.training.modalities.find((m) => m.modality === modality)?.venue ??
@@ -144,11 +122,6 @@ export function venueOf(view: StateView, modality: CoachedModality): TrainingVen
   );
 }
 
-/**
- * O que o cálculo do ritmo de referência precisa: o 5 km que o aluno informou (em qualquer
- * modalidade: o do corredor vale para as corridas do HYROX), os percentuais por zona da
- * metodologia de corrida e onde ele treina.
- */
 export function paceReferenceContextOf(
   view: StateView,
   runningParams: MethodologyParameters | undefined,
@@ -164,11 +137,6 @@ export function paceReferenceContextOf(
   };
 }
 
-/**
- * Frequência de respaldo para estratégias salvas antes de a MOVIVO decidir o plano de sessões:
- * o que a anamnese guardou como teto, limitado ao teto atual, dividido por igual entre as
- * modalidades (a sobra vai para as mais prioritárias). Estratégia nova nunca passa por aqui.
- */
 export function fallbackSessionPlan(
   view: StateView,
   focus: readonly CoachedModality[],
@@ -230,8 +198,6 @@ export function strategyInputOf(
   };
 }
 
-// --- Força ----------------------------------------------------------------------------------
-
 const VENUE_TO_LOCATION: Record<TrainingVenue, ExerciseLocation> = {
   FULL_GYM: 'FULL_GYM',
   HYROX_GYM: 'FULL_GYM',
@@ -247,7 +213,6 @@ const LEVEL_TO_CATALOG: Record<RulesLevel, ExerciseLevel> = {
   ADVANCED: 'AVANCADO',
 };
 
-/** Local e nível do aluno no vocabulário do catálogo (para equivalentes seguros). */
 export function catalogProfileOf(view: StateView): {
   location: ExerciseLocation;
   level: ExerciseLevel;
@@ -258,7 +223,6 @@ export function catalogProfileOf(view: StateView): {
   };
 }
 
-/** Tags de contraindicação do aluno: dor/lesão registradas e sinais de segurança ativos. */
 export function contraindicationsOf(view: StateView): Set<ContraindicationTag> {
   const tags = new Set<ContraindicationTag>();
   for (const record of view.safety.records) {
@@ -281,7 +245,6 @@ export function exercisePreference(view: StateView, kind: 'LIKES' | 'DISLIKES'):
   );
 }
 
-/** Palavras que não identificam um exercício ("com", "no", "livre", "maquina"…). */
 const DISLIKE_FILLER = new Set([
   'com',
   'no',
@@ -318,11 +281,6 @@ const normalizeName = (text: string) =>
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 
-/**
- * Exercícios que o aluno escreveu na anamnese que prefere evitar ("Prefere evitar: Mesa flexora
- * e cadeira flexora"). A nota era só texto e o gerador ignorava (achado 2026-11-25: o plano veio
- * com mesa flexora). Um trecho casa com o exercício quando TODAS as palavras dele estão no nome.
- */
 export function dislikedFromNotes(
   view: StateView,
   catalog: readonly CatalogExercise[] = EXERCISE_CATALOG,
@@ -351,14 +309,6 @@ export function dislikedFromNotes(
   return ids;
 }
 
-// --- Preferências de treino escritas em texto livre ------------------------------------------
-//
-// "Superior sem peito", "prefiro peso livre": o texto da anamnese é lido por um agente
-// (`strength.read_training_preferences`) e vira preferência registrada. Daqui para frente é
-// código: o grupo evitado sai do universo de exercícios e o estilo de equipamento pesa na escolha
-// e na verificação final (achado do teste de 2026-11-25: peito no superior da Gisele, plano 100%
-// em máquinas para o André, que escreveu "prefiro livre").
-
 export const MUSCLE_PREFERENCE_PREFIX = 'muscle:';
 export const EQUIPMENT_STYLE_KEY = 'equipment_style';
 export type EquipmentStyle = 'FREE_WEIGHTS' | 'MACHINES';
@@ -379,7 +329,6 @@ export const isMachineExercise = (e: Pick<CatalogExercise, 'equipment'>) =>
 export const isFreeWeightExercise = (e: Pick<CatalogExercise, 'equipment'>) =>
   !isMachineExercise(e) && e.equipment.some((q) => FREE_EQUIPMENT.has(q));
 
-/** Grupos musculares que o aluno pediu para não treinar (ex.: `peito`). */
 export function avoidedMuscleGroups(view: StateView): Set<string> {
   return new Set(
     view.preferences
@@ -400,13 +349,8 @@ export function equipmentStyleOf(view: StateView): EquipmentStyle | null {
   return value === 'FREE_WEIGHTS' || value === 'MACHINES' ? value : null;
 }
 
-/** Parte do treino de força que contraria o estilo pedido acima disso vira violação. */
 const STYLE_MAX_OFF_SHARE = 0.5;
 
-/**
- * O que o plano montado desrespeita das preferências de treino do aluno: grupo evitado como
- * músculo principal de um exercício, ou mais da metade dos exercícios no estilo oposto ao pedido.
- */
 export function preferenceViolations(
   plan: TrainingPlanStructure,
   view: StateView,
@@ -447,7 +391,6 @@ export function preferenceViolations(
   return violations;
 }
 
-/** Aversões a exercício: as declaradas (preferências) e as escritas na anamnese. */
 export function dislikedExerciseIds(
   view: StateView,
   catalog: readonly CatalogExercise[] = EXERCISE_CATALOG,
@@ -467,20 +410,13 @@ const PER_MAJOR_GROUP = 14;
 const PER_OTHER_GROUP = 6;
 const CANDIDATE_CAP = 160;
 
-/** Até esta intensidade (0–10), a dor da anamnese pede cautela, não a exclusão do grupo todo. */
 const MODERATE_PAIN_MAX = 6;
-/** O que continua fora com dor moderada, por região: o movimento que mais sobrecarrega. */
 const AVOID_WITH_CAUTION: Partial<Record<ContraindicationTag, readonly string[]>> = {
   SHOULDER: ['VERTICAL_PUSH'],
   LOWER_BACK: ['HINGE'],
   KNEE: ['LUNGE'],
 };
 
-/**
- * Dores moderadas da anamnese (≤ 6/10): a região e o que piora ("piora com: elevação lateral").
- * Achado 2026-11-25: dor 6/10 no ombro só na elevação lateral tirava TODOS os exercícios de
- * empurrar e puxar (o catálogo marca todos com SHOULDER) e o plano saiu sem superiores.
- */
 export function moderatePainTags(
   view: StateView,
 ): Map<ContraindicationTag, { triggerTerms: string[] }> {
@@ -488,12 +424,10 @@ export function moderatePainTags(
   const severe = new Set<ContraindicationTag>();
   for (const record of view.safety.records) {
     if (record.kind !== 'PAIN') {
-      // A mesma região com outra restrição (cirurgia, lesão registrada) continua fora.
       for (const tag of (record.movementTags ?? []) as ContraindicationTag[]) severe.add(tag);
       continue;
     }
     const intensity = Number(/dor (\d+)\/10/i.exec(record.summary)?.[1] ?? '10');
-    // Só o primeiro trecho do gatilho ("Elevação lateral, na região lateral do braço").
     const trigger =
       (/piora com:\s*([^;]+)/i.exec(record.summary)?.[1] ?? '').split(/[,.]/)[0] ?? '';
     const triggerTerms = normalizeName(trigger.replace(/\([^)]*\)/g, ' '))
@@ -508,7 +442,6 @@ export function moderatePainTags(
   return out;
 }
 
-/** Exercícios de força seguros e viáveis: local e nível do aluno, sem contraindicação nem rejeição. */
 export function viableStrengthExercises(
   view: StateView,
   level: RulesLevel,
@@ -519,8 +452,6 @@ export function viableStrengthExercises(
   const blocked = contraindicationsOf(view);
   const disliked = dislikedExerciseIds(view, catalog);
   const avoidedGroups = avoidedMuscleGroups(view);
-  // Dor moderada: a região sai da exclusão total; ficam fora o movimento que a provoca e o que
-  // mais a sobrecarrega (com cautela, como decidiu o RT para restrição articular/muscular).
   const caution = moderatePainTags(view);
   const hardBlocked = new Set([...blocked].filter((tag) => !caution.has(tag)));
   const cautionOut = (e: CatalogExercise) =>
@@ -546,11 +477,6 @@ export function viableStrengthExercises(
   );
 }
 
-/**
- * Universo de exercícios permitido: viável no local e no nível do aluno, sem contraindicação
- * registrada, sem o que ele rejeitou. Equilibrado por grupo muscular para o modelo ter opção
- * de montar qualquer divisão. Cardio fica com o treinador de corrida.
- */
 export function selectStrengthCandidates(
   view: StateView,
   level: RulesLevel,
@@ -592,11 +518,6 @@ export function selectStrengthCandidates(
   return { candidates, preferredExerciseIds: [...liked].filter((id) => ids.has(id)) };
 }
 
-/**
- * Cardio de apoio à musculação: só os exercícios de cardio JÁ cadastrados no catálogo e listados
- * em `CARDIO_PROFILE`, viáveis no local e no nível do aluno, sem contraindicação nem rejeição.
- * Iniciante só recebe cardio moderado; o vigoroso (HIIT, tiros) fica para quem já tem base.
- */
 export function selectCardioCandidates(
   view: StateView,
   level: RulesLevel,
@@ -653,9 +574,7 @@ export function strengthInputOf(
     priority: number;
     strengthIsPrimary: boolean;
     catalog?: readonly CatalogExercise[];
-    /** Mesociclo escolhido pela reavaliação do ciclo anterior. */
     mesocycle?: Mesocycle;
-    /** O que o plano já tem de outra atividade aeróbia: desconta da meta de cardio da OMS. */
     otherCardio?: { runningSessions: number; externalMinutesPerWeek: number };
   },
 ): StrengthInput | null {
@@ -686,7 +605,6 @@ export function strengthInputOf(
     previous: view.training.activeMesocycle,
     chosen: options.mesocycle,
   });
-  // As faixas de repetição seguem o mesociclo quando ele é de Força ou de Hipertrofia.
   const goal =
     phase === 'STRENGTH'
       ? 'STRENGTH'
@@ -729,10 +647,8 @@ export function strengthInputOf(
   };
 }
 
-/** Tempo típico de uma sessão de corrida do plano para contar como atividade aeróbia da semana. */
 const RUNNING_MINUTES_PER_SESSION = 40;
 
-/** Quanto de cardio (OMS) a musculação carrega, o que sobra para o dia a dia e o que pode usar. */
 function cardioOf(
   view: StateView,
   level: RulesLevel,
@@ -757,7 +673,6 @@ function cardioOf(
   });
   const candidates = selectCardioCandidates(view, level, options.catalog);
   if (prescription.weeklyMinutes === 0 || candidates.length === 0) {
-    // Não coube na sessão (curta) ou não há cardio viável: a meta se completa no dia a dia.
     const missing = Math.max(0, prescription.targetMinutes - prescription.coveredMinutes);
     return missing >= 5 ? { dailyActivityMinutes: missing } : {};
   }
@@ -773,7 +688,6 @@ function cardioOf(
   };
 }
 
-/** Sem a tabela publicada na Metodologia: faixas clássicas (Adaptação curta, deload de 1 semana). */
 const DEFAULT_BLOCK_WEEKS: Readonly<Record<Mesocycle, number>> = {
   ADAPTATION: 3,
   HYPERTROPHY: 4,
@@ -781,11 +695,6 @@ const DEFAULT_BLOCK_WEEKS: Readonly<Record<Mesocycle, number>> = {
   DELOAD: 1,
 };
 
-/**
- * Mesociclo do bloco de musculação. A reavaliação do ciclo escolhe o próximo; sem ela, o ponto de
- * entrada: Adaptação para iniciante ou quem não treina hoje (retorno após parada), salvo se o
- * aluno já cumpriu um ciclo na MOVIVO; depois, Força ou Hipertrofia conforme o objetivo.
- */
 export function mesocycleOf(input: {
   goal: StrengthInput['goal'];
   beginner: boolean;
@@ -797,10 +706,6 @@ export function mesocycleOf(input: {
   return input.goal === 'STRENGTH' ? 'STRENGTH' : 'HYPERTROPHY';
 }
 
-/**
- * A fase do bloco é o mesociclo decidido pelo código, com a duração da Metodologia: a IA só
- * descreve o foco e diz se o bloco termina com semana leve.
- */
 export function mesocyclePhaseOf(
   input: Pick<StrengthInput, 'phase' | 'weeksInBlock'>,
   drafted: readonly PlanPhase[],
@@ -814,7 +719,6 @@ export function mesocyclePhaseOf(
   };
 }
 
-/** Grupos musculares da ênfase declarada na anamnese (`muscle_emphasis`, regiões separadas por vírgula). */
 function emphasisGroupsOf(view: StateView): string[] {
   const raw = preferenceOf(view, 'TRAINING_STRUCTURE', 'muscle_emphasis');
   if (typeof raw !== 'string' || raw === '') return [];
@@ -822,8 +726,6 @@ function emphasisGroupsOf(view: StateView): string[] {
     .split(',')
     .flatMap((region) => MUSCLE_EMPHASIS_GROUPS[region as MuscleEmphasisRegion] ?? []);
 }
-
-// --- Corrida e HYROX ------------------------------------------------------------------------
 
 export type RacePhase = 'BASE' | 'BUILD' | 'PEAK' | 'TAPER' | 'MAINTENANCE';
 
@@ -835,7 +737,6 @@ export function racePhase(weeksToRace: number | null, taperWeeks = 2): RacePhase
   return 'BASE';
 }
 
-/** Treinos que dependem de uma prova marcada: sem prova, não entram no bloco. */
 const RACE_ONLY_WORKOUTS: readonly string[] = [
   'RACE_SIMULATION',
   'RACE_PACE_RUN',
@@ -844,7 +745,6 @@ const RACE_ONLY_WORKOUTS: readonly string[] = [
 
 const GYM_VENUES: readonly TrainingVenue[] = ['FULL_GYM', 'HYROX_GYM', 'CONDO_GYM'];
 
-/** O treino cabe no local de corrida do aluno? (trilha, areia e descida pedem rua; esteira, academia) */
 function workoutFitsVenue(
   spec: (typeof RUNNING_WORKOUTS)[keyof typeof RUNNING_WORKOUTS],
   type: string,
@@ -854,12 +754,10 @@ function workoutFitsVenue(
   if (spec.terrain === 'TRAIL' || spec.terrain === 'SAND' || type === 'DOWNHILL_RUN')
     return venue === 'OUTDOOR';
   if (spec.terrain === 'TREADMILL') return GYM_VENUES.includes(venue);
-  // Subida: na rua, no morro; na academia, a inclinação da esteira.
   if (spec.terrain === 'HILLS') return outdoors || GYM_VENUES.includes(venue);
   return true;
 }
 
-/** Objetivos declarados (principal e secundários): quem quer correr melhor, em qualquer posição. */
 function wantsRunningPerformance(view: StateView): boolean {
   const declared = view.goal?.declared;
   if (!declared) return false;
@@ -868,14 +766,8 @@ function wantsRunningPerformance(view: StateView): boolean {
   );
 }
 
-/** Meta mais rápida que isso, em relação à projeção pelo 5 km, nunca guia o plano. */
 const MAX_TARGET_GAIN = 0.15;
 
-/**
- * Rede de segurança do planejamento: a meta que chega ao treinador de corrida é a realista do
- * motor de provas; se ainda vier uma meta crua (ex.: anamnese antes da avaliação) muito mais
- * rápida do que o 5 km do aluno projeta, ela é ignorada e o bloco segue pela capacidade dele.
- */
 export function plausibleTarget(
   targetSeconds: number | null,
   distanceMeters: number,
@@ -892,7 +784,6 @@ export function runningInputOf(
     sessions: number;
     priority: number;
     today: string;
-    /** Parâmetros publicados da metodologia de corrida (teto de sessões de qualidade). */
     params?: Parameters<typeof runningRules>[0];
   },
 ): RunningInput | null {
@@ -911,8 +802,6 @@ export function runningInputOf(
           ),
         }
       : null;
-  // Quem escolhe corrida na anamnese quer treino estruturado, não só "cardio": sem prova nem
-  // objetivo de desempenho, o treino segue estruturado (qualidade + longão), em foco de condicionamento.
   const goal = race
     ? ('RACE' as const)
     : wantsRunningPerformance(view)
@@ -921,8 +810,6 @@ export function runningInputOf(
   const level = levelOf(view, 'RUNNING');
   const currentWeeklyKm = experience?.weeklyKm ?? 0;
   const starter = isStarter(currentWeeklyKm, level);
-  // Periodização: com prova, pela distância até ela; sem, a base aeróbia vem antes da construção
-  // (iniciante ou com pouco volume começa na base; quem já corre bem entra em construção).
   const phase = race
     ? racePhase(race.weeksToRace)
     : level === 'BEGINNER' || currentWeeklyKm < 15
@@ -975,7 +862,6 @@ export function runningInputOf(
   };
 }
 
-/** Estações com equipamento oficial presumido por tipo de local (conservador). */
 const STATIONS_BY_VENUE: Record<TrainingVenue, HyroxInput['stationsWithEquipment']> = {
   HYROX_GYM: [
     'SKIERG',
@@ -1026,8 +912,6 @@ export function hyroxInputOf(
   };
 }
 
-// --- Esporte externo e híbrido --------------------------------------------------------------
-
 export function externalSessionsOf(view: StateView): {
   sessions: PlanSession[];
   fixedDays: Record<string, Weekday[]>;
@@ -1057,7 +941,6 @@ export function externalSessionsOf(view: StateView): {
   return { sessions, fixedDays };
 }
 
-/** Contexto da agenda: janelas do aluno, regras do híbrido e o espaçamento entre treinos intensos. */
 export function scheduleContextOf(
   view: StateView,
   hybridParameters: MethodologyParameters | undefined,
@@ -1074,21 +957,18 @@ export function scheduleContextOf(
   };
 }
 
-/** Carga semanal média (sRPE) das últimas três semanas; `null` sem histórico confiável. */
 export function recentWeeklyLoad(view: StateView): number | null {
   const done = view.training.executions.filter((e) => e.load !== null);
   if (done.length < 4) return null;
   return Math.round(done.reduce((sum, e) => sum + (e.load ?? 0), 0) / 3);
 }
 
-/** Contexto da verificação final do plano (`checkTrainingPlan`) a partir do Estado do Aluno. */
 export function planCheckContextOf(
   view: StateView,
   focus: readonly CoachedModality[],
   hybridParameters: MethodologyParameters | undefined,
   runningParameters: MethodologyParameters | undefined,
   startsOn: string,
-  /** Total semanal decidido pela estratégia; sem ele vale o teto calculado em código. */
   weeklySessions?: number,
 ): PlanCheckContext {
   const schedule = scheduleContextOf(view, hybridParameters, runningParameters);
@@ -1104,7 +984,6 @@ export function planCheckContextOf(
   };
 }
 
-/** O nome exibido do exercício vem SEMPRE do catálogo, não do que o modelo (ou a edição) escreveu. */
 export function withCatalogNames(
   sessions: readonly PlanSession[],
   catalog: readonly Pick<CatalogExercise, 'id' | 'name'>[],
@@ -1125,8 +1004,6 @@ export function withCatalogNames(
       : session,
   );
 }
-
-// --- Nutrição -------------------------------------------------------------------------------
 
 export function nutritionInputOf(
   view: StateView,
@@ -1182,7 +1059,6 @@ export function nutritionInputOf(
     cookingCapacity: life?.cookingCapacity ?? 'BASIC',
     foodBudgetMonthlyBrl: life?.foodBudgetMonthlyBrl ?? null,
     mealsOutsideHomePerWeek: life?.mealsOutsideHomePerWeek ?? 0,
-    // Os alimentos permitidos vêm da base (`FoodCandidatesService`), não do Estado do Aluno.
     foods: [],
     dailyBudgetBrl:
       life?.foodBudgetMonthlyBrl != null

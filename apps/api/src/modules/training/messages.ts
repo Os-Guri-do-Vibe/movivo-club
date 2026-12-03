@@ -1,8 +1,3 @@
-/**
- * Texto do link diário. Guardrails: fala de treino registrado e de acompanhamento com a
- * metodologia dos profissionais, nunca de diagnóstico, tratamento ou resultado garantido, e
- * sem culpa pelo que não foi feito.
- */
 import { whatsappBold as bold } from '../../core/text/whatsapp-format';
 import { WHATSAPP_BUBBLE_SEPARATOR } from '../jobs/whatsapp-outbound.contract';
 
@@ -12,7 +7,6 @@ export function greetingFor(localTime: string): string {
   return hour < 12 ? 'Bom dia' : 'Boa tarde';
 }
 
-/** "Musculação e Corrida" a partir dos títulos das sessões do dia. */
 export function listTitles(titles: readonly string[]): string {
   if (titles.length <= 1) return titles[0] ?? '';
   return `${titles.slice(0, -1).join(', ')} e ${titles.at(-1)}`;

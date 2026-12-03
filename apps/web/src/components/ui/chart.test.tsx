@@ -1,7 +1,3 @@
-/**
- * Cores das séries: vão no atributo `style` do contêiner. A CSP de produção bloqueia `<style>`
- * sem nonce (as séries ficavam pretas), mas libera o atributo (`style-src-attr`).
- */
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 

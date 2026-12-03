@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * Busca de alunos para escolher quem recebe uma execução manual (ou o aluno de um comando).
- * Mostra só nome e se o aluno passa nas regras das varreduras: plano de treino ativo,
- * assinatura ativa/em trial e consentimento de saúde vigente. Quem não passa aparece, mas a
- * varredura o ignora.
- */
 import { Search, X } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import type { ControlCenterScriptTargetsResponse } from '@movivo/shared';
@@ -132,7 +126,6 @@ export function StudentPicker({
                   />
                   <span className="min-w-0 flex-1 truncate text-label">
                     {student.name ?? 'Sem nome'}
-                    {/* Código curto: separa alunos com o mesmo nome sem mostrar contato. */}
                     <span className="ml-1.5 font-mono text-[11px] text-muted-foreground">
                       #{student.id.slice(0, 8)}
                     </span>

@@ -1,12 +1,3 @@
-/**
- * Cliente de leitura do PostHog (Query API + experimentos) — o único ponto do backend que fala
- * HTTP com o PostHog.
- *
- * - Autentica com a **Personal API Key** (`phx_`, escopo `query:read`), que é segredo e nunca
- *   aparece em log, erro devolvido ou payload do painel.
- * - Só lê. Não existe método de escrita: o painel não altera nada no PostHog.
- * - Toda chamada tem teto de tempo; o PostHog lento nunca segura a resposta do painel.
- */
 import { Injectable, Logger } from '@nestjs/common';
 
 import { AppConfigService } from '../../../core/config';
@@ -52,7 +43,6 @@ export class PosthogQueryClient {
     return this.config.posthog !== null;
   }
 
-  /** Executa uma consulta HogQL. A consulta é montada só com valores fechados (ver queries). */
   async hogql(query: string, name: string): Promise<PosthogQueryResult> {
     const body = await this.request(`query/`, {
       method: 'POST',
@@ -67,7 +57,6 @@ export class PosthogQueryClient {
     };
   }
 
-  /** Experimentos do projeto. `null` quando a chave não tem o escopo `experiment:read`. */
   async experiments(): Promise<PosthogExperiment[] | null> {
     try {
       const body = await this.request('experiments/?limit=50', { method: 'GET' });

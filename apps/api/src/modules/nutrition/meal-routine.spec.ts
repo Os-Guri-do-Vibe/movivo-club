@@ -101,15 +101,12 @@ describe('rotina alimentar', () => {
       meal('DINNER', '2026-11-04T22:30:00Z'),
     ];
     const at = (iso: string) => new Date(iso);
-    // completo, mas acabou de registrar o jantar: espera o aluno terminar
     expect(
       dayIsClosable({ planned, logged, localTime: '19:45', now: at('2026-11-04T22:40:00Z') }),
     ).toBe(false);
-    // completo e parado há mais de 15 minutos
     expect(
       dayIsClosable({ planned, logged, localTime: '20:00', now: at('2026-11-04T22:50:00Z') }),
     ).toBe(true);
-    // faltando a janta antes do fim da noite: segue aberto
     expect(
       dayIsClosable({
         planned,
@@ -118,7 +115,6 @@ describe('rotina alimentar', () => {
         now: at('2026-11-05T00:00:00Z'),
       }),
     ).toBe(false);
-    // 23:30: fecha de qualquer jeito
     expect(
       dayIsClosable({
         planned,
@@ -127,7 +123,6 @@ describe('rotina alimentar', () => {
         now: at('2026-11-05T02:30:00Z'),
       }),
     ).toBe(true);
-    // cedo demais, mesmo completo
     expect(
       dayIsClosable({ planned, logged, localTime: '18:30', now: at('2026-11-05T12:00:00Z') }),
     ).toBe(false);
@@ -153,7 +148,7 @@ describe('rotina alimentar', () => {
   it('dias sem registro e sequência contam de ontem para trás, a partir do início do plano', () => {
     const logged = new Set(['2026-11-01', '2026-11-02']);
     expect(gapDaysOf(logged, '2026-11-05', '2026-10-20')).toBe(2);
-    expect(gapDaysOf(new Set(), '2026-11-05', '2026-11-03')).toBe(2); // plano começou há 2 dias
+    expect(gapDaysOf(new Set(), '2026-11-05', '2026-11-03')).toBe(2);
     expect(gapDaysOf(new Set(['2026-11-04']), '2026-11-05', '2026-10-20')).toBe(0);
     expect(streakDaysOf(new Set(['2026-11-04', '2026-11-03', '2026-11-01']), '2026-11-05')).toBe(2);
   });
@@ -164,6 +159,6 @@ describe('rotina alimentar', () => {
       unknownNumbers('Faltam 60 g de proteína e 2 refeições.', [...numbersIn(data), 60]),
     ).toEqual([]);
     expect(unknownNumbers('Você comeu 1.900 kcal hoje.', numbersIn(data))).toEqual(['1.900']);
-    expect(unknownNumbers('Foram 81 g de proteína', numbersIn(data))).toEqual([]); // arredondamento
+    expect(unknownNumbers('Foram 81 g de proteína', numbersIn(data))).toEqual([]);
   });
 });

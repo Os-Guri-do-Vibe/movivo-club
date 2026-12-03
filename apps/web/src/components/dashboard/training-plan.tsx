@@ -1,14 +1,5 @@
 'use client';
 
-/**
- * Plano de treino na revisão: a semana simulada, as fases e uma lista de sessões com a MESMA
- * estrutura de cartão (letra, título, tipo, prioridade, frequência · duração · PSE). Exercícios em
- * colunas alinhadas entre todas as sessões (o template da grade é um só). No modo de edição, o
- * mesmo cartão vira campos: reordenar sessões e exercícios (↑/↓, alça, teclado), trocar, adicionar
- * e remover exercício do catálogo, e ajustar séries, repetições/tempo, descanso, RIR e carga.
- * As sessões abrem recolhidas (letra, título e resumo) para reordenar com a lista inteira à vista;
- * o botão do cartão expande os campos e os exercícios da sessão.
- */
 import {
   ArrowLeftRight,
   CalendarDays,
@@ -82,18 +73,12 @@ import { EnduranceEditor } from './endurance-editor';
 type TrainingProtocol = Extract<Protocol, { kind: 'TRAINING' }>;
 export type IssueMap = ReadonlyMap<string, readonly string[]>;
 
-/** Um template de colunas para TODAS as sessões: Séries, Repetições, Descanso e Carga alinhadas. */
 const STRENGTH_COLS =
   '@xl:grid-cols-[2rem_minmax(0,1fr)_4.5rem_6rem_6.5rem_8.5rem] @xl:items-baseline';
 const ENDURANCE_COLS = '@xl:grid-cols-[2rem_minmax(0,1fr)_9rem_10rem] @xl:items-baseline';
-/** Com o ritmo de referência: duas colunas a mais (ritmo na rua e velocidade na esteira). */
 const ENDURANCE_REFERENCE_COLS =
   '@xl:grid-cols-[2rem_minmax(0,1fr)_6.5rem_7.5rem_8rem_8rem] @xl:items-baseline';
 const CELL_LABEL = 'text-muted-foreground @xl:sr-only';
-
-/* -------------------------------------------------------------------------- */
-/* Leitura                                                                    */
-/* -------------------------------------------------------------------------- */
 
 export function WeekStrip({ preview }: { preview: TrainingProtocol['weekPreview'] }) {
   const days = weekDays(preview);
@@ -295,8 +280,6 @@ function StrengthRows({ exercises }: { exercises: readonly StrengthExercise[] })
 }
 
 function EnduranceRows({ rows, labels }: { rows: readonly SegmentRow[]; labels: string[] }) {
-  // A referência (ritmo na rua e velocidade na esteira) só ganha colunas quando existe: aluno
-  // sem 5 km informado continua vendo a tabela de sempre.
   const withReference = rows.some((row) => row.pace || row.treadmill);
   const cols = withReference ? ENDURANCE_REFERENCE_COLS : ENDURANCE_COLS;
   return (
@@ -543,10 +526,6 @@ export function TrainingPlanView({
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* Edição                                                                     */
-/* -------------------------------------------------------------------------- */
-
 type Change = (structure: TrainingPlanStructure, structural?: boolean) => void;
 
 const PRIORITY_OPTIONS = (['KEY', 'IMPORTANT', 'COMPLEMENTARY'] as const).map((value) => ({
@@ -595,17 +574,13 @@ export function TrainingPlanEditor({
   announce,
 }: {
   structure: TrainingPlanStructure;
-  /** Semana-modelo do protocolo salvo: onde cada ocorrência cai de segunda a domingo. */
   weekModel?: ProtocolWeekModel;
   options: readonly CatalogOption[];
   issues: IssueMap;
   onChange: Change;
-  /** Frase para a região `aria-live` (o que mudou de lugar, o que entrou ou saiu). */
   announce: (message: string) => void;
 }) {
   const [picker, setPicker] = useState<PickerState>(null);
-  // Cartões abertos, por ocorrência: ao mudar de dia o cartão troca de bloco e continua aberto.
-  // A sessão recém-adicionada já vem aberta, para o profissional ajustá-la em seguida.
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
   const setOpen = (id: string, open: boolean) =>
     setOpened((current) => {
@@ -622,7 +597,6 @@ export function TrainingPlanEditor({
   const sessions = structure.sessions;
   const layout = useMemo(() => weekLayout(structure, weekModel), [structure, weekModel]);
 
-  // A sessão muda de bloco no DOM: o foco volta para o mesmo botão.
   useEffect(() => {
     if (!pendingFocus) return;
     document.getElementById(pendingFocus)?.focus();
@@ -941,14 +915,10 @@ function SessionEditor({
   session: PlanSession;
   byId: ReadonlyMap<string, CatalogOption>;
   issues: IssueMap;
-  /** Cartão aberto (campos e exercícios) ou recolhido; o editor guarda o estado de cada um. */
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Qual das vezes da semana é este cartão (a sessão 2×/semana tem dois cartões). */
   occurrence: { index: number; total: number };
-  /** Mover de dia (setas e alça de arrastar). */
   controls: ReactNode;
-  /** Escolha direta do dia, dentro da sessão aberta. */
   dayField: ReactNode;
   canRemove: boolean;
   onRemove: () => void;
@@ -966,7 +936,6 @@ function SessionEditor({
   const sessionIssues = issues.get(`session:${index}`);
   const strength = content.modality === 'STRENGTH' ? content : null;
   const keys = strength ? exerciseKeys(strength.exercises) : [];
-  // Problema apontado pelo servidor na sessão ou num exercício dela: abre para o campo ficar à vista.
   const hasIssues = [...issues.keys()].some(
     (key) => key === `session:${index}` || key.startsWith(`exercise:${index}:`),
   );

@@ -1,8 +1,3 @@
-/**
- * API do diário em memória, para a página de demonstração local: começa, salva, fecha e monta o
- * cartão como o servidor faria, mas tudo some ao trocar de cenário. Só o desenho do PNG vai ao
- * servidor (rota de prévia, desligada fora do ambiente local).
- */
 import {
   shareCardDataOf,
   shareCardLayoutsFor,
@@ -33,7 +28,6 @@ export function addDays(date: string, days: number): string {
   return value.toISOString().slice(0, 10);
 }
 
-/** Hoje no fuso de quem abre a página. */
 export function localToday(now = new Date()): string {
   const offset = now.getTimezoneOffset() * 60_000;
   return new Date(now.getTime() - offset).toISOString().slice(0, 10);
@@ -51,10 +45,8 @@ export function mondayOf(date: string): string {
 const uuid = () => crypto.randomUUID();
 const wait = (ms = 180) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Quantas semanas para trás as setas alcançam na demonstração. */
 export const DEMO_HISTORY_DAYS = 21;
 
-/** A parte do treino da API (alimentação e evolução vêm de `demo-student-data`). */
 export type DemoTrainingApi = Pick<
   TrainingApi,
   | 'getTrainingDay'
@@ -76,7 +68,6 @@ export function createDemoApi(
 ): DemoTrainingApi {
   let checkedInToday = !scenario.pendingCheckIn;
   const today = options.today ?? localToday();
-  // O plano começa numa segunda: a semana mais antiga abre cheia, sem dias vazios antes.
   const firstScheduledOn = scenario.noPlan ? null : mondayOf(addDays(today, -DEMO_HISTORY_DAYS));
   const byDate = new Map<string, TrainingDaySession[]>();
 
@@ -100,7 +91,6 @@ export function createDemoApi(
     return session;
   };
 
-  /** Um treino passado já fechado, para o histórico ter cartão também. */
   const pastSession = (seed: DemoSessionSeed, on: string, missed: boolean) => {
     const session = sessionOf(seed, on, missed ? 'MISSED' : 'DONE');
     if (missed) return session;
@@ -131,7 +121,6 @@ export function createDemoApi(
       if (on === today) continue;
       const seeds = DEMO_WEEK_TEMPLATE[weekdayOf(on)] ?? [];
       if (seeds.length === 0) continue;
-      // Um treino perdido no histórico, para a semana passada mostrar os dois estados.
       const missed = on < today && weekdayOf(on) === 4 && on < addDays(today, -7);
       byDate.set(
         on,

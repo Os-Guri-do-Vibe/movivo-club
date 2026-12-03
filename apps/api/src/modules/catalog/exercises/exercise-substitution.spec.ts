@@ -25,7 +25,6 @@ describe('isViable (US-3.5)', () => {
     expect(isViable({ ...ex, levels: ['AVANCADO'] }, beginnerHome)).toBe(false);
   });
 
-  // 2026-09-29 (decisão do fundador): oferta ESTRITA — só os níveis marcados.
   it('oferta estrita por nível: só "Iniciante" não é oferecido a aluno avançado', () => {
     const ex = EXERCISE_BY_ID.get('flexao');
     if (!ex) throw new Error('fixture');
@@ -53,7 +52,7 @@ describe('isViable (US-3.5)', () => {
   it('rejeita exercício contraindicado pela lesão do usuário', () => {
     const ex = EXERCISE_BY_ID.get('agachamento_peso_corporal');
     if (!ex) throw new Error('fixture');
-    if (ex.contraindicatedFor.length === 0) return; // fixture sem tag pra este achado — sem risco falso-positivo
+    if (ex.contraindicatedFor.length === 0) return;
     const tag = ex.contraindicatedFor[0];
     if (!tag) return;
     expect(isViable(ex, { ...beginnerHome, injuryTags: [tag] })).toBe(false);
@@ -69,7 +68,6 @@ describe('findSafeCandidates (achado 2026-09-02 — substitui o antigo findSafeS
     for (const candidate of candidates) {
       expect(candidate.pattern).toBe(pushup.pattern);
       expect(candidate.id).not.toBe(pushup.id);
-      // Sem equipamento em casa: nenhum candidato pode exigir máquina/halteres.
       expect(candidate.equipment).toEqual([]);
     }
   });
@@ -88,8 +86,6 @@ describe('findSafeCandidates (achado 2026-09-02 — substitui o antigo findSafeS
     }
   });
 
-  // A curadoria não tem teto: `findSafeCandidates` devolve TODOS os elegíveis; quem apresenta
-  // ao aluno decide o lote.
   it('curadoria ilimitada: devolve TODOS os candidatos elegíveis, sem teto embutido', () => {
     const target = EXERCISE_BY_ID.get('supino_reto_barra');
     if (!target) throw new Error('fixture');
@@ -100,8 +96,6 @@ describe('findSafeCandidates (achado 2026-09-02 — substitui o antigo findSafeS
       injuryTags: [],
     };
     const candidates = findSafeCandidates(target, fullGymNoInjury, EXERCISE_CATALOG);
-    // Mesmo padrão de movimento, nível AVANCADO liberado, academia completa: a base real tem
-    // dezenas de push horizontais elegíveis — muito além do antigo teto fixo de 3.
     expect(candidates.length).toBeGreaterThan(3);
   });
 
@@ -134,8 +128,6 @@ describe('findSafeCandidates (achado 2026-09-02 — substitui o antigo findSafeS
   });
 });
 
-// Troca "com cautela" (decisão do fundador e do RT, 2026-10-21): quem tem restrição articular
-// recebe opções de risco IGUAL OU MENOR ao exercício que já faz, em vez de uma recusa.
 describe('findCautionCandidates / isEquivalentOrLowerRisk', () => {
   const ex = (id: string) => {
     const found = EXERCISE_BY_ID.get(id);
@@ -159,14 +151,12 @@ describe('findCautionCandidates / isEquivalentOrLowerRisk', () => {
   });
 
   it('só oferece o que o alvo já carrega: região de risco MAIOR que a do exercício atual fica de fora', () => {
-    // Alvo só pesa no joelho; um candidato que também pesa no ombro não é "igual ou menor".
     const target = { ...FLEXORA, contraindicatedFor: ['KNEE' as const] };
     const heavier = {
       ...ex('cadeira_flexora_maquina'),
       contraindicatedFor: ['KNEE' as const, 'SHOULDER' as const],
     };
     expect(isEquivalentOrLowerRisk(target, heavier, ['KNEE', 'SHOULDER'])).toBe(false);
-    // Sem restrição de ombro registrada, o ombro não pesa na conta.
     expect(isEquivalentOrLowerRisk(target, heavier, ['KNEE'])).toBe(true);
   });
 
@@ -192,7 +182,6 @@ describe('findCautionCandidates / isEquivalentOrLowerRisk', () => {
 
   it('não repete o que já é seguro, respeita nível e local e nunca devolve o próprio alvo', () => {
     const none: SubstitutionConstraints = { ...gymKnee, injuryTags: [] };
-    // Sem restrição todos os candidatos já são "seguros": nada sobra para "com cautela".
     expect(findCautionCandidates(FLEXORA, none, EXERCISE_CATALOG)).toEqual([]);
     const home = { ...gymKnee, location: 'HOME' as const };
     const cautious = findCautionCandidates(FLEXORA, home, EXERCISE_CATALOG);

@@ -1,8 +1,3 @@
-/**
- * Roteamento da conversa com as mensagens reais do teste de 2026-11-25 (beta): segurança
- * (alergia, pressão, falso alarme de "Peito", emergência repetida), dor, luto, revisão humana,
- * cumprimento e relato de treino. As dependências são falsas; a lógica de roteamento é a real.
- */
 import { describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_PAIN_RULES } from '../coaching/safety/sentinel-rules';
@@ -34,11 +29,8 @@ function build(options: {
     string,
     unknown
   >)[];
-  /** O especialista falha (timeout, saída inválida): vale o texto de reserva. */
   failAnswers?: boolean;
-  /** Decisão do treinador para treino a mais ou mudança de rotina. */
   schedule?: Record<string, unknown> | Record<string, unknown>[];
-  /** Veredito do motor de políticas. */
   verdict?: string;
 }) {
   const redis = fakeRedis();
@@ -123,7 +115,6 @@ function build(options: {
           chain[m] = () => chain;
         }
         chain.limit = async () => options.executions ?? [];
-        // Consulta sem `limit` (semana planejada): o próprio encadeamento resolve as linhas.
         chain.then = (resolve: (rows: unknown) => unknown) => resolve(options.week ?? []);
         return fn(chain);
       }),
@@ -204,7 +195,6 @@ describe('segurança no chat', () => {
     await handle('ainda dói no peito um pouco, é mais no coração mesmo');
     const [alert, followUp] = situationOf('medical.answer_question');
     expect(alert).toMatchObject({ kind: 'EMERGENCY', mustInclude: ['192'] });
-    // Já alertado: o especialista segue a conversa, sem repetir o alerta.
     expect(followUp).toBeUndefined();
   });
 });
@@ -565,7 +555,6 @@ describe('laços da bateria 2 (2026-11-26)', () => {
     expect(first.reply).not.toMatch(/Qual treino você quer mudar de dia/);
     const classifications = calls.filter((c) => c === 'conversation.classify_inbound').length;
     const second = await handle('1');
-    // O "1" não passa de novo pela recepção: volta ao treinador, que sabe o que perguntou.
     expect(calls.filter((c) => c === 'conversation.classify_inbound').length).toBe(classifications);
     const requests = inputs.filter((i) => i.id === 'training.schedule_request');
     expect(requests.map((r) => r.input.request)).toEqual(['MOVE', 'MOVE']);

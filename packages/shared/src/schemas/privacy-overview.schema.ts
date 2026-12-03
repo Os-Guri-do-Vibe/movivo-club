@@ -1,8 +1,3 @@
-/**
- * Compliance & Privacidade (visão técnica): consentimentos por finalidade, quem leu dados de
- * saúde, controles de proteção verificados ao vivo e os eventos sensíveis mais recentes.
- * Nada aqui expõe conteúdo de saúde, IP ou user-agent.
- */
 import { z } from 'zod';
 
 import { controlCenterMetaSchema } from './control-center.schema';

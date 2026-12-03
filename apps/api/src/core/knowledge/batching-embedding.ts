@@ -1,22 +1,5 @@
 import type { EmbeddingPort } from './embedding.port';
 
-/**
- * Decorator de `EmbeddingPort`: junta chamadas concorrentes de `embed()` (mesmo tick de
- * I/O) numa única chamada de `embedBatch()` ao provedor real.
- *
- * Achado 2026-09-04 (reproduzido ao vivo): uma única geração de protocolo dispara até 5
- * buscas de RAG em paralelo (`ProtocolGeneratorService.retrieveEvidence`), cada uma
- * chamando `embed()` uma vez — 5 requisições SIMULTÂNEAS à API de embedding da OpenAI por
- * tentativa de geração (10 contando o retry). Isso estourava o rate limit da chave
- * (429 em toda faceta, sempre), então a IA nunca via nenhuma evidência do RAG — a base de
- * conhecimento virava sempre um "envelope vazio" apesar de existir. Uma requisição em lote
- * (`embedBatch`) no lugar de 5 isoladas resolve na raiz, sem mudar nenhum call site.
- *
- * Janela de agrupamento: `setImmediate` (não microtask) de propósito — cada `embed()`
- * chega aqui depois de alguns `await` intermediários (`retrieve` → `search`), então um
- * `queueMicrotask` fecharia o lote cedo demais, antes das outras chamadas concorrentes
- * chegarem. `setImmediate` espera o fim do tick de I/O corrente, cobrindo todas elas.
- */
 export class BatchingEmbedding implements EmbeddingPort {
   private pending: Array<{
     text: string;
@@ -25,8 +8,6 @@ export class BatchingEmbedding implements EmbeddingPort {
   }> = [];
   private flushScheduled = false;
 
-  /** Público (não `private`) de propósito: permite ao teste confirmar QUAL provedor real
-   * está por trás do agrupamento, sem precisar de cast/reflexão sobre campo privado. */
   constructor(readonly inner: EmbeddingPort) {}
 
   embed(text: string): Promise<number[]> {

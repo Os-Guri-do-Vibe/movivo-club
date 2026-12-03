@@ -1,11 +1,3 @@
-/**
- * Avaliação corporal opcional: medidas, fotos e análises visuais.
- *
- * Fotos ficam em armazenamento privado (só o caminho vive aqui), com consentimento próprio
- * (`consent_id`). Análises guardam FAIXA e incerteza; observações posturais são pontos para
- * avaliação profissional, nunca diagnóstico. Apagar a foto (`deleted_at`) não apaga a análise
- * já feita, que só referencia o id.
- */
 import { sql } from 'drizzle-orm';
 import { date, index, jsonb, numeric, pgTable, uuid, varchar } from 'drizzle-orm/pg-core';
 
@@ -81,7 +73,6 @@ export const bodyAssessments = pgTable(
     assessedOn: date('assessed_on').notNull(),
     photoIds: jsonb('photo_ids').$type<string[]>().notNull(),
     result: jsonb('result').$type<BodyAssessmentResult>().notNull(),
-    /** Execução de modelo que produziu a análise (rastreabilidade de versão e custo). */
     modelRunId: uuid('model_run_id'),
     ...timestampColumns,
   },

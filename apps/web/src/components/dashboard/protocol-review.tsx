@@ -1,16 +1,5 @@
 'use client';
 
-/**
- * Revisão do protocolo (treino ou alimentar): o plano é o protagonista. Alternância Ver/Editar no
- * cabeçalho; na edição, o mesmo plano vira campos e uma barra fixa embaixo diz se há alterações
- * não salvas, com "Descartar" e "Salvar edição". O servidor confere toda edição e devolve cada
- * problema com o caminho do campo — mostrado no resumo do topo e na linha (sessão, exercício,
- * refeição) a que se refere. Sair com alterações pede confirmação.
- *
- * Com `caseId` é o rascunho de um caso da Fila; com `amend`, o protocolo que o aluno já usa (a
- * edição vira a próxima versão e o aluno recebe o protocolo atualizado). Aprovar, recusar, pedir
- * ajuste e regerar ficam na barra de decisão da tela do caso (`protocol-case.tsx`).
- */
 import { Eye, Pencil, RefreshCw, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
@@ -50,7 +39,6 @@ type SchemaIssue = NonNullable<
   ReturnType<typeof editProtocolRequestSchema.safeParse>['error']
 >['issues'][number];
 
-/** Mensagem do Zod (inglês por padrão) em português, para a conferência local antes do envio. */
 function zodMessage(issue: SchemaIssue): string {
   switch (issue.code) {
     case 'too_small':
@@ -74,7 +62,6 @@ function zodMessage(issue: SchemaIssue): string {
   }
 }
 
-/** Onde o problema está, em palavras ("Força A · Agachamento", "Almoço", "Dia de treino"). */
 export function issueLocation(key: string, structure: Structure): string | null {
   const [kind, a, b] = key.split(':');
   if ('sessions' in structure) {
@@ -137,9 +124,7 @@ export function ProtocolReview({
   canAct: boolean;
   onChanged: () => Promise<void>;
   queuePresentation?: boolean;
-  /** Avisa a tela de cima se está editando e se há mudanças. */
   onStateChange?: (state: ProtocolEditState) => void;
-  /** O protocolo salvo (carregado ou recarregado): a tela do caso mostra mesociclo e datas. */
   onLoaded?: (protocol: Protocol) => void;
 }) {
   const amendStudentId = amend?.studentId;
@@ -170,7 +155,6 @@ export function ProtocolReview({
     if (data) onLoaded?.(data);
   }, [data, onLoaded]);
 
-  // Fechar a aba ou recarregar com alterações não salvas pede confirmação do navegador.
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => {
@@ -181,7 +165,6 @@ export function ProtocolReview({
   }, [dirty]);
 
   const announce = useCallback((message: string) => {
-    // O mesmo texto duas vezes seguidas também é lido: alterna um espaço invisível no fim.
     setAnnouncement((previous) => (previous === message ? message + NBSP : message));
   }, []);
 
@@ -220,7 +203,6 @@ export function ProtocolReview({
   const change = (structure: Structure, structural = false) => {
     if (!draft) return;
     setDraft({ ...draft, structure } as Protocol);
-    // Mudou a ordem ou a lista: os problemas apontados podem não estar mais naquela linha.
     if (structural && issues.length > 0) setIssues([]);
   };
 
@@ -233,7 +215,6 @@ export function ProtocolReview({
     if (!parsed.success) {
       setIssues(
         parsed.error.issues.map((issue) => ({
-          // O caminho vem a partir do corpo do pedido (`structure.sessions…`).
           key: issueKey(
             issue.path
               .filter((p): p is string | number => typeof p !== 'symbol')

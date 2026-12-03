@@ -1,10 +1,3 @@
-/**
- * Acompanhamento do ciclo menstrual pelo WhatsApp: a aluna pede para começar ("quero acompanhar
- * meu ciclo") ou conta que menstruou, autoriza (`AUTORIZO CICLO`), registra cada início
- * ("menstruei hoje") e para quando quiser, com apagamento (`REVOGAR CICLO`). Tudo determinístico:
- * nenhuma dessas mensagens passa pelo modelo. Datas cifradas em `student_health_records`. Os
- * lembretes de autocuidado ao longo do ciclo saem do `CycleCareService`.
- */
 import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { Redis } from 'ioredis';
@@ -38,7 +31,6 @@ const CONSENT = CONSENT_TEXTS.MENSTRUAL_CYCLE;
 
 const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
-/** Datas de início registradas (decifradas). Quem chama garante o consentimento. */
 export async function loadCycleStarts(
   tx: TenantTransaction,
   cipher: HealthCipherService,
@@ -64,7 +56,6 @@ export async function loadCycleStarts(
   return starts;
 }
 
-/** Autorização do ciclo vigente (texto atual, aceita e não revogada). */
 export async function hasCycleConsent(tx: TenantTransaction, userId: string): Promise<boolean> {
   const rows = await tx
     .select({ id: consents.id })
@@ -110,7 +101,6 @@ export class MenstrualCycleService implements OnModuleInit, OnModuleDestroy {
     this.unregister?.();
   }
 
-  /** `true` = tratada aqui (a IA não responde). Pergunta junto do registro segue para a conversa. */
   async handleInbound(
     userId: string,
     text: string,
@@ -128,11 +118,9 @@ export class MenstrualCycleService implements OnModuleInit, OnModuleDestroy {
       await this.reply(userId, messageKey, 'CONSENT_STATUS', REVOKED_MESSAGE);
       return true;
     }
-    // Sem consentimento de saúde não há registro: o gate do WhatsApp responde depois.
     if (!(await this.health.hasActiveForUser(userId))) return false;
 
     if (command.kind === 'STOP_HINT') {
-      // Parar apaga dados: só a frase exata faz isso. Aqui a aluna aprende qual é.
       const active = await this.db.runAsUser(userId, 'USER', (tx) => hasCycleConsent(tx, userId));
       await this.reply(
         userId,
@@ -185,7 +173,6 @@ export class MenstrualCycleService implements OnModuleInit, OnModuleDestroy {
     return true;
   }
 
-  /** Grava o início; `null` quando já existe um início da mesma menstruação. */
   async logStart(userId: string, onDate: string): Promise<string | null> {
     return this.db.runAsUser(userId, 'USER', async (tx) => {
       const starts = await loadCycleStarts(tx, this.cipher, userId);
@@ -202,7 +189,6 @@ export class MenstrualCycleService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  /** Revoga e apaga as datas (o texto do consentimento promete o apagamento). */
   async revoke(userId: string): Promise<void> {
     await this.db.runAsUser(userId, 'USER', (tx) =>
       tx.execute(

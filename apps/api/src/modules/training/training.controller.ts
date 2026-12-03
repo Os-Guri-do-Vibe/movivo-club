@@ -21,7 +21,6 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
-// Tipo `Express.Multer.File` de `@types/multer` (o tsconfig restringe `types`).
 import 'multer';
 import { z } from 'zod';
 
@@ -46,10 +45,6 @@ import { TrainingAccessService } from './training-access.service';
 import type { ShareCardImage } from './share-card/share-card-renderer.service';
 import { ShareCardService } from './share-card/share-card.service';
 
-/**
- * O PNG é do treino do aluno (sessão privada) e não muda depois de concluído: o navegador pode
- * guardá-lo, nenhum cache compartilhado.
- */
 function sendPng(res: Response, image: ShareCardImage): StreamableFile {
   res.set({
     'Content-Type': 'image/png',
@@ -66,11 +61,6 @@ const tokenSchema = z.object({ token: z.string().min(40).max(100) });
 const dateSchema = z.iso.date();
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 
-/**
- * Página de treino do aluno. Não usa o JWT do painel: o aluno chega pelo link mágico do
- * WhatsApp, troca o token de uso único por um `sessionToken` opaco (30 dias) e o manda no
- * header `Authorization`.
- */
 @ApiTags('Treino')
 @Controller('training')
 @UseGuards(ThrottlerGuard)
@@ -111,7 +101,6 @@ export class TrainingController {
   @HttpCode(200)
   @ApiOperation({ summary: 'Cartão a partir de dados enviados (só a demonstração local)' })
   async shareCardPreview(@Body() raw: unknown, @Res({ passthrough: true }) res: Response) {
-    // Desligado fora do ambiente local: a rota simplesmente não existe.
     if (!this.config.shareCardPreviewEnabled) throw new NotFoundException();
     const { data, ...request } = parseBody(shareCardPreviewSchema, raw);
     return sendPng(res, await this.shareCards.preview(data, request));

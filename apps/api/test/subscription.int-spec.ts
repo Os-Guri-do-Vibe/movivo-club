@@ -1,19 +1,5 @@
 import { migrationPostgresTls } from '../src/core/database/postgres-tls';
 import { AccessLinkService } from '../src/core/database/access-link.service';
-/**
- * Integração do SubscriptionModule (US-4.1) contra o stack Docker.
- *
- * Prova, com I/O real (Postgres via PgBouncer, RLS FORCE):
- *   (boot)        o AppModule sobe SEM chave de gateway → adaptador MOCK ativo;
- *   (trial)       startTrial persiste `subscriptions` TRIALING sob RLS;
- *   (ativação)    mock emite CHECKOUT_CONFIRMED → applyGatewayEvent → ACTIVE (plano/preço/período);
- *   (idempotência) reenvio do mesmo checkout não repatch;
- *   (falha)       PAYMENT_FAILED → PAST_DUE;
- *   (inválida)    transição ilegítima (CANCELED terminal) é rejeitada;
- *   (isolamento)  a assinatura de A não é visível ao titular B.
- *
- * Pré-requisito: `pnpm run infra:up` + `db:migrate`.
- */
 import 'reflect-metadata';
 
 import { readFileSync } from 'node:fs';
@@ -132,7 +118,7 @@ describe('SubscriptionModule — gateway MOCK e ciclo de vida (US-4.1)', () => {
     expect(first.trialEndsAt).toBeTruthy();
 
     const again = await svc.startTrial(userId);
-    expect(again.id).toBe(first.id); // não recria
+    expect(again.id).toBe(first.id);
 
     const [row] = await adminClient<Array<{ status: string; price_cents: number }>>`
       SELECT status, price_cents FROM subscriptions WHERE user_id = ${userId}`;
@@ -159,7 +145,6 @@ describe('SubscriptionModule — gateway MOCK e ciclo de vida (US-4.1)', () => {
     expect(row.plan).toBe('ANNUAL');
     expect(row.external_subscription_id).toBe(event.externalSubscriptionId);
 
-    // Replay do mesmo evento não muda nada.
     expect((await svc.applyGatewayEvent(event)).status).toBe('IDEMPOTENT');
   });
 
@@ -183,7 +168,6 @@ describe('SubscriptionModule — gateway MOCK e ciclo de vida (US-4.1)', () => {
       ).status,
     ).toBe('PAST_DUE');
 
-    // CANCELED é terminal: cancela e depois um checkout não reativa.
     await svc.cancel(userId, 'teste');
     await expect(
       svc.applyGatewayEvent(
@@ -222,7 +206,6 @@ describe('Fim do período pago (varredura de expiração)', () => {
         priceCents: 22770,
       }),
     );
-    // Só leitura na varredura global: não expira linhas de outros testes/dados locais.
     const repo = app.get(SubscriptionRepository);
     expect(await repo.findActiveWithEndedPeriod(new Date(), 500)).not.toContain(userId);
 
@@ -234,7 +217,6 @@ describe('Fim do período pago (varredura de expiração)', () => {
     expect((await svc.expirePeriod(userId)).status).toBe('EXPIRED');
     expect((await svc.getForUser(userId))?.status).toBe('EXPIRED');
     expect(await svc.getAccess(userId)).toBe('RESTRICTED');
-    // Repetir é inofensivo; EXPIRED volta a aceitar checkout (win-back).
     expect((await svc.expirePeriod(userId)).status).toBe('SKIP_EXPIRED');
     expect(await repo.findActiveWithEndedPeriod(new Date(), 500)).not.toContain(userId);
   });
@@ -257,7 +239,6 @@ describe('Fim do período pago (varredura de expiração)', () => {
 });
 
 describe('Ações self-service: cancelar / pausar / retomar (US-4.5)', () => {
-  /** Ativa uma assinatura (checkout confirmado) para o titular. */
   async function activate(userId: string): Promise<void> {
     await svc.startTrial(userId);
     await svc.applyGatewayEvent({
@@ -289,7 +270,6 @@ describe('Ações self-service: cancelar / pausar / retomar (US-4.5)', () => {
     await activate(userId);
     expect((await controller.pause(await portal(userId))).status).toBe('PAUSED');
     expect((await svc.getForUser(userId))?.status).toBe('PAUSED');
-    // histórico preservado: a linha continua lá, só muda o estado.
     expect((await controller.resume(await portal(userId))).status).toBe('ACTIVE');
     expect((await svc.getForUser(userId))?.status).toBe('ACTIVE');
   });
@@ -306,7 +286,7 @@ describe('Ações self-service: cancelar / pausar / retomar (US-4.5)', () => {
     await activate(userB);
     await controller.cancel(await portal(userA), { reason: 'teste' });
     expect((await svc.getForUser(userA))?.status).toBe('CANCELED');
-    expect((await svc.getForUser(userB))?.status).toBe('ACTIVE'); // B intacto
+    expect((await svc.getForUser(userB))?.status).toBe('ACTIVE');
   });
 });
 
@@ -325,7 +305,7 @@ describe('Endpoints US-4.6: checkout e portal (view)', () => {
     await svc.startTrial(userId);
     const view = await controller.view(await portal(userId));
     expect(view.status).toBe('TRIALING');
-    expect(view.access).toBe('FULL'); // trial dentro da janela
+    expect(view.access).toBe('FULL');
     expect(SUBSCRIPTION_PLAN_IDS).toContain(view.plan);
     expect(JSON.stringify(view)).not.toContain(userId);
     expect(Object.keys(view).sort()).toEqual(
@@ -342,7 +322,7 @@ describe('Endpoints US-4.6: checkout e portal (view)', () => {
   });
 
   it('view: token não-UUID → 404; titular sem assinatura → 404 (não vaza)', async () => {
-    const userB = await createUser(); // existe, mas sem assinatura
+    const userB = await createUser();
     await expect(controller.view('nao-e-uuid')).rejects.toThrow();
     await expect(controller.view(userB)).rejects.toThrow();
   });
@@ -358,7 +338,6 @@ const PAYER = {
 };
 
 describe('Arrependimento, recompra e isolamento (checkout hospedado)', () => {
-  /** Ativa um contrato pago de cobrança única, com a cobrança identificável (estornável). */
   async function activatePaid(userId: string, plan: 'MONTHLY' | 'QUARTERLY' = 'QUARTERLY') {
     await svc.startTrial(userId, plan);
     const event = (gateway as MockGateway).emit('CHECKOUT_CONFIRMED', {
@@ -418,7 +397,6 @@ describe('Arrependimento, recompra e isolamento (checkout hospedado)', () => {
     const blocked = await controller.view(await portal(userId));
     expect(blocked.canRepurchaseAt).not.toBeNull();
 
-    // O período pago acabou: a recompra abre contrato novo, sem herdar o período antigo.
     await adminClient`
       UPDATE subscriptions SET current_period_end = now() - interval '1 hour' WHERE user_id = ${userId}`;
     await svc.startCheckoutPayment(userId, body, '127.0.0.1');
@@ -439,7 +417,7 @@ describe('Arrependimento, recompra e isolamento (checkout hospedado)', () => {
     const renewed = await svc.getForUser(userId);
     expect(renewed?.status).toBe('ACTIVE');
     const days = ((renewed?.currentPeriodEnd?.getTime() ?? 0) - Date.now()) / 86_400_000;
-    expect(days).toBeGreaterThan(80); // 90 dias novos, não o fim do período antigo
+    expect(days).toBeGreaterThan(80);
   });
 });
 

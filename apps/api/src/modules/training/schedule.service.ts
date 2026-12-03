@@ -1,11 +1,3 @@
-/**
- * Agenda adaptativa (sem LLM): marca o que ficou para trás e reorganiza o que ainda dá tempo.
- *
- * Duas regras explícitas:
- *  - reagendar mexe SÓ em `scheduled_sessions`; o plano (`training_plans`/`plan_sessions`) nunca muda;
- *  - sessão perdida NÃO é compensada: não é empilhada nos dias seguintes. O que sobra da semana
- *    é reorganizado com as mesmas regras do planejamento, e o que não cabe sai dela (`SKIPPED`).
- */
 import { Injectable } from '@nestjs/common';
 import { and, asc, eq, gte, inArray, lt } from 'drizzle-orm';
 
@@ -40,10 +32,6 @@ export class ScheduleService {
     private readonly state: StudentStateReader,
   ) {}
 
-  /**
-   * Sessões planejadas de dias anteriores ao dia local do aluno viram `MISSED` (e geram o evento
-   * para o orquestrador). Idempotente: só toca o que ainda está `PLANNED`.
-   */
   async markMissed(now: Date = new Date()): Promise<number> {
     return this.db.runAsSystem(async (tx) => {
       const horizon = addDays(now.toISOString().slice(0, 10), 1);
@@ -83,10 +71,6 @@ export class ScheduleService {
     });
   }
 
-  /**
-   * Propõe a reorganização do que resta da semana corrente: sessões `PLANNED` de hoje em
-   * diante, com a disponibilidade vigente (inclui exceção da semana). `null` se nada a mover.
-   */
   async proposeWeek(userId: string, now: Date = new Date()): Promise<RescheduleAction | null> {
     const stateRead = await this.state.read(userId, ['identity', 'availability'], now);
     const timezone = (stateRead.slices.identity as { timezone?: string | null } | undefined)
@@ -169,7 +153,6 @@ export class ScheduleService {
         0,
         runningRules(running?.parameters, 'INTERMEDIATE').minEasyDaysBetweenQuality ?? 1,
       ),
-      // O plano inteiro decide se é híbrido, não só o que sobrou desta semana.
       modalities: [
         ...new Set(remaining.flatMap((r) => r.structure.sessions.map((s) => s.content.modality))),
       ],
@@ -200,10 +183,6 @@ export class ScheduleService {
     };
   }
 
-  /**
-   * Treinos a mais já incluídos na semana: ocorrências além da frequência semanal da sessão no
-   * plano (as que o aluno pediu pelo chat). Conta também as feitas, para o limite valer na semana.
-   */
   async extraSessionsInWeek(
     tx: TenantTransaction,
     userId: string,
@@ -217,10 +196,6 @@ export class ScheduleService {
     return rows.filter((r) => r.occurrence > r.frequency).length;
   }
 
-  /**
-   * Comando de domínio da ação `ADD_SESSION`: uma ocorrência a mais da sessão do plano ativo, no
-   * dia pedido. O plano não muda; a semana ganha o treino (e a página do dia passa a mostrá-lo).
-   */
   async applyAddSession(
     tx: TenantTransaction,
     userId: string,
@@ -272,11 +247,6 @@ export class ScheduleService {
     return { scheduledSessionId: row?.id ?? null };
   }
 
-  /**
-   * Comando de domínio da ação `RESCHEDULE_WEEK`: move as ocorrências ainda `PLANNED` da semana
-   * (na ordem de ocorrência) e tira da semana as que não couberam. Não toca no plano nem no que
-   * já foi feito, perdido ou pulado.
-   */
   async applyReschedule(
     tx: TenantTransaction,
     userId: string,
@@ -316,7 +286,6 @@ export class ScheduleService {
     }
     let dropped = 0;
     for (const key of action.dropped) {
-      // As primeiras N ocorrências foram reposicionadas acima; as demais saem da semana.
       const toDrop = planned.filter((p) => p.key === key).slice(cursor.get(key) ?? 0);
       if (toDrop.length === 0) continue;
       await tx

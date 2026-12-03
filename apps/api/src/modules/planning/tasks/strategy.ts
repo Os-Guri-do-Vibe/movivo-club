@@ -1,10 +1,3 @@
-/**
- * Tarefa `goals.define_strategy` — o Motor de Objetivos.
- *
- * Transforma o objetivo DECLARADO numa estratégia explicada: o que o aluno pede nem sempre é o
- * caminho (ex.: "ganhar massa" com adiposidade alta pede recomposição, não superávit). O modelo
- * escolhe e justifica; os validadores impedem o que a segurança e a metodologia proíbem.
- */
 import { z } from 'zod';
 
 import {
@@ -26,21 +19,15 @@ import {
   weekdayMentionViolations,
 } from './common';
 
-/** Teto de sessões por semana: calculado pelo código, o agente decide abaixo dele. */
 export const sessionLimitsSchema = z.object({
-  /** Dias da semana em que o aluno informou que pode treinar. */
   availableDays: z.number().int().min(1).max(7),
-  /** Dias de treino possíveis depois de reservar o descanso mínimo da metodologia. */
   maxTrainingDays: z.number().int().min(1).max(7),
   minRestDays: z.number().int().min(0).max(3),
-  /** A metodologia permite mais de uma sessão no mesmo dia. */
   allowTwoSessionsSameDay: z.boolean(),
-  /** Teto de sessões por semana (dias de treino mais as sessões duplas que a metodologia aceita). */
   maxSessions: z.number().int().min(1).max(14),
 });
 export type SessionLimits = z.infer<typeof sessionLimitsSchema>;
 
-/** Sessões por semana de cada modalidade, no máximo que o gerador de cada bloco aceita. */
 const MAX_SESSIONS_BY_MODALITY: Record<CoachedModality, number> = {
   STRENGTH: 6,
   RUNNING: 6,
@@ -49,7 +36,6 @@ const MAX_SESSIONS_BY_MODALITY: Record<CoachedModality, number> = {
 
 export const strategyInputSchema = z.object({
   declared: declaredGoalSchema,
-  /** Modalidades que o aluno pratica ou quer começar, com o nível. */
   modalities: z
     .array(
       z.object({
@@ -60,10 +46,6 @@ export const strategyInputSchema = z.object({
     )
     .min(1)
     .max(3),
-  /**
-   * Esportes que o aluno já pratica por fora e quer manter (a MOVIVO não prescreve, planeja em
-   * volta). `name` é o esporte; em "Outro" é o que o aluno digitou.
-   */
   externalSports: z
     .array(
       z.object({
@@ -75,33 +57,26 @@ export const strategyInputSchema = z.object({
       }),
     )
     .max(3),
-  /** Sinais calculados pelo código (o agente não recalcula nem contradiz). */
   derived: z.object({
     adiposity: z.enum(['LOW', 'MODERATE', 'HIGH', 'UNKNOWN']),
-    /** De onde veio a adiposidade: gordura medida, estimativa por foto, cintura/altura ou nada. */
     adiposityBasis: z.enum(['MEASURED_BODY_FAT', 'PHOTO_ESTIMATE', 'WAIST_TO_HEIGHT']).nullish(),
     bmi: z.number().nullable(),
     weeksToEvent: z.number().int().min(0).nullable(),
     hasExternalSport: z.boolean(),
-    /** Teto calculado em código para as sessões próprias (da MOVIVO) por semana, sem o esporte externo. */
     sessionLimits: sessionLimitsSchema,
   }),
 });
 export type StrategyInput = z.infer<typeof strategyInputSchema>;
 
 export const strategyOutputSchema = z.object({
-  /** Quantas sessões por semana e como se dividem (`sessionPlan`): decisão da MOVIVO, não do aluno. */
   strategy: goalStrategySchema.extend({ sessionPlan: sessionPlanSchema }),
   milestones: z.array(goalMilestoneSchema).min(1).max(6),
   tasks: z.array(goalTaskSchema).min(1).max(6),
-  /** Explicação para o aluno, em português claro: o que vamos fazer e por quê. */
   studentMessage: z.string().trim().min(1).max(800),
-  /** Nota objetiva para o profissional que revisar o caso. */
   professionalNote: z.string().trim().min(1).max(500),
 });
 export type StrategyOutput = z.infer<typeof strategyOutputSchema>;
 
-/** Modalidade que o objetivo declarado exige estar no foco. */
 const REQUIRED_MODALITY: Partial<Record<DeclaredGoalKind, CoachedModality>> = {
   RUNNING_PERFORMANCE: 'RUNNING',
   RACE_PREPARATION: 'RUNNING',
@@ -118,11 +93,6 @@ const BODY_COMPOSITION_GOALS: readonly DeclaredGoalKind[] = [
 const isEnergyRestrictive = (strategy: string) =>
   strategy === 'DEFICIT' || strategy === 'RECOMPOSITION';
 
-/**
- * Mínimo de corridas na semana de quem quer correr melhor: a semana estruturada tem qualidade,
- * longão e base. Objetivo principal de corrida: metade da semana; secundário: ao menos 3 com 5+
- * sessões e 2 com 4 (sobra para a musculação). Com poucas sessões, a corrida ganha o que couber.
- */
 export function minRunningSessions(
   weekly: number,
   primary: boolean,
@@ -136,7 +106,6 @@ export function minRunningSessions(
 }
 
 export const strategyValidators: Validator<StrategyInput, StrategyOutput>[] = [
-  // Indicadores únicos e marcos que apontam para indicadores existentes.
   (_input, output) => {
     const keys = output.strategy.indicators.map((i) => i.key);
     const violations = [];
@@ -154,7 +123,6 @@ export const strategyValidators: Validator<StrategyInput, StrategyOutput>[] = [
     return violations;
   },
 
-  // O foco cobre o que o objetivo exige e só usa modalidades que o aluno pratica ou quer começar.
   (input, output) => {
     const violations = [];
     const allowed = new Set(input.modalities.map((m) => m.modality));
@@ -189,7 +157,6 @@ export const strategyValidators: Validator<StrategyInput, StrategyOutput>[] = [
     return violations;
   },
 
-  // Coerência energética: a estratégia nunca contradiz a segurança nem a composição corporal.
   (input, output, context) => {
     const violations = [];
     const energy = output.strategy.energyStrategy;
@@ -259,7 +226,6 @@ export const strategyValidators: Validator<StrategyInput, StrategyOutput>[] = [
     return violations;
   },
 
-  // Prazos coerentes com a prova e com a capacidade de acompanhar.
   (input, output) => {
     const violations = [];
     const horizon = input.derived.weeksToEvent;
@@ -290,7 +256,6 @@ export const strategyValidators: Validator<StrategyInput, StrategyOutput>[] = [
     return violations;
   },
 
-  // Frequência semanal: decisão da estratégia, sempre dentro do teto e das regras de descanso.
   (input, output) => {
     const violations = [];
     const { strategy } = output;
@@ -338,7 +303,6 @@ export const strategyValidators: Validator<StrategyInput, StrategyOutput>[] = [
     return violations;
   },
 
-  // Quem quer correr melhor (em qualquer posição entre os objetivos) recebe corrida de verdade na semana.
   (input, output) => {
     const wanted = [input.declared.primary, ...input.declared.secondary].filter(
       (goal) => goal === 'RUNNING_PERFORMANCE' || goal === 'RACE_PREPARATION',
@@ -361,7 +325,6 @@ export const strategyValidators: Validator<StrategyInput, StrategyOutput>[] = [
       : [];
   },
 
-  // Os dias saem da agenda do aluno, calculada pelo sistema depois da estratégia.
   (_input, output) =>
     weekdayMentionViolations([
       { path: 'studentMessage', text: output.studentMessage },
@@ -369,7 +332,6 @@ export const strategyValidators: Validator<StrategyInput, StrategyOutput>[] = [
       { path: 'strategy.sessionPlan.reason', text: output.strategy.sessionPlan.reason },
     ]),
 
-  // Texto para o aluno e para o profissional respeita os guardrails de linguagem.
   (_input, output) => outputLanguageViolations(output),
 ];
 

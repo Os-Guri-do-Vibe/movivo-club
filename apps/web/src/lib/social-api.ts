@@ -1,8 +1,3 @@
-/**
- * Marketing → Calendário editorial. Passa pelo BFF (`/api/dashboard/control/…`), que só
- * encaminha escritas liberadas em `control-mutation-path.ts`; upload e arquivo de mídia têm
- * rotas próprias.
- */
 import {
   socialAiSuggestResponseSchema,
   socialCalendarResponseSchema,

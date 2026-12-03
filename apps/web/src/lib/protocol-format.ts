@@ -1,9 +1,3 @@
-/**
- * Tradução do protocolo (treino e alimentar) para leitura rápida na revisão: dias da semana,
- * turnos, tipos de sessão, trechos de corrida, estações HYROX, técnicas, estratégias de carga,
- * grupos musculares, equipamento e unidades. Nada de enum cru ou SNAKE_CASE na tela: o que não
- * tiver rótulo conhecido vira frase legível (`humanizeCode`). Nada aqui decide.
- */
 import {
   EXTERNAL_SPORT_LABELS,
   HYROX_STATION_LABELS,
@@ -27,17 +21,11 @@ import {
   type TrainingPlanStructure,
 } from '@movivo/shared';
 
-/* -------------------------------------------------------------------------- */
-/* Texto                                                                      */
-/* -------------------------------------------------------------------------- */
-
-/** Primeira letra maiúscula ("costas" → "Costas"), sem mexer no resto. */
 export function capitalize(text: string): string {
   const trimmed = text.trim();
   return trimmed.charAt(0).toLocaleUpperCase('pt-BR') + trimmed.slice(1);
 }
 
-/** Código sem rótulo conhecido ("SLED_PUSH") → texto legível ("Sled push"); texto comum passa. */
 export function humanizeCode(value: string): string {
   if (!/^[A-Z][A-Z0-9_]*$/.test(value)) return value;
   return capitalize(value.toLocaleLowerCase('pt-BR').replace(/_+/g, ' '));
@@ -47,7 +35,6 @@ function label<T extends string>(map: Readonly<Partial<Record<T, string>>>, valu
   return map[value] ?? humanizeCode(value);
 }
 
-/** Busca sem acento e sem caixa ("Glúteo" casa com "gluteo"). */
 export function normalizeSearch(text: string): string {
   return text
     .normalize('NFD')
@@ -56,13 +43,8 @@ export function normalizeSearch(text: string): string {
     .trim();
 }
 
-/* -------------------------------------------------------------------------- */
-/* Números e unidades                                                         */
-/* -------------------------------------------------------------------------- */
-
 const decimal = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 
-/** Duração curta: "45 s", "1 min 30 s", "2 min", "1 h 10 min". */
 export function durationLabel(totalSeconds: number): string {
   const seconds = Math.max(0, Math.round(totalSeconds));
   if (seconds < 60) return `${seconds} s`;
@@ -73,17 +55,14 @@ export function durationLabel(totalSeconds: number): string {
   return `${minutes} min${rest ? ` ${rest} s` : ''}`;
 }
 
-/** Descanso entre séries; zero vira texto, não "0 s". */
 export function restLabel(seconds: number): string {
   return seconds === 0 ? 'Sem pausa' : durationLabel(seconds);
 }
 
-/** Distância: "800 m", "5 km", "1,5 km". */
 export function distanceLabel(meters: number): string {
   return meters < 1000 ? `${meters} m` : `${decimal.format(meters / 1000)} km`;
 }
 
-/** Ritmo em segundos por km → "5:30". */
 export function paceLabel(secondsPerKm: number): string {
   const total = Math.round(secondsPerKm);
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
@@ -93,7 +72,6 @@ function range(min: number | string, max: number | string, unit = ''): string {
   return min === max ? `${min}${unit}` : `${min}–${max}${unit}`;
 }
 
-/** Alvo de intensidade de um trecho de endurance. */
 export function targetLabel(target: EnduranceTarget): string {
   switch (target.by) {
     case 'ZONE':
@@ -107,16 +85,10 @@ export function targetLabel(target: EnduranceTarget): string {
   }
 }
 
-/** Vezes por semana: "1×/semana", "3×/semana". */
 export function frequencyLabel(times: number): string {
   return `${times}×/semana`;
 }
 
-/* -------------------------------------------------------------------------- */
-/* Agenda                                                                     */
-/* -------------------------------------------------------------------------- */
-
-/** Domingo = 0, como `Date.getUTCDay()`. */
 export const WEEKDAY_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'] as const;
 export const WEEKDAY_LONG = [
   'domingo',
@@ -145,28 +117,21 @@ function addDays(iso: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-/** "04/11". */
 export function dayMonth(iso: string): string {
   const date = utcDate(iso);
   return `${String(date.getUTCDate()).padStart(2, '0')}/${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
-/** "04/11/2026". */
 export function shortDate(iso: string): string {
   return `${dayMonth(iso)}/${iso.slice(0, 4)}`;
 }
 
-/**
- * Mesociclo(s) do plano: "Hipertrofia"; em planos antigos ou de corrida sem mesociclo, o nome da
- * fase. Várias fases ficam em sequência ("Adaptação → Hipertrofia").
- */
 export function mesocycleLabel(phases: TrainingPlanStructure['phases']): string {
   return phases
     .map((phase) => (phase.mesocycle ? MESOCYCLE_LABELS[phase.mesocycle] : phase.name))
     .join(' → ');
 }
 
-/** Fim do protocolo: o início somado às semanas de todas as fases (06/11 + 5 semanas = 11/12). */
 export function protocolEnd(startsOn: string, phases: TrainingPlanStructure['phases']): string {
   return addDays(startsOn, 7 * phases.reduce((total, phase) => total + phase.weeks, 0));
 }
@@ -175,24 +140,18 @@ export interface WeekDayEntry {
   title: string;
   sessionKey: string;
   modality: SessionModality;
-  /** "noite"; `null` quando qualquer horário serve. */
   slot: string | null;
 }
 
 export interface WeekDay {
   date: string;
-  /** "Seg". */
   short: string;
-  /** "segunda-feira". */
   long: string;
-  /** "04/11". */
   dayMonth: string;
-  /** Dia antes do início do protocolo (a primeira semana começa no meio). */
   beforeStart: boolean;
   sessions: WeekDayEntry[];
 }
 
-/** A primeira semana simulada, de segunda a domingo, com as sessões e os dias de descanso. */
 export function weekDays(preview: ProtocolWeekPreview): WeekDay[] {
   return Array.from({ length: 7 }, (_, offset) => {
     const date = addDays(preview.weekStart, offset);
@@ -214,10 +173,6 @@ export function weekDays(preview: ProtocolWeekPreview): WeekDay[] {
     };
   });
 }
-
-/* -------------------------------------------------------------------------- */
-/* Sessões                                                                    */
-/* -------------------------------------------------------------------------- */
 
 export const MODALITY_LABEL = SESSION_MODALITY_LABELS;
 export const PRIORITY_LABEL = SESSION_PRIORITY_LABELS;
@@ -267,12 +222,10 @@ const HYROX_KIND_LABEL: Readonly<Record<string, string>> = {
   SIMULATION: 'Simulado',
 };
 
-/** Letra da sessão na ordem do plano (A, B, C…); depois de Z, número. */
 export function sessionLetter(index: number): string {
   return index < 26 ? String.fromCharCode(65 + index) : String(index + 1);
 }
 
-/** O tipo da sessão numa linha: "Musculação · Corpo inteiro", "Corrida · Rodagem leve". */
 export function sessionTypeLabel(session: PlanSession): string {
   const { content } = session;
   const modality = label(MODALITY_LABEL, content.modality);
@@ -290,7 +243,6 @@ export function sessionTypeLabel(session: PlanSession): string {
   }
 }
 
-/** Metadados da sessão, na ordem fixa do cabeçalho do cartão. */
 export function sessionMeta(session: PlanSession): string {
   return [
     frequencyLabel(session.weeklyFrequency),
@@ -299,19 +251,16 @@ export function sessionMeta(session: PlanSession): string {
   ].join(' · ');
 }
 
-/** Repetições ou tempo da série: "8–10", "12", "45 s". */
 export function repsLabel(exercise: Pick<StrengthExercise, 'reps' | 'durationSeconds'>): string {
   if (exercise.durationSeconds !== undefined) return durationLabel(exercise.durationSeconds);
   return exercise.reps ? range(exercise.reps.min, exercise.reps.max) : '—';
 }
 
-/** Carga: a reserva quando há ("RIR 2"), senão a estratégia ("Carga fixa"). */
 export function loadLabel(exercise: Pick<StrengthExercise, 'rir' | 'loadStrategy'>): string {
   if (exercise.rir !== undefined) return `RIR ${exercise.rir}`;
   return LOAD_STRATEGY_LABEL[exercise.loadStrategy];
 }
 
-/** Uma linha do exercício para leitores de tela e telas estreitas: "3 × 8–10 · descanso 90 s · RIR 2". */
 export function exerciseLine(exercise: StrengthExercise): string {
   return [
     `${exercise.sets} × ${repsLabel(exercise)}`,
@@ -320,7 +269,6 @@ export function exerciseLine(exercise: StrengthExercise): string {
   ].join(' · ');
 }
 
-/** Detalhes extras do exercício (técnica, aquecimento, bi-set), em ordem fixa. */
 export function exerciseExtras(exercise: StrengthExercise): string[] {
   const extras: string[] = [];
   if (exercise.technique) extras.push(TECHNIQUE_LABEL[exercise.technique]);
@@ -337,17 +285,11 @@ export interface SegmentRow {
   label: string;
   volume: string;
   target: string;
-  /** Ritmo de referência para correr na rua ("≈ 6:00–6:45/km"); ausente sem 5 km. */
   pace?: string;
-  /** A mesma referência como velocidade da esteira ("≈ 8,9–10,0 km/h"). */
   treadmill?: string;
   notes?: string;
 }
 
-/**
- * As duas referências ao lado do alvo: ritmo (rua) e velocidade (esteira). Quando o alvo já é o
- * ritmo, só a velocidade acrescenta algo.
- */
 export function referenceLabels(
   reference: PaceReference | undefined,
   target?: EnduranceTarget,
@@ -399,7 +341,6 @@ export function hyroxRow(block: HyroxBlock): SegmentRow {
   };
 }
 
-/** Resumo do plano no cabeçalho: sessões por semana e duração total das fases. */
 export function planOverview(structure: TrainingPlanStructure): string {
   const perWeek = structure.sessions.reduce((sum, s) => sum + s.weeklyFrequency, 0);
   const weeks = structure.phases.reduce((sum, p) => sum + p.weeks, 0);
@@ -410,11 +351,6 @@ export function planOverview(structure: TrainingPlanStructure): string {
   ].join(' · ');
 }
 
-/* -------------------------------------------------------------------------- */
-/* Catálogo                                                                   */
-/* -------------------------------------------------------------------------- */
-
-/** Equipamento do catálogo para leitura ("[]" é peso do corpo). */
 export function equipmentLabel(equipment: readonly string[] | undefined): string {
   return equipment && equipment.length > 0 ? equipment.map(capitalize).join(', ') : 'Peso do corpo';
 }
@@ -422,10 +358,6 @@ export function equipmentLabel(equipment: readonly string[] | undefined): string
 export function muscleLabel(muscles: readonly string[] | undefined): string {
   return muscles && muscles.length > 0 ? muscles.map(capitalize).join(', ') : '—';
 }
-
-/* -------------------------------------------------------------------------- */
-/* Alimentação                                                                */
-/* -------------------------------------------------------------------------- */
 
 export function mealLabel(slot: MealSlot): string {
   return label(MEAL_SLOT_LABELS, slot);
@@ -448,7 +380,6 @@ export interface TargetCell {
   value: string;
 }
 
-/** Metas do dia em células de mesma ordem (a grade fica simétrica entre treino e descanso). */
 export function targetCells(targets: DailyTargets): TargetCell[] {
   return [
     { label: 'Caloria', value: `${range(targets.energyKcal.min, targets.energyKcal.max)} kcal` },

@@ -1,8 +1,3 @@
-/**
- * Ciclo das provas: eventos de domínio (liberação na fila, treino concluído, anamnese) e uma
- * varredura a cada 15 minutos que, no fuso de cada aluno, encaixa os testes nos treinos, manda o
- * lembrete da véspera, pede o protocolo final da prova e, às segundas, reavalia a meta realista.
- */
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { Redis } from 'ioredis';
@@ -103,7 +98,6 @@ export class RaceScheduler implements OnModuleInit {
         const marker = this.keys.forUser(student.userId, 'races', 'day', local.date);
         if ((await this.redis.set(marker, '1', 'EX', MARKER_TTL_SECONDS, 'NX')) === null) continue;
         if (!student.hasRace) {
-          // Prova da anamnese de quem já era aluno antes das provas da MOVIVO.
           await this.races.syncFromGoal(student.userId, now);
           continue;
         }

@@ -40,7 +40,6 @@ describe('dailySeries', () => {
 
 describe('computeLoadMetrics', () => {
   it('razão aguda:crônica compara a semana com a média de 28 dias', () => {
-    // 4 semanas iguais: 3 treinos de 300 por semana, sempre nos mesmos dias.
     const executions = days(
       [0, 3, 5, 7, 10, 12, 14, 17, 19, 21, 24, 26].map((ago) => [ago, 300] as [number, number]),
     );
@@ -88,7 +87,7 @@ describe('computeLoadMetrics', () => {
       ...base,
       executions: days([0, 1, 2, 3, 4, 5, 6].map((ago) => [ago, 300] as [number, number])),
     });
-    expect(flat.monotony).toBeNull(); // sem variação a razão é indefinida
+    expect(flat.monotony).toBeNull();
     expect(varied.monotony).not.toBeNull();
     const almostFlat = computeLoadMetrics({
       ...base,

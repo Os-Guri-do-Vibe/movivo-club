@@ -1,14 +1,3 @@
-/**
- * Rotina alimentar proativa, no relógio local de cada aluno:
- *
- *   hora da refeição → lembrete no WhatsApp com a primeira opção do cardápio (a persona abre e
- *   fecha; a lista vem do plano) → o aluno registra por texto, áudio ou foto → no fim do dia
- *   (tudo registrado, ou 23:30) o resumo com calorias, macros e água, com a leitura do
- *   nutricionista → sem registro, a especialista de hábitos entende por quê e a persona conversa.
- *
- * A varredura só enfileira o que está na hora; cada trabalho confere o plano e o estado do aluno,
- * é idempotente por marca no Redis. A MOVIVO atende 24/7: não há janela de horário.
- */
 import { Inject, Injectable } from '@nestjs/common';
 import { and, desc, eq, gte, inArray } from 'drizzle-orm';
 import { Redis } from 'ioredis';
@@ -79,15 +68,12 @@ import {
 } from './meal-routine-tasks';
 import { loadRaceDays, targetsForDay, type RaceDay } from '../races/race-day';
 
-/** Reminders param de sair depois de tantos dias sem registro: a busca ativa assume. */
 const REMINDER_PAUSE_AFTER_GAP_DAYS = 3;
-/** A conversa de falha de registro começa depois de tantos dias seguidos sem registro. */
 const GAP_OUTREACH_AFTER_DAYS = 2;
 const GAP_RUN_TIME = '14:00';
 const DAY_TTL_SECONDS = 36 * 3_600;
 const GAP_MARKER_TTL_SECONDS = 3 * 86_400;
 const GAP_COUNT_TTL_SECONDS = 14 * 86_400;
-/** O peso é semanal (check-in de domingo): duas semanas sem pesar é falha de pesagem. */
 const WEIGH_GAP_DAYS = 15;
 const WEIGH_MARKER_TTL_SECONDS = 7 * 86_400;
 const HISTORY_DAYS = 14;
@@ -99,11 +85,9 @@ export type MealRoutineResult =
 interface DayData {
   structure: NutritionPlanStructure;
   planStartsOn: string;
-  /** Registros confirmados dos últimos dias (inclui hoje). */
   logs: Array<LoggedMeal & { loggedOn: string }>;
   dayType: 'TRAINING' | 'REST';
   waterMl: number | null;
-  /** Dia do protocolo da prova (supercompensação, teste no treino, prova), se houver. */
   raceDay: RaceDay | null;
 }
 
@@ -116,7 +100,6 @@ const SLOT_PERIOD: Record<string, 'MORNING' | 'AFTERNOON' | 'EVENING'> = {
   SUPPER: 'EVENING',
 };
 
-/** Dias seguidos sem registro, de ontem para trás (hoje ainda pode acontecer). */
 export function gapDaysOf(
   logged: ReadonlySet<string>,
   today: string,
@@ -130,7 +113,6 @@ export function gapDaysOf(
   return days;
 }
 
-/** Dias seguidos COM registro, de ontem para trás. */
 export function streakDaysOf(logged: ReadonlySet<string>, today: string): number {
   let days = 0;
   for (let day = addDays(today, -1); days < 60 && logged.has(day); day = addDays(day, -1))
@@ -159,9 +141,6 @@ export class MealRoutineService {
     this.logger.setContext(MealRoutineService.name);
   }
 
-  // --- Varredura -----------------------------------------------------------------------------
-
-  /** Por minuto: enfileira o que está na hora, no relógio de cada aluno. */
   async scan(now: Date = new Date()) {
     const eligible = await loadEligibleStudents(this.db);
     let queued = 0;
@@ -216,8 +195,6 @@ export class MealRoutineService {
     }
     return { status: 'SCANNED', eligible: eligible.length, queued };
   }
-
-  // --- Lembrete da refeição ------------------------------------------------------------------
 
   async reminder(
     userId: string,
@@ -281,8 +258,6 @@ export class MealRoutineService {
     }
   }
 
-  // --- Resumo do dia -------------------------------------------------------------------------
-
   async daySummary(userId: string, now: Date = new Date()): Promise<MealRoutineResult> {
     const { firstName, timezone } = await this.store.loadUser(userId);
     const local = localParts(now, timezone);
@@ -304,7 +279,6 @@ export class MealRoutineService {
     }
     try {
       const totals = dayTotals(todays);
-      // A meta do dia conta a suplementação da prova (supercompensação, teste, prova).
       const targets: DailyTargets = targetsForDay(data.structure, data.dayType, data.raceDay);
       const missing = missingSlots(planned, todays);
       const previous = data.logs.filter((l) => l.loggedOn !== today);
@@ -371,14 +345,6 @@ export class MealRoutineService {
     }
   }
 
-  // --- Falha de registro ---------------------------------------------------------------------
-
-  /**
-   * Falha de registro e de pesagem. Quem não registra as refeições, ou deixa de se pesar no
-   * check-in de domingo, recebe um contato proativo definido em equipe: a nutricionista diz o que
-   * precisa e o jeito mais leve de conseguir, o especialista de hábitos escolhe a abordagem e a
-   * persona conversa. No máximo um contato proativo por dia, qualquer que seja o fluxo.
-   */
   async loggingGap(userId: string, now: Date = new Date()): Promise<MealRoutineResult> {
     const { firstName, timezone } = await this.store.loadUser(userId);
     const today = todayIn(timezone, now);
@@ -400,7 +366,6 @@ export class MealRoutineService {
       return { status: 'SKIPPED', reason: loggedDates.has(today) ? 'LOGGED_TODAY' : 'NO_GAP' };
     }
 
-    // Só a pesagem faltando: um contato por semana basta (o peso é semanal).
     const markerKey = mealGap ? 'recent' : 'weigh-recent';
     const marker = this.keys.forUser(userId, 'logging-gap', markerKey);
     const markerTtl = mealGap ? GAP_MARKER_TTL_SECONDS : WEIGH_MARKER_TTL_SECONDS;
@@ -426,7 +391,6 @@ export class MealRoutineService {
       )?.declared;
       const daysWithoutLog = mealGap ? gapDays + 1 : 0;
 
-      // 1. A nutricionista diz o que precisa e o jeito mais leve de pedir.
       let nutritionist;
       try {
         nutritionist = (
@@ -448,7 +412,6 @@ export class MealRoutineService {
         return giveUp('NO_VALID_NUTRITION_READING');
       }
 
-      // 2. O especialista de hábitos escolhe a abordagem a partir do pedido da nutricionista.
       const input: LoggingGapInput = {
         daysWithoutLog: Math.max(1, daysWithoutLog),
         loggedDaysLast14: loggedDates.size,
@@ -468,7 +431,6 @@ export class MealRoutineService {
         return giveUp('NO_VALID_PLAN');
       }
 
-      // 3. A persona conversa.
       let messages: string[];
       try {
         messages = (
@@ -517,8 +479,6 @@ export class MealRoutineService {
       throw error;
     }
   }
-
-  // --- Dados ---------------------------------------------------------------------------------
 
   private async dayData(
     tx: TenantTransaction,
@@ -637,7 +597,6 @@ export class MealRoutineService {
     };
   }
 
-  /** Lembretes dos últimos 3 dias (marcas do Redis, uma por refeição e dia). */
   private async remindersSent(userId: string, today: string): Promise<number> {
     let total = 0;
     for (const offset of [0, 1, 2]) {

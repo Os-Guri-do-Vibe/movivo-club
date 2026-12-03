@@ -1,9 +1,3 @@
-/**
- * Leitor mínimo de arquivos `.fit` (Garmin): extrai o RESUMO da atividade (mensagem `session`) e
- * as voltas (`lap`). Não decodifica registros ponto a ponto nem dados de desenvolvedor — só o
- * que vira métrica de treino. Binário vindo do aluno é dado não confiável: todo acesso é
- * limitado ao tamanho do buffer e qualquer inconsistência vira `FitParseError`.
- */
 import type { EnduranceMetrics } from '@movivo/shared';
 
 import { finalizeMetrics, type ParsedActivity } from './metrics';
@@ -26,7 +20,6 @@ interface Definition {
   developerBytes: number;
 }
 
-/** CRC-16 do formato FIT. */
 export function fitCrc(bytes: Uint8Array, start = 0, end = bytes.length): number {
   const table = [
     0x0000, 0xcc01, 0xd801, 0x1400, 0xf001, 0x3c00, 0x2800, 0xe401, 0xa001, 0x6c00, 0x7800, 0xb401,
@@ -45,7 +38,6 @@ export function fitCrc(bytes: Uint8Array, start = 0, end = bytes.length): number
   return crc;
 }
 
-/** Valor inteiro sem sinal do campo, ou `null` se for o valor "inválido" do tipo base. */
 function readUnsigned(
   view: DataView,
   offset: number,
@@ -148,7 +140,6 @@ export function parseFit(input: Uint8Array): ParsedActivity {
   if (!session) throw new FitParseError('o arquivo não tem resumo de atividade');
   const scaled = (value: number | null | undefined, scale: number) =>
     value == null ? undefined : value / scale;
-  // Esporte FIT: 1 = corrida; cadência vem por perna (rpm) e é dobrada para passos/min.
   const sport = session[5];
   const cadence = session[18];
   const metrics: EnduranceMetrics = {

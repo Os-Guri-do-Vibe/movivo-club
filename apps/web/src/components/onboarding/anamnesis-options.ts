@@ -1,12 +1,3 @@
-/**
- * Opções de resposta da anamnese, com o texto exato que o aluno lê no formulário. Fonte única:
- * as etapas do formulário montam as escolhas daqui, e o painel da equipe traduz as respostas
- * gravadas (códigos) com as mesmas listas (`lib/anamnesis-labels.ts`). Só dados, sem JSX, para
- * o painel não carregar os componentes do formulário.
- *
- * Os rótulos que já vivem no `@movivo/shared` (objetivos, regiões, refeições, esportes,
- * medidas, PAR-Q) continuam lá; aqui fica o que só o formulário define.
- */
 import type {
   BiologicalSex,
   CoachedModality,
@@ -26,19 +17,14 @@ export interface OptionItem<T extends string> {
   description?: string;
 }
 
-/** Opção com descrição obrigatória (escolhas em pilha, que explicam cada alternativa). */
 export interface DescribedOption<T extends string> extends OptionItem<T> {
   description: string;
 }
-
-// --- 1. Cadastro ----------------------------------------------------------------------------
 
 export const BIOLOGICAL_SEX_ITEMS: OptionItem<BiologicalSex>[] = [
   { value: 'FEMALE', label: 'Feminino' },
   { value: 'MALE', label: 'Masculino' },
 ];
-
-// --- 2. Objetivos ---------------------------------------------------------------------------
 
 export const EMPHASIS_ITEMS: DescribedOption<DeclaredGoal['emphasis']>[] = [
   {
@@ -66,11 +52,8 @@ export const EVENT_ITEMS: OptionItem<TargetEvent['kind']>[] = [
   { value: 'OTHER_EVENT', label: 'Outro esporte' },
 ];
 
-// --- 3. Seu treino com a MOVIVO -------------------------------------------------------------
-
 export type PracticedLevel = Exclude<ExperienceLevel, 'NONE'>;
 
-/** Descrições curtas de cada nível, por modalidade, para o aluno se autoavaliar com mais precisão. */
 export const LEVEL_ITEMS: Record<CoachedModality, DescribedOption<PracticedLevel>[]> = {
   STRENGTH: [
     {
@@ -127,7 +110,6 @@ export const LEVEL_ITEMS: Record<CoachedModality, DescribedOption<PracticedLevel
   ],
 };
 
-/** Como cada local se chama em cada modalidade (na corrida, academia é esteira). */
 export const VENUE_LABELS: Record<CoachedModality, Partial<Record<TrainingVenue, string>>> = {
   STRENGTH: {
     FULL_GYM: 'Academia completa',
@@ -149,8 +131,6 @@ export const VENUE_LABELS: Record<CoachedModality, Partial<Record<TrainingVenue,
   },
 };
 
-// --- 4. Sua semana --------------------------------------------------------------------------
-
 export const SLOT_ITEMS: OptionItem<DaySlot>[] = [
   { value: 'MORNING', label: 'Manhã' },
   { value: 'AFTERNOON', label: 'Tarde' },
@@ -158,7 +138,6 @@ export const SLOT_ITEMS: OptionItem<DaySlot>[] = [
   { value: 'ANY', label: 'Varia conforme o dia' },
 ];
 
-/** Tempo disponível por treino (minutos); `90` representa "mais de 60 minutos". */
 export const AVAILABLE_MINUTES_OPTIONS = ['30', '45', '60', '90'] as const;
 export type AvailableMinutes = (typeof AVAILABLE_MINUTES_OPTIONS)[number];
 
@@ -183,15 +162,12 @@ export const STRESS_ITEMS = [
   },
 ] as const;
 
-/** Quanto o esporte externo cansa; o valor gravado é a PSE (0 a 10). */
 export const RPE_ITEMS: DescribedOption<string>[] = [
   { value: '3', label: 'Leve', description: 'Dá para conversar sem esforço.' },
   { value: '5', label: 'Moderada', description: 'Respiração acelerada, mas confortável.' },
   { value: '7', label: 'Intensa', description: 'Desafiadora, só consigo falar frases curtas.' },
   { value: '9', label: 'Muito intensa', description: 'Perto do meu limite, saio exausto(a).' },
 ];
-
-// --- 5. Preferências ------------------------------------------------------------------------
 
 export const PRIORITY_ITEMS: DescribedOption<
   OnboardingPreferencesStep['preferences']['priority']
@@ -213,16 +189,12 @@ export const PRIORITY_ITEMS: DescribedOption<
   },
 ];
 
-// --- 6. Dores -------------------------------------------------------------------------------
-
 export const TREND_ITEMS: OptionItem<PainTrend>[] = [
   { value: 'IMPROVING', label: 'Melhorando' },
   { value: 'STABLE', label: 'Sem mudança' },
   { value: 'WORSENING', label: 'Piorando' },
   { value: 'UNKNOWN', label: 'Não sei dizer' },
 ];
-
-// --- 7. Alimentação -------------------------------------------------------------------------
 
 type Nutrition = OnboardingNutritionStep;
 

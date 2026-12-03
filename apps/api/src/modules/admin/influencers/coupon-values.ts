@@ -1,8 +1,3 @@
-/**
- * Conversão de cupom entre o formato da tela e o do banco, comum à ficha do influenciador e à
- * tela geral de cupons. Porcentagem vai para o banco em pontos-base (15% = 1500) e volta em
- * porcentagem; valor fixo fica em centavos dos dois lados.
- */
 import {
   basisPointsToPercent,
   percentToBasisPoints,
@@ -40,7 +35,6 @@ export function couponView(coupon: InfluencerCouponRow) {
     code: coupon.code,
     label: coupon.label,
     discountType: type,
-    // PERCENT volta em porcentagem (15), FIXED em centavos (2000).
     discountValue:
       type === 'PERCENT' ? basisPointsToPercent(coupon.discountValue) : coupon.discountValue,
     appliesTo: coupon.appliesTo as CouponAppliesTo,

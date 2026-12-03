@@ -1,7 +1,3 @@
-/**
- * Reconfirmação de identidade (senha + código do autenticador) antes de ações críticas. O token
- * fica num cookie httpOnly do BFF; a página só sabe até quando ele vale.
- */
 import { ControlCenterApiError } from './control-center-api';
 
 export function isStepUpRequired(error: unknown): boolean {

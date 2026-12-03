@@ -163,7 +163,6 @@ describe('autorização, consentimento e token', () => {
         undefined,
       ),
     ).rejects.toThrow(/PKCE/);
-    // O código errado já queimou: um código é de uso único mesmo quando a troca falha.
     await expect(
       service.token(
         { grant_type: 'authorization_code', client_id: 'movivo-1', code, code_verifier: verifier },

@@ -1,14 +1,3 @@
-/**
- * WhatsappOutboundWorker — processador da fila `whatsapp-outbound`.
- *
- * Envia o que os outros módulos enfileiram (conversa, links do dia, check-in, confirmações,
- * código de verificação, alerta à equipe). Concorrência, lock, retries e rate limit vêm do
- * `WorkerFactory`.
- *
- * Regras: payload só com UUIDs (o telefone é lido sob RLS aqui, nunca no job); **idempotência**
- * por chave de negócio (marcador no Redis `userId+type+chave`): retry de um envio concluído
- * não reenvia; mensagens de saúde são descartadas depois da revogação do consentimento.
- */
 import { createHash } from 'node:crypto';
 
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
@@ -41,14 +30,8 @@ import { withoutEmDash } from '../../core/text/punctuation';
 
 export type { WhatsappJobType, WhatsappOutboundJob };
 
-/** TTL do marcador de idempotência — só precisa cobrir a janela de retry; 7d é folgado. */
 const SENT_MARKER_TTL_SECONDS = 7 * 24 * 3600;
 
-/**
- * Segmento da chave do marcador de envio. A chave aceita só [A-Za-z0-9._-] e até 64 caracteres:
- * `dedupeId` longo (ex.: `plan-updated_TRAINING_<uuid>_<id>`) vira um resumo curto e estável, em
- * vez de derrubar todas as tentativas do envio.
- */
 export function markerSegment(dedupeId: string): string {
   return /^[A-Za-z0-9._-]{1,40}$/.test(dedupeId)
     ? dedupeId
@@ -87,9 +70,6 @@ export class WhatsappOutboundWorker implements OnModuleInit {
   async process(job: Job<WhatsappOutboundJob>): Promise<{ status: string }> {
     const { userId, type, dedupeId } = job.data;
 
-    // O código de verificação é o único envio que acontece ANTES de existir titular: não há
-    // `users` para checar consentimento nem montar chave por usuário. A idempotência dele é o
-    // `jobId` de negócio (sessão + nº do envio), aplicado por quem enfileira.
     if (type === 'PHONE_VERIFICATION') {
       const { phoneNumber, code } = job.data;
       if (!phoneNumber || !code) {
@@ -100,7 +80,6 @@ export class WhatsappOutboundWorker implements OnModuleInit {
       return { status: 'SENT' };
     }
 
-    // Alerta à equipe: o destino é o número configurado, nunca o do aluno.
     if (type === 'STAFF_QUEUE_ALERT') return this.sendStaffQueueAlert(job.data);
 
     if (!userId) {
@@ -122,22 +101,16 @@ export class WhatsappOutboundWorker implements OnModuleInit {
       return { status: 'NO_PHONE' };
     }
 
-    // "digitando…" é best-effort e sem idempotência (presença, não mensagem).
     if (type === 'TYPING') {
       await this.transport.sendTyping?.(phone);
       return { status: 'TYPING' };
     }
 
-    // `|| 'na'` (e não `??`): um `dedupeId` vazio precisa cair no default igual a um ausente;
-    // a string vazia viraria segmento inválido de chave Redis e derrubaria todas as tentativas.
     const marker = markerSegment(String(dedupeId ?? '') || 'na');
     const markerKey = this.keys.forUser(userId, 'wa-sent', type, marker);
-    /** Marcador de UMA parte (bolha ou PDF): a nova tentativa só reenvia o que faltou. */
     const partKey = (part: string) =>
       this.keys.forUser(userId, 'wa-sent', type, `${marker}.${part}`);
 
-    // Idempotência: envio já concluído não reenvia (retry/duplicata). check→envia→marca —
-    // uma falha no meio deixa o marcador ausente, então o retry reenvia (ao menos uma vez).
     if ((await this.redis.exists(markerKey)) === 1) {
       this.logger.info({ userId, type }, 'mensagem já enviada — job idempotente, nada a fazer');
       return { status: 'ALREADY_SENT' };
@@ -145,12 +118,7 @@ export class WhatsappOutboundWorker implements OnModuleInit {
 
     const built = await this.buildText(job.data);
     if (!built) return { status: 'SKIPPED' };
-    // Nada sai para o aluno com travessão (frases fixas e respostas da IA).
     const text = withoutEmDash(built);
-    // Toda mensagem que sai entra na aba "Conversas". Só não grava de novo o que quem enfileirou
-    // já gravou: a mensagem manual (API do painel) e o turno dos agentes (`recorded`). Antes,
-    // todo `CONVERSATION_MESSAGE` era tido como gravado, e protocolos prontos, plano
-    // atualizado, fim do trial e avisos de pagamento saíam no WhatsApp sem aparecer no painel.
     const alreadyRecorded = type === 'MANUAL_MESSAGE' || job.data.recorded === true;
     await this.sendBubbles(text, phone, job.data, alreadyRecorded ? undefined : userId, partKey);
     for (const [index, document] of (job.data.documents ?? []).entries()) {
@@ -186,10 +154,6 @@ export class WhatsappOutboundWorker implements OnModuleInit {
     return { status: 'SENT' };
   }
 
-  /**
-   * `\n---\n` → uma mensagem por bolha. Botões de feedback só na ÚLTIMA bolha. Com
-   * `recordForUserId`, cada bolha enviada também entra no histórico da aba "Conversas".
-   */
   private async sendBubbles(
     text: string,
     phone: string,
@@ -199,7 +163,6 @@ export class WhatsappOutboundWorker implements OnModuleInit {
   ): Promise<void> {
     const bubbles = text.split(BUBBLE_SEPARATOR).filter((b) => b.trim());
     for (const [i, bubble] of bubbles.entries()) {
-      // Bolha já enviada numa tentativa anterior (o job falhou depois dela): não repete.
       const key = partKey?.(`b${i}`);
       if (key && (await this.redis.exists(key)) === 1) continue;
       const isLast = i === bubbles.length - 1;
@@ -212,11 +175,6 @@ export class WhatsappOutboundWorker implements OnModuleInit {
     }
   }
 
-  /**
-   * Espelha no histórico de conversas uma mensagem que JÁ saiu pelo WhatsApp — é o que
-   * alimenta a aba "Conversas" do painel. Melhor esforço: o envio é a fonte de verdade e já
-   * aconteceu; lançar aqui faria o BullMQ repetir o job e reenviar a mensagem ao aluno.
-   */
   private async recordOutbound(
     userId: string,
     text: string,
@@ -242,12 +200,6 @@ export class WhatsappOutboundWorker implements OnModuleInit {
     }
   }
 
-  /**
-   * Quem recebe o alerta da fila: o número configurado (`STAFF_QUEUE_ALERT_PHONE`) e o telefone de
-   * toda conta de ADMIN (os sócios, que também são os profissionais) e de profissional com registro
-   * ativo. Telefone sintético de desenvolvimento (`+5555…`) nunca recebe. Se o banco falhar, o
-   * número configurado ainda recebe: o alerta é melhor esforço.
-   */
   private async staffAlertRecipients(): Promise<string[]> {
     const phones = new Set<string>();
     const configured = this.config.whatsapp.staffQueueAlertPhone;
@@ -287,15 +239,11 @@ export class WhatsappOutboundWorker implements OnModuleInit {
     let sent = 0;
     const studentsByPhone = await this.studentsByPhone(recipients);
     for (const to of recipients) {
-      // Um marcador por destinatário: se um número falhar, a nova tentativa só repete esse.
-      // O número vira um hash curto: a chave aceita só [A-Za-z0-9._-], e telefone não fica no Redis.
       const recipient = createHash('sha256').update(to).digest('hex').slice(0, 16);
       const markerKey = this.keys.global('wa-sent', data.type, `${data.dedupeId}.${recipient}`);
       if ((await this.redis.exists(markerKey)) === 1) continue;
       await this.transport.send({ to, text: data.text });
       await this.redis.set(markerKey, '1', 'EX', SENT_MARKER_TTL_SECONDS);
-      // Número da equipe que também é aluno: o alerta está na conversa dele no WhatsApp, então
-      // também aparece no painel (o eco do envio é descartado pelo espelho).
       const studentId = studentsByPhone.get(to);
       if (studentId) await this.recordOutbound(studentId, data.text, data.type);
       sent += 1;
@@ -303,7 +251,6 @@ export class WhatsappOutboundWorker implements OnModuleInit {
     return { status: sent > 0 ? 'SENT' : 'ALREADY_SENT' };
   }
 
-  /** Alunos (conta `USER` ativa) com esses telefones — melhor esforço, como o próprio alerta. */
   private async studentsByPhone(phones: readonly string[]): Promise<Map<string, string>> {
     if (phones.length === 0) return new Map();
     try {
@@ -326,7 +273,6 @@ export class WhatsappOutboundWorker implements OnModuleInit {
     }
   }
 
-  /** Monta o texto por tipo de job. `null` = nada a enviar. */
   private async buildText(data: WhatsappOutboundJob): Promise<string | null> {
     switch (data.type) {
       case 'CONFIRMATION':
@@ -342,11 +288,10 @@ export class WhatsappOutboundWorker implements OnModuleInit {
       case 'PHONE_VERIFICATION':
       case 'STAFF_QUEUE_ALERT':
       case 'TYPING':
-        return null; // tratados antes (código de verificação, alerta e presença)
+        return null;
     }
   }
 
-  /** Primeiro nome para saudar na confirmação — `null` se o titular não tiver nome salvo. */
   private async resolveFirstName(userId: string | null): Promise<string | null> {
     if (!userId) return null;
     const [row] = await this.db.runAsUser(userId, 'USER', (tx) =>

@@ -1,7 +1,3 @@
-/**
- * Origens aceitas nas mutações dos BFFs: a da URL que o Next vê e a pública do site. Em
- * produção elas diferem (o standalone monta a URL com o host interno do processo).
- */
 import { NextRequest } from 'next/server';
 import { describe, expect, it, vi } from 'vitest';
 

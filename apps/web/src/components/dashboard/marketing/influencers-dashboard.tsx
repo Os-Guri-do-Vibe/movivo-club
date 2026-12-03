@@ -1,9 +1,5 @@
 'use client';
 
-/**
- * Marketing → Influenciadores: quem são, quanto trouxeram e quanto há para pagar.
- * Cada linha abre a ficha do influenciador (cupons, contratos, comissões, e-mails).
- */
 import { AlertTriangle, Plus, Search, Smartphone } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -53,7 +49,6 @@ function mainProfile(influencer: InfluencerSummary): string | null {
   return `${SOCIAL_NETWORK_LABELS[profile.network]} ${profile.handle}${followers}`;
 }
 
-/** Colunas da tabela, com a largura de cada uma (somam 100%). */
 const COLUMNS = [
   { label: 'Influenciador', width: '20%' },
   { label: 'Situação', width: '11%' },

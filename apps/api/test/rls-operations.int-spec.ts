@@ -1,5 +1,4 @@
 import { migrationPostgresTls } from '../src/core/database/postgres-tls';
-/** RLS real: operações SQL sem filtros da aplicação e reconciliação de políticas. */
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -23,9 +22,7 @@ const app = postgres({
 
   prepare: false,
   max: 1,
-  onnotice: () => {
-    /* Notices SQL não devem registrar valores da fixture. */
-  },
+  onnotice: () => {},
 });
 const admin = postgres({
   host: env.MIGRATION_DATABASE_HOST ?? 'localhost',
@@ -39,9 +36,7 @@ const admin = postgres({
   database: env.DATABASE_NAME ?? 'movivo',
 
   max: 1,
-  onnotice: () => {
-    /* Notices SQL não devem registrar valores da fixture. */
-  },
+  onnotice: () => {},
 });
 let userA: string;
 let userB: string;

@@ -1,7 +1,3 @@
-/**
- * Escritas de Sócios. Passam pelo BFF, que só encaminha os caminhos liberados em
- * `control-mutation-path.ts`; upload e download de documento têm rotas próprias.
- */
 import {
   partnersWriteResponseSchema,
   type PartnerPersonInput,
@@ -27,7 +23,6 @@ export function companyDocumentDownloadUrl(id: string): string {
   return `/api/dashboard/control/partners/documents/${id}/download`;
 }
 
-/** Upload multipart: o arquivo e os campos de texto do formulário. */
 export async function uploadCompanyDocument(form: FormData) {
   const response = await fetch('/api/dashboard/control/partners/documents', {
     method: 'POST',

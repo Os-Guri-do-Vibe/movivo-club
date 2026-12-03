@@ -1,4 +1,3 @@
-/** Rotas públicas do Strava: início do OAuth, volta do OAuth e webhook de atividades. */
 import {
   Body,
   Controller,
@@ -55,7 +54,6 @@ export class StravaController {
       .send(STRAVA_PAGES[result]);
   }
 
-  /** Verificação da assinatura do webhook, feita uma vez pelo Strava. */
   @Get('webhook')
   challenge(@Query() query: Record<string, unknown>): { 'hub.challenge': string } {
     const challenge = this.strava.challenge(

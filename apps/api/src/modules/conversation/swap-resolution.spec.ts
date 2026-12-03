@@ -49,12 +49,9 @@ describe('exercício do plano citado pelo aluno', () => {
       'Coice no Cabo em Pé',
       'Cadeira Flexora (Máquina)',
     ]);
-    // "flexão lateral" é outro exercício (core): não é a Elevação Lateral.
     expect(matchPlanExercise('flexão lateral', gisele).kind).toBe('NONE');
-    // "flexora em pé" não é o Coice no Cabo em Pé; casa com a flexora do plano.
     const flexora = matchPlanExercise('flexora em pé', gisele);
     expect(flexora.kind === 'HIT' && flexora.item.name).toBe('Cadeira Flexora (Máquina)');
-    // Só modificador continua valendo quando é tudo o que o aluno disse.
     expect(matchPlanExercise('a lateral', gisele).kind).toBe('HIT');
   });
 

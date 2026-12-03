@@ -1,12 +1,3 @@
-/**
- * Rotas de escrita de investimento em mídia do Control Center (US-8.6).
- *
- * Ler o extrato exige `MARKETING_READ`; **lançar e estornar exigem `MARKETING_WRITE` no
- * servidor** — quem tem só leitura recebe 403 aqui mesmo chamando o endpoint direto, sem
- * depender de a UI esconder o botão.
- *
- * Não existe `PATCH`/`PUT` de lançamento. Correção é `POST .../reverse` + novo `POST`.
- */
 import {
   Body,
   Controller,

@@ -1,13 +1,5 @@
 'use client';
 
-/**
- * Caso da Fila com o protocolo de suplementação de uma prova (ação `PUBLISH_RACE_FUELING`).
- *
- * O nutricionista vê a prova, a avaliação da meta, os limites que o código calculou para este
- * aluno, o protocolo e os testes nos treinos. Pode editar dentro dos limites (o servidor confere
- * de novo), pedir aos agentes que refaçam com uma orientação, aprovar (libera ao aluno na hora)
- * ou recusar. Nenhum código da API chega à tela.
- */
 import {
   ERGOGENIC_LABELS,
   FUELING_STEP_PHASE_LABELS,

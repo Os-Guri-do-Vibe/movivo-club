@@ -50,7 +50,6 @@ function gatewayReplying(...texts: string[]) {
       modelRunId: `run-${requests.length}`,
     };
   });
-  // Sem rota reserva por padrão: os testes de correção veem só as rodadas do modelo principal.
   const routesFor = vi.fn(async (): Promise<TierRoute[]> => []);
   return { gateway: { complete, routesFor } as unknown as ModelGateway, requests, routesFor };
 }
@@ -95,7 +94,6 @@ describe('AgentRunner', () => {
       { diasDisponiveis: 3 },
       { userId: null, sources },
     );
-    // Uma rodada só: nada de gastar chamada de IA corrigindo 20 caracteres a mais.
     expect(requests).toHaveLength(1);
     expect(result.correctionRounds).toBe(0);
     expect(result.output.motivo).toBe('Três dias livres bastam.');
@@ -126,7 +124,6 @@ describe('AgentRunner', () => {
       { userId: null, sources },
     );
     expect(result.output.sessoes).toBe(3);
-    // 3 rodadas no principal (1 + 2 correções) e a 4ª, do zero, na reserva.
     expect(requests).toHaveLength(4);
     expect(requests.slice(0, 3).every((r) => r.routeOverride === undefined)).toBe(true);
     expect(requests[3]?.routeOverride).toMatchObject({ vendor: 'OPENAI', model: 'gpt-6.1-sol' });
@@ -168,7 +165,6 @@ describe('AgentRunner', () => {
       { userId: null, sources },
     );
     expect(result.output.sessoes).toBe(3);
-    // DeepSeek: 1ª resposta e a repetida (para aí); OpenAI sem crédito cai; Anthropic resolve.
     expect(requests.map((r) => r.routeOverride?.vendor ?? 'DEEPSEEK')).toEqual([
       'DEEPSEEK',
       'DEEPSEEK',
@@ -198,7 +194,6 @@ describe('AgentRunner', () => {
         },
       ),
     ).rejects.toBeInstanceOf(AgentTaskError);
-    // A mesma resposta duas vezes encerra as correções; e sem trocar de modelo.
     expect(requests).toHaveLength(2);
     expect(routesFor).not.toHaveBeenCalled();
   });
@@ -255,7 +250,6 @@ describe('AgentRunner', () => {
         { userId: null, sources, pinnedModel: { vendor: 'DEEPSEEK', model: 'deepseek-v4-pro' } },
       ),
     ).rejects.toBeInstanceOf(AgentTaskError);
-    // Todas as rodadas no DeepSeek configurado; a resposta repetida encerra sem ir à reserva.
     expect(requests.every((r) => r.routeOverride?.model === 'deepseek-v4-pro')).toBe(true);
     expect(requests[0]?.routeOverride).toEqual(configured);
     expect(routesFor).toHaveBeenCalledTimes(1);

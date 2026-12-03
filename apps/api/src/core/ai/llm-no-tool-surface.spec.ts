@@ -1,18 +1,3 @@
-/**
- * Unit ESTRUTURAL — o LLM da MOVIVO não tem superfície de ferramentas (tool/function calling).
- *
- * Prompt injection não se resolve sanitizando entrada: o modelo é um componente NÃO confiável
- * para autorização. Hoje isso é garantido pela estrutura — o contrato do provedor
- * (`GatewayRequest`) só carrega texto e imagem, nenhum adaptador envia `tools`, e toda saída
- * do modelo que vira ação (troca de exercício, ajuste de volume) é uma escolha numa lista
- * FECHADA de ids que o servidor montou para aquele titular e revalida antes de gravar. O
- * `userId` de qualquer operação vem do job/sessão autenticada, nunca de texto do modelo.
- *
- * Se este teste falhar, alguém está dando ferramentas ao modelo. Isso é permitido, mas só
- * junto de uma camada que revalide AUTORIZAÇÃO a cada chamada, com o titular vindo do
- * contexto da sessão (não dos argumentos escolhidos pelo modelo): ver
- * `docs/arquitetura/ARQUITETURA.md` §5 ("LLM é componente não confiável para autorização").
- */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -30,13 +15,6 @@ const TOOL_MARKERS = [
   /\bmcpServers?\b/,
 ];
 
-/**
- * Superfícies de ferramenta REVISADAS. O servidor MCP do marketing é o caminho inverso: um
- * modelo externo (Claude/ChatGPT da equipe) chama ferramentas da MOVIVO. A autorização é por
- * chamada, com a pessoa vinda do token OAuth do conector (conta ativa + permissão de marketing
- * conferidas a cada requisição), nunca dos argumentos do modelo; e as ferramentas só tocam dado
- * de marketing. Ver `modules/mcp/mcp-oauth.service.ts` (`principal`).
- */
 const REVIEWED_TOOL_SURFACES = [join('modules', 'mcp', 'mcp-server.service.ts')];
 
 function walk(dir: string): string[] {
@@ -49,7 +27,6 @@ function walk(dir: string): string[] {
   return out;
 }
 
-/** Remove comentários para o teste olhar só código executável. */
 function stripComments(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 }

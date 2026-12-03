@@ -3,7 +3,6 @@ import { join } from 'node:path';
 
 import type { ShareCardMuscle } from '@movivo/shared';
 
-/** `dist/modules/training/share-card` e `src/...` ficam à mesma distância de `apps/api`. */
 const ASSETS_DIR = join(__dirname, '../../../../assets');
 const CARD_ASSETS_DIR = join(ASSETS_DIR, 'share-card');
 
@@ -19,9 +18,7 @@ export type CardView = 'front' | 'back';
 
 export interface ShareCardAssets {
   muscles: Readonly<Record<`${CardBody}-${CardView}`, readonly MuscleMask[]>>;
-  /** Ilustração do corpo (PNG, tema escuro) já como data URI: o resvg não toca em disco. */
   bodies: Readonly<Record<`${CardBody}-${CardView}`, string>>;
-  /** Logo com o lettering claro (o cartão é sempre sobre foto, com fundo transparente). */
   logo: string;
 }
 
@@ -30,7 +27,6 @@ let cached: ShareCardAssets | undefined;
 const dataUri = (content: Buffer, mime: string) =>
   `data:${mime};base64,${content.toString('base64')}`;
 
-/** Leitura única: os arquivos são imutáveis na imagem Docker. */
 export function loadShareCardAssets(): ShareCardAssets {
   if (cached) return cached;
   const keys = ['male-front', 'male-back', 'female-front', 'female-back'] as const;

@@ -1,7 +1,3 @@
-/**
- * Executa, por decisão de um profissional, uma proposta que o motor de políticas não executou
- * sozinho. Mesmos comandos de domínio do orquestrador; só muda quem decide.
- */
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 
@@ -62,10 +58,8 @@ export class ProposalRunner {
         return { command: 'communication.send_message', result: { text: action.text } };
       case 'PUBLISH_TRAINING_PLAN':
       case 'PUBLISH_NUTRITION_PLAN':
-        // O planejamento ativa o rascunho ao receber a decisão (`DecisionMade`) da equipe.
         return { command: 'planning.publish_plan', result: { planId: action.planId } };
       case 'PUBLISH_RACE_FUELING':
-        // O módulo de provas ativa o protocolo e o envia ao aluno ao receber a decisão.
         return { command: 'races.publish_fueling', result: { protocolId: action.protocolId } };
       case 'DEFINE_STRATEGY':
         throw new BadRequestException(

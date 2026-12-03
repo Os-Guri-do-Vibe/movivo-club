@@ -1,20 +1,3 @@
-/**
- * Runner de migração (TASK-0.4.2 / TASK-0.4.3).
- *
- * Roda como **`movivo_migrator`** por conexão **direta** ao Postgres (nunca pelo
- * PgBouncer da 5433 — ver o cabeçalho de `drizzle.config.ts`).
- *
- * Faz duas coisas, nesta ordem:
- *  1. aplica as migrações versionadas de `./drizzle`;
- *  2. reaplica os **grants mínimos** de `movivo_app` (TASK-0.4.3);
- *  3. carrega os **dados padrão** da aplicação (a TACO e os complementos, os artigos da Base de
- *     Conhecimento, o FAQ e os guardrails L1), só o que ainda falta.
- *
- * O passo 2 é parte do runner, e não de um SQL solto na migração, porque toda
- * migração futura que criar tabela precisa que os grants sejam reconciliados —
- * caso contrário a role de runtime perde acesso à tabela nova e a falha só
- * aparece em produção. Aqui isso é idempotente e automático.
- */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -43,13 +26,6 @@ import {
   RLS_TENANT_TABLES,
 } from './security-policies';
 
-/**
- * Raiz de `apps/api`. Usamos `process.cwd()` — e não `import.meta.url` ou
- * `__dirname` — porque o script é compilado no bundle CommonJS do NestJS
- * (onde `import.meta` é proibido) mas executado via `tsx` a partir do
- * workspace. `pnpm --filter @movivo/api` sempre posiciona o cwd em `apps/api`,
- * o mesmo pressuposto que `loadEnv()` já faz para achar o `.env`.
- */
 const apiRoot = process.cwd();
 
 const { env } = loadEnv();
@@ -59,7 +35,6 @@ const port = Number(env.MIGRATION_DATABASE_PORT ?? process.env.HOST_POSTGRES_POR
 const user = env.MIGRATION_DATABASE_USER ?? 'movivo_migrator';
 const password = env.MIGRATION_DATABASE_PASSWORD;
 const database = env.DATABASE_NAME;
-// Entra em GRANT/REVOKE (DDL não aceita parâmetro): valida o formato já na configuração.
 const appRole = sqlIdentifier(env.DATABASE_USER ?? 'movivo_app');
 
 if (!host || !Number.isFinite(port) || !user || !password || !database) {
@@ -76,18 +51,6 @@ if (port === 5433) {
   );
 }
 
-/**
- * Grants mínimos de runtime (TASK-0.4.3).
- *
- * Princípio: `movivo_app` **usa** os dados e não **governa** o schema. Ela recebe
- * DML nas tabelas e USAGE nas sequences, e nada além disso — sem ownership, sem
- * CREATE, sem `BYPASSRLS`. É essa ausência de privilégio que faz as políticas
- * `FORCE ROW LEVEL SECURITY` das próximas sprints serem inescapáveis (Sato §9):
- * uma role dona da tabela ou com BYPASSRLS ignoraria a RLS silenciosamente.
- *
- * `ALTER DEFAULT PRIVILEGES` garante que tabelas criadas por migrações futuras
- * já nasçam com o grant correto.
- */
 const GRANTS_SQL = (role: string) => `
   GRANT USAGE ON SCHEMA public TO ${sqlIdentifier(role)};
   GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${sqlIdentifier(role)};
@@ -108,33 +71,8 @@ const GRANTS_SQL = (role: string) => `
   REVOKE CREATE ON SCHEMA public FROM ${sqlIdentifier(role)};
 `;
 
-/**
- * Extensões exigidas pelo schema lógico (TASK-0.4.2).
- *
- * `vector` — PGVector, base do RAG (sprint da IA).
- * `uuid-ossp` — referenciada pelo schema lógico de Lucas; mantida por
- *   compatibilidade, embora as PKs usem `gen_random_uuid()` do core (ver `_shared.ts`).
- * `pgcrypto` — cifra em repouso das colunas de saúde marcadas `LGPD Art. 11`
- *   (implementada na sprint de anamnese, não aqui).
- * `unaccent` — busca textual do RAG sem acento: no WhatsApp o aluno escreve "series de costas" e
- *   o artigo diz "séries". Extensão "trusted": o dono do banco consegue criá-la.
- *
- * ## Por que aqui e não dentro de `0000_init.sql`
- * O `drizzle-kit` não emite `CREATE EXTENSION`, então a linha teria de ser
- * inserida à mão no SQL gerado — e seria **silenciosamente perdida** na primeira
- * vez que alguém regenerasse a migração. No runner, a garantia é idempotente e
- * sobrevive a qualquer `db:generate`. Vale para bancos que não passaram pelo
- * init do container (RDS, staging, testcontainers da US-0.8).
- */
 const REQUIRED_EXTENSIONS = ['vector', 'uuid-ossp', 'pgcrypto', 'unaccent'] as const;
 
-/**
- * Reconciliação do corpus RAG (US-3.3). Idempotente:
- *  - índice HNSW `vector_cosine_ops` (`m=16/ef_construction=64`) para a busca densa;
- *  - `knowledge_base` read-only para o runtime: REVOKE de INSERT/UPDATE/DELETE de `movivo_app`
- *    (o grant genérico dá DML a toda tabela; aqui tiramos a escrita — só a role de indexação
- *    escreve). Corpus curado e global, sem RLS por titular (não é PII).
- */
 const KNOWLEDGE_BASE_SQL = (role: string) => `
   CREATE INDEX IF NOT EXISTS idx_knowledge_base_embedding
     ON knowledge_base USING hnsw (embedding vector_cosine_ops)
@@ -173,11 +111,8 @@ async function main(): Promise<void> {
     database,
     ssl: migrationPostgresTls(env, host),
     max: 1,
-    // Migração é DDL: o runner é single-shot e não deve manter conexão ociosa.
     idle_timeout: 5,
-    onnotice: () => {
-      /* notices do Postgres não vão para o log: podem conter valores. */
-    },
+    onnotice: () => undefined,
   });
 
   try {
@@ -187,7 +122,6 @@ async function main(): Promise<void> {
     await migrate(drizzle(sql), { migrationsFolder: resolve(apiRoot, 'drizzle') });
     console.log('[db:migrate] Migrações aplicadas.');
 
-    // URLs de aliases são credenciais: migrar em uma operação atômica, sem imprimir destinos.
     const legacyRows = await sql<{ count: number }[]>`
       SELECT count(*)::int AS count FROM short_links WHERE target_url NOT LIKE 'pgp:v1:%'`;
     const legacyLinks = legacyRows[0]?.count ?? 0;
@@ -204,60 +138,44 @@ async function main(): Promise<void> {
     await sql.unsafe(GRANTS_SQL(appRole));
     console.log('[db:migrate] Grants aplicados.');
 
-    // Corpus do RAG (US-3.3): índice HNSW (drizzle-kit não expressa operator class de
-    // pgvector) + corpus SOMENTE-LEITURA para o runtime — o `movivo_app` perde a escrita
-    // que o grant genérico deu (Sato §10.4: anti-envenenamento do corpus).
     console.log('[db:migrate] Reconciliando corpus RAG (HNSW + read-only) …');
     await sql.unsafe(KNOWLEDGE_BASE_SQL(appRole));
     console.log('[db:migrate] Corpus RAG OK.');
 
-    // As policies profissionais chamam funcoes SECURITY DEFINER estreitas; elas
-    // precisam existir antes da primeira criacao das policies.
     await sql.unsafe(buildProfessionalAccessSql(appRole));
     console.log('[db:migrate] Funcoes de consentimento reconciliadas.');
 
-    // Row-Level Security (US-1.1 / Sato §4): ENABLE+FORCE + políticas por tenant.
-    // Idempotente e reaplicada a cada migração — mesma disciplina dos grants.
     console.log('[db:migrate] Reconciliando políticas RLS (FORCE) das tabelas de titular …');
     await sql.begin((tx) => tx.unsafe(buildRlsPoliciesSql()));
     console.log(`[db:migrate] RLS FORCE ativa em: ${RLS_TENANT_TABLES.join(', ')}.`);
 
-    // Sprint 5: hash chain serializada + bloqueio de UPDATE/DELETE/TRUNCATE no banco.
     await sql.unsafe(buildAuditIntegritySql(appRole));
     console.log('[db:migrate] audit_logs append-only e hash chain reconciliados.');
 
-    // Sprint 9: FAQ global append-only — rollback/remoção lógica também são novas versões.
     await sql.unsafe(buildFaqEntriesImmutabilitySql(appRole));
     console.log('[db:migrate] faq_entries append-only reconciliado.');
 
     await sql.unsafe(buildAiGuardrailRulesImmutabilitySql(appRole));
     console.log('[db:migrate] ai_guardrail_rules append-only reconciliado.');
 
-    // Sprint 10: temas proibidos append-only — aqui o match BLOQUEIA, então a imutabilidade
-    // também é o que preserva a prova de qual RT CREF aprovou o quê.
     await sql.unsafe(buildAiForbiddenTopicsImmutabilitySql(appRole));
     console.log('[db:migrate] ai_forbidden_topics append-only reconciliado.');
 
     await sql.unsafe(buildKnowledgeDocumentsSecuritySql(appRole));
     console.log('[db:migrate] documentos RAG e gate de aprovação reconciliados.');
 
-    // Sprint 8 (US-8.3): user_status_transitions append-only — mesmo molde.
     await sql.unsafe(buildStatusTransitionsImmutabilitySql(appRole));
     console.log('[db:migrate] user_status_transitions append-only reconciliado.');
 
-    // Sprint 8 (US-8.4): expenses append-only — correção é estorno, nunca edição.
     await sql.unsafe(buildExpensesImmutabilitySql(appRole));
     console.log('[db:migrate] expenses append-only reconciliado.');
 
-    // Sprint 8 (US-8.5): payments append-only — estorno é linha nova, nunca alteração.
     await sql.unsafe(buildPaymentsImmutabilitySql(appRole));
     console.log('[db:migrate] payments append-only reconciliado.');
 
-    // Sprint 8 (US-8.6): ad_spend append-only — correção é estorno + relançamento.
     await sql.unsafe(buildAdSpendImmutabilitySql(appRole));
     console.log('[db:migrate] ad_spend append-only reconciliado.');
 
-    // Prova de que o modelo de permissões continua íntegro após a migração.
     const [check] = await sql<{ bypassrls: boolean; superuser: boolean; owns: number }[]>`
       SELECT
         (SELECT rolbypassrls FROM pg_roles WHERE rolname = ${appRole}) AS bypassrls,
@@ -279,9 +197,6 @@ async function main(): Promise<void> {
     }
     console.log(`[db:migrate] OK — ${appRole}: BYPASSRLS=false, tabelas próprias=0.`);
 
-    // Prova de que a RLS não é decorativa: toda tabela de titular precisa estar
-    // com relrowsecurity (ENABLE) E relforcerowsecurity (FORCE) — sem FORCE, o
-    // dono da tabela (movivo_migrator) contornaria a RLS silenciosamente (Sato §4.2).
     const rls = await sql<{ table: string; enabled: boolean; forced: boolean }[]>`
       SELECT relname AS table, relrowsecurity AS enabled, relforcerowsecurity AS forced
       FROM pg_class
@@ -298,18 +213,14 @@ async function main(): Promise<void> {
     }
     console.log(`[db:migrate] OK — RLS ENABLE+FORCE confirmada em ${rls.length} tabela(s).`);
 
-    // Dados padrão (base de alimentos): depois de grants e RLS, só insere o que ainda não existe.
     const referenceFoods = await seedReferenceFoods(drizzle(sql), apiRoot);
     console.log(
       `[db:migrate] Alimentos padrão (TACO 4ª ed. + complementos): ${referenceFoods} novo(s).`,
     );
 
-    // Dados padrão (artigos científicos do RAG): texto, trechos e vetores versionados no repositório,
-    // conferidos por hash. Só entra o que a equipe ainda não tem nem excluiu.
     const defaultArticles = await seedDefaultArticles(sql, apiRoot);
     console.log(`[db:migrate] Artigos padrão da Base de Conhecimento: ${defaultArticles} novo(s).`);
 
-    // Dados padrão (FAQ e guardrails L1 de segurança): base simples, sem autor, só o que falta.
     const defaultAiConfig = await seedDefaultAiConfig(sql);
     console.log(
       `[db:migrate] FAQ padrão: ${defaultAiConfig.faq} novo(s); guardrails L1 padrão: ${defaultAiConfig.guardrails} novo(s).`,
@@ -319,7 +230,6 @@ async function main(): Promise<void> {
   }
 }
 
-// Sanidade: falha cedo se a pasta de migrações não existir.
 try {
   readFileSync(resolve(apiRoot, 'drizzle', 'meta', '_journal.json'), 'utf8');
 } catch {

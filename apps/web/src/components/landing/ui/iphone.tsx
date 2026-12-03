@@ -5,20 +5,12 @@ import { cn } from '@/lib/utils';
 import styles from './iphone.module.css';
 
 type IPhoneProps = {
-  /** Hora da barra de status (formato 24h do iOS em pt-BR, ex.: "07:14"). */
   time: string;
-  /** Barra de status com conteúdo escuro (apps de fundo claro, como o WhatsApp). */
   statusDark?: boolean;
   className?: string;
   children: ReactNode;
 };
 
-/**
- * iPhone em proporções reais (tela de 393 × 852 pt, cantos de 55 pt, Dynamic Island de
- * 126 × 37 pt): moldura de titânio, borda preta, botões laterais e barra de status do iOS.
- * Tudo em HTML/CSS escalado por container query (`--u` = 1 pt), nítido em qualquer
- * densidade de tela. A moldura é decorativa; o conteúdo da tela continua acessível.
- */
 export function IPhone({ time, statusDark = true, className, children }: IPhoneProps) {
   return (
     <div className={cn(styles.mockup, className)}>

@@ -1,43 +1,17 @@
-/**
- * Leitura da Tabela Brasileira de Composição de Alimentos (TACO, NEPA/UNICAMP) exportada em CSV.
- *
- * Aceita separador `;` ou `,`, aspas, e cabeçalhos com os nomes da planilha oficial (com ou sem
- * acento/unidade). Os símbolos seguem a legenda da própria TACO:
- *
- *   `Tr`     traço: vale 0.
- *   `NA`     "não aplicável": o nutriente não existe naquele alimento (proteína e carboidrato num
- *            óleo; energia no sal). Vale 0. Energia `NA` só vale 0 se o alimento foi de fato
- *            analisado (tem umidade medida) e nenhum macro a contradiz; linha toda `NA` é lixo.
- *   vazio    "análises não solicitadas": só vale 0 quando a energia do alimento foi informada (a
- *            cachaça, cuja energia vem do álcool). Sem energia, é falta de dado.
- *   `*`      "as análises estão sendo reavaliadas": a TACO retirou o valor de propósito. Nunca vira
- *            zero; o alimento sem energia ou macros fica de fora (iogurte, leite e coco verde).
- *
- * Micronutrientes e fibra ausentes ficam de fora do item: não viram zero.
- *
- * Coluna opcional `Fonte`: vazia (ou "TACO") é um alimento da TACO. Com outro valor (USDA, Embrapa,
- * Estimativa...), a linha é um COMPLEMENTO: um alimento que a TACO não publica, cadastrado com
- * valores de outra fonte. Ele fica separado da TACO (fonte `CUSTOM`, código `<Fonte>-<número>`),
- * então reimportar a TACO nunca o sobrescreve, e a tabela o mostra com o selo da fonte.
- */
 import type { NutrientsPer100g } from '@movivo/shared';
 
 import { searchName } from './food-totals';
 
 export interface TacoFood {
-  /** Código na fonte; nos complementos vem prefixado: `USDA-458`. */
   sourceCode: string;
-  /** Quem publica os valores quando NÃO é a TACO (complemento); `null` para a TACO. */
   origin: string | null;
   name: string;
   category: string;
   per100g: NutrientsPer100g;
 }
 
-/** Nome curto da fonte de um complemento: vira prefixo do código e selo na tabela. */
 const ORIGIN_LABEL = /^[\p{L}\p{N}]{2,16}$/u;
 
-/** Coluna canônica → nomes aceitos no cabeçalho (já normalizados por `searchName`). */
 const COLUMNS = {
   code: ['numero do alimento', 'numero', 'id', 'codigo'],
   name: ['descricao dos alimentos', 'descricao', 'alimento', 'nome'],
@@ -52,7 +26,6 @@ const COLUMNS = {
 } as const satisfies Record<string, readonly string[]>;
 type Column = keyof typeof COLUMNS;
 
-/** Micronutrientes lidos quando presentes (chave canônica → nomes aceitos). */
 const MICROS: Readonly<Record<string, readonly string[]>> = {
   calcium_mg: ['calcio mg', 'calcio'],
   iron_mg: ['ferro mg', 'ferro'],
@@ -84,7 +57,6 @@ function splitLine(line: string, separator: string): string[] {
   return cells;
 }
 
-/** `Tr` → 0; `NA`, `*`, `-` ou vazio → não analisado (`null`). */
 function parseNumber(raw: string | undefined): number | null {
   const value = (raw ?? '').trim();
   if (/^tr$/i.test(value)) return 0;
@@ -93,7 +65,6 @@ function parseNumber(raw: string | undefined): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-/** Como a TACO marcou uma célula de energia ou macronutriente. */
 type Cell =
   | { kind: 'value'; value: number }
   | { kind: 'notApplicable' }
@@ -108,7 +79,6 @@ function parseCell(raw: string | undefined): Cell {
   return value === null ? { kind: 'withheld' } : { kind: 'value', value };
 }
 
-/** Número, ou 0 quando "não aplicável"; o resto depende do contexto e é decidido por quem chama. */
 function strictValue(cell: Cell): number | null {
   if (cell.kind === 'value') return cell.value;
   return cell.kind === 'notApplicable' ? 0 : null;
@@ -143,8 +113,6 @@ export function parseTacoCsv(text: string): { foods: TacoFood[]; skipped: number
     const proteinCell = parseCell(cells[index.proteinG]);
     const fatCell = parseCell(cells[index.fatG]);
     const carbsCell = parseCell(cells[index.carbsG]);
-    // Energia "não aplicável" só vale 0 quando o alimento foi analisado (tem umidade) e nenhum macro
-    // a contradiz (sal); um macro positivo ou faltando deixa a energia como falta de dado.
     const analysed = index.moisture >= 0 && parseNumber(cells[index.moisture]) !== null;
     const energy =
       energyCell.kind === 'value'
@@ -154,7 +122,6 @@ export function parseTacoCsv(text: string): { foods: TacoFood[]; skipped: number
             [proteinCell, fatCell, carbsCell].every((cell) => strictValue(cell) === 0)
           ? 0
           : null;
-    // Célula vazia vale 0 só quando a energia existe (cachaça); `*` nunca vale.
     const macro = (cell: Cell) =>
       strictValue(cell) ?? (cell.kind === 'blank' && energy !== null ? 0 : null);
     const protein = macro(proteinCell);
@@ -194,11 +161,6 @@ export function parseTacoCsv(text: string): { foods: TacoFood[]; skipped: number
   return { foods, skipped };
 }
 
-/**
- * Valores fora do que a TACO pode ter por 100 g indicam coluna deslocada ou arquivo errado. Recusar
- * o arquivo inteiro evita gravar números trocados num catálogo de que o plano alimentar depende.
- * Devolve o motivo, ou `null` se o alimento é plausível.
- */
 export function tacoImplausibility(food: TacoFood): string | null {
   const { energyKcal, proteinG, fatG, carbsG } = food.per100g;
   if (energyKcal < 0 || energyKcal > 950) return `energia de ${energyKcal} kcal`;

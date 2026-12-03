@@ -70,7 +70,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** `?retorno=` volta do Asaas: a página lê da URL real. */
 function comingBack(value: 'sucesso' | 'cancelado' | 'expirado') {
   Object.defineProperty(window, 'location', {
     configurable: true,

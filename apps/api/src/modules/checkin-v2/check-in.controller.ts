@@ -24,7 +24,6 @@ import { EvolutionService } from './evolution.service';
 const answersBody = z.object({ answers: checkInAnswersSchema });
 const measurementsBody = z.object({ measurements: z.array(measurementInputSchema).min(1).max(12) });
 
-/** Check-in adaptativo e evolução do aluno (mesma credencial de sessão do treino). */
 @ApiTags('Check-in')
 @Controller()
 @UseGuards(ThrottlerGuard)

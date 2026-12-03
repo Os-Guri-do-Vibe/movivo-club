@@ -1,7 +1,3 @@
-/**
- * Alimentação e evolução em memória, para a demonstração local: registrar refeição (texto ou foto),
- * conferir porções, apagar, e registrar medidas funcionam como no app, com dados de exemplo.
- */
 import {
   studentProgressOf,
   type FoodDay,
@@ -22,7 +18,6 @@ import { addDays, mondayOf } from './demo-api';
 const uuid = () => crypto.randomUUID();
 const wait = (ms = 180) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Valores por 100 g de alguns alimentos comuns (aproximados, só para a demonstração). */
 const PER_100G: ReadonlyArray<{
   match: RegExp;
   name: string;
@@ -180,7 +175,6 @@ function mealNow(now = new Date()): MealSlot {
   return 'DINNER';
 }
 
-/** A refeição dita no texto ("jantei", "no almoço"...), senão a da hora. */
 function mealOf(text: string): MealSlot {
   const said = text.toLowerCase();
   if (/jant/.test(said)) return 'DINNER';
@@ -191,10 +185,6 @@ function mealOf(text: string): MealSlot {
   return mealNow();
 }
 
-/**
- * Oito semanas de treino de exemplo: força (seg e qua) subindo carga, corrida (ter e qui)
- * ganhando ritmo, HYROX a cada 15 dias, uma falta há três semanas e o treino de hoje em aberto.
- */
 export function demoProgress(today: string): StudentProgress {
   const monday = mondayOf(today);
   const start = addDays(monday, -7 * 7);

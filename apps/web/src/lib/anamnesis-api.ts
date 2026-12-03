@@ -1,11 +1,3 @@
-/**
- * Cliente HTTP do onboarding v2 (Sprint 6) — fala só com o BFF `/api/anamnesis/*`.
- *
- * O token da sessão (72h, credencial de dado de saúde — ADR-006/Sato §8.1) nunca chega
- * a este código: fica num cookie httpOnly e o BFF o coloca no PATH das chamadas à API.
- * Aqui circula só a referência da sessão desta aba (`ref`), que não serve como
- * credencial — ver `anamnesis-session-ref.ts`.
- */
 import type { OnboardingOutcome, SubscriptionPlanId } from '@movivo/shared';
 import {
   AsYouType,
@@ -36,28 +28,21 @@ export interface ConsentItemView {
 
 export interface SessionView {
   status: string;
-  /** `INITIAL` = cadastro novo; `COMPLEMENTARY` = aluno que já existia completa o que falta. */
   flow: 'INITIAL' | 'COMPLEMENTARY';
   currentStep: number;
   completedSteps: number[];
   phoneVerified: boolean;
   primaryGoal: string | null;
   consents: ConsentItemView[];
-  /** Anamnese complementar: os textos vigentes ainda precisam ser aceitos nesta sessão. */
   consentsPending: boolean;
-  /** Consentimento próprio das fotos do corpo (pedido só a quem decide enviar fotos). */
   bodyPhotosConsent: ConsentItemView;
-  /** O texto vigente do consentimento das fotos já foi aceito nesta sessão. */
   bodyPhotosConsentAccepted: boolean;
-  /** Posições que já têm foto enviada (FRONT, RIGHT, BACK, LEFT). */
   photos: string[];
-  /** Parte COMUM de cada etapa (a sensível nunca volta). Chaves: registration, goals… */
   blocks: Record<string, unknown>;
   outcome: OnboardingOutcome | null;
   expiresAt: string;
 }
 
-/** Sessão aberta ou retomada: estado + referência desta aba (nunca o token). */
 export interface SessionEntry {
   ref: string;
   session: SessionView;
@@ -74,7 +59,6 @@ export interface SubmitResult {
   outcome: OnboardingOutcome;
 }
 
-/** `status` 0 = a requisição nem chegou ao servidor (sem rede ou tempo esgotado). */
 class AnamnesisApiError extends Error {
   constructor(
     public readonly status: number,
@@ -84,7 +68,6 @@ class AnamnesisApiError extends Error {
   }
 }
 
-/** O cookie passou a ser de um cadastro aberto em outra aba: esta aba precisa recarregar. */
 export function isSessionReplaced(error: unknown): boolean {
   return error instanceof AnamnesisApiError && error.status === SESSION_REPLACED_STATUS;
 }
@@ -100,11 +83,6 @@ const RATE_LIMIT_MESSAGE =
 const SERVER_MESSAGE =
   'Estamos com uma instabilidade agora. O que você já salvou não se perde: tente de novo em instantes.';
 
-/**
- * Mensagem em PT-BR para o aluno a partir de uma falha da API. Só os textos que a API escreve
- * à mão (conflito, idade, limites de tentativa) são repassados; erro de schema (400) usa o
- * `fallback` da tela, a não ser que `trustBadRequest` diga que o 400 daquela rota é redigido.
- */
 export function describeAnamnesisError(
   error: unknown,
   fallback: string,
@@ -137,12 +115,10 @@ export function describeAnamnesisError(
   }
 }
 
-/** Tempo máximo de uma chamada antes de o aluno ver a mensagem de conexão. */
 const REQUEST_TIMEOUT_MS = 30_000;
 const UPLOAD_TIMEOUT_MS = 90_000;
 const MAX_ISSUE_LENGTH = 300;
 
-/** Só texto, curto e em quantidade limitada: a resposta de erro nunca vira HTML nem log. */
 function readIssues(body: unknown): string[] {
   const message = (body as { message?: unknown } | null)?.message;
   return [message]
@@ -173,7 +149,6 @@ async function request<T>(
   return (await res.json().catch(() => ({}))) as T;
 }
 
-/** Escrita na sessão desta aba: a referência vai junto para o BFF conferir. */
 function write<T>(method: 'POST' | 'PATCH', path: string, ref: string, body?: unknown) {
   return request<T>(path, {
     method,
@@ -188,8 +163,6 @@ export function startAnamnesis(
   planId: SubscriptionPlanId,
   primaryGoal?: string,
 ): Promise<SessionEntry> {
-  // A atribuição de primeiro toque (US-8.2) viaja aqui: é a única chamada em que a
-  // sessão nasce, e é no servidor que ela é saneada e gravada em escrita única.
   return request<SessionEntry>('/start', {
     method: 'POST',
     body: JSON.stringify({
@@ -200,15 +173,10 @@ export function startAnamnesis(
   });
 }
 
-/**
- * Abre a anamnese complementar a partir do token do link (vem no fragmento da URL, nunca na
- * query): o BFF o guarda em cookie httpOnly e devolve a sessão.
- */
 export function resumeComplementary(token: string): Promise<SessionEntry> {
   return request<SessionEntry>('/resume', { method: 'POST', body: JSON.stringify({ token }) });
 }
 
-/** Sessão do cookie, para retomar no F5. 404 = nenhum cadastro em andamento. */
 export function getSession(): Promise<SessionEntry> {
   return request<SessionEntry>('/session', { cache: 'no-store' });
 }
@@ -240,7 +208,6 @@ export function recordConsents(
 
 export type PhotoAngleKey = 'FRONT' | 'RIGHT' | 'BACK' | 'LEFT';
 
-/** Envia (ou substitui) a foto da posição; os bytes seguem como imagem, não como JSON. */
 export function uploadBodyPhoto(ref: string, angle: PhotoAngleKey, file: File): Promise<void> {
   return request<void>(
     `/session/photo/${angle}`,
@@ -291,7 +258,6 @@ function buildPhoneCountry(iso: PhoneCountryIso): SupportedPhoneCountry {
 
 const DEFAULT_PHONE_COUNTRY = buildPhoneCountry('BR');
 
-/** Brasil primeiro; demais países e territórios em ordem alfabética pt-BR. */
 export const SUPPORTED_PHONE_COUNTRIES: readonly SupportedPhoneCountry[] = [
   DEFAULT_PHONE_COUNTRY,
   ...getCountries()
@@ -307,7 +273,6 @@ export function getPhoneCountry(iso: PhoneCountryIso): SupportedPhoneCountry {
   return PHONE_COUNTRIES_BY_ISO.get(iso) ?? DEFAULT_PHONE_COUNTRY;
 }
 
-/** Formata progressivamente os dígitos nacionais conforme os metadados do país. */
 export function maskNationalPhone(iso: PhoneCountryIso, raw: string): string {
   const e164Limit = 15 - getCountryCallingCode(iso).length;
   let digits = raw.replace(/\D/g, '').slice(0, e164Limit);
@@ -319,10 +284,6 @@ export function maskNationalPhone(iso: PhoneCountryIso, raw: string): string {
   return new AsYouType(iso).input(digits);
 }
 
-/**
- * Comprimento nacional (só dígitos) de um celular de exemplo por país — cache simples,
- * a mesma tabela estática de `mobilePhoneExamples` não muda em runtime.
- */
 const MOBILE_DIGIT_LENGTH = new Map<PhoneCountryIso, number>();
 function mobileDigitLength(iso: PhoneCountryIso): number | undefined {
   if (!MOBILE_DIGIT_LENGTH.has(iso)) {
@@ -336,18 +297,11 @@ function mobileDigitLength(iso: PhoneCountryIso): number | undefined {
 export function isPhoneComplete(iso: PhoneCountryIso, masked: string): boolean {
   const digits = masked.replace(/\D/g, '');
   if (digits.length === 0) return false;
-  // `isValidPhoneNumber` sozinho aceita QUALQUER tipo de número do país (fixo ou
-  // móvel) — no Brasil um fixo válido tem o mesmo comprimento de um celular faltando
-  // o último dígito, então validar só isso marca "completo" um dígito cedo demais
-  // (bug real: campo do código de verificação aparecia antes do usuário terminar de
-  // digitar, e o SMS/WhatsApp saía pro número truncado errado). Exige bater o
-  // comprimento exato de um celular de exemplo do país antes de aceitar como válido.
   const expected = mobileDigitLength(iso);
   if (expected !== undefined && digits.length < expected) return false;
   return isPossiblePhoneNumber(digits, iso) && isValidPhoneNumber(digits, iso);
 }
 
-/** Já tem dígitos suficientes para um celular do país e, mesmo assim, não é um número válido. */
 export function isPhoneInvalid(iso: PhoneCountryIso, masked: string): boolean {
   const digits = masked.replace(/\D/g, '');
   if (digits.length === 0 || isPhoneComplete(iso, masked)) return false;
@@ -357,7 +311,6 @@ export function isPhoneInvalid(iso: PhoneCountryIso, masked: string): boolean {
     : validatePhoneNumberLength(digits, iso) === undefined;
 }
 
-/** DDI selecionado + dígitos nacionais → E.164. */
 export function toE164(iso: PhoneCountryIso, masked: string): string {
   const digits = masked.replace(/\D/g, '');
   return (
@@ -366,7 +319,6 @@ export function toE164(iso: PhoneCountryIso, masked: string): string {
   );
 }
 
-/** Reidrata o seletor e a máscara a partir do E.164 persistido. */
 export function parsePhoneE164(
   phoneNumber: string,
 ): { countryIso: PhoneCountryIso; phoneMasked: string } | null {

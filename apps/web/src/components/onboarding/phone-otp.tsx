@@ -5,25 +5,9 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 import { describeAnamnesisError, sendPhoneCode, verifyPhoneCode } from '@/lib/anamnesis-api';
 
-/**
- * Verificação de posse do WhatsApp por código (US-6.5, Sofia §4).
- *
- * Um único `<input>` real (`autocomplete="one-time-code"`, preenchimento automático de
- * SMS/WhatsApp funciona) por baixo de 6 caixas visuais — 6 inputs separados quebram
- * colar/autofill/leitor de tela (Sofia §4.2). Auto-submit no 6º dígito. Reenvio a partir
- * de 60s; após a 3ª tentativa de reenvio, oferece saída de suporte.
- */
 const CODE_LENGTH = 6;
 const RESEND_MAX_ATTEMPTS = 3;
 
-/**
- * O envio automático termina segundos depois de a pessoa completar o telefone, e quem já
- * seguiu para o e-mail estaria digitando quando o foco fosse puxado: o resto do texto
- * cairia no campo do código (que só aceita dígitos) e o e-mail ficaria truncado. Por isso
- * o foco só vai para o código se não houver OUTRO campo em edição; o campo do telefone
- * (`anchorId`) conta como "ainda no mesmo passo", então o salto automático continua.
- * Reenvio é ação explícita (o foco está no botão) e segue o mesmo critério.
- */
 function focusCodeUnlessTypingElsewhere(code: HTMLInputElement | null, anchorId?: string) {
   if (!code) return;
   const active = document.activeElement;
@@ -47,7 +31,6 @@ export function PhoneOtp({
   sessionRef: string;
   phoneNumber: string;
   onVerified: () => void;
-  /** `id` do campo de telefone: o foco pode sair dele para o código sem ser "roubo". */
   anchorId?: string;
 }) {
   const [sent, setSent] = React.useState(false);
@@ -61,8 +44,6 @@ export function PhoneOtp({
   const [activeSlot, setActiveSlot] = React.useState(0);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const instructionsId = React.useId();
-  // Evita o duplo envio do React Strict Mode (dev invoca efeitos 2x de propósito) e
-  // qualquer remontagem acidental reenviando para o mesmo número sem ação do usuário.
   const autoSentForRef = React.useRef<string | null>(null);
 
   React.useEffect(() => {
@@ -95,7 +76,6 @@ export function PhoneOtp({
     if (autoSentForRef.current === phoneNumber) return;
     autoSentForRef.current = phoneNumber;
     void sendCode();
-    // Só no primeiro número informado — reenvio é ação explícita do usuário.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phoneNumber]);
 
@@ -107,7 +87,6 @@ export function PhoneOtp({
       await verifyPhoneCode(sessionRef, candidate);
       onVerified();
     } catch (err) {
-      // O 400 da verificação é redigido à mão na API (código errado × expirado).
       setError(
         describeAnamnesisError(err, 'Código incorreto. Confira e tente de novo.', {
           trustBadRequest: true,
@@ -140,8 +119,6 @@ export function PhoneOtp({
     const input = inputRef.current;
     if (!input || verifying) return;
 
-    // No mobile, fechar o teclado não tira o foco do input (Android) e `focus()` num input
-    // já focado não reabre o teclado: soltar e retomar o foco é o que o traz de volta.
     if (document.activeElement === input) input.blur();
     input.focus();
     const selectionStart = Math.min(index, code.length);
@@ -203,8 +180,6 @@ export function PhoneOtp({
               <div
                 key={i}
                 data-testid={`otp-slot-${i}`}
-                // O foco acontece no `click` (gesto do usuário que o iOS exige para abrir o
-                // teclado); o `mousedown` só evita o input perder o foco no desktop.
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => selectSlot(i)}
                 className={cn(

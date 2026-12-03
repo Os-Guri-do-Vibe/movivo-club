@@ -1,12 +1,3 @@
-/**
- * `AccountService` — perfil da própria conta interna do dashboard (tela "Minha Conta").
- *
- * Escopo deliberadamente estreito: todo método aqui lê/escreve só a linha do PRÓPRIO
- * usuário autenticado (`runAsUser` — a RLS de `staff` libera UPDATE na própria linha,
- * ver `security-policies.ts`). Isto não é gestão de conta de terceiro — isso é
- * `AdminModule`. E-mail é IMUTÁVEL por decisão do fundador (é o e-mail corporativo):
- * não existe update para esse campo aqui, de propósito.
- */
 import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
 import type { ChangePasswordInput, UpdateAccountProfileInput } from '@movivo/shared';
 import { and, eq, isNull } from 'drizzle-orm';
@@ -27,14 +18,6 @@ export interface AccountProfileView {
   role: TenantRole;
 }
 
-/**
- * Postgres devolve `code: '23505'` para violação de UNIQUE, mas o Drizzle (0.45.2)
- * embrulha o erro do driver num `DrizzleQueryError` quando a query passa pelo query
- * builder (`.update()`/`.insert()`) — o código real fica em `error.cause.code`, não em
- * `error.code` (achado 2026-09-02, via `test/account.int-spec.ts`: sem isto o conflito
- * de telefone duplicado vazava como 500 em vez de 409). Checa os dois formatos porque
- * uma query via `sql`/`tx.execute()` crua não passa por esse wrapper.
- */
 function isUniqueViolation(error: unknown): boolean {
   const code = (error as { code?: unknown; cause?: { code?: unknown } } | null)?.code;
   if (code === '23505') return true;

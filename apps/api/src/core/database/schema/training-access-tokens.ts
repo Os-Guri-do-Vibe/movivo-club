@@ -1,4 +1,3 @@
-/** Tokens de bootstrap (WhatsApp) e sessões passwordless do aluno. Só o SHA-256 é persistido. */
 import { sql } from 'drizzle-orm';
 import { char, check, index, pgTable, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
 

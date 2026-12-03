@@ -8,7 +8,6 @@ import { SectionIndex } from '../ui/section-index';
 
 import styles from './manifesto.module.css';
 
-/* Situações reconhecíveis, sem culpa: o problema é a falta de estrutura, não a pessoa. */
 const SITUATIONS = [
   'Começa motivado e, em poucas semanas, a rotina vence o treino.',
   'Treina com esforço, mas não sabe se está fazendo o certo para o seu objetivo.',
@@ -31,14 +30,8 @@ const PILLARS = [
   },
 ] as const;
 
-/* As três partes que hoje chegam separadas e que a MOVIVO alinha numa estratégia só. */
 const PARTS = ['Treino.', 'Nutrição.', 'Acompanhamento.'] as const;
 
-/**
- * Ato 01 — o problema e a resposta, numa seção só. Primeiro a identificação (sem culpa);
- * depois o momento de assinatura da página: treino, nutrição e acompanhamento chegam
- * desalinhados e se alinham numa coluna só com o scroll ("uma estratégia só").
- */
 export function Manifesto() {
   return (
     <section
@@ -110,7 +103,6 @@ export function Manifesto() {
               {PILLARS.map((pillar) => (
                 <li key={pillar.title} className={styles.pillar}>
                   <h3 className={styles.pillarTitle}>
-                    {/* Duas linhas iguais nas três colunas: uma palavra por linha no desktop. */}
                     {pillar.title.split(' ').map((word, index) => (
                       <span key={word} className={styles.pillarTitleLine}>
                         {index > 0 ? ' ' : null}

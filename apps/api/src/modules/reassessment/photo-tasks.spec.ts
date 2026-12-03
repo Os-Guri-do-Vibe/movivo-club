@@ -48,7 +48,6 @@ describe('photoComparisonValidators', () => {
   it('fotos que não dá para comparar não trazem mudanças nem faixa', async () => {
     const violations = await run(reading({ comparable: false }));
     expect(violations.map((v) => v.path)).toContain('comparable');
-    // Sem comparação não há avaliação física: o conjunto todo fica vazio.
     const empty = {
       muscleGroups: [],
       posture: [],

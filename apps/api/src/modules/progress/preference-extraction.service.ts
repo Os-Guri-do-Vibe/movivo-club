@@ -1,8 +1,3 @@
-/**
- * Extração de preferências: lê o que o aluno FEZ (gosto declarado em cada treino, trocas por
- * preferência, horários em que cumpre ou perde) e registra como hipótese. O que o aluno
- * declarou nunca é sobrescrito, e nada observado vira obrigatório.
- */
 import { Injectable } from '@nestjs/common';
 import { and, eq, gte, inArray, isNotNull } from 'drizzle-orm';
 
@@ -32,7 +27,6 @@ interface Evidence {
   kind: PreferencesInput['evidence'][number]['kind'];
   label: string;
   detail: string;
-  /** Referências reais (ids do banco) guardadas junto da preferência. */
   refs: string[];
 }
 
@@ -53,7 +47,6 @@ export class PreferenceExtractionService {
     private readonly commands: DomainCommands,
   ) {}
 
-  /** Devolve quantas preferências foram registradas. Sem evidência suficiente, nem chama o modelo. */
   async extract(userId: string, today: string, now: Date = new Date()): Promise<number> {
     const evidence = await this.collect(userId, today);
     if (evidence.length < MIN_EVIDENCE) return 0;
@@ -84,7 +77,6 @@ export class PreferenceExtractionService {
         rationale: [`Padrão observado em ${item.evidenceIds.length} registros do aluno.`],
         evidence: item.evidenceIds,
         assumptions: ['Preferência observada é hipótese até o aluno confirmar.'],
-        // Registrar uma hipótese é seguro: a incerteza está na força (HYPOTHESIS), não na ação.
         uncertainty: 'MEDIUM',
         expectedOutcome: 'Planos futuros passam a considerar a preferência como hipótese.',
       };
@@ -152,7 +144,6 @@ export class PreferenceExtractionService {
     );
 
     const found: Omit<Evidence, 'id'>[] = [];
-    // Gosto: só os extremos dizem alguma coisa.
     for (const row of executions) {
       if (row.enjoyment === null || (row.enjoyment > 2 && row.enjoyment < 4)) continue;
       found.push({
@@ -173,7 +164,6 @@ export class PreferenceExtractionService {
         refs: [`proposal:${row.id}`],
       });
     }
-    // Horário: por turno, quanto cumpre e quanto perde (a partir de 3 sessões no turno).
     for (const slot of ['MORNING', 'AFTERNOON', 'EVENING']) {
       const inSlot = scheduled.filter((s) => s.slot === slot);
       if (inSlot.length < MIN_SLOT_SESSIONS) continue;

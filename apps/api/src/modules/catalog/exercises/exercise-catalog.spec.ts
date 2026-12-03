@@ -32,7 +32,6 @@ describe('exercise-catalog (base de referência)', () => {
   });
 
   it('cobre todo grupo muscular exigido pelas divisões ABC/PPL/FOCO_MUSCULAR (v2)', () => {
-    // Sem cobertura por grupo, "um ou dois grupos por dia" não tem vocabulário na base.
     const groups = [
       'peito',
       'costas',
@@ -48,7 +47,6 @@ describe('exercise-catalog (base de referência)', () => {
     for (const group of groups) {
       const forGroup = EXERCISE_CATALOG.filter((e) => e.muscleGroups.includes(group));
       expect(forGroup.length, `grupo sem exercício: ${group}`).toBeGreaterThanOrEqual(2);
-      // ponytail: panturrilha não tem multiarticular real — exigimos ≥2 opções, não um composto.
       if (group === 'panturrilha') continue;
       expect(
         forGroup.some((e) => e.pattern !== 'ISOLATION'),
@@ -77,10 +75,6 @@ describe('cobertura por local de treino (Sprint 6 — os 4 valores reais)', () =
   });
 
   it('exercício de máquina/polia/barra nunca serve casa nem ao ar livre', () => {
-    // v7 (achado ao vivo): a Biblioteca MOVIVO lista vários exercícios de barra também
-    // em "academia de condomínio" (nem toda academia de condomínio é só halteres) — a
-    // invariante real de segurança/equipamento é "nunca em casa/ao ar livre sem esse
-    // equipamento", não "exclusivo de academia completa".
     const gymOnlyEquipment = ['máquina', 'polia', 'barra'];
     for (const exercise of EXERCISE_CATALOG) {
       if (exercise.equipment.some((e) => gymOnlyEquipment.includes(e))) {
@@ -107,8 +101,6 @@ describe('cobertura por local de treino (Sprint 6 — os 4 valores reais)', () =
       for (const required of ['HORIZONTAL_PUSH', 'HORIZONTAL_PULL', 'SQUAT', 'CORE', 'CARDIO']) {
         expect(patterns, `${location} sem ${required}`).toContain(required);
       }
-      // Sem isso, "ao ar livre" e "academia de condomínio" seriam locais degradados —
-      // exatamente o mapeamento forçado que o fundador recusou.
       expect(available.length).toBeGreaterThanOrEqual(12);
     },
   );

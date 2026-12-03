@@ -6,14 +6,8 @@ import { modelTiers } from '../database/schema';
 import { TenantDatabase } from '../database/tenant-database.service';
 import type { ModelTier, TierRoute } from './ai.types';
 
-/** Rotas lidas do banco ficam em memória por este tempo (troca no painel vale em até 30 s). */
 const CACHE_TTL_MS = 30_000;
 
-/**
- * Rotas padrão de cada tier quando `model_tiers` não tem linha habilitada para ele. Usa só os
- * modelos que já passaram pela diligência do ADR-005-R2 (os mesmos do `LLM_*_MODEL`); o modelo
- * definitivo de cada tier é escolhido pelos casos de avaliação e gravado no banco.
- */
 export function defaultTierRoutes(config: AppConfigService): Record<ModelTier, TierRoute[]> {
   const { primaryModel, fallbackModel, secondaryFallbackModel } = config.llm;
   const route = (
@@ -46,7 +40,6 @@ export function defaultTierRoutes(config: AppConfigService): Record<ModelTier, T
   };
 }
 
-/** Resolve as rotas de um tier: banco (configurado no painel) ou padrão do código. */
 @Injectable()
 export class ModelTierConfig {
   private cache: { at: number; routes: Partial<Record<ModelTier, TierRoute[]>> } | null = null;
@@ -61,7 +54,6 @@ export class ModelTierConfig {
     return fromDb && fromDb.length > 0 ? fromDb : defaultTierRoutes(this.config)[tier];
   }
 
-  /** Descarta o cache (chamado ao salvar uma rota no painel). */
   invalidate(): void {
     this.cache = null;
   }

@@ -1,24 +1,7 @@
-/**
- * Gestão de influenciadores (Marketing → Influenciadores).
- *
- * Um influenciador traz alunos por dois caminhos, e os dois contam como venda dele:
- *  - **link de afiliado**: `movivo.com.br/?ref=<codigo>` — o código fica gravado no primeiro
- *    toque do cadastro, como a origem de campanha;
- *  - **cupom de desconto**: o aluno digita (ou chega com) o cupom no checkout.
- * Quando os dois apontam para pessoas diferentes, o cupom vale (é a ação mais explícita).
- *
- * Comissão: sobre todo pagamento que **de fato entrou** de alunos atribuídos ao influenciador,
- * enquanto um contrato dele estiver vigente (decisão de 2026-11-28). Percentuais são guardados
- * em pontos-base inteiros (1250 = 12,5%), nunca em ponto flutuante.
- *
- * Todo código interno tem rótulo em PT-BR aqui — a tela nunca mostra o código cru.
- */
 import { z } from 'zod';
 
 import { adSpendEntrySchema, controlCenterMetaSchema } from './control-center.schema';
 import { subscriptionPlanIdSchema } from './subscription.schema';
-
-// --- Vocabulário ----------------------------------------------------------------------------
 
 export const influencerStatusSchema = z.enum([
   'PROSPECT',
@@ -53,7 +36,6 @@ export const COUPON_DISCOUNT_TYPE_LABELS: Record<CouponDiscountType, string> = {
   FIXED: 'Valor fixo (R$)',
 };
 
-/** O desconto vale para o contrato todo ou só para a primeira cobrança (decisão por cupom). */
 export const couponAppliesToSchema = z.enum(['FULL_CONTRACT', 'FIRST_CHARGE']);
 export type CouponAppliesTo = z.infer<typeof couponAppliesToSchema>;
 export const COUPON_APPLIES_TO_LABELS: Record<CouponAppliesTo, string> = {
@@ -76,7 +58,6 @@ export const INFLUENCER_CONTRACT_STATUS_LABELS: Record<InfluencerContractStatus,
   ENDED: 'Encerrado',
   CANCELED: 'Cancelado',
 };
-/** Contratos que geram comissão no período de vigência. */
 export const COMMISSIONABLE_CONTRACT_STATUSES: readonly InfluencerContractStatus[] = [
   'ACTIVE',
   'ENDED',
@@ -122,7 +103,6 @@ export const INFLUENCER_EMAIL_STATUS_LABELS: Record<InfluencerEmailStatus, strin
   FAILED: 'Falhou',
 };
 
-/** Como a venda chegou ao influenciador. */
 export const attributionViaSchema = z.enum(['COUPON', 'LINK']);
 export type AttributionVia = z.infer<typeof attributionViaSchema>;
 export const ATTRIBUTION_VIA_LABELS: Record<AttributionVia, string> = {
@@ -130,13 +110,8 @@ export const ATTRIBUTION_VIA_LABELS: Record<AttributionVia, string> = {
   LINK: 'Link de afiliado',
 };
 
-// --- Regras de formato ----------------------------------------------------------------------
-
-/** Código do link de afiliado (`?ref=`): minúsculas, números e hífen. */
 export const REFERRAL_CODE_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
-/** Código do cupom: maiúsculas e números, como o aluno digita. */
 export const COUPON_CODE_PATTERN = /^[A-Z0-9]{4,24}$/;
-/** Menor valor que o gateway aceita cobrar (R$ 5,00). Nenhum cupom derruba abaixo disso. */
 export const MIN_CHARGE_CENTS = 500;
 
 const isoDate = z.iso.date({ error: 'Informe uma data válida.' });
@@ -149,7 +124,6 @@ const optionalText = (max: number) =>
     .nullable()
     .optional();
 
-/** Porcentagem digitada (0 a 100, até duas casas) → pontos-base inteiros. */
 export const percentToBasisPoints = (percent: number): number => Math.round(percent * 100);
 export const basisPointsToPercent = (bps: number): number => bps / 100;
 
@@ -164,8 +138,6 @@ export const socialProfileSchema = z.object({
   followers: z.number().int().nonnegative().max(1_000_000_000).nullable().optional(),
 });
 export type SocialProfile = z.infer<typeof socialProfileSchema>;
-
-// --- Entradas -------------------------------------------------------------------------------
 
 export const influencerInputSchema = z.object({
   name: z.string().trim().min(2, 'Informe o nome.').max(120),
@@ -186,9 +158,7 @@ export const influencerInputSchema = z.object({
   socialProfiles: z.array(socialProfileSchema).max(6).default([]),
   niche: optionalText(120),
   city: optionalText(120),
-  /** Chave Pix para pagar a comissão. */
   pixKey: optionalText(140),
-  /** CPF ou CNPJ para a nota/recibo da comissão. */
   taxId: optionalText(20),
   notes: optionalText(4000),
 });
@@ -202,21 +172,14 @@ export const couponInputSchema = z
       .toUpperCase()
       .regex(COUPON_CODE_PATTERN, 'Use de 4 a 24 letras ou números, sem espaço.'),
     discountType: couponDiscountTypeSchema,
-    /** PERCENT: porcentagem (ex.: 15). FIXED: centavos (ex.: 2000 = R$ 20,00). */
     discountValue: z.number().positive('O desconto precisa ser maior que zero.'),
     appliesTo: couponAppliesToSchema,
-    /** `null` = vale para todos os planos. */
     plans: z.array(subscriptionPlanIdSchema).min(1).nullable().default(null),
     startsOn: isoDate.nullable().default(null),
     endsOn: isoDate.nullable().default(null),
     maxRedemptions: z.number().int().positive().nullable().default(null),
     active: z.boolean().default(true),
-    /** Nome interno ("Black Friday 2026"). Obrigatório na prática para cupom da marca. */
     label: optionalText(120),
-    /**
-     * Só na tela geral de cupons: influenciador dono do cupom, ou `null` para cupom da
-     * própria marca. Na ficha do influenciador o dono vem da rota.
-     */
     influencerId: z.uuid().nullable().optional(),
   })
   .refine((value) => value.discountType !== 'PERCENT' || value.discountValue <= 90, {
@@ -235,7 +198,6 @@ export const deliverableSchema = z.object({
   description: z.string().trim().min(1, 'Descreva a entrega.').max(300),
   dueOn: isoDate.nullable(),
   status: deliverableStatusSchema,
-  /** Link do post publicado. */
   url: z.url({ error: 'Link inválido.' }).max(500).nullable().optional(),
 });
 export type Deliverable = z.infer<typeof deliverableSchema>;
@@ -246,12 +208,9 @@ export const contractInputSchema = z
     status: influencerContractStatusSchema,
     startsOn: isoDate,
     endsOn: isoDate.nullable().default(null),
-    /** `null` = usa a comissão padrão do influenciador. */
     commissionPercent: percentInput.nullable().default(null),
-    /** Cachê fixo do contrato, em centavos. */
     fixedFeeCents: z.number().int().nonnegative().max(100_000_000).default(0),
     paymentTerms: optionalText(1000),
-    /** Link do contrato assinado (Clicksign, DocuSign, Google Drive…). */
     documentUrl: z.url({ error: 'Link inválido.' }).max(500).nullable().optional(),
     deliverables: z.array(deliverableSchema).max(60).default([]),
     notes: optionalText(4000),
@@ -284,38 +243,24 @@ export const influencerEmailInputSchema = z.object({
 });
 export type InfluencerEmailInput = z.infer<typeof influencerEmailInputSchema>;
 
-/** Cupom digitado no checkout. */
 export const applyCouponSchema = z.object({
   code: z.string().trim().toUpperCase().min(1, 'Digite o cupom.').max(40),
 });
 
-// --- Respostas ------------------------------------------------------------------------------
-
 export const influencerMetricsSchema = z.object({
-  /** Cadastros abertos pelo link de afiliado. */
   linkSignups: z.number().int().nonnegative(),
-  /** Usos do cupom no checkout. */
   couponRedemptions: z.number().int().nonnegative(),
-  /** Alunos atribuídos com ao menos um pagamento que entrou. */
   paidCustomers: z.number().int().nonnegative(),
-  /** Alunos atribuídos com assinatura ativa hoje. */
   activeCustomers: z.number().int().nonnegative(),
-  /** Receita mensal recorrente estimada desses alunos ativos (centavos). */
   monthlyRecurringCents: z.number().int().nonnegative(),
-  /** Receita que de fato entrou de alunos atribuídos, desde sempre (centavos). */
   revenueCents: z.number().int(),
   revenueByVia: z.object({ COUPON: z.number().int(), LINK: z.number().int() }),
-  /** Receita dentro de contrato vigente — a base da comissão (centavos). */
   commissionableRevenueCents: z.number().int(),
   commissionEarnedCents: z.number().int(),
   commissionPaidCents: z.number().int().nonnegative(),
-  /** Comissão gerada − comissão paga. */
   commissionBalanceCents: z.number().int(),
-  /** Cachês fixos de contratos vigentes ou encerrados (centavos). */
   fixedFeesCents: z.number().int().nonnegative(),
-  /** (cachê + comissão) ÷ pagantes. `null` sem pagante. */
   costPerCustomerCents: z.number().int().nullable(),
-  /** receita ÷ (cachê + comissão). `null` sem custo. */
   returnOnCost: z.number().nullable(),
 });
 export type InfluencerMetrics = z.infer<typeof influencerMetricsSchema>;
@@ -397,11 +342,9 @@ export const influencerSummarySchema = z.object({
   niche: z.string().nullable(),
   city: z.string().nullable(),
   activeCoupons: z.array(z.string()),
-  /** Contrato vigente hoje, se houver. */
   currentContract: z
     .object({ id: z.uuid(), title: z.string(), endsOn: z.string().nullable() })
     .nullable(),
-  /** Entregas pendentes com prazo vencido, em todos os contratos. */
   lateDeliverables: z.number().int().nonnegative(),
   metrics: influencerMetricsSchema,
   createdAt: z.iso.datetime(),
@@ -430,9 +373,7 @@ export const influencersResponseSchema = z.object({
       paidCustomers: z.number().int().nonnegative(),
       activeInfluencers: z.number().int().nonnegative(),
     }),
-    /** O e-mail sai pela plataforma? (Resend configurado.) */
     emailConfigured: z.boolean(),
-    /** Endereço público do site, para montar o link de afiliado. */
     siteUrl: z.string(),
   }),
   meta: controlCenterMetaSchema,
@@ -449,12 +390,6 @@ export const influencerDetailResponseSchema = z.object({
 });
 export type InfluencerDetailResponse = z.infer<typeof influencerDetailResponseSchema>;
 
-// --- Modelos de e-mail ----------------------------------------------------------------------
-
-/**
- * Modelos prontos. Variáveis: {{nome}}, {{link}}, {{cupom}}, {{comissao}}. A tela troca as
- * variáveis antes de enviar; o texto final é sempre revisado por quem envia.
- */
 export const INFLUENCER_EMAIL_TEMPLATES = [
   {
     id: 'proposal',
@@ -483,8 +418,6 @@ export const INFLUENCER_EMAIL_TEMPLATES = [
 ] as const;
 export type InfluencerEmailTemplateId = (typeof INFLUENCER_EMAIL_TEMPLATES)[number]['id'];
 
-// --- Respostas auxiliares de Marketing (investimento e arquivamento) ------------------------
-
 export const adSpendLedgerResponseSchema = z.object({
   data: z.object({ adSpend: z.array(adSpendEntrySchema) }),
 });
@@ -493,15 +426,10 @@ export const influencerArchiveResponseSchema = z.object({
   data: z.object({ archived: z.boolean() }),
 });
 
-// --- Cupons de desconto (tela geral: marca + influenciadores) ---------------------------------
-
 export const couponListItemSchema = influencerCouponSchema.extend({
-  /** `null` = cupom da própria marca. */
   influencerId: z.uuid().nullable(),
   influencerName: z.string().nullable(),
-  /** Influenciador já excluído (arquivado): o nome aparece, a ficha não abre. */
   influencerArchived: z.boolean().default(false),
-  /** Desconto concedido somando todos os usos (centavos). */
   discountGivenCents: z.number().int().nonnegative(),
 });
 export type CouponListItem = z.infer<typeof couponListItemSchema>;
@@ -515,7 +443,6 @@ export const couponsResponseSchema = z.object({
       revenueCents: z.number().int(),
       discountGivenCents: z.number().int().nonnegative(),
     }),
-    /** Influenciadores ativos, para escolher o dono de um cupom novo. */
     influencers: z.array(z.object({ id: z.uuid(), name: z.string() })),
     siteUrl: z.string(),
   }),

@@ -1,7 +1,3 @@
-/**
- * Contrato do simulador síncrono de configuração: roda os quatro checks (esquema, entradas e
- * saídas de referência, integridade do prompt) sobre o candidato antes de qualquer publicação.
- */
 import { z } from 'zod';
 
 import { controlCenterMetaSchema } from './control-center.schema';

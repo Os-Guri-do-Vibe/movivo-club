@@ -1,11 +1,3 @@
-/**
- * TASK-8.9.1 (Sato) — as defesas do controller do webhook de liquidação.
- *
- * O `payment-webhook.service.spec.ts` já cobre o veredito (assinatura, idempotência, log
- * limpo). O que faltava era o que só existe no controller e no bootstrap: o **status** da
- * rejeição, o rate limit e o teto de corpo. São três decorações/constantes que ninguém
- * quebra de propósito — quebram-se por remoção acidental, e sem teste isso passa no CI.
- */
 import { UnauthorizedException } from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { describe, expect, it, vi } from 'vitest';
@@ -49,7 +41,6 @@ describe('PaymentWebhookController (TASK-8.9.1)', () => {
 
   it('a rota é protegida por rate limit (30/min por IP) e pelo ThrottlerGuard', () => {
     const handler = PaymentWebhookController.prototype.payment;
-    // `@Throttle` grava uma chave por nome de config: `THROTTLER:LIMIT` + 'default'.
     expect(Reflect.getMetadata('THROTTLER:LIMITdefault', handler)).toBe(30);
     expect(Reflect.getMetadata('THROTTLER:TTLdefault', handler)).toBe(60_000);
     expect(Reflect.getMetadata('__guards__', handler)).toContain(ThrottlerGuard);

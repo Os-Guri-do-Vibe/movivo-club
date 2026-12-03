@@ -11,7 +11,6 @@ import {
 import { agentProfiles } from '../database/schema';
 import { TenantDatabase } from '../database/tenant-database.service';
 
-/** API e workers rodam em processos separados: os outros enxergam a publicação em até 60 s. */
 const CACHE_TTL_MS = 60_000;
 
 export interface AgentProfileText {
@@ -20,7 +19,6 @@ export interface AgentProfileText {
   content: string;
 }
 
-/** Ficha PUBLICADA de cada agente, para o prompt das tarefas dele. */
 @Injectable()
 export class PublishedAgentProfiles {
   private cache: { at: number; byAgent: Map<string, AgentProfileText> } | null = null;
@@ -32,11 +30,6 @@ export class PublishedAgentProfiles {
     return agent ? ((await this.published()).get(agent) ?? null) : null;
   }
 
-  /**
-   * Persona publicada; enquanto só uma das duas existir, ela atende todos. Sem nenhuma publicada,
-   * vale o texto inicial do código (versão 0): o aluno nunca fica sem nome nem sem a regra de
-   * transparência.
-   */
   async persona(key: PersonaKey): Promise<AgentProfileText> {
     const published = await this.published();
     const other: PersonaKey = key === 'PERSONA_FEMALE' ? 'PERSONA_MALE' : 'PERSONA_FEMALE';
@@ -70,7 +63,6 @@ export class PublishedAgentProfiles {
   }
 }
 
-/** Versão do prompt que vai para `model_runs`/`eval_runs`: o código da tarefa + as fichas usadas. */
 export function promptVersionWith(
   taskPromptVersion: string,
   profile: AgentProfileText | null,

@@ -1,8 +1,3 @@
-/**
- * Sinais do dia a dia que acordam cada especialista em tempo real. O código decide, sem modelo,
- * se há algo que valha a leitura: o especialista só é chamado quando os números pedem (o mesmo
- * princípio da revisão semanal), e o silêncio é o padrão.
- */
 import type { ObservationView } from '../student-state/observations';
 import type { LoadMetricsView } from './analyst-tasks';
 
@@ -16,19 +11,16 @@ export interface CheckInDay {
 }
 
 export interface DailySignalInput {
-  /** Check-ins dos últimos dias, do mais antigo ao mais novo (o último é o de hoje, se houver). */
   days: readonly CheckInDay[];
   today: string;
   load: Pick<LoadMetricsView, 'readiness' | 'risks'> | null;
   plannedToday: boolean;
-  /** O que o aluno contou hoje (chat): doença, álcool, viagem… além das escalas. */
   reportsToday?: readonly Pick<ObservationView, 'kind' | 'score' | 'valueNum'>[];
 }
 
 const lastN = <T>(items: readonly T[], n: number) => items.slice(-n);
 const count = <T>(items: readonly T[], test: (item: T) => boolean) => items.filter(test).length;
 
-/** Escala dos check-ins: 1 = pior, exceto soreness (1 = muito dolorido) e stress (1 = sem estresse). */
 export function trainingSignal(input: DailySignalInput): string | null {
   const todayRow = input.days.find((d) => d.date === input.today);
   const readiness = input.load?.readiness;

@@ -1,17 +1,3 @@
-/**
- * `AdminModule` — módulo ADMIN / CREF do C4 nível 3 (`ARQUITETURA.md` §4).
- *
- * Regras que valem para quem mexer aqui:
- *  - Painel interno: finanças, marketing, sócios, alunos, conversas, governança do atendimento (FAQ, temas proibidos, guardrails), catálogo de exercícios, base de conhecimento, auditoria e scripts do sistema. A fila de exceções e o painel de agentes vivem nos próprios módulos.
- *  - Acesso restrito por RBAC e **toda** ação é registrada em `audit_logs` append-only (Alexandre/Sato) — inclusive leitura de dado de saúde de um titular.
- *  - Acesso administrativo a dado de saúde é o cenário de maior risco de IDOR do produto: autorização por titular, sempre, nunca só por papel.
- *
- * # Fronteira do módulo (regra §12.5 — sem imports circulares)
- * Este módulo pode depender do **CORE** (config, banco, Redis, logger) por DI, já que
- * todos os providers do CORE são globais. Importa `WhatsappModule` só para reusar
- * `EVOLUTION_TRANSPORT` (painel "Sistema → Integração"), sem duplicar o cliente HTTP
- * confinado da EvolutionAPI.
- */
 import { Module } from '@nestjs/common';
 
 import { AuthModule } from '../auth/auth.module';

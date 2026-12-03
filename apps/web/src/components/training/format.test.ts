@@ -35,7 +35,6 @@ describe('formatação do treino', () => {
         paceReference: { secondsPerKm, treadmill: false },
       }),
     ).toBe('Contínuo: 30 min, zona 2 (ritmo ≈ 6:00–6:45/km · esteira ≈ 8,9–10,0 km/h)');
-    // Planejado para a esteira, o aluno continua vendo o ritmo para a rua.
     expect(referenceNote({ secondsPerKm, treadmill: true })).toBe(
       ' (ritmo ≈ 6:00–6:45/km · esteira ≈ 8,9–10,0 km/h)',
     );

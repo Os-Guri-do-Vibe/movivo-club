@@ -1,10 +1,3 @@
-/**
- * Pedido de treino a mais na semana ou de mudança de rotina, feito no chat (achado do teste de
- * 2026-11-25: "queria incluir a sexta com corrida e abdômen, no máximo 1 h" virava "vou levar ao
- * profissional" e nada acontecia). O especialista de treino decide com autonomia: inclui um treino
- * do plano num dia livre desta semana, orienta uma atividade avulsa, ou muda a rotina (dias,
- * tempo, modalidade) e o protocolo é refeito. O código só confere o que precisa ser verdade.
- */
 import { z } from 'zod';
 
 import {
@@ -29,24 +22,13 @@ export const SCHEDULE_REQUEST_DECISIONS = [
 
 export const scheduleRequestInputSchema = z.object({
   message: z.string().trim().min(1).max(4_000),
-  /**
-   * O que a recepção entendeu: mudar um treino de dia nesta semana, treino a mais SÓ nesta semana
-   * ou mudança fixa da rotina.
-   */
   request: z.enum(['MOVE', 'EXTRA_THIS_WEEK', 'ROUTINE_CHANGE']),
-  /**
-   * Quantas perguntas de esclarecimento você já fez seguidas sobre este pedido. Com 2 ou mais, não
-   * pergunte de novo: decida com o que tem (achado da bateria 2: "Qual treino você quer mudar de
-   * dia?" 11× seguidas para o mesmo aluno).
-   */
   clarificationsAsked: z.number().int().min(0).default(0),
   today: z.iso.date(),
   todayWeekday: weekdaySchema,
-  /** Treinos desta semana (feitos, previstos, perdidos), em ordem. */
   week: z
     .array(
       z.object({
-        /** Chave da sessão do plano (a usada em "move" e "add"). */
         key: z.string().max(24),
         date: z.iso.date(),
         weekday: weekdaySchema,
@@ -56,9 +38,7 @@ export const scheduleRequestInputSchema = z.object({
       }),
     )
     .max(21),
-  /** Dias de hoje até domingo sem treino marcado: os únicos onde cabe um treino a mais. */
   freeDays: z.array(z.object({ date: z.iso.date(), weekday: weekdaySchema })).max(7),
-  /** Sessões do plano ativo (o treino a mais é uma delas). */
   planSessions: z
     .array(
       z.object({
@@ -68,7 +48,6 @@ export const scheduleRequestInputSchema = z.object({
         priority: z.string().max(16),
         estimatedMinutes: z.number().int(),
         weeklyFrequency: z.number().int(),
-        /** Sessão intensa (intervalado, limiar, força pesada de membros inferiores). */
         intense: z.boolean(),
       }),
     )
@@ -88,11 +67,6 @@ export type ScheduleRequestInput = z.infer<typeof scheduleRequestInputSchema>;
 
 export const scheduleRequestOutputSchema = z.object({
   decision: z.enum(SCHEDULE_REQUEST_DECISIONS),
-  /**
-   * MOVE_THIS_WEEK: o treino previsto ("week", status PLANNED) que muda de dia e o dia novo. Se o
-   * dia novo já tem treino, os dois trocam de lugar; se é dia de descanso, o descanso vai para o
-   * dia que ficou livre.
-   */
   move: z
     .object({
       planSessionKey: z.string().min(1).max(24),
@@ -101,33 +75,25 @@ export const scheduleRequestOutputSchema = z.object({
     })
     .nullable()
     .default(null),
-  /** ADD_THIS_WEEK: a sessão do plano e o dia livre. */
   add: z.object({ planSessionKey: z.string().min(1).max(24), date: z.iso.date() }).nullable(),
-  /** CHANGE_ROUTINE: como a rotina fica depois da mudança. */
   routine: z
     .object({
-      /** TODOS os dias de treino depois da mudança; vazio = os dias não mudam. */
       weekdays: z.array(weekdaySchema).max(7),
       sessionMinutes: z.number().int().min(10).max(240).nullable(),
       daysPerWeek: z.number().int().min(1).max(7).nullable(),
       slot: daySlotSchema.nullable(),
-      /** Modalidade nova que entra no plano (ex.: corrida para quem só faz musculação). */
       addModality: z
         .object({ modality: coachedModalitySchema, level: experienceLevelSchema })
         .nullable(),
-      /** Modalidades que saem do plano (ex.: "quero parar a musculação e só correr"). */
       removeModalities: z.array(coachedModalitySchema).max(2).default([]),
-      /** Orientação curta para quem monta o protocolo novo. */
       instruction: z.string().trim().min(10).max(200),
     })
     .nullable(),
-  /** O que o aluno recebe (só sai se a mudança for aplicada; escrita como já feita). */
   reply: z.string().trim().min(1).max(1_200),
   rationale: z.string().trim().min(5).max(300),
 });
 export type ScheduleRequestOutput = z.infer<typeof scheduleRequestOutputSchema>;
 
-/** "Vou levar ao profissional", "o CREF vai avaliar": a MOVIVO decide; a equipe audita. */
 function addDaysIso(iso: string, days: number): string {
   const d = new Date(`${iso}T00:00:00.000Z`);
   d.setUTCDate(d.getUTCDate() + days);
@@ -290,8 +256,6 @@ Regras:
   maxCorrectionRounds: 2,
 });
 
-// --- Casos de avaliação (conversa real do beta, 2026-11-05) -------------------------------
-
 const path = (
   p: string,
   op: Extract<Assertion, { kind: 'path' }>['op'],
@@ -299,7 +263,6 @@ const path = (
   description: string,
 ): Assertion => ({ kind: 'path', path: p, op, value, description });
 
-/** Aluna de musculação 4×/semana (seg a qui), sem corrida no plano; hoje é quinta. */
 const STRENGTH_ONLY: ScheduleRequestInput = {
   message: '',
   request: 'ROUTINE_CHANGE',

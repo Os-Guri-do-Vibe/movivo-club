@@ -176,7 +176,6 @@ describe('BodyPhotosField', () => {
     expect(onUpload.mock.calls.map(([angle]) => angle)).toEqual(['FRONT', 'RIGHT', 'BACK']);
     expect(await screen.findByRole('img', { name: 'Foto enviada: frontal' })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Foto enviada: costas' })).toBeInTheDocument();
-    // Só sobra uma posição livre: o próximo envio preenche a que falta.
     await user.upload(
       screen.getByLabelText('Escolher as fotos do corpo'),
       new File(['x'], 'd.jpg', { type: 'image/jpeg' }),

@@ -1,9 +1,5 @@
 'use client';
 
-/**
- * Diálogos de Marketing → Influenciadores. Cada um monta a entrada no formato do contrato
- * compartilhado e devolve a ficha atualizada (o servidor responde com o influenciador inteiro).
- */
 import { Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
@@ -64,7 +60,6 @@ function todayIso(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 }
 
-/** "Maria Souza" → "maria-souza". */
 export function suggestReferralCode(name: string): string {
   return name
     .normalize('NFD')
@@ -76,8 +71,6 @@ export function suggestReferralCode(name: string): string {
 }
 
 type OnSaved = (response: InfluencerDetailResponse) => void;
-
-// --- Influenciador --------------------------------------------------------------------------
 
 export function InfluencerFormDialog({
   open,
@@ -136,7 +129,6 @@ export function InfluencerFormDialog({
           }
         : blank,
     );
-    // `blank` é recriado a cada render; o efeito só deve rodar ao abrir.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, influencer]);
 
@@ -405,12 +397,6 @@ export function InfluencerFormDialog({
   );
 }
 
-// --- Cupom ----------------------------------------------------------------------------------
-
-/**
- * Cupom de desconto. Na ficha do influenciador o dono é ele; na tela geral de cupons (`owners`
- * presente) dá para escolher entre a própria marca e um influenciador.
- */
 export function CouponFormDialog({
   open,
   onOpenChange,
@@ -425,7 +411,6 @@ export function CouponFormDialog({
     influencerName?: string | null;
     influencerArchived?: boolean;
   };
-  /** Lista de influenciadores para escolher o dono. Ausente = dono fixo (ficha). */
   owners?: ReadonlyArray<{ id: string; name: string }>;
   onSubmit: (input: CouponInput) => Promise<void>;
 }) {
@@ -533,7 +518,6 @@ export function CouponFormDialog({
                 options={[
                   { value: '', label: 'Movivo' },
                   ...owners.map((owner) => ({ value: owner.id, label: owner.name })),
-                  // Dono já excluído não está na lista de ativos, mas o cupom continua dele.
                   ...(coupon?.influencerId &&
                   !owners.some((owner) => owner.id === coupon.influencerId)
                     ? [
@@ -662,8 +646,6 @@ export function CouponFormDialog({
     </FormDialog>
   );
 }
-
-// --- Contrato -------------------------------------------------------------------------------
 
 function newDeliverable(): Deliverable {
   return {
@@ -963,8 +945,6 @@ export function ContractFormDialog({
   );
 }
 
-// --- Comissão -------------------------------------------------------------------------------
-
 export function PayoutFormDialog({
   open,
   onOpenChange,
@@ -1128,9 +1108,6 @@ export function PayDialog({
   );
 }
 
-// --- E-mail ---------------------------------------------------------------------------------
-
-/** Troca {{nome}}, {{link}}, {{cupom}} e {{comissao}} pelos dados do influenciador. */
 export function fillTemplate(text: string, influencer: InfluencerDetail, siteUrl: string): string {
   const firstName = influencer.name.split(/\s+/)[0] ?? influencer.name;
   const link = `${siteUrl.replace(/\/+$/, '')}/?ref=${influencer.referralCode}`;

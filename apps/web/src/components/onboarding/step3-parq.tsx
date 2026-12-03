@@ -47,7 +47,6 @@ export function Step3Parq({
   onToggleDeclaration: (id: string, checked: boolean) => void;
   onSubmit: () => void;
   onBack?: () => void;
-  /** -1 = abertura, 0..8 = perguntas, 9 = confirmações. */
   initialScreen?: number;
   onScreenChange?: (screen: number) => void;
   submitting: boolean;

@@ -5,7 +5,6 @@ import { PHONE_VERIFICATION_TEMPLATE, phoneVerificationMessage } from './message
 
 const logger = { info: vi.fn(), warn: vi.fn(), setContext: vi.fn() } as never;
 
-/** Simula `fetchInstances` → `sendPresence` → `sendText`, todas OK, nessa ordem. */
 function mockConnectedSendFlow() {
   return vi
     .spyOn(globalThis, 'fetch')
@@ -66,8 +65,6 @@ describe('EvolutionHttpTransport (painel "Sistema → Integração")', () => {
     expect(t.hasCredentials()).toBe(false);
   });
 
-  // Achado de QA 2026-08-25: sem este aviso, o app sobe normal, o painel diz "conectado"
-  // e o inbound morre em silêncio — só se descobre tentando mandar mensagem de verdade.
   it('com EVOLUTION_API_KEY mas sem EVOLUTION_WEBHOOK_TOKEN: avisa que o inbound não vai funcionar', () => {
     const localLogger = { info: vi.fn(), warn: vi.fn(), setContext: vi.fn() } as never;
     new EvolutionHttpTransport('http://localhost:8081', 'k', localLogger, {
@@ -193,10 +190,6 @@ describe('EvolutionHttpTransport (painel "Sistema → Integração")', () => {
     fetchSpy.mockRestore();
   });
 
-  // Achado 2026-09-02: com o mesmo número reaproveitado em instâncias de teste sucessivas
-  // (cada nova instância derruba a sessão da anterior — conflito "device_removed" do
-  // WhatsApp), `fetchInstances` devolve várias linhas em ordem ASCENDENTE de criação. Pegar
-  // o índice [0] cru resolvia sempre a instância mais ANTIGA (já morta), nunca a viva.
   it('currentInstanceName: com várias instâncias, escolhe a mais RECENTE (createdAt), não a primeira do array', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(
@@ -344,12 +337,11 @@ describe('EvolutionHttpTransport (WhatsappTransport)', () => {
       .mockResolvedValueOnce(new Response('[]', { status: 200 }));
     const t = new EvolutionHttpTransport('http://localhost:8081', 'k', logger);
     await expect(t.send({ to: '+5541999999999', text: 'oi' })).resolves.toBeUndefined();
-    // Só a consulta de instância (fetchInstances) — nenhum envio de fato.
     expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 
   it('send: com instância conectada, "digitando" com atraso 15-20s ANTES do texto', async () => {
-    randomSpy.mockReturnValue(0); // extremo inferior: delay = 15000
+    randomSpy.mockReturnValue(0);
     const fetchSpy = mockConnectedSendFlow();
     const t = new EvolutionHttpTransport('http://localhost:8081', 'k', logger);
 
@@ -389,7 +381,7 @@ describe('EvolutionHttpTransport (WhatsappTransport)', () => {
 
   it('send: resposta sem id (ou onSent que falha) nunca derruba um envio que já saiu', async () => {
     randomSpy.mockReturnValue(0);
-    mockConnectedSendFlow(); // resposta de envio sem corpo
+    mockConnectedSendFlow();
     const onSent = vi.fn();
     const t = new EvolutionHttpTransport('http://localhost:8081', 'k', logger, undefined, onSent);
     await expect(t.send({ to: '+5541999999999', text: 'oi' })).resolves.toBeUndefined();
@@ -488,9 +480,6 @@ describe('EvolutionHttpTransport (WhatsappTransport)', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 
-  // Achado 2026-08-22 (US-2.6-PDF): documento do protocolo também sai pela EvolutionAPI,
-  // contrato confirmado em `dist/validate/message.schema.js`
-  // (`mediaMessageSchema`) do container real, não a doc prosa.
   it('sendDocument: POST /message/sendMedia com mediatype document e fileName (com humanização)', async () => {
     randomSpy.mockReturnValue(0);
     const fetchSpy = mockConnectedSendFlow();
@@ -517,11 +506,6 @@ describe('EvolutionHttpTransport (WhatsappTransport)', () => {
     });
   });
 
-  // Achado 2026-08-25: `media` com `localhost`/`127.0.0.1` é inalcançável para a
-  // EvolutionAPI (roda no container Docker, não no host) — falhava com "Owned media
-  // must be a url or base64" ao tentar buscar o PDF sozinha. `PUBLIC_SITE_URL` local
-  // aponta pro `apps/web` no host (`http://localhost:3000`), correto para o link de
-  // texto do titular, mas precisa virar `host.docker.internal` só para este transporte.
   it('sendDocument: reescreve localhost/127.0.0.1 para host.docker.internal (container Docker)', async () => {
     randomSpy.mockReturnValue(0);
     const fetchSpy = mockConnectedSendFlow();
@@ -594,7 +578,6 @@ describe('EvolutionHttpTransport — webhook de ENTRADA (US-3.1-EVO)', () => {
     expect(JSON.parse(String(init?.body))).toEqual({
       webhook: {
         enabled: true,
-        // localhost do host não é alcançável de dentro do container.
         url: 'http://host.docker.internal:3001/api/v1/webhook/whatsapp/evolution',
         headers: { 'x-movivo-webhook-token': 'tok', 'content-type': 'application/json' },
         byEvents: false,

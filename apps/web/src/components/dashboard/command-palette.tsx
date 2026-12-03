@@ -1,10 +1,5 @@
 'use client';
 
-/**
- * Busca de telas (⌘K / Ctrl+K), como o "Search…" da referência: digita o nome da tela ou da
- * categoria e vai direto, sem abrir o menu. Só lista o que o papel pode abrir (os grupos já
- * chegam filtrados pela capability).
- */
 import { CornerDownLeft, Search, type LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
@@ -19,7 +14,6 @@ export interface PaletteItem {
   icon: LucideIcon;
 }
 
-/** Sem acento e em minúsculas: "conteudo" encontra "Conteúdo". */
 function normalize(text: string): string {
   return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
@@ -33,7 +27,6 @@ export function filterPalette(items: readonly PaletteItem[], query: string): Pal
   });
 }
 
-/** Atalho de teclado global: ⌘K no Mac, Ctrl+K nos demais. */
 export function usePaletteShortcut(onOpen: () => void) {
   useEffect(() => {
     function onKey(event: globalThis.KeyboardEvent) {

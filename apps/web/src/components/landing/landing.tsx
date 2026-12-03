@@ -19,7 +19,6 @@ import { Nutrition } from './sections/nutrition';
 import { Pricing } from './sections/pricing';
 import { Trust } from './sections/trust';
 
-/** Dados estruturados só com fatos da página: organização, site, serviço, planos e FAQ. */
 function StructuredData() {
   const data = buildLandingStructuredData(publicEnv.siteUrl);
   return (
@@ -30,14 +29,6 @@ function StructuredData() {
   );
 }
 
-/**
- * Página de vendas da MOVIVO, em dez atos. Sequência de decisão: a dor e a oferta (Hero)
- * → o problema e a resposta (uma estratégia só) → como funciona, no WhatsApp → o
- * acompanhamento que evita o recomeço → quem está por trás (responde "é só uma IA?" logo
- * depois de a dúvida nascer) → modalidades e para quem é → nutrição → a oferta → objeções
- * (FAQ) → CTA final. Os temas seguem alternando escuro e claro. Um só caminho de conversão:
- * o trial pela anamnese.
- */
 export function Landing() {
   return (
     <div className={cn(styles.root, landingFontVariables)} data-landing-root="">

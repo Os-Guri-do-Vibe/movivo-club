@@ -1,10 +1,3 @@
-/**
- * Nutrição contínua: plano versionado, base de alimentos e registros de refeição.
- *
- * Os totais de uma refeição são SEMPRE calculados no servidor a partir de `food_items`
- * (cálculo determinístico). A foto de refeição só ajuda a identificar itens e porções, que o
- * aluno confirma — micronutriente nunca é "lido" de uma imagem.
- */
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -51,12 +44,7 @@ export const nutritionPlans = pgTable(
   {
     id: primaryKeyColumn(),
     userId: ownerColumn(),
-    /** Sequência interna (todo rascunho ganha uma). O número que o aluno e a equipe veem é o de baixo. */
     version: integer('version').notNull(),
-    /**
-     * V1, V2…: só o que chegou ao aluno conta. Atribuída quando o plano vira `ACTIVE`; rascunho
-     * que falhou, foi regerado ou editado antes do envio fica `null`.
-     */
     deliveredVersion: integer('delivered_version'),
     status: varchar('status', { length: 16 }).notNull().default('DRAFT'),
     goalId: uuid('goal_id').references(() => studentGoals.id, { onDelete: 'set null' }),
@@ -67,10 +55,8 @@ export const nutritionPlans = pgTable(
       .notNull()
       .default(sql`'{}'::jsonb`),
     publishedAt: eventTimestamp('published_at'),
-    /** Quem liberou o protocolo (aprovação ou emenda); nulo na liberação automática. */
     signedBy: uuid('signed_by').references(() => staff.id, { onDelete: 'set null' }),
     signedAt: eventTimestamp('signed_at'),
-    /** SHA-256 do conteúdo no momento da liberação (`plan-signature.ts`). */
     signatureHash: varchar('signature_hash', { length: 64 }),
     ...timestampColumns,
   },
@@ -90,31 +76,22 @@ export const nutritionPlans = pgTable(
   ],
 );
 
-/** Base de alimentos (global, sem dado de titular): TACO + itens cadastrados pela equipe. */
 export const foodItems = pgTable(
   'food_items',
   {
     id: primaryKeyColumn(),
     source: varchar('source', { length: 16 }).notNull(),
-    /** Código na fonte (ex.: número do alimento na TACO). */
     sourceCode: varchar('source_code', { length: 32 }),
     name: varchar('name', { length: 200 }).notNull(),
-    /** Nome sem acento e em minúsculas, para busca. */
     searchName: varchar('search_name', { length: 200 }).notNull(),
     category: varchar('category', { length: 80 }).notNull(),
     per100g: jsonb('per_100g').$type<NutrientsPer100g>().notNull(),
     active: boolean('active').notNull().default(true),
-    /**
-     * Criado, editado ou excluído pela equipe no painel. A reimportação da TACO não sobrescreve
-     * nem reativa o alimento com esta marca.
-     */
     teamEditedAt: eventTimestamp('team_edited_at'),
     ...timestampColumns,
   },
   (t) => [
     unique('uq_food_items_source_code').on(t.source, t.sourceCode),
-    // ~600 itens (TACO + customizados): busca por ILIKE sem índice de trigrama, que exigiria
-    // a extensão pg_trgm só para isso.
     index('idx_food_items_active').on(t.active, t.category),
     checkOneOf('ck_food_items_source', t.source, ['TACO', 'CUSTOM']),
   ],
@@ -130,9 +107,7 @@ export const foodLogs = pgTable(
     items: jsonb('items').$type<FoodLogItem[]>().notNull(),
     totals: jsonb('totals').$type<NutrientTotals>().notNull(),
     source: varchar('source', { length: 16 }).notNull(),
-    /** Itens confirmados pelo aluno (registro por foto/texto só conta depois disso). */
     confirmed: boolean('confirmed').notNull().default(false),
-    /** Caminho da foto no armazenamento privado, quando o registro veio de imagem. */
     photoPath: varchar('photo_path', { length: 120 }),
     hunger: integer('hunger'),
     ...timestampColumns,

@@ -1,12 +1,3 @@
-/**
- * Integração — geração e publicação do plano. Pré-requisito: `pnpm run infra:up`, com o
- * contêiner `movivo-api` parado (os workers dele disputariam os jobs).
- *
- * O AgentRunner é substituído por um treinador falso que devolve saídas válidas por construção:
- * o que se prova aqui é a ORQUESTRAÇÃO com Postgres real — decisão do motor de políticas,
- * publicação transacional, agenda da primeira semana, eventos, link do aluno e os caminhos de
- * exceção (emergência, PAR-Q, política que exige humano, idempotência).
- */
 import 'reflect-metadata';
 
 import { type INestApplication } from '@nestjs/common';
@@ -45,9 +36,8 @@ let app: INestApplication;
 let db: TenantDatabase;
 let service: PlanGenerationService;
 const created: string[] = [];
-const TODAY = new Date('2026-11-04T15:00:00.000Z'); // quarta-feira
+const TODAY = new Date('2026-11-04T15:00:00.000Z');
 
-/** Casos de protocolo do aluno, na ordem em que entraram na fila. */
 async function protocolCases(userId: string) {
   return db.runAsSystem((tx) =>
     tx
@@ -86,7 +76,6 @@ describe('geração do plano', () => {
     const result = await service.generate(userId, { now: TODAY });
     expect(result.status).toBe('PENDING_REVIEW');
 
-    // Nada vai ao aluno antes: dois rascunhos, um caso opcional por protocolo, com prazo de 2h.
     const queued = await protocolCases(userId);
     expect(queued.map((c) => c.domain).sort()).toEqual(['NUTRITION', 'TRAINING']);
     for (const row of queued) {
@@ -131,7 +120,6 @@ describe('geração do plano', () => {
     );
     expect(nutrition).toMatchObject({ status: 'ACTIVE', version: 1 });
 
-    // Agenda: nada no passado e nenhum dia com duas sessões.
     const scheduled = await db.runAsSystem((tx) =>
       tx.select().from(scheduledSessions).where(eq(scheduledSessions.userId, userId)),
     );
@@ -140,7 +128,6 @@ describe('geração do plano', () => {
     const days = scheduled.map((s) => s.scheduledOn);
     expect(new Set(days).size).toBe(days.length);
 
-    // Trilha de decisão: proposta → decisão → execução para as três ações.
     const proposals = await db.runAsSystem((tx) =>
       tx.select().from(coachingProposals).where(eq(coachingProposals.userId, userId)),
     );
@@ -152,8 +139,6 @@ describe('geração do plano', () => {
     const decisions = await db.runAsSystem((tx) =>
       tx.select().from(coachingDecisions).where(eq(coachingDecisions.userId, userId)),
     );
-    // Estratégia executada pelo motor; cada protocolo foi PERGUNTADO ao entrar na fila e depois
-    // liberado automaticamente quando a janela venceu.
     expect(decisions.map((d) => `${d.decidedBy}:${d.verdict}`).sort()).toEqual([
       'AUTO_RELEASE:EXECUTE',
       'AUTO_RELEASE:EXECUTE',
@@ -207,7 +192,6 @@ describe('geração do plano', () => {
       tx.select().from(trainingPlans).where(eq(trainingPlans.userId, userId)),
     );
     if (!draft) throw new Error('a geração não criou o protocolo de treino');
-    // Um segundo rascunho que nunca chega ao aluno (geração refeita antes do envio).
     await db.runAsSystem((tx) =>
       app.get(PlanPublisher).createTrainingDraft(tx, {
         userId,
@@ -237,7 +221,6 @@ describe('geração do plano', () => {
       ]),
     );
 
-    // Mudança num protocolo já entregue (emenda/troca): V2 — sem colidir com o rascunho órfão.
     await db.runAsSystem((tx) =>
       app.get(DomainCommands).amendTrainingPlan(tx, userId, draft.structure, '2026-11-04'),
     );
@@ -269,7 +252,6 @@ describe('geração do plano', () => {
     expect(spy).toHaveBeenCalled();
     spy.mockRestore();
 
-    // Treino e alimentação foram gerados por inteiro, mas ficam em rascunho até a liberação.
     const [training] = await db.runAsSystem((tx) =>
       tx.select().from(trainingPlans).where(eq(trainingPlans.userId, userId)),
     );
@@ -282,11 +264,9 @@ describe('geração do plano', () => {
     const queued = await protocolCases(userId);
     expect(queued.map((c) => c.domain).sort()).toEqual(['NUTRITION', 'TRAINING']);
     for (const row of queued) {
-      // Obrigatória: sem prazo de liberação automática.
       expect(row).toMatchObject({ reviewUrgency: 'MANDATORY', autoReleaseAt: null });
     }
 
-    // A janela não libera a revisão obrigatória.
     await releaseOptionalProtocols(app, userId, TODAY);
     const after = await protocolCases(userId);
     expect(after.every((c) => c.status !== 'RESOLVED')).toBe(true);
@@ -362,8 +342,6 @@ describe('geração do plano', () => {
       tx.select().from(scheduledSessions).where(eq(scheduledSessions.userId, userId)),
     );
     expect(scheduled).toHaveLength(0);
-    // O treino foi encaminhado pela política (obrigatório); a alimentação, mesmo com `AUTO`,
-    // também passa pela fila, como revisão opcional.
     const cases = await protocolCases(userId);
     expect(cases).toHaveLength(2);
     expect(cases.find((c) => c.domain === 'TRAINING')?.reviewUrgency).toBe('MANDATORY');

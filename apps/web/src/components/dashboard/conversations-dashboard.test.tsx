@@ -86,7 +86,6 @@ const msg = (
   content,
   createdAt,
   messageType,
-  // Sem origem registrada nas linhas de saída (o rótulo cai em "MOVIVO"); o aluno é o aluno.
   origin: direction === 'INBOUND' ? 'STUDENT' : null,
   media: null,
   ...extra,
@@ -127,7 +126,6 @@ describe('ConversationsDashboard', () => {
     const items = within(await screen.findByRole('list', { name: 'Conversas' }));
     expect(items.getByText('Ana Souza')).toBeVisible();
     expect(items.getByText('+55 (11) 99999-0001')).toBeVisible();
-    // Sem nome, o telefone vira o título (e aparece também como subtítulo).
     expect(items.getAllByText('+55 (11) 99999-0002').length).toBeGreaterThan(0);
     expect(screen.getByText('Selecione uma conversa')).toBeInTheDocument();
   });
@@ -193,7 +191,6 @@ describe('ConversationsDashboard', () => {
     const first = await within(log).findByText('Boa, Ana!');
     const second = within(log).getByText('Hoje é treino de perna.');
     const third = within(log).getByText('Bora?');
-    // Cada trecho é o seu próprio balão, todos do mesmo remetente (um rótulo só).
     const bubble = (el: HTMLElement) => el.closest('div') as HTMLElement;
     expect(new Set([bubble(first), bubble(second), bubble(third)]).size).toBe(3);
     expect(bubble(first).parentElement).toBe(bubble(third).parentElement);
@@ -222,7 +219,6 @@ describe('ConversationsDashboard', () => {
     expect(within(log).getByText('antigo').tagName).toBe('S');
     expect(within(log).getByText('3x10').tagName).toBe('CODE');
     expect(within(log).getAllByRole('listitem')).toHaveLength(2);
-    // Os marcadores não aparecem como texto.
     expect(log.textContent).not.toMatch(/[*~`]/);
   });
 
@@ -257,11 +253,9 @@ describe('ConversationsDashboard', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Ana Souza/ }));
     const player = await screen.findByRole('group', { name: /Áudio de/ });
     const audioBubble = screen.getByText(long).closest('.rounded-2xl') as HTMLElement;
-    // Player e transcrição no mesmo balão, de largura fixa (não cresce com o texto).
     expect(audioBubble).toContainElement(player);
     expect(audioBubble.className).toContain('w-[min(85%,20rem)]');
     expect(player).toHaveClass('w-full');
-    // Balão de texto cresce com o conteúdo até a medida de leitura.
     const textBubble = screen.getByText('Resposta em texto').closest('.rounded-2xl') as HTMLElement;
     expect(textBubble.className).toContain('max-w-[min(85%,34rem)]');
   });
@@ -314,9 +308,7 @@ describe('ConversationsDashboard', () => {
         'src',
         `/api/dashboard/conversations/${ANA}/messages/aud1/media`,
       );
-      // Não baixa o arquivo (acesso auditado) antes do play.
       expect(player).toHaveAttribute('preload', 'none');
-      // Nota de voz: play, posição arrastável, duração e velocidade.
       const voice = within(log).getByRole('group', { name: 'Áudio de Ana Souza, 1:05' });
       expect(within(voice).getByRole('button', { name: 'Reproduzir áudio' })).toBeInTheDocument();
       expect(within(voice).getByRole('slider', { name: 'Posição no áudio' })).toBeInTheDocument();
@@ -594,7 +586,6 @@ describe('ConversationsDashboard — atendimento manual', () => {
   });
 });
 
-/** EventSource controlável: o teste dispara abertura, erro e eventos do servidor à mão. */
 class FakeEventSource {
   static instances: FakeEventSource[] = [];
   onopen: (() => void) | null = null;
@@ -625,10 +616,6 @@ class FakeEventSource {
     );
   }
 }
-/**
- * O stream abre num efeito que roda DEPOIS da lista renderizar (e, sob carga, depois do
- * `findBy*` que o teste acabou de esperar): quem usa precisa esperar, não assumir.
- */
 const stream = async (): Promise<FakeEventSource> => {
   await waitFor(() => expect(FakeEventSource.instances.length).toBeGreaterThan(0));
   return FakeEventSource.instances.at(-1) as FakeEventSource;
@@ -665,7 +652,6 @@ describe('ConversationsDashboard — tempo real', () => {
     getConversations.mockResolvedValue(list);
     const { unmount } = render(<ConversationsDashboard />);
     await screen.findByRole('list', { name: 'Conversas' });
-    // O stream abre num efeito que roda depois da lista renderizar: espera, não assume.
     await waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
     expect((await stream()).url).toBe('/api/dashboard/conversations/events');
     unmount();
@@ -694,14 +680,13 @@ describe('ConversationsDashboard — tempo real', () => {
 
     expect(await within(log).findByText('Tudo bem?')).toBeVisible();
     expect(getNewerConversationMessages).toHaveBeenCalledWith(ANA, '2026-10-09T15:00:00.000Z');
-    // A mensagem já exibida (m1) não duplica e o histórico não foi recarregado do zero.
     expect(within(log).getAllByText('Oi!')).toHaveLength(1);
     expect(getConversationMessages).toHaveBeenCalledTimes(1);
   });
 
   it('áudio que estava baixando vira player quando o servidor avisa de novo (mesmo id)', async () => {
     const at = '2026-10-10T18:00:00.000Z';
-    const AUDIO_ID = '33333333-3333-4333-8333-333333333333'; // o evento exige UUID
+    const AUDIO_ID = '33333333-3333-4333-8333-333333333333';
     const pending = msg(AUDIO_ID, 'INBOUND', '', at, 'AUDIO', {
       media: { kind: 'AUDIO', status: 'PENDING', mimeType: null, seconds: 8 },
     });
@@ -724,7 +709,6 @@ describe('ConversationsDashboard — tempo real', () => {
     await waitFor(() => expect(container.querySelector('audio')).not.toBeNull());
     expect(within(log).queryByText('Carregando áudio…')).toBeNull();
     expect(within(log).getByText('transcrito')).toBeVisible();
-    // Releu só aquela mensagem, pelo id — não recarregou a conversa.
     expect(getConversationMessage).toHaveBeenCalledWith(ANA, AUDIO_ID);
     expect(getConversationMessages).toHaveBeenCalledTimes(1);
   });
@@ -735,11 +719,9 @@ describe('ConversationsDashboard — tempo real', () => {
       msg('m1', 'INBOUND', 'Oi!', '2026-10-09T15:00:00.000Z'),
       msg('m3', 'INBOUND', 'Obrigado!', '2026-10-09T15:02:00.000Z'),
     ]);
-    // O "depois da última" não traz a do celular (horário anterior à última exibida)…
     getNewerConversationMessages.mockResolvedValue(
       history([msg('m3', 'INBOUND', 'Obrigado!', '2026-10-09T15:02:00.000Z')]),
     );
-    // …então o painel a busca pelo id do aviso.
     getConversationMessage.mockResolvedValue(
       history([
         msg(PHONE_ID, 'OUTBOUND', 'Treino ajustado!', '2026-10-09T15:01:00.000Z', 'TEXT', {
@@ -778,7 +760,6 @@ describe('ConversationsDashboard — tempo real', () => {
       'conversation.message',
       messageEvent(ANA, { direction: 'OUTBOUND', messageId: 'm9' }),
     );
-    // Um aviso sem messageId (outro autor) ainda dispara a busca — o de m9 não.
     expect(getNewerConversationMessages).not.toHaveBeenCalled();
   });
 
@@ -830,14 +811,14 @@ describe('ConversationsDashboard — tempo real', () => {
 
   it('ao reconectar, busca o que pode ter chegado durante a queda', async () => {
     await openAna();
-    (await stream()).open(); // 1ª conexão: nada a recuperar
+    (await stream()).open();
     expect(getNewerConversationMessages).not.toHaveBeenCalled();
 
     getNewerConversationMessages.mockResolvedValue(
       history([msg('m3', 'INBOUND', 'enquanto você estava fora', '2026-10-10T19:00:00.000Z')]),
     );
     (await stream()).fail();
-    (await stream()).open(); // reconexão
+    (await stream()).open();
 
     expect(await screen.findByText('enquanto você estava fora')).toBeVisible();
   });
@@ -994,7 +975,7 @@ describe('ConversationsDashboard — mensagens não lidas', () => {
     });
 
     const bruno = screen.getByRole('button', { name: /\+55 \(11\) 99999-0002/ });
-    expect(badge(bruno)).toHaveTextContent('3'); // 1 do servidor + 2 ao vivo
+    expect(badge(bruno)).toHaveTextContent('3');
   });
 
   it('mensagem enviada por nós (OUTBOUND) não conta como não lida', async () => {

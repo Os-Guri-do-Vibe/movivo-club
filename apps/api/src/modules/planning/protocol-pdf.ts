@@ -1,13 +1,3 @@
-/**
- * PDFs do protocolo enviados ao aluno pelo WhatsApp: o de treino, o de alimentação e o de
- * suplementação da prova. Gerados na hora a partir do plano vigente e nunca armazenados.
- *
- * Design idêntico ao do PDF da versão anterior (`protocol-pdf.service.ts` da main): folha única
- * contínua (largura A4, altura automática; o aluno lê no celular e nenhuma tabela é cortada),
- * faixa petróleo com a marca centralizada, "Informações do aluno" em duas colunas, caixa coral
- * de explicação, uma tabela por treino (cabeçalho petróleo, linhas zebradas, contorno petróleo),
- * legenda e rodapé com o símbolo. Fontes Hanken Grotesk e JetBrains Mono.
- */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import pdfMake from 'pdfmake';
@@ -72,7 +62,7 @@ const COLOR = {
   musgoTenue: '#D5DED2',
 } as const;
 
-const PAGE_WIDTH_PT = 595.28; // A4
+const PAGE_WIDTH_PT = 595.28;
 const MARGIN = { left: 40, top: 40, right: 40, bottom: 56 };
 const CONTENT_WIDTH = PAGE_WIDTH_PT - MARGIN.left - MARGIN.right;
 
@@ -110,7 +100,6 @@ function ensureFontsRegistered(): void {
       bolditalics: join(FONTS_DIR, 'JetBrainsMono-Bold.ttf'),
     },
   });
-  // Leitura de arquivo local só das fontes; logo e símbolo entram como data URI.
   pdfMake.setLocalAccessPolicy((path) => path.startsWith(FONTS_DIR));
   pdfMake.setUrlAccessPolicy(() => false);
   fontsRegistered = true;
@@ -123,16 +112,12 @@ function pngDataUri(filename: string): string {
 const t = (text: string) => pdfText(text);
 const br = (iso: string) => iso.split('-').reverse().join('/');
 
-/** Data final do protocolo: início + semanas das fases − 1 dia. */
 function endDate(startsOn: string, weeks: number): string {
   const date = new Date(`${startsOn}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + weeks * 7 - 1);
   return date.toISOString().slice(0, 10);
 }
 
-// --- Peças do layout (iguais às do PDF da main) -------------------------------------------------
-
-/** Linha "rótulo em negrito : valor" da seção "Informações do aluno". */
 function infoRow(label: string, value: string, mono = false): Content {
   return {
     columns: [
@@ -172,7 +157,6 @@ const mono = (
   } = {},
 ): TableCell => ({ text, font: 'JetBrainsMono', fontSize: 8.5, ...extra });
 
-/** Tabela no padrão do PDF: cabeçalho petróleo, linhas zebradas e contorno petróleo. */
 function styledTable(table: Table): ContentTable {
   return {
     table,
@@ -181,7 +165,6 @@ function styledTable(table: Table): ContentTable {
         rowIndex === 0 ? COLOR.petroleo : rowIndex % 2 === 0 ? COLOR.nevoaElevada : null,
       hLineWidth: (rowIndex: number, node) =>
         rowIndex === 0 || rowIndex === node.table.body.length ? 1 : 0.5,
-      // Contorno fino petróleo no perímetro (tudo ali pertence ao mesmo bloco); sem divisória vertical.
       vLineWidth: (colIndex: number, node) =>
         colIndex === 0 || colIndex === node.table.widths?.length ? 1 : 0,
       hLineColor: (rowIndex: number, node) =>
@@ -200,7 +183,6 @@ const legendLine = (term: string, text: string): Content => ({
   margin: [0, 0, 0, 3],
 });
 
-/** Divisória e símbolo da marca: o rodapé não leva texto. */
 function closing(): Content[] {
   return [
     {
@@ -225,7 +207,6 @@ async function build(content: Content[], docTitle: string): Promise<Buffer> {
   ensureFontsRegistered();
   const definition: TDocumentDefinitions = {
     info: { title: `MOVIVO: ${docTitle}`, author: 'MOVIVO' },
-    // Folha única contínua (largura A4, altura automática): ninguém imprime o protocolo.
     pageSize: { width: PAGE_WIDTH_PT, height: 'auto' },
     pageMargins: [MARGIN.left, MARGIN.top, MARGIN.right, MARGIN.bottom],
     defaultStyle: { font: 'Hanken', fontSize: 10, color: COLOR.grafite, lineHeight: 1.25 },
@@ -238,9 +219,7 @@ async function build(content: Content[], docTitle: string): Promise<Buffer> {
       symbol: pngDataUri('movivo-symbol.png'),
     },
     content: [
-      // A faixa é pintada em `background`; o logo vai por cima, sem sair do fluxo vertical.
       { image: 'logo', width: 110, absolutePosition: { x: (PAGE_WIDTH_PT - 110) / 2, y: 28 } },
-      // A faixa tem 96 pt e o fluxo já começa na margem de 40: o espaçador cobre os 56 restantes.
       { text: '', margin: [0, 66, 0, 0] },
       ...content,
       ...closing(),
@@ -254,8 +233,6 @@ async function build(content: Content[], docTitle: string): Promise<Buffer> {
   };
   return pdfMake.createPdf(definition).getBuffer();
 }
-
-// --- Treino --------------------------------------------------------------------------------------
 
 function restLabel(seconds: number): string {
   if (seconds <= 60) return `${seconds} s`;
@@ -273,7 +250,6 @@ function amount(entry: { durationSeconds?: number; reps?: { min: number; max: nu
 
 type Align = 'left' | 'center' | 'right';
 
-/** Rótulo de coluna: caixa-alta em mono, discreto, sobre a faixa clara. */
 const colHead = (text: string, alignment: Align = 'left'): TableCell => ({
   text: text.toUpperCase(),
   font: 'JetBrainsMono',
@@ -295,7 +271,6 @@ interface SessionTableSpec {
   rows: Row[];
 }
 
-/** Um treino = uma tabela: título e meta na barra petróleo, foco, colunas e as linhas do treino. */
 function sessionTable(session: PlanSession, spec: SessionTableSpec): Content {
   const columns = spec.widths?.length ?? 1;
   const { content } = session;
@@ -384,18 +359,11 @@ function strengthSpec(exercises: readonly StrengthExercise[]): SessionTableSpec 
   };
 }
 
-/** Alvo em destaque: é o critério do trecho, então é o que o olho encontra primeiro. */
 const targetCell = (target: EnduranceTarget): TableCell =>
   mono(targetLabel(target), { fontSize: 8.5, bold: true, color: COLOR.petroleo });
 
 const dash = (): TableCell => mono('–', { fontSize: 8.5, color: COLOR.musgo, alignment: 'center' });
 
-/**
- * As duas referências ao lado do alvo: ritmo para correr na rua e velocidade para a esteira. O
- * aluno usa a do lugar em que for correr. Vêm com "~" e em tom discreto, para ler como
- * estimativa e nunca como meta; a unidade fica no título da coluna. Quando o alvo já é o ritmo,
- * a coluna de ritmo não o repete.
- */
 function referenceCells(
   reference: PaceReference | undefined,
   target?: EnduranceTarget,
@@ -422,9 +390,7 @@ function runningSpec(
 ): SessionTableSpec {
   const withReference = content.segments.some((s) => s.paceReference);
   const stageLabel = (s: (typeof content.segments)[number]) =>
-    // Espaço fixo entre "×" e o número: se a etapa quebrar a linha, o "× 4" desce inteiro.
     `${SEGMENT_LABELS[s.type] ?? s.type}${s.repeat && s.repeat > 1 ? ` ×\u00A0${s.repeat}` : ''}`;
-  // Sem 5 km informado não há referência: a tabela fica como sempre foi, sem coluna vazia.
   if (!withReference) {
     return {
       widths: ['*', 54, 86, 96],
@@ -437,8 +403,6 @@ function runningSpec(
       ]),
     };
   }
-  // Com as duas referências, a observação desce para baixo do nome da etapa (como nos exercícios
-  // de força) e as colunas ficam para os números.
   return {
     widths: ['*', 46, 100, 74, 70],
     head: [colHead('Etapa'), colHead('Volume'), colHead('Alvo'), ...REFERENCE_HEAD()],
@@ -492,7 +456,6 @@ function hyroxSpec(
       ...(withReference ? referenceCells(undefined) : []),
     ];
   });
-  // Circuito em voltas: a primeira linha diz quantas vezes repetir os blocos abaixo.
   if (content.rounds > 1) {
     rows.unshift([
       { text: `${content.rounds} voltas`, fontSize: 9.5, bold: true, color: COLOR.petroleo },
@@ -544,11 +507,9 @@ const LOAD_GLOSSARY: Readonly<Record<StrengthExercise['loadStrategy'], string>> 
   RIR: 'escolha a carga que deixe as repetições em reserva indicadas ao fim da série.',
 };
 
-/** Dados do aluno que o PDF mostra no cabeçalho; vêm do perfil, não do plano (a página pública não os carrega). */
 export interface PdfStudent {
   fullName: string | null;
   ageYears: number | null;
-  /** Primeira pesagem registrada (a do cadastro). */
   initialWeightKg: number | null;
   heightCm: number | null;
   biologicalSex: 'MALE' | 'FEMALE' | null;
@@ -580,12 +541,6 @@ const WEEKDAY_NAMES: Readonly<Record<Weekday, string>> = {
   SUN: 'Domingo',
 };
 
-/**
- * Dias da semana de um treino na distribuição FIXA do protocolo: os que o profissional marcou e,
- * sem marcação, os da semana-base (segunda a domingo, a que se repete). Nunca a agenda de uma
- * semana específica: a primeira começa no dia da liberação e misturá-la à seguinte deixava dias
- * vazios e dois treinos no mesmo dia. Vazio = o dia ainda não foi definido.
- */
 function sessionWeekdays(
   training: NonNullable<PlanRead['training']>,
   session: PlanSession,
@@ -600,12 +555,10 @@ function sessionWeekdays(
 }
 
 interface DayGroup {
-  /** `null` = treinos sem dia definido. */
   day: Weekday | null;
   sessions: PlanSession[];
 }
 
-/** Treinos agrupados pelos dias da semana (segunda a domingo); vários no mesmo dia ficam juntos. */
 function weekGroups(
   training: NonNullable<PlanRead['training']>,
   sessions: readonly PlanSession[],
@@ -625,7 +578,6 @@ function weekGroups(
 
 const dayName = (day: Weekday | null) => (day ? WEEKDAY_NAMES[day] : 'Dia a definir');
 
-/** Visão rápida da semana: um dia por linha, com todos os treinos do dia. */
 function weekOverview(groups: readonly DayGroup[]): Content {
   return styledTable({
     headerRows: 1,
@@ -684,7 +636,6 @@ function dayHeading(day: Weekday | null): Content {
   };
 }
 
-/** Os treinos dia a dia; um treino que se repete na semana só traz a tabela na primeira vez. */
 function weekSessions(groups: readonly DayGroup[]): Content[] {
   const shown = new Map<string, Weekday | null>();
   return groups.flatMap(({ day, sessions }) => [
@@ -707,7 +658,6 @@ function weekSessions(groups: readonly DayGroup[]): Content[] {
 
 const kg = (value: number) => `${value.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} kg`;
 
-/** Os três passos do cartão "Como o protocolo funciona", conforme o que o plano tem. */
 export function howItWorks(plan: {
   hasStrength: boolean;
   hasRuns: boolean;
@@ -728,7 +678,6 @@ export function howItWorks(plan: {
   return steps.map((text, i): [string, string] => [String(i + 1).padStart(2, '0'), text]);
 }
 
-/** O que o aluno vai encontrar em cada tabela de treino. */
 export function sessionsSubtitle(plan: { hasStrength: boolean; hasRuns: boolean }): string {
   const strength = 'séries, repetições, descanso e RIR (repetições em reserva)';
   const runs = 'as etapas de cada corrida, com volume e alvo de intensidade';
@@ -736,13 +685,11 @@ export function sessionsSubtitle(plan: { hasStrength: boolean; hasRuns: boolean 
   return `Dia a dia, com ${plan.hasRuns ? runs : strength}.`;
 }
 
-/** Um trecho de corrida (da corrida ou do HYROX), pelo que a legenda precisa dele. */
 interface RunTarget {
   target: EnduranceTarget;
   paceReference?: PaceReference;
 }
 
-/** Legenda dos treinos de corrida: o que é a zona e como ler a referência de ritmo/velocidade. */
 function runLegend(runs: readonly RunTarget[], references: readonly PaceReference[]): Content[] {
   const lines: Content[] = [];
   if (runs.some((r) => r.target.by === 'ZONE')) {
@@ -784,7 +731,6 @@ export function trainingPlanPdf(plan: PlanRead, student?: PdfStudent): Promise<B
     new Set(exercises.map((e) => e.technique).filter((x) => x !== undefined)),
   );
   const loads = Array.from(new Set(exercises.map((e) => e.loadStrategy)));
-  // Trechos de corrida (corrida e HYROX): o que a legenda e as instruções precisam explicar.
   const runTargets = structure.sessions.flatMap((s): RunTarget[] => {
     if (s.content.modality === 'RUNNING') return s.content.segments;
     if (s.content.modality === 'HYROX') {
@@ -862,11 +808,8 @@ export function trainingPlanPdf(plan: PlanRead, student?: PdfStudent): Promise<B
   return build(content, 'Protocolo de treino');
 }
 
-// --- Alimentação ---------------------------------------------------------------------------------
-
 const kcal = (n: number) => n.toLocaleString('pt-BR');
 const liters = (ml: number) => `${(ml / 1000).toLocaleString('pt-BR')} L`;
-/** "2.600" quando a meta é um número só; "2.400–2.600" quando é uma faixa. */
 export const rangeValue = (d: Pick<DailyTargets, 'energyKcal'>) =>
   d.energyKcal.min === d.energyKcal.max
     ? kcal(d.energyKcal.max)
@@ -875,9 +818,7 @@ const brl = (value: number) =>
   value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const OPTION_LABELS = ['A', 'B', 'C'];
 
-/** Grade do cardápio: 3 colunas fixas, todas as refeições alinhadas entre si. */
 const MENU_WIDTHS: Table['widths'] = ['*', 96, 52];
-/** Largura útil dentro de cada cartão de metas (a coluna não conta o preenchimento de 14 pt). */
 const CARD_WIDTH = (CONTENT_WIDTH - 10 - 4 * 14) / 2;
 
 const caps = (text: string, color: string = COLOR.musgo): Content => ({
@@ -889,7 +830,6 @@ const caps = (text: string, color: string = COLOR.musgo): Content => ({
   color,
 });
 
-/** Título de seção: texto + filete verde curto, igual em todas as seções. */
 function sectionTitle(text: string, hint?: string, top = 22): Content[] {
   return [
     { text, style: 'h2', margin: [0, top, 0, 3] },
@@ -901,10 +841,6 @@ function sectionTitle(text: string, hint?: string, top = 22): Content[] {
   ];
 }
 
-/**
- * Energia do dia em barras horizontais: treino e descanso lado a lado, na mesma escala, para o
- * aluno ver de relance quanto o dia de treino pede a mais.
- */
 function energyChart(s: NutritionPlanStructure): Content {
   const top = Math.max(s.trainingDay.energyKcal.max, s.restDay.energyKcal.max);
   const labelW = 92;
@@ -959,7 +895,6 @@ interface SummaryCard {
   note?: string;
 }
 
-/** Cartão de resumo: texto do plano e três regras de uso, em colunas iguais, com filete verde. */
 function summaryCard({ label, text, steps, note }: SummaryCard): Content {
   return {
     table: {
@@ -1024,11 +959,6 @@ function summaryCard({ label, text, steps, note }: SummaryCard): Content {
 type Row = TableCell[];
 type RowKind = 'title' | 'guidance' | 'columns' | 'option' | 'item';
 
-/**
- * Layout das tabelas premium (uma por refeição ou por treino): barra petróleo no título, faixa
- * clara para orientação, colunas e opções, e só linhas finas entre os itens. `inner` é o
- * respiro lateral entre colunas (as bordas externas têm sempre 12 pt).
- */
 function premiumLayout(kinds: readonly RowKind[], inner = 12): CustomTableLayout {
   return {
     fillColor: (i: number) => {
@@ -1062,7 +992,6 @@ const MACROS = [
   { key: 'fatG', label: 'Gordura', kcalPerG: 9, color: COLOR.coral },
 ] as const;
 
-/** Cartão de metas de um tipo de dia: energia em destaque, macros em barras e fibras/água. */
 function targetCard(label: string, d: DailyTargets): Content[] {
   const total = MACROS.reduce((sum, m) => sum + d[m.key] * m.kcalPerG, 0);
   const nameW = 70;
@@ -1168,7 +1097,6 @@ function targetsCards(s: NutritionPlanStructure): Content {
     layout: {
       fillColor: () => COLOR.nevoa,
       hLineWidth: () => 0,
-      // O respiro entre os cartões é uma linha branca vertical.
       vLineWidth: (i: number) => (i === 1 ? 10 : 0),
       vLineColor: () => COLOR.branco,
       paddingLeft: () => 14,
@@ -1179,7 +1107,6 @@ function targetsCards(s: NutritionPlanStructure): Content {
   };
 }
 
-/** Largura útil de cada um dos 3 cartões de refeição livre (miolo menos respiros e padding). */
 const FREE_CARD_WIDTH = (CONTENT_WIDTH - 2 * 10 - 6 * 12) / 3;
 
 const FREE_MEALS_HINT =
@@ -1260,10 +1187,6 @@ function freeMealCard(
   };
 }
 
-/**
- * Refeições livres: frequência semanal e três opções prévias lado a lado, mais a orientação de
- * escolher outra com a ajuda da MOVIVO. Bloco indivisível: nenhum cartão sai cortado.
- */
 function freeMealsSection(free: FreeMeals): Content {
   const cards = free.options.map(freeMealCard);
   const cardRows = [
@@ -1356,10 +1279,6 @@ function freeMealsSection(free: FreeMeals): Content {
   };
 }
 
-/**
- * Uma refeição = uma tabela: barra petróleo com o nome e a meta, a orientação e, uma abaixo da
- * outra, as opções (A, B, C) com os alimentos e a quantidade. As trocas ficam sob o alimento.
- */
 function mealTable(meal: NutritionPlanStructure['meals'][number]): Content {
   const options = meal.options ?? [];
   const meanKcal = options.length
@@ -1472,7 +1391,6 @@ function mealTable(meal: NutritionPlanStructure['meals'][number]): Content {
   };
 }
 
-/** Orientações numeradas, em duas colunas alinhadas (número e texto). */
 function guidelinesTable(guidelines: readonly string[]): Content {
   return {
     table: {
@@ -1600,15 +1518,8 @@ export function nutritionPlanPdf(plan: PlanRead, student?: PdfStudent): Promise<
   return build(content, 'Protocolo alimentar');
 }
 
-// --- Suplementação da prova ---------------------------------------------------------------------
-
 const RACE_PHASES = ['DAYS_BEFORE', 'RACE_MORNING', 'DURING', 'AFTER'] as const;
 
-/**
- * Protocolo de suplementação da prova, no mesmo design dos protocolos de treino e alimentação:
- * dados da prova, como o protocolo funciona, metas por hora, passo a passo por fase, recursos
- * ergogênicos, testes nos treinos e cuidados.
- */
 export function raceFuelingPdf(input: {
   details: RaceDetails;
   protocol: FuelingProtocol;

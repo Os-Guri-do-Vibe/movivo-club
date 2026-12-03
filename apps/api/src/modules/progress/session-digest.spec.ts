@@ -40,7 +40,7 @@ describe('strengthDigest', () => {
     const digest = strengthDigest({
       planned,
       sets: [
-        set('agachamento', 0, 10, 20), // aquecimento: ignorado
+        set('agachamento', 0, 10, 20),
         set('agachamento', 1, 8, 62.5),
         set('agachamento', 2, 7, 62.5),
         set('agachamento', 3, 6, 62.5, 0),

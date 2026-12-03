@@ -1,18 +1,3 @@
-/**
- * Contrato da **base de referência de exercícios** administrável (achado 2026-09-02).
- *
- * Até aqui o catálogo era um array `const` compilado em `exercise-catalog.ts` — a única
- * peça "L0" (travada em código) de todo o pipeline de IA que não tinha equivalente
- * parametrizável na plataforma (metodologia, persona, FAQ, temas proibidos e regras de
- * guardrail já vivem no banco, versionados e editáveis pelo Control Center). Esse desvio
- * também limitava a variedade real de exercícios disponível pra geração: 51 entradas fixas
- * contra o vocabulário de centenas de variações nomeadas da metodologia publicada.
- *
- * Mesmo molde de `faq.schema.ts`: `PUBLISHED`/`RETIRED`, versionado por `exerciseKey`,
- * sem estágio de aprovação separado (o ADMIN publica direto, como o FAQ) — a garantia de
- * segurança clínica continua sendo o `ValidationService`, que lê a mesma base publicada
- * como gabarito, não o fluxo de edição.
- */
 import { z } from 'zod';
 
 import { controlCenterMetaSchema } from './control-center.schema';
@@ -65,18 +50,12 @@ export const catalogExerciseCandidateSchema = z.object({
     .min(1)
     .max(trainingLocationSchema.options.length)
     .refine((locations) => new Set(locations).size === locations.length, 'locais repetidos'),
-  /**
-   * Níveis de aluno para os quais o exercício é indicado (achado 2026-09-29, decisão do
-   * fundador): a IA só recebe o exercício para alunos de um nível marcado aqui. Substitui o
-   * antigo `minLevel` (nível mínimo, monotônico). Ao menos um nível, sem repetição.
-   */
   levels: z
     .array(exerciseLevelSchema)
     .min(1)
     .max(3)
     .refine((levels) => new Set(levels).size === levels.length, 'níveis repetidos'),
   contraindicatedFor: z.array(contraindicationTagSchema).max(11),
-  /** Ids de outras entradas do catálogo, mesmo padrão de movimento. Validado no servidor. */
   substitutes: z.array(z.string().regex(exerciseKeyPattern)).max(10),
   measurement: exerciseMeasurementSchema.optional(),
   durationSecondsRange: z
@@ -84,12 +63,6 @@ export const catalogExerciseCandidateSchema = z.object({
     .refine((r) => r.max >= r.min, 'max deve ser >= min')
     .optional(),
   minRestSeconds: z.int().nonnegative().optional(),
-  /**
-   * Vídeo de execução curado (achado 2026-09-02, painel "Exercícios"). Quando presente, o
-   * `ProtocolGeneratorService` vincula este link automaticamente em todo exercício
-   * prescrito com este `exerciseKey` — a IA nunca preenche isso sozinha (evita alucinar
-   * URL quebrada, mesma cautela de `protocol.schema.ts#protocolExerciseSchema.videoUrl`).
-   */
   videoUrl: z.url().max(500).optional(),
 });
 export type CatalogExerciseCandidate = z.infer<typeof catalogExerciseCandidateSchema>;
@@ -106,11 +79,6 @@ export const retireExerciseCatalogEntrySchema = z.object({
 });
 export type RetireExerciseCatalogEntryInput = z.infer<typeof retireExerciseCatalogEntrySchema>;
 
-/**
- * Favoritar/desfavoritar (achado 2026-09-26) — sem `changeNote`: é um toggle de
- * preferência de prescrição do RT, não uma mudança de conteúdo clínico versionada
- * (diferente de `publish`/`retire` acima).
- */
 export const favoriteExerciseCatalogEntrySchema = z.object({
   exerciseKey: z.string().regex(exerciseKeyPattern),
 });
@@ -125,7 +93,6 @@ export const exerciseCatalogEntryVersionSchema = catalogExerciseCandidateSchema.
   createdBy: z.string().nullable(),
   createdAt: z.iso.datetime(),
   current: z.boolean(),
-  /** Preferido pelo RT para prescrição (achado 2026-09-26) — ver `favoriteExerciseCatalogEntrySchema`. */
   isFavorite: z.boolean(),
 });
 export type ExerciseCatalogEntryVersion = z.infer<typeof exerciseCatalogEntryVersionSchema>;

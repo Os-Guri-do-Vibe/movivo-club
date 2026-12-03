@@ -29,7 +29,6 @@ const post = (over: Partial<SocialPost>): SocialPost => ({
   format: 'CARROSSEL',
   status: 'READY',
   pillar: 'EDUCACAO',
-  // 2099-12-02 18:00 em Brasília.
   scheduledAt: '2099-12-02T21:00:00.000Z',
   caption: 'Legenda',
   hashtags: '#treino',
@@ -109,7 +108,6 @@ const response: SocialCalendarResponse = {
 };
 
 beforeEach(() => {
-  // Só o relógio: "hoje" é 30/11/2099, e o post de 01/11 está atrasado.
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2099-11-30T15:00:00Z'));
   for (const fn of Object.values(api)) {
@@ -236,7 +234,6 @@ describe('SocialCalendarDashboard', () => {
     expect(within(networks).getByText('@movivo')).toBeVisible();
     expect(within(networks).getByText('150')).toBeVisible();
     expect(within(networks).getAllByText('Perfil não cadastrado')).toHaveLength(4);
-    // Rede removida não aparece.
     expect(within(networks).queryByText('Orkut')).toBeNull();
   });
 
@@ -246,7 +243,6 @@ describe('SocialCalendarDashboard', () => {
     const networks = await screen.findByRole('region', { name: 'Nossas redes' });
     await userEvent.click(within(networks).getByRole('button', { name: 'Nova rede' }));
     const dialog = screen.getByRole('dialog');
-    // Redes já cadastradas não aparecem de novo na lista.
     expect(within(dialog).queryByRole('option', { name: 'Instagram' })).toBeNull();
     await userEvent.selectOptions(within(dialog).getByLabelText('Rede'), 'THREADS');
     expect(within(dialog).getByLabelText('Nome')).toHaveValue('Threads');

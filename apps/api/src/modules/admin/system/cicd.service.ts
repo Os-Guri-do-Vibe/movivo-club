@@ -1,10 +1,3 @@
-/**
- * Sistema → CI/CD: lê e aciona o GitHub Actions com o token guardado no servidor (ou trocado em
- * Integrações & Chaves). O token nunca sai do servidor nem vai para log.
- *
- * Ações (rodar de novo, cancelar, disparar deploy) exigem `SYSTEM_DEPLOY` (só ADMIN) e
- * reconfirmação; só os workflows de `DISPATCHABLE_WORKFLOWS` podem ser disparados.
- */
 import {
   BadGatewayException,
   BadRequestException,

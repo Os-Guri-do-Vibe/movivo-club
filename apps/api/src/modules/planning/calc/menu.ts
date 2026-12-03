@@ -1,10 +1,3 @@
-/**
- * Cardápio do plano alimentar: o modelo ESCOLHE os alimentos e as proporções; o código calcula
- * tudo o que é número. Porções ajustadas à meta da refeição, nutrientes da TACO, trocas
- * equivalentes (mesma energia, mesmo grupo de alimento) e a seleção dos alimentos que o agente
- * pode usar (sem restrição, sem alergia, sem o que o aluno evita, com o que ele gosta primeiro).
- * Funções puras: a mesma entrada gera sempre o mesmo cardápio.
- */
 import { z } from 'zod';
 
 import {
@@ -22,9 +15,6 @@ import {
 import { fold } from '../tasks/common';
 import { FORBIDDEN_FOODS, mentions } from './food-rules';
 
-// --- Alimentos candidatos --------------------------------------------------------------------
-
-/** Alimento da base (por 100 g) que o agente pode usar no cardápio. */
 export const foodCandidateSchema = z.object({
   id: z.string().min(1).max(60),
   name: z.string().min(1).max(120),
@@ -37,7 +27,6 @@ export const foodCandidateSchema = z.object({
 });
 export type FoodCandidate = z.infer<typeof foodCandidateSchema>;
 
-/** Linha da base de alimentos, como o banco devolve. */
 export interface FoodRow {
   id: string;
   name: string;
@@ -52,7 +41,6 @@ export interface FoodRow {
 }
 
 const EXCLUDED_CATEGORIES = new Set([
-  // Valores estimados pelo agente, ainda sem revisão da equipe: não montam planos.
   FOOD_AI_CATEGORY,
   'Bebidas (alcoólicas e não alcoólicas)',
   'Produtos açucarados',
@@ -60,7 +48,6 @@ const EXCLUDED_CATEGORIES = new Set([
   'Outros alimentos industrializados',
   'Alimentos preparados',
 ]);
-/** Categorias em que o alimento cru não é comido (arroz cru, frango cru). */
 const COOKED_ONLY = [
   'Cereais e derivados',
   'Carnes e derivados',
@@ -114,13 +101,9 @@ const PROCESSED = [
   'coracao',
   'farinha, de arroz',
 ];
-/** Cereais comidos crus (aveia em flocos). */
 const RAW_OK = /^(aveia|granola|quinoa)/;
-/** Pronto para comer: ganha prioridade sobre o cru entre os alimentos que se cozinham. */
 const READY = /, (cozid|assad|grelhad)/;
-/** Tubérculos e raízes que ninguém come crus. */
 const RAW_TUBER = /(mandioca|inhame|batata|abobora|chuchu|vagem)[^,]*, cru/;
-/** Produto em pó ("Creme de arroz, pó"): não é alimento do prato. */
 const POWDER = /(,|\bem) po$|, po,/;
 const STAPLES = [
   'frango',
@@ -225,15 +208,10 @@ const CATEGORY_CAP: ReadonlyArray<[string, number]> = [
   ['Gorduras e óleos', 4],
 ];
 
-/** Nome da TACO como se fala ("Ovo, de galinha, inteiro, cozido" → "Ovo de galinha cozido"). */
 export function cleanFoodName(name: string): string {
   return normalizeFoodName(name);
 }
 
-/**
- * Palavras que aparecem no texto livre do aluno sem serem alimento ("não gosto de nada com
- * coco": só "coco" interessa).
- */
 const FILLER_WORDS: ReadonlySet<string> = new Set([
   'que',
   'com',
@@ -302,26 +280,16 @@ const FILLER_WORDS: ReadonlySet<string> = new Set([
   'frita',
 ]);
 
-/**
- * Singular de uma palavra em português, pelas regras gerais de plural ("ovos" → "ovo", "mamões"
- * → "mamao", "pasteis" → "pastel", "nozes" → "noz"). O aluno escreve "não gosto de ovos" e a
- * tabela diz "Ovo, de galinha": sem isso a aversão não casava com o alimento.
- */
 export function singular(word: string): string {
   if (word.length <= 3) return word;
   if (/(oes|aes)$/.test(word)) return `${word.slice(0, -3)}ao`;
   if (/(ais|eis|ois|uis)$/.test(word) && word.length > 4) return `${word.slice(0, -2)}l`;
   if (/ns$/.test(word)) return `${word.slice(0, -2)}m`;
-  // "flores" → "flor", "nozes" → "noz"; "lebres" (consoante antes do r) só perde o "s".
   if (/([aeiou]res|zes)$/.test(word) && word.length > 4) return word.slice(0, -2);
   if (/s$/.test(word) && !/ss$/.test(word)) return word.slice(0, -1);
   return word;
 }
 
-/**
- * Palavras do texto livre do aluno ("arroz, frango e banana"), no singular, sem acento e sem as
- * palavras de ligação.
- */
 export function tokensOf(text: string | null | undefined): string[] {
   if (!text) return [];
   const tokens = fold(text)
@@ -339,11 +307,6 @@ export interface CandidateFilter {
   dislikedFoods?: string | null;
 }
 
-/**
- * Alimentos que o agente pode usar: sem restrição, sem alergia e sem o que o aluno evita; o que
- * ele gosta e os básicos de mercado vêm primeiro, com teto por categoria para a lista caber no
- * prompt e cobrir todos os grupos.
- */
 export function selectFoodCandidates(
   rows: readonly FoodRow[],
   filter: CandidateFilter,
@@ -389,11 +352,9 @@ export function selectFoodCandidates(
   }
   const picked: FoodCandidate[] = [];
   for (const [category, cap] of CATEGORY_CAP) {
-    // Os gostos e os básicos primeiro; dentro do mesmo peso, o nome mais curto (o alimento simples).
     const ranked = scored
       .filter((s) => s.category.startsWith(category))
       .sort((a, b) => b.score - a.score || a.food.name.length - b.food.name.length);
-    // Só os básicos e o que o aluno gosta; os demais entram apenas para a categoria não ficar vazia.
     const common = ranked.filter((s) => s.score > 0);
     const chosen = common.length >= MIN_PER_CATEGORY ? common : ranked;
     picked.push(...chosen.slice(0, cap).map((s) => s.food));
@@ -401,12 +362,9 @@ export function selectFoodCandidates(
   return picked;
 }
 
-// --- Grupos de troca ---------------------------------------------------------------------------
-
 export type FoodGroup =
   'STARCH' | 'LEGUME' | 'PROTEIN' | 'DAIRY' | 'FRUIT' | 'VEG' | 'FAT' | 'OTHER';
 
-/** Grupo de substituição: arroz troca com batata e macarrão; frango com carne e ovo; fruta com fruta. */
 export function groupOf(food: FoodCandidate): FoodGroup {
   const category = food.category;
   if (category.startsWith('Cereais')) return 'STARCH';
@@ -422,13 +380,10 @@ export function groupOf(food: FoodCandidate): FoodGroup {
   if (category.startsWith('Frutas')) return 'FRUIT';
   if (category.startsWith('Nozes') || category.startsWith('Gorduras')) return 'FAT';
   if (category.startsWith('Verduras')) {
-    // Raízes e tubérculos (batata, mandioca) são amido; folhas e legumes, não.
     return food.energyKcal >= 45 && food.carbsG * 4 >= food.energyKcal * 0.7 ? 'STARCH' : 'VEG';
   }
   return 'OTHER';
 }
-
-// --- Cardápio ------------------------------------------------------------------------------------
 
 export const draftUnitSchema = mealUnitSchema;
 
@@ -440,7 +395,6 @@ export type DraftSwap = z.infer<typeof draftSwapSchema>;
 
 export const draftItemSchema = z.object({
   foodId: z.string().min(1).max(60),
-  /** Quantidade que o modelo propõe; o servidor ajusta as proporções à meta da refeição. */
   grams: z.number().min(5).max(1_500),
   unit: draftUnitSchema.optional(),
   swaps: z.array(draftSwapSchema).max(3),
@@ -448,7 +402,6 @@ export const draftItemSchema = z.object({
 
 export const draftOptionSchema = z.object({
   title: z.string().trim().min(1).max(80),
-  /** Custo estimado da opção em reais (preço de mercado no Brasil). */
   estimatedCostBrl: z.number().min(0.3).max(200),
   items: z.array(draftItemSchema).min(1).max(8),
 });
@@ -463,41 +416,28 @@ export const draftMealSchema = z.object({
 });
 export type DraftMeal = z.infer<typeof draftMealSchema>;
 
-/** Quanto a opção pode se afastar da meta de energia da refeição depois do ajuste das porções. */
 export const ENERGY_TOLERANCE = 0.12;
-/** Faixa de proteína aceita em relação à meta da refeição. */
 export const PROTEIN_TOLERANCE = { min: 0.8, max: 1.35 };
-/** O ajuste das porções não pode mexer mais que isso: sinal de que as proporções estão erradas. */
 export const FIT_FACTOR = { min: 0.6, max: 1.6 };
-/** Quanto a quantidade da troca pode diferir da do alimento original. */
 export const SWAP_VOLUME = { min: 0.3, max: 3.5 };
-/** Nenhuma troca passa disso (um prato não comporta quase 1 kg de um só alimento). */
 export const MAX_SWAP_GRAMS = 600;
-/** Custo plausível por 1.000 kcal de comida (R$): abaixo ou acima disso a estimativa não fecha. */
 export const COST_PER_1000_KCAL = { min: 1.5, max: 40 };
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
 const roundTo = (value: number, step: number) => Math.round(value / step) * step;
 
-/** Medidas de volume, não de contagem: o aluno não conta colheres de arroz; pesa em gramas. */
 const NOT_COUNTABLE = /colher|concha|x[ií]cara|copo|punhado|por[cç][aã]o|pitada|fio\b|scoop|dose/i;
 
-/**
- * Só o que se conta em unidades inteiras fica como medida (ovo, banana, fatia, pão, pote). O
- * resto sai em gramas, ou em ml para líquidos: uma unidade só por alimento, sem "3,5 ovos".
- */
 export function countableUnit(unit: MealUnit | undefined): MealUnit | undefined {
   return unit && !NOT_COUNTABLE.test(unit.singular) ? unit : undefined;
 }
 
-/** Líquidos que o aluno mede em ml (leite, bebida vegetal, suco); 1 ml ≈ 1 g. */
 const LIQUID =
   /^(leite(?!,? (condensado|em p[oó]))|bebida|suco|[aá]gua|caldo|vitamina|refresco|caf[eé]|ch[aá])\b/i;
 export function isLiquid(name: string): boolean {
   return LIQUID.test(name.trim());
 }
 
-/** Gramas finais de um item: unidades inteiras da medida contável ou múltiplos de 5 g. */
 function snap(grams: number, unit: MealUnit | undefined): { grams: number; units?: number } {
   if (unit) {
     const units = Math.max(1, Math.round(grams / unit.grams));
@@ -532,18 +472,15 @@ export function sumTotals(
 }
 
 export interface MealTarget {
-  /** Energia da refeição (kcal) e proteína (g) que as opções precisam atingir. */
   energyKcal: number;
   proteinG: number;
 }
 
 export interface BuiltOption {
   option: MealOption;
-  /** Problemas que o modelo precisa corrigir (alimento fora da lista, meta errada, troca inválida). */
   issues: string[];
 }
 
-/** Troca equivalente: mesma energia do item original, quantidade calculada pelo servidor. */
 function buildSwap(
   item: MealItem,
   itemFood: FoodCandidate,
@@ -566,8 +503,6 @@ function buildSwap(
   const raw = (item.energyKcal / food.energyKcal) * 100;
   const unit = countableUnit(draft.unit);
   const snapped = snap(raw, unit);
-  // Troca que pede um volume muito diferente do alimento original não é prática (arroz por
-  // batata-inglesa, que é pouco calórica, daria quase 1 kg).
   if (
     snapped.grams > MAX_SWAP_GRAMS ||
     snapped.grams > item.grams * SWAP_VOLUME.max ||
@@ -587,12 +522,6 @@ function buildSwap(
   };
 }
 
-/**
- * Monta uma opção de cardápio: ajusta as porções para a energia da refeição (mantendo as
- * proporções que o modelo escolheu), calcula os nutrientes e as trocas equivalentes. Com
- * `fit: false` (edição do profissional) as quantidades ficam como foram prescritas e só se
- * recalculam os totais.
- */
 export function buildOption(
   draft: DraftOption,
   target: MealTarget,
@@ -689,7 +618,6 @@ export function buildOption(
   return { option, issues };
 }
 
-/** Energia que cada refeição precisa entregar: a média dos dois tipos de dia. */
 export function mealTarget(
   meal: { energyShare: number; proteinG: number },
   days: {
@@ -706,7 +634,6 @@ export function mealTarget(
   return { energyKcal: meal.energyShare * mean, proteinG: meal.proteinG };
 }
 
-/** Custo estimado de um dia: a média das opções de cada refeição, somada. */
 export function dailyCost(
   meals: ReadonlyArray<{ options?: ReadonlyArray<{ estimatedCostBrl: number }> }>,
 ): number {
@@ -717,7 +644,6 @@ export function dailyCost(
   }, 0);
 }
 
-/** Nome de cada alimento citado numa refeição (itens e trocas), para conferir restrições. */
 export function foodNamesOf(
   meal: DraftMeal,
   foods: ReadonlyMap<string, FoodCandidate>,
@@ -737,7 +663,6 @@ export function foodNamesOf(
   return names;
 }
 
-/** Escala as quantidades de um cardápio já montado (ajuste de meta de energia). */
 export function rescaleOption(option: MealOption, factor: number): MealOption {
   const scaleItem = <T extends MealItem | MealSwap>(entry: T): T => {
     const grams = entry.unit
@@ -774,10 +699,6 @@ export function rescaleOption(option: MealOption, factor: number): MealOption {
   return { ...option, items, totals: sumTotals(items, fiber) };
 }
 
-/**
- * Quantidade como o aluno mede: unidades inteiras para o que se conta ("3 ovos"), ml para
- * líquido ("250 ml") e gramas para o resto ("150 g"). Uma medida só, sem misturar.
- */
 export function quantityLabel(entry: {
   grams: number;
   name?: string;

@@ -1,9 +1,3 @@
-/**
- * Alimentos que o cardápio (plano alimentar e sugestões do WhatsApp) pode usar para um aluno:
- * a base TACO filtrada por restrição alimentar, alergia e o que ele evita, com o que gosta
- * primeiro. As leituras são da base de alimentos (sem dado de titular) e da fatia de segurança
- * do Estado do Aluno (alergias e gostos, só com consentimento de saúde).
- */
 import { Injectable } from '@nestjs/common';
 import { eq, inArray } from 'drizzle-orm';
 
@@ -21,7 +15,6 @@ import { fold, healthRecords } from '../planning/tasks/common';
 const LIKED = /alimentos que gosta:\s*([^|]+)/i;
 const DISLIKED = /alimentos que evita:\s*([^|]+)/i;
 
-/** Gostos e aversões de comida que o aluno declarou depois da anamnese (pelo WhatsApp). */
 export function declaredFoodPreferences(slice: unknown): { liked: string[]; disliked: string[] } {
   const rows = Array.isArray(slice)
     ? (slice as { domain?: string; key?: string; value?: unknown }[])
@@ -33,11 +26,6 @@ export function declaredFoodPreferences(slice: unknown): { liked: string[]; disl
   return { liked: foods('LIKES'), disliked: foods('DISLIKES') };
 }
 
-/**
- * Junta a anamnese com o que o aluno declarou depois. O mais recente vence: se ele disse na
- * anamnese que evita peixe e depois contou que passou a gostar, o peixe sai da lista do que evita
- * (e o contrário).
- */
 export function mergeFoodPreferences(
   anamnesis: { liked: string | null; disliked: string | null },
   declared: { liked: readonly string[]; disliked: readonly string[] },
@@ -70,7 +58,6 @@ export class FoodCandidatesService {
     private readonly state: StudentStateReader,
   ) {}
 
-  /** Alergias e gostos do aluno, lidos do Estado (vazio sem consentimento de saúde). */
   async preferencesOf(userId: string): Promise<StudentFoodPreferences> {
     const read = await this.state.read(userId, ['safety', 'preferences']);
     const records = healthRecords(read.slices as Record<string, unknown>);
@@ -102,7 +89,6 @@ export class FoodCandidatesService {
     return rows;
   }
 
-  /** Lista de alimentos permitidos para o aluno, já ordenada e com teto por categoria. */
   async forStudent(
     userId: string,
     dietaryRestrictions: readonly string[],
@@ -111,7 +97,6 @@ export class FoodCandidatesService {
     return selectFoodCandidates(rows, { dietaryRestrictions, ...preferences });
   }
 
-  /** Alimentos pelo id (edição do profissional): sem filtro, com os nutrientes por 100 g. */
   async byIds(ids: readonly string[]): Promise<FoodCandidate[]> {
     if (ids.length === 0) return [];
     return (await this.rows([...new Set(ids)])).map((row) => ({

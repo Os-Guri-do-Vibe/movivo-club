@@ -1,9 +1,3 @@
-/**
- * Painel "Sistema → Integração" — ferramenta INTERNA de teste do fluxo de WhatsApp via
- * EvolutionAPI. Arquivo separado do `control-center.service.spec.ts` (mesmo padrão de
- * `control-center-students.spec.ts`): esses dois métodos não tocam banco, só o
- * `EvolutionTransport` — reusar a fixture pesada dos outros seria ruído.
- */
 import { describe, expect, it, vi } from 'vitest';
 
 import type { DatabaseHealthService } from '../../core/database';
@@ -27,8 +21,6 @@ vi.mock('../whatsapp/evolution-transport', async (importOriginal) => ({
 }));
 
 function build(evolution: Partial<EvolutionTransport>) {
-  // `ensureWebhookConfigured` é reafirmado por `integration()` quando o estado vira
-  // CONNECTED (US-3.1-EVO); default no-op para os testes que não são sobre isso.
   const withDefaults = {
     ensureWebhookConfigured: vi.fn(async () => undefined),
     serverInfo: vi.fn(async () => ({ version: null, whatsappWebVersion: null })),

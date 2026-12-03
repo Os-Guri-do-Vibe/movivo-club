@@ -1,9 +1,5 @@
 'use client';
 
-/**
- * Formulários de Marketing (investimento, influenciadores, cupons, contratos): rótulo sempre
- * visível, ajuda curta em linguagem natural e erro do servidor mostrado no próprio diálogo.
- */
 import { Check, ChevronDown, Link2, Loader2 } from 'lucide-react';
 import { useCallback, useId, useState, type FormEvent, type ReactNode } from 'react';
 
@@ -29,13 +25,10 @@ export function FormField({
 }: {
   label: string;
   hint?: ReactNode;
-  /** Recebe o id que o controle deve usar, para o rótulo apontar para ele. */
   children: (id: string) => ReactNode;
   className?: string;
 }) {
   const id = useId();
-  // Subgrade de 3 linhas (rótulo, campo, ajuda): campos lado a lado ficam alinhados mesmo
-  // quando só um deles tem texto de ajuda ou o rótulo quebra em duas linhas.
   return (
     <div className={cn('row-span-3 grid min-w-0 grid-rows-subgrid gap-y-1.5', className)}>
       <label htmlFor={id} className="self-end text-xs font-semibold text-foreground">
@@ -47,15 +40,10 @@ export function FormField({
   );
 }
 
-/** Grade de formulário em colunas iguais (1 no celular, 2 a partir de `sm`). */
 export function FormGrid({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={cn('grid gap-x-4 gap-y-4 sm:grid-cols-2', className)}>{children}</div>;
 }
 
-/**
- * Opções de múltipla escolha no padrão da tela de Exercícios: cartão com borda, Checkbox da
- * MOVIVO e destaque verde quando marcado, em colunas iguais.
- */
 export function CheckboxCards<T extends string>({
   legend,
   options,
@@ -119,11 +107,8 @@ export function SelectInput<T extends string>({
   options: ReadonlyArray<{ value: T; label: string }>;
   disabled?: boolean;
   className?: string;
-  /** Nome acessível quando não há `<label>` visível (filtros). */
   ariaLabel?: string;
 }) {
-  // Seta própria (a nativa encosta na borda e muda de lugar em cada navegador): sempre a
-  // 12px da borda, com o texto parando antes dela.
   return (
     <div className={cn('relative min-w-0', className)}>
       <select
@@ -148,7 +133,6 @@ export function SelectInput<T extends string>({
   );
 }
 
-/** "1.234,56" / "1234.5" / "R$ 20" → centavos. `null` quando não é número. */
 export function parseMoneyToCents(text: string): number | null {
   const cleaned = text.replace(/[^\d,.-]/g, '').trim();
   if (!cleaned) return null;
@@ -167,7 +151,6 @@ export function parseDecimal(text: string): number | null {
   return text.trim() && Number.isFinite(value) ? value : null;
 }
 
-/** Ação assíncrona com estado de envio e erro legível. */
 export function useAction() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -187,7 +170,6 @@ export function useAction() {
   return { pending, error, setError, run };
 }
 
-/** Diálogo de formulário: título, campos, erro e um par de botões. */
 export function FormDialog({
   open,
   onOpenChange,
@@ -255,7 +237,6 @@ export function FormDialog({
   );
 }
 
-/** Botão de copiar com retorno "Copiado". `iconOnly` mostra só o ícone (tabelas). */
 export function CopyButton({
   text,
   label = 'Copiar',

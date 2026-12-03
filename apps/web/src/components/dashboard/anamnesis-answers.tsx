@@ -1,15 +1,5 @@
 'use client';
 
-/**
- * Respostas da anamnese do aluno, para o profissional que revisa o protocolo. Mostra o que o
- * aluno respondeu como ele leu no formulário (PT-BR, mesma ordem e mesmas etapas), com os
- * pontos de saúde no topo. A leitura é auditada pelo servidor; busca ao abrir (não ao montar a
- * tela), porque o conteúdo é dado de saúde.
- *
- * Layout: tela cheia no celular; janela central a partir do `sm`. Com espaço (container
- * `@4xl`), as etapas ficam numa coluna lateral; no estreito, viram chips roláveis acima do
- * conteúdo. O título de cada etapa fica preso no topo enquanto ela rola.
- */
 import type { AnamnesisAnswersView } from '@movivo/shared';
 import {
   AlertTriangle,
@@ -41,7 +31,6 @@ import { FOCUS_RING, ICON_BUTTON, StatusBadge } from './control-center-table';
 import { useControlCenterResource } from './control-center-ui';
 import { IconAction } from './icon-action';
 
-/** Tela cheia no celular; janela central e alta a partir do `sm`, com largura máxima. */
 const MODAL_CLASS = cn(
   'flex flex-col gap-0 overflow-hidden p-0',
   'top-0 left-0 h-dvh max-h-none w-full max-w-none translate-x-0 translate-y-0 rounded-none border-0',
@@ -49,13 +38,10 @@ const MODAL_CLASS = cn(
   'sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:border',
 );
 
-/** Mesma margem lateral para cabeçalho, conteúdo e títulos presos (que sangram até a borda). */
 const GUTTER = 'px-4 sm:px-8';
 const BLEED = '-mx-4 px-4 sm:-mx-8 sm:px-8';
 
 const pad = (step: number) => String(step).padStart(2, '0');
-
-// --- Valores ----------------------------------------------------------------------------------
 
 function Value({ value }: { value: AnswerValue }) {
   switch (value.kind) {
@@ -150,7 +136,6 @@ function RowNotes({ row }: { row: AnswerRow }) {
   );
 }
 
-/** Pergunta à esquerda e resposta à direita, com a mesma coluna de rótulo em toda a leitura. */
 function Row({ row }: { row: AnswerRow }) {
   return (
     <div className="grid gap-1 py-3 @xl:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] @xl:gap-6">
@@ -162,8 +147,6 @@ function Row({ row }: { row: AnswerRow }) {
     </div>
   );
 }
-
-// --- Seções -----------------------------------------------------------------------------------
 
 function Section({ section }: { section: AnswerSection }) {
   const headingId = useId();
@@ -373,9 +356,6 @@ function StepNav({
   );
 }
 
-// --- Conteúdo ---------------------------------------------------------------------------------
-
-/** Conteúdo da leitura (etapas, atalhos e pontos de atenção), sem o cabeçalho da janela. */
 export function AnamnesisAnswersContent({ view }: { view: AnamnesisAnswersView }) {
   const reading = useMemo(() => readAnamnesis(view), [view]);
   return <ReadingBody reading={reading} />;
@@ -395,7 +375,6 @@ function ReadingBody({ reading }: { reading: AnamnesisReading }) {
     setActive(step);
   }, []);
 
-  /** Etapa ativa no atalho: a última cujo topo já passou do topo da área de rolagem. */
   const onScroll = useCallback(() => {
     const root = scrollRef.current;
     if (!root) return;
@@ -431,8 +410,6 @@ function ReadingBody({ reading }: { reading: AnamnesisReading }) {
     </div>
   );
 }
-
-// --- Janela -----------------------------------------------------------------------------------
 
 function Header({
   reading,
@@ -541,7 +518,6 @@ function StateMessage({
   );
 }
 
-/** Busca as respostas; "sem anamnese enviada" (404) é um estado vazio, não um erro. */
 function Loaded({ caseId, onClose }: { caseId: string; onClose: () => void }) {
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -600,17 +576,14 @@ function Loaded({ caseId, onClose }: { caseId: string; onClose: () => void }) {
   );
 }
 
-/** Botão que abre as respostas da anamnese do aluno do caso. */
 export function AnamnesisAnswersButton({
   caseId,
   variant = 'button',
 }: {
   caseId: string;
-  /** `icon`: olho com dica, para a linha da Fila; `button`: botão com texto, na tela do caso. */
   variant?: 'button' | 'icon';
 }) {
   const [open, setOpen] = useState(false);
-  // Sem `DialogTrigger`, o Radix não sabe para onde devolver o foco ao fechar: devolve aqui.
   const triggerRef = useRef<HTMLSpanElement>(null);
   return (
     <>

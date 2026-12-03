@@ -32,7 +32,6 @@ describe('pré-preenchimento da anamnese antiga', () => {
     const modalities = ONBOARDING_STEP_SCHEMAS[3].parse(blocks.modalities);
     expect(modalities.modalities).toEqual([expect.objectContaining({ venue: 'HOME' })]);
     expect(blocks.modalities).not.toHaveProperty('venues');
-    // A anamnese antiga não perguntava o esporte externo: fica para o aluno responder na semana.
     expect(blocks.modalities).not.toHaveProperty('externalSports');
     expect(blocks.routine).not.toHaveProperty('externalSports');
     const routine = ONBOARDING_STEP_SCHEMAS[4].parse({

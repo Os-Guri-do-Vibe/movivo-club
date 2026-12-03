@@ -1,20 +1,3 @@
-/**
- * Avaliação OFFLINE da busca nos artigos (RAG): roda o conjunto de perguntas contra o corpus real
- * e mede recall e abstenção em vários pisos de similaridade. Serve para calibrar `RAG_MIN_COSINE`
- * e decidir se vale ligar `RAG_ENABLED`. Não chama nenhum modelo de linguagem (só o embedding).
- *
- * Compilado (`dist/`), como o `import-taco`: o Nest precisa dos metadados de decorators, que o `tsx` não gera.
- * Na VPS: `docker compose exec api node --enable-source-maps dist/scripts/rag-eval.js --sweep 0.2,0.3,0.4,0.5`
- *
- *   pnpm --filter @movivo/api rag:eval                              # no piso configurado
- *   pnpm --filter @movivo/api rag:eval -- --sweep 0.2,0.3,0.4,0.5   # varre pisos
- *   pnpm --filter @movivo/api rag:eval -- --min-recall 0.8 --min-abstention 0.8   # falha (exit 1) abaixo disso
- *   pnpm --filter @movivo/api rag:eval -- --set caminho/outro-conjunto.json
- *   pnpm --filter @movivo/api rag:eval -- --diagnose   # onde estava o trecho certo das que erraram
- *
- * Só vale com o embedding REAL (OPENAI_API_KEY + KNOWLEDGE_OPENAI_EMBEDDING_HEALTH_DATA_APPROVED):
- * o embedding de desenvolvimento é um saco de palavras, e os números dele não servem para calibrar.
- */
 import 'reflect-metadata';
 
 import { Module } from '@nestjs/common';
@@ -45,7 +28,6 @@ interface Args {
   sweep: number[] | null;
   minRecall: number | null;
   minAbstention: number | null;
-  /** Para cada pergunta que errou, mostra em que posição o trecho certo apareceu (top-10). */
   diagnose: boolean;
 }
 
@@ -91,7 +73,6 @@ async function main(): Promise<void> {
     }
     out(`Conjunto: ${args.set}\nSituação: ${set.status}\n`);
 
-    // Uma busca por pergunta, no menor piso; os demais pisos são aplicados depois, sem nova consulta.
     const ranked = new Map<string, RetrievedChunk[]>();
     for (const question of set.questions) {
       ranked.set(

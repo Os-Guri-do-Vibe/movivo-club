@@ -11,7 +11,6 @@ import {
   staffQueueAlertMessage,
 } from './message-templates';
 
-/** Guardrails inegociáveis: a copy nunca pode conter estes termos. */
 const FORBIDDEN = /diagn[óo]stico|tratamento|\bcura\b|garantid|garantia|prescri/i;
 
 const allTexts = [
@@ -28,10 +27,6 @@ describe('templates de WhatsApp', () => {
     for (const text of allTexts) expect(text).not.toMatch(FORBIDDEN);
   });
 
-  /**
-   * Regra de produto: o atendimento do WhatsApp nunca usa travessão "—", nem nas mensagens
-   * fixas. A saída livre do modelo passa por outra varredura; esta cobre a copy FIXA.
-   */
   it('nenhuma copy fixa usa travessão (—)', () => {
     for (const text of allTexts) expect(text).not.toContain('—');
   });
@@ -41,7 +36,6 @@ describe('templates de WhatsApp', () => {
   });
 
   it('variante de cuidado informa a revisão profissional', () => {
-    // Uma bolha só: os três parágrafos vão separados por linha em branco.
     expect(confirmationCareMessage('Ana')).toBe(
       [
         'Ana, recebemos suas respostas. Agradecemos a confiança.',
@@ -64,7 +58,6 @@ describe('templates de WhatsApp', () => {
         'Não compartilhe com ninguém, nem com quem disser ser da MOVIVO.\n' +
         'Se não foi você que pediu, é só ignorar esta mensagem.',
     );
-    // Uma bolha só: o código não pode ser quebrado em várias mensagens.
     expect(phoneVerificationMessage('268267')).not.toContain('\n---\n');
   });
 
@@ -76,7 +69,6 @@ describe('templates de WhatsApp', () => {
         'Em breve, você receberá tudo por aqui.',
       ].join('\n\n'),
     );
-    // Uma bolha só.
     expect(confirmationMessage('Ana')).not.toContain('\n---\n');
     expect(confirmationMessage('Ana')).not.toMatch(/2 horas|em até 2h|prazo/i);
   });

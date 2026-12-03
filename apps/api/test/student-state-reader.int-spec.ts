@@ -1,9 +1,3 @@
-/**
- * Integração — StudentStateReader. Pré-requisito: `pnpm run infra:up`.
- *
- * Prova com Postgres real que as fatias do Estado do Aluno saem montadas a partir das tabelas,
- * sem PII direta, e que registros de saúde só aparecem decifrados com consentimento ativo.
- */
 import 'reflect-metadata';
 
 import { readFileSync } from 'node:fs';
@@ -48,9 +42,7 @@ const admin = postgres({
   ).trimEnd(),
   database: env.DATABASE_NAME ?? 'movivo',
   max: 1,
-  onnotice: () => {
-    /* Notices SQL não devem registrar valores da fixture. */
-  },
+  onnotice: () => {},
 });
 
 let app: INestApplication;
@@ -224,12 +216,10 @@ describe('StudentStateReader', () => {
           WHERE user_id = ${userId}::uuid AND kind = 'MENSTRUAL_CYCLE'`
       )[0]?.n as number;
 
-    // Sem autorização: pede o aceite e guarda só a data pendente (nada no banco).
     expect(await cycle.handleInbound(userId, 'menstruei dia 1', 'k1', NOW)).toBe(true);
     expect(await records()).toBe(0);
     expect((await reader.read(userId, ['cycle'], NOW)).slices.cycle).toBeNull();
 
-    // Só o próprio titular grava o aceite.
     await expect(
       db.runAsSystem((tx) =>
         tx.execute(
@@ -250,7 +240,6 @@ describe('StudentStateReader', () => {
     });
     expect(JSON.stringify(read.slices.safety)).not.toContain('MENSTRUAL_CYCLE');
 
-    // Mesma menstruação não duplica.
     expect(await cycle.handleInbound(userId, 'menstruei ontem', 'k4', NOW)).toBe(true);
     expect(await records()).toBe(1);
 

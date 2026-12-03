@@ -45,7 +45,6 @@ function food(code: number, name: string, category: string, over: Record<string,
   };
 }
 
-/** 30 alimentos: 27 genéricos + um complemento (USDA) + Açaí e Arroz, que os testes procuram. */
 const FOODS = [
   food(1, 'Arroz, integral, cozido', 'Cereais e derivados', { energyKcal: 124, fiberG: null }),
   food(2, 'Açaí, polpa, congelada', 'Frutas e derivados', { energyKcal: 58 }),

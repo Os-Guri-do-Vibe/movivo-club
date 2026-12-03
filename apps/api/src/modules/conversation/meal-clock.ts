@@ -1,6 +1,5 @@
 import type { MealSlot } from '@movivo/shared';
 
-/** Refeição que faz sentido pela hora local, entre as do plano do aluno. */
 export function mealByClock(
   slots: readonly MealSlot[],
   now: Date,

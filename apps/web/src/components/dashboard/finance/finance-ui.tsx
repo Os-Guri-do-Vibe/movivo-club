@@ -1,10 +1,5 @@
 'use client';
 
-/**
- * Kit visual do Financeiro: formatação de dinheiro em centavos, rótulos de mês em PT-BR,
- * gráfico de barras mensal de uma série só e o nome do aluno com link para a ficha.
- * A composição (Panel, KpiStrip, BarList) é a mesma de Marketing.
- */
 import Link from 'next/link';
 import { useMemo, type ReactNode } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, XAxis, YAxis } from 'recharts';
@@ -14,8 +9,6 @@ import { cn } from '@/lib/utils';
 
 import { TBODY_ROW, THEAD_ROW } from '../control-center-table';
 import { FitTable } from '../marketing/marketing-ui';
-
-// --- Formatação ---------------------------------------------------------------------------
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const brlRound = new Intl.NumberFormat('pt-BR', {
@@ -30,23 +23,19 @@ const compact = new Intl.NumberFormat('pt-BR', {
 const integer = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
 const oneDecimal = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 
-/** Centavos → "R$ 1.234,56". `null` → "—". */
 export function money(cents: number | null | undefined): string {
   return cents === null || cents === undefined ? '—' : brl.format(cents / 100);
 }
 
-/** Centavos → "R$ 1.235" (números grandes nos KPIs, sem centavos). */
 export function moneyRound(cents: number | null | undefined): string {
   return cents === null || cents === undefined ? '—' : brlRound.format(cents / 100);
 }
 
-/** Centavos → "R$ 1,2 mil" (eixo do gráfico). */
 export function moneyCompact(cents: number): string {
   const value = cents / 100;
   return Math.abs(value) < 1000 ? brlRound.format(value) : `R$ ${compact.format(value)}`;
 }
 
-/** Valor com sinal explícito: "+ R$ 79,90" / "− R$ 79,90". */
 export function signedMoney(cents: number): string {
   if (cents === 0) return money(0);
   return `${cents > 0 ? '+' : '−'} ${brl.format(Math.abs(cents) / 100)}`;
@@ -75,25 +64,21 @@ const MONTHS = [
   'dezembro',
 ];
 
-/** "2026-11" → "nov/26". */
 export function monthShort(month: string): string {
   const [year = '', part = '1'] = month.split('-');
   return `${(MONTHS[Number(part) - 1] ?? '').slice(0, 3)}/${year.slice(2)}`;
 }
 
-/** "2026-11" → "novembro de 2026". */
 export function monthLong(month: string): string {
   const [year = '', part = '1'] = month.split('-');
   return `${MONTHS[Number(part) - 1] ?? ''} de ${year}`;
 }
 
-/** "2026-11" → "Novembro de 2026" (tabelas que atravessam anos). */
 export function monthYear(month: string): string {
   const text = monthLong(month);
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** "2026-11" → "Novembro". */
 export function monthName(month: string): string {
   const name = MONTHS[Number(month.split('-')[1] ?? '1') - 1] ?? '';
   return name.charAt(0).toUpperCase() + name.slice(1);
@@ -106,7 +91,6 @@ const dateFormat = new Intl.DateTimeFormat('pt-BR', {
   timeZone: 'America/Sao_Paulo',
 });
 
-/** ISO → "29/11/2026". Data pura ("2026-11-29") não sofre fuso. */
 export function shortDay(value: string | null | undefined): string {
   if (!value) return '—';
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -116,7 +100,6 @@ export function shortDay(value: string | null | undefined): string {
   return dateFormat.format(new Date(value));
 }
 
-/** Distância até/desde uma data em dias inteiros: "hoje", "em 3 dias", "há 5 dias". */
 export function relativeDays(value: string | null | undefined, now = Date.now()): string {
   if (!value) return 'nunca';
   const days = Math.round((new Date(value).getTime() - now) / 86_400_000);
@@ -126,10 +109,6 @@ export function relativeDays(value: string | null | undefined, now = Date.now())
   return days > 0 ? `em ${days} dias` : `há ${Math.abs(days)} dias`;
 }
 
-/**
- * Tira do começo da série os meses sem nenhum movimento (antes da empresa faturar), mantendo
- * pelo menos os últimos `keep` meses. Evita gráfico e tabela cheios de zeros.
- */
 export function fromFirstActivity<T>(
   rows: readonly T[],
   isEmpty: (row: T) => boolean,
@@ -140,9 +119,6 @@ export function fromFirstActivity<T>(
   return rows.slice(Math.max(0, start));
 }
 
-// --- Aluno --------------------------------------------------------------------------------
-
-/** Nome do aluno; vira link para a ficha quando quem vê tem acesso a Alunos. */
 export function StudentName({
   userId,
   name,
@@ -171,18 +147,11 @@ export function StudentName({
   );
 }
 
-// --- Gráfico mensal -----------------------------------------------------------------------
-
 export interface MonthPoint {
   month: string;
   value: number;
 }
 
-/**
- * Barras por mês, uma série só. Verde escuro no claro e Verde Pulso no escuro; valores
- * negativos (prejuízo) em coral, com a linha do zero marcada. O mês corrente fica mais claro:
- * ainda não acabou.
- */
 export function MonthlyBars({
   points,
   format,
@@ -271,9 +240,6 @@ export function MonthlyBars({
   );
 }
 
-// --- Linhas de valor ----------------------------------------------------------------------
-
-/** Linha "rótulo ........ valor" das pontes e resumos (movimento da receita, por assinante). */
 export function ValueRow({
   label,
   hint,
@@ -314,12 +280,9 @@ export function ValueRow({
   );
 }
 
-// --- Tabela -------------------------------------------------------------------------------
-
 export interface Column<T> {
   key: string;
   label: string;
-  /** Larguras em %, somando 100. */
   width: string;
   align?: 'left' | 'center' | 'right';
   render: (row: T) => ReactNode;
@@ -327,10 +290,6 @@ export interface Column<T> {
 
 const ALIGN = { left: 'text-left', center: 'text-center', right: 'text-right' } as const;
 
-/**
- * Tabela no padrão do painel: colunas proporcionais que cabem no desktop sem rolagem lateral;
- * no celular rola para o lado. A primeira coluna é o cabeçalho da linha.
- */
 export function DataTable<T>({
   label,
   columns,

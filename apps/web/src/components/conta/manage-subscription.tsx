@@ -17,12 +17,6 @@ import {
 
 import styles from './manage-subscription.module.css';
 
-/**
- * Ações self-service do portal (US-4.6/4.5): retomar, cancelar, pedir estorno por
- * arrependimento (7 dias) e assinar de novo.
- *
- * Cancelar é sempre visível e a um toque. Após a ação, revalida o estado do portal.
- */
 function track(event: string, props?: Record<string, unknown>): void {
   captureEvent(event, props);
 }
@@ -47,9 +41,7 @@ export function ManageSubscription({
   status: SubscriptionStatus;
   plan: SubscriptionPlanId;
   paymentMethod: PaymentMethodId | null;
-  /** Fim do prazo de arrependimento, enquanto o estorno ainda é possível. */
   refundEligibleUntil?: string | null;
-  /** Cancelado com período pago em curso: a recompra só vale a partir desta data. */
   canRepurchaseAt?: string | null;
 }) {
   const router = useRouter();

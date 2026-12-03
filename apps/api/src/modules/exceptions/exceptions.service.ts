@@ -1,8 +1,3 @@
-/**
- * Fila de exceções: o que o motor de políticas não resolveu sozinho chega aqui, para o
- * profissional do domínio certo (CREF treino, CRN nutrição, CRM médico). Toda decisão do
- * profissional vira decisão `STAFF` na trilha, com proposta, nota e execução.
- */
 import {
   BadRequestException,
   ConflictException,
@@ -86,10 +81,8 @@ import { ProposalRunner } from './proposal-runner.service';
 import { ReviewHoldService } from './review-hold.service';
 
 const PRIORITY_RANK = { URGENT: 0, HIGH: 1, NORMAL: 2, LOW: 3 } as const;
-/** Motivo gravado no caso quando o profissional pede o protocolo refeito do zero. */
 export const REGENERATION_NOTE = 'Regeneração completa do protocolo pedida pelo profissional.';
 
-/** O caso já foi encerrado por um pedido de regeneração (clique repetido recebe a mesma resposta). */
 function wasRegenerated(row: { status: string; resolution: Record<string, unknown> | null }) {
   return row.status === 'RESOLVED' && row.resolution?.outcome === 'REGENERATION_REQUESTED';
 }
@@ -104,23 +97,14 @@ const STATE_SLICES: readonly StateSlice[] = [
   'recentDecisions',
 ];
 
-/**
- * Quem está agindo. O PROFISSIONAL age no domínio do conselho dele, com registro ativo. O ADMIN
- * (fundador e sócio, que também é o profissional da MOVIVO) vê e resolve todos os domínios.
- */
 export interface Actor {
   staffId: string;
   role: 'PROFESSIONAL' | 'ADMIN';
   council: Council | null;
   councilActive: boolean;
-  /**
-   * Conselho com registro ATIVO cadastrado na conta, qualquer que seja o papel (o ADMIN, que é
-   * sócio e também profissional, pode ter o dele). É o que decide quem encerra sinal clínico.
-   */
   registeredCouncil: Council | null;
 }
 
-/** Mensagens da conversa mostradas no caso de troca: antes da abertura e logo depois. */
 const CASE_CONVERSATION_BEFORE = 20;
 const CASE_CONVERSATION_AFTER = 10;
 
@@ -130,11 +114,9 @@ export interface CaseConversationMessage {
   origin: string | null;
   content: string;
   createdAt: string;
-  /** Mensagem posterior à abertura do caso (a resposta da IA, a confirmação do aluno). */
   afterCase: boolean;
 }
 
-/** Caso de troca de exercício: proposta de troca ou troca sem equivalente seguro. */
 function isSwapCase(action: CoachingAction | undefined, subject: Record<string, string>): boolean {
   return action?.type === 'SUBSTITUTE_EXERCISE' || subject.source === 'SWAP_GAP';
 }
@@ -184,7 +166,6 @@ export class ExceptionsService {
     return actor.council ? domainsForCouncil(actor.council) : null;
   }
 
-  /** Pode agir neste domínio? Profissional: o do conselho dele, com registro ativo. ADMIN: todos. */
   private canAct(actor: Actor, domain: ExceptionDomain): boolean {
     return canActOnCase(actor, domain);
   }
@@ -229,7 +210,6 @@ export class ExceptionsService {
         )
         .orderBy(asc(exceptionCases.createdAt))
         .limit(200);
-      // O tipo da ação proposta (uma leitura só) diz à Fila o que está pendente em poucas palavras.
       const proposalIds = proposalIdsOf(cases);
       const proposals = proposalIds.length
         ? await tx
@@ -249,10 +229,6 @@ export class ExceptionsService {
       );
   }
 
-  /**
-   * Abertos (e urgentes) em cada painel e no total. A Fila conta alunos distintos (um cartão por
-   * aluno); Alertas contam casos (um item por caso). Uma consulta agregada, sem ler os casos.
-   */
   async summary(user: AuthenticatedUser): Promise<ExceptionsSummary> {
     const actor = await this.actorOf(user);
     return this.db.runAsSystem(async (tx) => {
@@ -265,7 +241,6 @@ export class ExceptionsService {
     });
   }
 
-  /** "Marcar todas como lidas" no sino: zera o número até chegar um caso novo. */
   async markNotificationsRead(user: AuthenticatedUser, now: Date = new Date()) {
     const actor = await this.actorOf(user);
     await this.db.runAsSystem((tx) =>
@@ -281,7 +256,6 @@ export class ExceptionsService {
     );
     if (!row) throw new NotFoundException('Caso não encontrado.');
     const domains = this.domainsOf(actor);
-    // Fora do domínio do profissional o caso nem existe para ele.
     if (domains && !domains.includes(row.domain as ExceptionDomain)) {
       throw new NotFoundException('Caso não encontrado.');
     }
@@ -340,12 +314,6 @@ export class ExceptionsService {
     };
   }
 
-  /**
-   * A conversa do WhatsApp em volta do pedido de troca (como na Fila da main): as mensagens até a
-   * abertura do caso e as respostas logo depois, para ver o que o aluno pediu, o que a IA
-   * respondeu e se ele confirmou. Na v2 a troca é quase sempre automática: aqui é visualização,
-   * registro e auditoria. Leitura de conversa = dado de saúde, fica na trilha de auditoria.
-   */
   private async caseConversationOf(
     staffId: string,
     row: { id: string; userId: string; createdAt: Date },
@@ -409,7 +377,6 @@ export class ExceptionsService {
     };
   }
 
-  /** O pedido em uma linha: sessão, troca, motivo e alcance (o resto está na proposta). */
   private async swapContextOf(
     action: CoachingAction | undefined,
     row: { userId: string; subject: Record<string, string> },
@@ -439,7 +406,6 @@ export class ExceptionsService {
     };
   }
 
-  /** Nome dos exercícios citados no caso (proposta de troca ou troca sem equivalente). */
   private exerciseNamesOf(
     action: CoachingAction | undefined,
     subject: Record<string, string>,
@@ -451,7 +417,6 @@ export class ExceptionsService {
     return ids.length > 0 ? this.protocols.exerciseNames(ids) : null;
   }
 
-  /** Arquivo original do exame do caso (só quem vê o caso; o acesso fica na auditoria). */
   async examFile(user: AuthenticatedUser, id: string) {
     const { actor, row } = await this.load(user, id);
     const examId = row.subject.examId;
@@ -492,7 +457,6 @@ export class ExceptionsService {
     return { id, status: 'IN_REVIEW' as const };
   }
 
-  /** Aprova a proposta pendente: o profissional decide e o comando de domínio é executado. */
   async approve(
     user: AuthenticatedUser,
     id: string,
@@ -521,15 +485,10 @@ export class ExceptionsService {
     return { id, status: 'RESOLVED' as const, command: result.executed.command };
   }
 
-  /**
-   * A tela de revisão avisa que está aberta (`active: true`, renovado a cada ~30 s) ou foi
-   * fechada. Aberta, a liberação automática que vencer espera; ao fechar, a que venceu sai na hora.
-   */
   async setReviewHold(user: AuthenticatedUser, id: string, active: boolean) {
     const { actor, row } = await this.load(user, id);
     this.assertCanAct(actor, row.domain as ExceptionDomain);
     const target = { userId: row.userId, exceptionCaseId: id };
-    // Só o protocolo opcional tem liberação automática a segurar.
     if (row.reviewUrgency !== 'OPTIONAL' || row.status === 'RESOLVED') {
       return { held: false, released: false };
     }
@@ -540,11 +499,6 @@ export class ExceptionsService {
     return { held: false, released: await this.hold.release(target) };
   }
 
-  /**
-   * Libera sozinho o protocolo de revisão opcional cuja janela venceu. Reconfere o estado sob
-   * trava: se um profissional já agiu (aprovou, recusou, pediu ajuste) ou o caso virou
-   * obrigatório, não faz nada.
-   */
   async autoRelease(
     id: string,
     now: Date = new Date(),
@@ -582,11 +536,6 @@ export class ExceptionsService {
     return { released: outcome.released, userId: outcome.userId };
   }
 
-  /**
-   * Núcleo da aprovação, igual para o profissional e para a liberação automática: grava a
-   * decisão, marca a proposta, executa o comando de domínio e encerra o caso. Roda na transação
-   * (e com o caso travado) de quem chama.
-   */
   private async applyApproval(
     tx: TenantTransaction,
     row: typeof exceptionCases.$inferSelect,
@@ -666,11 +615,7 @@ export class ExceptionsService {
       staff ? 'APPROVED' : 'AUTO_RELEASED',
     );
     if (staff) {
-      // A liberação por um profissional é uma assinatura: fica gravado quem liberou, quando e o
-      // hash do conteúdo. A liberação automática não assina (ninguém revisou).
       await this.signReleasedPlan(tx, proposal.action, executed, approval.actor.staffId, now);
-      // O PAR-Q de risco não abre caso próprio: a revisão do protocolo é o caso. Ao liberar o
-      // treino, o sinal do PAR-Q deixa de suspender as ações automáticas do aluno.
       if (proposal.action.type === 'PUBLISH_TRAINING_PLAN') {
         await this.releaseParqSignal(tx, row.userId, approval.actor.staffId, now);
       }
@@ -686,7 +631,6 @@ export class ExceptionsService {
     return { executed, action: proposal.action };
   }
 
-  /** Assina o plano que a liberação publicou ou criou (se houver): quem, quando e o hash. */
   private async signReleasedPlan(
     tx: TenantTransaction,
     action: CoachingAction,
@@ -750,10 +694,6 @@ export class ExceptionsService {
       );
   }
 
-  /**
-   * Depois que a mudança é liberada, avisa o aluno. A troca de exercício no protocolo manda o
-   * protocolo atualizado; o resto responde só quando o comando devolveu um texto.
-   */
   private async notifyAfterRelease(
     userId: string,
     exceptionId: string,
@@ -774,7 +714,6 @@ export class ExceptionsService {
     if (typeof result.text === 'string') await this.sendToStudent(userId, result.text, exceptionId);
   }
 
-  /** Recusa a proposta (nada muda no plano do aluno) e encerra o caso com o motivo. */
   async reject(user: AuthenticatedUser, id: string, note: string, now: Date = new Date()) {
     const { actor, row } = await this.load(user, id);
     this.assertCanAct(actor, row.domain as ExceptionDomain);
@@ -818,17 +757,12 @@ export class ExceptionsService {
       });
     });
     await this.outbox.flushSoon();
-    // O aluno pediu a troca e ficou esperando: a recusa também precisa de resposta.
     if (rejected?.action.type === 'SUBSTITUTE_EXERCISE' && rejected.action.scope === 'PLAN') {
       await this.sendToStudent(row.userId, msg.SWAP_REJECTED_MESSAGE, id);
     }
     return { id, status: 'RESOLVED' as const };
   }
 
-  /**
-   * Encerra um caso sem proposta (revisão pedida pelo aluno, falha, sinal de segurança). Em caso
-   * de segurança, também encerra o sinal ativo, se o conselho do profissional puder fazê-lo.
-   */
   async resolve(user: AuthenticatedUser, id: string, note: string, now: Date = new Date()) {
     const { actor, row } = await this.load(user, id);
     this.assertCanAct(actor, row.domain as ExceptionDomain);
@@ -890,7 +824,6 @@ export class ExceptionsService {
     return { id, status: 'RESOLVED' as const };
   }
 
-  /** Protocolo (plano de treino ou alimentar) que o caso pede para aprovar, com a prévia da semana. */
   async protocol(user: AuthenticatedUser, id: string, now: Date = new Date()) {
     const { actor, row } = await this.load(user, id);
     const { action, pending } = await this.publishProposalOf(row);
@@ -899,7 +832,6 @@ export class ExceptionsService {
     return this.protocols.view(row.userId, action, canEdit, now);
   }
 
-  /** Edição manual do rascunho pelo profissional do domínio; a aprovação continua separada. */
   async editProtocol(
     user: AuthenticatedUser,
     id: string,
@@ -937,10 +869,6 @@ export class ExceptionsService {
     return this.protocols.view(row.userId, action, true, now);
   }
 
-  /**
-   * Pede aos agentes um novo protocolo com a orientação do profissional: o caso fecha, o rascunho
-   * é descartado pelo planejamento e o novo volta para a fila pela mesma política.
-   */
   async requestAdjustment(
     user: AuthenticatedUser,
     id: string,
@@ -991,15 +919,6 @@ export class ExceptionsService {
     return { id, status: 'RESOLVED' as const, outcome: 'ADJUSTMENT_REQUESTED' as const };
   }
 
-  /**
-   * Regera do zero o protocolo do caso (treino OU alimentar), sem orientação do profissional: a
-   * proposta atual é recusada sem chegar ao aluno, o caso fecha e o planejamento refaz aquele
-   * protocolo a partir do Estado do Aluno e da estratégia salva (o rascunho antigo não serve de
-   * base). O novo entra na Fila pela política de sempre, como um caso novo.
-   *
-   * Clique duplo e chamadas concorrentes: o caso é travado (`FOR UPDATE`); quem chega depois de
-   * uma regeneração já pedida recebe a mesma resposta, sem novo evento — uma geração só.
-   */
   async regenerateProtocol(
     user: AuthenticatedUser,
     id: string,
@@ -1040,7 +959,6 @@ export class ExceptionsService {
           resolution: { outcome: 'REGENERATION_REQUESTED', note: REGENERATION_NOTE },
         })
         .where(eq(exceptionCases.id, id));
-      // O evento leva o planejamento a refazer o protocolo (job idempotente pelo id do evento).
       await this.recordResolved(tx, row.userId, id, row.kind, 'REGENERATION_REQUESTED');
       await this.audit.append(tx, {
         actorId: actor.staffId,
@@ -1056,10 +974,6 @@ export class ExceptionsService {
     return done;
   }
 
-  /**
-   * Só a publicação de protocolo (treino ou alimentar) regera do zero. Troca de exercício e
-   * ajuste têm a própria revisão; a geração que falhou é refeita pelo `resolve`.
-   */
   private async regenerableProposalOf(row: { kind: string; subject: Record<string, string> }) {
     if (row.kind === 'DECISION_FAILURE') {
       throw new UnprocessableEntityException(
@@ -1084,7 +998,6 @@ export class ExceptionsService {
     return { action: proposal.action, proposalId };
   }
 
-  /** Carrega o caso de troca sem equivalente seguro (a equipe escolhe o exercício). */
   private async swapGapCase(user: AuthenticatedUser, id: string) {
     const { actor, row } = await this.load(user, id);
     if (row.kind !== 'PROTOCOL_REVIEW' || row.subject.source !== 'SWAP_GAP') {
@@ -1093,7 +1006,6 @@ export class ExceptionsService {
     return { actor, row };
   }
 
-  /** Exercícios seguros e viáveis para o aluno, para a equipe escolher no lugar do que ele quer trocar. */
   async swapOptions(user: AuthenticatedUser, id: string) {
     const { row } = await this.swapGapCase(user, id);
     const fromExerciseId = row.subject.fromExerciseId ?? '';
@@ -1105,11 +1017,6 @@ export class ExceptionsService {
     return { fromExerciseId, fromName, options };
   }
 
-  /**
-   * A equipe escolhe o exercício da troca sem equivalente: a troca entra no protocolo (nova
-   * versão, assinada) e o aluno recebe o protocolo atualizado. O exercício precisa estar entre
-   * os seguros e viáveis para o aluno.
-   */
   async substituteForCase(
     user: AuthenticatedUser,
     id: string,
@@ -1232,7 +1139,6 @@ export class ExceptionsService {
     return { id, status: 'RESOLVED' as const };
   }
 
-  /** Respostas da anamnese do aluno do caso (dado de saúde: a leitura fica na auditoria). */
   async anamnesisOf(user: AuthenticatedUser, id: string) {
     const { actor, row } = await this.load(user, id);
     const view = await this.anamnesis.submittedAnswersOf(row.userId);
@@ -1250,7 +1156,6 @@ export class ExceptionsService {
     return view;
   }
 
-  /** Protocolo ativo do aluno, aberto para emenda pelo profissional do domínio. */
   async activeProtocol(
     user: AuthenticatedUser,
     studentId: string,
@@ -1263,12 +1168,6 @@ export class ExceptionsService {
     return this.protocols.view(studentId, action, this.canAct(actor, kind), now, true);
   }
 
-  /**
-   * O profissional monta um protocolo: treino do zero com as modalidades que escolheu (o aluno pediu
-   * outra modalidade, ou a geração falhou sem protocolo entregue) ou o plano alimentar a partir da
-   * última proposta da IA que falhou. Vira um rascunho na Fila, revisão obrigatória dele; o caso de
-   * falha que ele substitui fecha sem nova tentativa automática.
-   */
   async startManualProtocol(
     user: AuthenticatedUser,
     studentId: string,
@@ -1345,10 +1244,6 @@ export class ExceptionsService {
     return { exceptionCaseId };
   }
 
-  /**
-   * O profissional define as modalidades do aluno e pede aos agentes o protocolo novo: o mesmo
-   * caminho do pedido do aluno no chat (o protocolo chega à Fila como revisão opcional).
-   */
   async requestModalityProtocol(
     user: AuthenticatedUser,
     studentId: string,
@@ -1398,7 +1293,6 @@ export class ExceptionsService {
     if (!student) throw new NotFoundException('Aluno não encontrado.');
   }
 
-  /** O caso de falha precisa ser deste aluno e ainda estar aberto. */
   private async openFailureOf(studentId: string, failureCaseId: string): Promise<void> {
     const [failure] = await this.db.runAsSystem((tx) =>
       tx
@@ -1412,11 +1306,6 @@ export class ExceptionsService {
     if (failure.status === 'RESOLVED') throw new ConflictException('Caso já resolvido.');
   }
 
-  /**
-   * Emenda do protocolo ativo: o profissional do domínio altera o que já está em uso. A edição
-   * passa pelas mesmas travas da geração, vira a versão seguinte do plano (agenda mantida) e o
-   * aluno recebe o protocolo atualizado.
-   */
   async amendProtocol(
     user: AuthenticatedUser,
     studentId: string,
@@ -1481,7 +1370,6 @@ export class ExceptionsService {
     return { action: proposal.action, pending: proposal.status === 'PENDING' };
   }
 
-  /** Trilha de decisões de um aluno (proposta, veredito, quem decidiu, execução). */
   async decisionsOf(userId: string) {
     return this.db.runAsSystem((tx) =>
       tx

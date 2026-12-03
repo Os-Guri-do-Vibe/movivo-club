@@ -20,7 +20,6 @@ const DEMO_PATHS = {
 
 interface DemoState {
   scenario: DemoScenario;
-  /** Chave que recria o diário (cenário, silhueta e "recomeçar"). */
   run: string;
   entered: boolean;
   enter: () => void;
@@ -35,7 +34,6 @@ function scenarioAt(index: number): DemoScenario {
   return scenario;
 }
 
-/** Silhueta do modelo Músculos: rótulo curto no botão, descrição completa para leitor de tela. */
 const BODIES: ReadonlyArray<{ value: DemoBody; label: string; description: string }> = [
   { value: 'MALE', label: 'Homem', description: 'Silhueta masculina no cartão' },
   { value: 'FEMALE', label: 'Mulher', description: 'Silhueta feminina no cartão' },
@@ -45,10 +43,6 @@ const BODIES: ReadonlyArray<{ value: DemoBody; label: string; description: strin
 const ICON_BUTTON =
   'grid size-10 shrink-0 place-items-center rounded-lg border border-border bg-background text-petroleo hover:bg-muted';
 
-/**
- * Casca da demonstração local (layout de `/hoje/demo`): a barra de cenários e a API em memória
- * por baixo das três abas do aluno. Trocar de cenário (ou "recomeçar") volta tudo ao início.
- */
 export function StudentDemo({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [index, setIndex] = useState(0);
@@ -56,16 +50,13 @@ export function StudentDemo({ children }: { children: ReactNode }) {
   const [round, setRound] = useState(0);
   const [entered, setEntered] = useState(false);
   const scenario = scenarioAt(index);
-  // Alimentação e evolução continuam as mesmas ao trocar de cenário de treino.
   const [studentData] = useState(() => createDemoStudentData(localToday()));
   const api = useMemo(
     () => ({ ...studentData, ...createDemoApi(scenario, { body }) }),
-    // `round` recria a API (e o diário) ao recomeçar.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [studentData, scenario, body, round],
   );
 
-  // Cenário vindo do link (`?cenario=...`), lido uma vez ao abrir.
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get('cenario');
     const at = DEMO_SCENARIOS.findIndex((s) => s.id === wanted);
@@ -88,7 +79,6 @@ export function StudentDemo({ children }: { children: ReactNode }) {
 
   return (
     <>
-      {/* Ferramenta de demonstração, não o app: barra clara e fina, separada do cabeçalho da marca. */}
       <section
         aria-label="Cenários da demonstração"
         className="protocolo-light border-b border-dashed border-verde-pulso bg-card px-4 py-2 text-foreground"
@@ -179,10 +169,6 @@ export function StudentDemo({ children }: { children: ReactNode }) {
   );
 }
 
-/**
- * A aba Treino da demonstração. Nos cenários de fluxo completo começa pela etapa 1 (o acesso
- * pelo link, sem login nem senha); depois é o diário de verdade sobre a API em memória.
- */
 export function DemoTraining() {
   const demo = useContext(DemoContext);
   const [busy, setBusy] = useState(false);

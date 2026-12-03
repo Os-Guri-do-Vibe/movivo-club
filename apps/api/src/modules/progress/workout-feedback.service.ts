@@ -1,13 +1,3 @@
-/**
- * Retorno técnico depois de cada treino concluído:
- *
- *   treino fechado → resumo técnico (feito × previsto × última vez, carga e prontidão)
- *                  → especialista da modalidade lê e devolve uma análise específica
- *                  → a persona conta ao aluno, em tom didático, pelo WhatsApp.
- *
- * Sessões com dor relatada seguem pelo fluxo de dor (outro especialista, com adaptação); aqui o
- * foco é treino sem queixa. O envio é idempotente por execução.
- */
 import { Inject, Injectable } from '@nestjs/common';
 import { and, desc, eq, gte, inArray, lt, ne } from 'drizzle-orm';
 import { Redis } from 'ioredis';
@@ -96,7 +86,6 @@ export class WorkoutFeedbackService {
     }
     try {
       const result = await this.run(userId, executionId, now);
-      // Sem retorno enviado por falta de leitura válida, o retry do job tenta de novo.
       if (result.status === 'SKIPPED' && result.reason.startsWith('NO_VALID')) {
         await this.redis.del(marker);
       }
@@ -124,7 +113,6 @@ export class WorkoutFeedbackService {
       return { status: 'SKIPPED', reason: built };
     }
     if (built === null) return { status: 'SKIPPED', reason: 'NO_DATA' };
-    // Sessão lado a lado com a disposição do dia e com a última vez da mesma sessão.
     await this.snapshots.capture(userId, executionId);
     const reviewInput: WorkoutReviewInput = {
       ...built,
@@ -171,7 +159,6 @@ export class WorkoutFeedbackService {
     return { status: 'SENT', verdict: review.verdict };
   }
 
-  /** Reúne o resumo técnico do treino. `null` quando não há o que analisar. */
   private async buildInput(
     tx: Parameters<Parameters<TenantDatabase['runAsUser']>[2]>[0],
     userId: string,
@@ -282,7 +269,6 @@ export class WorkoutFeedbackService {
         .from(executionSets)
         .where(eq(executionSets.executionId, executionId));
       if (sets.filter((s) => s.completed).length === 0) return null;
-      // Sem prescrição (treino avulso), os exercícios feitos viram o "previsto" de cada um.
       const exercises: PlannedExercise[] =
         planned.length > 0
           ? planned
@@ -341,7 +327,6 @@ export class WorkoutFeedbackService {
     };
   }
 
-  /** A última vez que cada exercício foi feito antes desta sessão. */
   private async previousSets(
     tx: Parameters<Parameters<TenantDatabase['runAsUser']>[2]>[0],
     userId: string,

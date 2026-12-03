@@ -1,17 +1,5 @@
 'use client';
 
-/**
- * Visão Geral (reformulada em 2026-11-30): o compilado de cada categoria do menu, como atalho.
- *
- * Composição (referência enviada pelo fundador, padrão Vercel):
- * 1. Quatro indicadores com a variação contra o período anterior.
- * 2. A receita ao longo de 12 meses, em largura total.
- * 3. Seis cartões do mesmo tamanho: o semáforo ("Atenção agora") e uma categoria por cartão,
- *    cada uma com abas para as telas dela, uma barra de distribuição e quatro números-atalho.
- *
- * Simetria em toda largura: 1 coluna no celular, 2 no tablet/notebook, 3 (cartões) e 4
- * (indicadores) no desktop. Nenhum número nasce aqui: tudo vem do resumo do servidor.
- */
 import type { ControlCenterPillar, OverviewDigest, OverviewKpi } from '@movivo/shared';
 import {
   Bot,
@@ -38,10 +26,8 @@ import { AttentionCard, CategoryCard } from './overview/category-card';
 import { ChangeBadge } from './overview/overview-ui';
 import { RevenueChart } from './overview/revenue-chart';
 
-/** Monitoramento contínuo: a tela se atualiza sozinha enquanto a aba está visível. */
 const REFRESH_INTERVAL_MS = 60_000;
 
-/** Mesmo ícone de cada categoria no menu lateral. */
 const PILLAR_ICON: Record<ControlCenterPillar, LucideIcon> = {
   STUDENTS: UsersRound,
   FINANCE: Landmark,
@@ -58,7 +44,6 @@ const signedBrl = new Intl.NumberFormat('pt-BR', {
   signDisplay: 'always',
 });
 
-/** Diferença absoluta escrita na unidade do indicador: "+24", "+R$ 200". */
 function difference(kpi: OverviewKpi): { text: string; good: boolean | null } | null {
   const current = kpi.metric.value;
   if (current === null || kpi.previous === null || kpi.metric.status === 'UNAVAILABLE') {

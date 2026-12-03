@@ -1,9 +1,3 @@
-/**
- * Unitários da verificação de posse do WhatsApp (US-6.5 / TASK-6.5.2).
- *
- * Testes **bloqueantes** da US-6.12: rate limit de envio, rate limit de tentativa,
- * expiração, reenvio idempotente e ausência do código em claro no banco.
- */
 import { describe, expect, it, vi } from 'vitest';
 
 import { type TenantDatabase } from '../../core/database';
@@ -35,12 +29,6 @@ function session(over: Partial<VerifiableSession> = {}): VerifiableSession {
   };
 }
 
-/**
- * Captura o que foi escrito na sessão, para provar que o código nunca vai em claro.
- *
- * `updatedRows = 0` simula a linha que NÃO casou o `WHERE` do UPDATE atômico — é como
- * o banco reporta "outro pedido concorrente chegou antes" / "o teto já estourou".
- */
 function makeService(numberSends = 0, updatedRows = 1) {
   const writes: Record<string, unknown>[] = [];
   const rows = Array.from({ length: updatedRows }, () => ({ id: SESSION_ID }));
@@ -87,7 +75,6 @@ describe('envio do código', () => {
 
     const written = writes[0] as { phoneCodeHash: string };
     expect(written.phoneCodeHash).toBe(hashPhoneCode(SESSION_ID, job.code));
-    // O código em claro nunca aparece no que vai para o banco.
     expect(JSON.stringify(writes)).not.toContain(job.code);
   });
 
@@ -159,7 +146,6 @@ describe('envio do código', () => {
     );
     const written = writes[0] as { phoneVerifiedAt: Date | null; phoneCodeSendCount: number };
     expect(written.phoneVerifiedAt).toBeNull();
-    // O contador de envios recomeça no número novo (é outro número, outro teto de sessão).
     expect(written.phoneCodeSendCount).toBe(1);
   });
 });
@@ -175,7 +161,6 @@ describe('verificação do código', () => {
   it('marca como verificado e limpa o código no acerto', async () => {
     const { svc, writes } = makeService();
     await svc.verify(valid('123456'), '123456');
-    // writes[0] é o débito atômico da tentativa; writes[1] é a marcação do sucesso.
     const written = writes[1] as { phoneVerifiedAt: Date; phoneCodeHash: null };
     expect(written.phoneVerifiedAt).toBeInstanceOf(Date);
     expect(written.phoneCodeHash).toBeNull();
@@ -184,11 +169,8 @@ describe('verificação do código', () => {
   it('recusa código errado e debita a tentativa ANTES de conferir', async () => {
     const { svc, writes } = makeService();
     await expect(svc.verify(valid('123456'), '000000')).rejects.toThrow(/não confere/i);
-    // O débito é expressão SQL (`attempts + 1`), não um número lido na aplicação:
-    // é o que impede N pedidos simultâneos de gastarem a mesma tentativa.
     const written = writes[0] as Record<string, unknown>;
     expect(typeof written.phoneCodeAttempts).toBe('object');
-    // A invalidação ao estourar o teto vai no mesmo UPDATE (CASE WHEN), sem round-trip.
     expect(typeof written.phoneCodeHash).toBe('object');
     expect(typeof written.phoneCodeExpiresAt).toBe('object');
   });

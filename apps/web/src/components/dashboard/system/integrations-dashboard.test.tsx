@@ -161,16 +161,13 @@ describe('todos os grupos de chaves', () => {
       meta,
     });
     render(<IntegrationsDashboard />);
-    // Pagamento testado e ok: bolinha; e-mail com teste falho: sem bolinha, motivo escrito.
     expect(await screen.findAllByText('Ativa e testada')).toHaveLength(1);
     expect(screen.getByText(/Chave recusada\./)).toBeVisible();
     for (const removed of ['Do servidor', 'Teste ok', 'Teste falhou', 'Definida pelo painel']) {
       expect(screen.queryByText(removed)).toBeNull();
     }
-    // Segredos só do servidor: bolinha quando configurado, "Ausente" quando falta.
     expect(screen.getByText('Configurado')).toHaveClass('sr-only');
     expect(screen.getByText('Ausente')).toBeVisible();
-    // Nenhum grupo oferece mais o "voltar para a do servidor" (nem chave definida pelo painel).
     expect(screen.queryByRole('button', { name: /para a do servidor/ })).toBeNull();
   });
 });

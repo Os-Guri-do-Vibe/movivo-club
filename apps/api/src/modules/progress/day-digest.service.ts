@@ -1,9 +1,3 @@
-/**
- * O estudo do dia, todo dia: junta check-in, relatos do chat, treino, alimentação, água, peso e
- * contato num único registro por aluno e dia (`student_day_digests`). Sem modelo: é o código que
- * lê os dados do aluno; os especialistas leem o resultado. Também guarda o que os agentes
- * fizeram naquele dia (ajuste de sessão, conversa, alerta) para a evolução poder ser interpretada.
- */
 import { Injectable } from '@nestjs/common';
 import { and, eq, gte } from 'drizzle-orm';
 
@@ -38,10 +32,6 @@ export class DayDigestService {
     private readonly observations: ObservationService,
   ) {}
 
-  /**
-   * Monta (ou refaz) o digest do dia. `isToday` liga a contagem de mensagens das últimas 24 horas;
-   * em datas passadas ela fica nula, porque o fuso do aluno não é conhecido aqui.
-   */
   async build(userId: string, date: string, options: { isToday: boolean; now?: Date }) {
     const now = options.now ?? new Date();
     const reports = await this.observations.between(userId, date, date);
@@ -146,7 +136,6 @@ export class DayDigestService {
     return digest;
   }
 
-  /** Anota no digest do dia o que um agente fez (ajuste de sessão, conversa, alerta). */
   async appendAction(userId: string, date: string, action: AgentAction): Promise<void> {
     await this.db.runAsUser(userId, 'USER', async (tx) => {
       const [existing] = await tx

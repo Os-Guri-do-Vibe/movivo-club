@@ -1,9 +1,3 @@
-/**
- * Envio de e-mail pelo Resend — o único ponto do backend que fala HTTP com o Resend.
- *
- * Texto puro vira HTML simples (parágrafos e quebras de linha, tudo escapado): o que a pessoa
- * digitou no painel nunca é interpretado como HTML. A chave é segredo e nunca vai para log.
- */
 import { Injectable, Logger } from '@nestjs/common';
 
 import { AppConfigService } from '../../../core/config';
@@ -23,7 +17,6 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
-/** Parágrafos separados por linha em branco; quebra simples vira `<br>`. */
 export function textToHtml(text: string): string {
   const paragraphs = text
     .split(/\n{2,}/)

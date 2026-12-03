@@ -1,10 +1,3 @@
-/**
- * Unit ESTRUTURAL — o HTTP da EvolutionAPI é confinado ao transporte, mesmo padrão
- * da fronteira de transporte WhatsApp.
- *
- * Varre `src/` e prova que só `whatsapp/evolution-transport.ts` faz uma chamada HTTP à
- * EvolutionAPI.
- */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 

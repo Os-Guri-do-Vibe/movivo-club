@@ -1,12 +1,4 @@
 import { migrationPostgresTls } from '../src/core/database/postgres-tls';
-/**
- * Integração — selo de "não lidas" da aba Conversas, contra o Postgres real.
- *
- * O que só o banco prova: o `count(*) filter (...)` do `list()` conta apenas mensagem do
- * ALUNO (INBOUND) que não seja SYSTEM (👍/👎) e que chegou depois do ponteiro de leitura; e o
- * `GREATEST(...)` do `markRead()` só avança o ponteiro, nunca o devolve para trás nem o
- * leva para o futuro. Um `tx` mockado jamais pegaria erro nesse SQL.
- */
 import 'reflect-metadata';
 
 import { type INestApplication } from '@nestjs/common';
@@ -39,7 +31,6 @@ let app: INestApplication;
 let service: ConversationsService;
 let actor: AuthenticatedUser;
 let studentId: string;
-/** `created_at` das mensagens semeadas, em ordem: m1..m5. */
 const at: string[] = [];
 
 const unreadInList = async () => {
@@ -56,7 +47,6 @@ beforeAll(async () => {
   if (!admin) throw new Error('Falha ao criar ADMIN de teste.');
   actor = { userId: admin.id, role: 'ADMIN', jti: randomUUID() };
 
-  // `conversation_read_at` fica NULL: aluno que nunca teve a conversa lida.
   const [student] = await migrator<{ id: string }[]>`
     INSERT INTO users (phone_number, name, role, status, email, conversation_read_at)
     VALUES (${`+5562${RUN}01`}, ${`Aluno ${RUN}`}, 'USER', 'ONBOARDING', ${`aluno_unread_${RUN}@example.invalid`}, NULL)
@@ -65,7 +55,6 @@ beforeAll(async () => {
   if (!student) throw new Error('Falha ao criar aluno de teste.');
   studentId = student.id;
 
-  // m1 aluno · m2 MOVIVO · m3 feedback (SYSTEM) · m4 aluno · m5 aluno — a cada 5 min, no passado.
   const rows: Array<[number, 'INBOUND' | 'OUTBOUND', 'TEXT' | 'SYSTEM']> = [
     [50, 'INBOUND', 'TEXT'],
     [45, 'OUTBOUND', 'TEXT'],
@@ -92,7 +81,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await app?.close();
   await migrator`DELETE FROM conversations WHERE user_id = ${studentId}::uuid`;
-  // list() audita a leitura; audit_logs é append-only — destrava só para limpar o teste.
   await migrator`ALTER TABLE audit_logs DISABLE TRIGGER trg_audit_logs_immutable`;
   await migrator`DELETE FROM audit_logs WHERE actor_id = ${actor.userId}::uuid OR user_id = ${studentId}::uuid`;
   await migrator`ALTER TABLE audit_logs ENABLE TRIGGER trg_audit_logs_immutable`;
@@ -103,26 +91,25 @@ afterAll(async () => {
 
 describe('selo de não lidas (aba Conversas)', () => {
   it('nunca lida: conta só as mensagens do aluno, sem a do MOVIVO nem o feedback SYSTEM', async () => {
-    expect(await unreadInList()).toBe(3); // m1, m4, m5
+    expect(await unreadInList()).toBe(3);
   });
 
   it('a mensagem lida não volta como "não lida" por diferença de precisão (µs no banco, ms no `upTo`)', async () => {
-    // `at[]` vem do driver em milissegundos; `created_at` no banco tem microssegundos.
     const [exact] = await migrator<{ micros: boolean }[]>`
       SELECT bool_or(extract(microseconds FROM created_at)::bigint % 1000 <> 0) AS micros
       FROM conversations WHERE user_id = ${studentId}::uuid
     `;
-    expect(exact?.micros).toBe(true); // o cenário do defeito realmente existe nos dados semeados
+    expect(exact?.micros).toBe(true);
   });
 
   it('markRead(upTo) avança o ponteiro e devolve o que ficou depois dele', async () => {
-    const res = await service.markRead(actor, studentId, { upTo: at[3] }); // até m4
-    expect(res.data.unreadCount).toBe(1); // só m5 (m4 == ponteiro não conta)
+    const res = await service.markRead(actor, studentId, { upTo: at[3] });
+    expect(res.data.unreadCount).toBe(1);
     expect(await unreadInList()).toBe(1);
   });
 
   it('o ponteiro só avança: um `upTo` mais antigo não desfaz a leitura', async () => {
-    const res = await service.markRead(actor, studentId, { upTo: at[0] }); // m1, já superado
+    const res = await service.markRead(actor, studentId, { upTo: at[0] });
     expect(res.data.unreadCount).toBe(1);
     expect(await unreadInList()).toBe(1);
   });
@@ -132,7 +119,6 @@ describe('selo de não lidas (aba Conversas)', () => {
     const res = await service.markRead(actor, studentId, { upTo: '2999-01-01T00:00:00.000Z' });
     expect(res.data.unreadCount).toBe(0);
 
-    // Mensagem que chega DEPOIS da marca volta a contar — prova que o ponteiro não foi para 2999.
     await new Promise((resolve) => setTimeout(resolve, 100));
     await migrator`
       INSERT INTO conversations (user_id, direction, message_type, content)

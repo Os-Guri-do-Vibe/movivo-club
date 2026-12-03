@@ -1,4 +1,3 @@
-/** Cliente da reavaliação de ciclo. Fala só com o BFF (`/api/training/*`). */
 import {
   cycleReassessmentViewSchema,
   type CycleReassessmentAnswers,
@@ -28,7 +27,6 @@ async function request(path: string, init: RequestInit = {}): Promise<unknown> {
   return payload;
 }
 
-/** `null` quando o aluno ainda não tem reavaliação de ciclo. */
 export async function getReassessment(): Promise<CycleReassessmentView | null> {
   try {
     return cycleReassessmentViewSchema.parse(await request('/reassessment/current'));

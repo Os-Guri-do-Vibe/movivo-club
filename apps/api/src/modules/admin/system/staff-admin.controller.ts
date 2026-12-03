@@ -1,8 +1,3 @@
-/**
- * Sistema → Administração (equipe). Tudo exige `STAFF_MANAGE` (só ADMIN); toda escrita exige
- * também reconfirmação de identidade. As rotas públicas do convite ficam em
- * `StaffInviteController` (sem login, com limite de frequência).
- */
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
@@ -94,7 +89,6 @@ export class StaffAdminController {
   }
 }
 
-/** Convite: público (quem foi convidado ainda não tem login), com limite de frequência. */
 @ApiTags('Admin · Equipe')
 @Controller('auth/invite')
 @UseGuards(ThrottlerGuard)

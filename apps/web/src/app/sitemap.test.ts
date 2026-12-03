@@ -1,4 +1,3 @@
-/** Sitemap: só a home enquanto os textos legais estão bloqueados; nunca rota privada. */
 import { describe, expect, it } from 'vitest';
 
 import sitemap from './sitemap';

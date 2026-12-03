@@ -1,8 +1,3 @@
-/**
- * Schemas Zod compartilhados (DTOs de contrato entre `apps/api` e `apps/web`).
- *
- * Convenção de nomes: `<recurso>.schema.ts`, export `<nome>Schema` + type inferido.
- */
 export * from './config-simulation.schema';
 export * from './anamnesis.schema';
 export * from './auth.schema';
@@ -32,7 +27,6 @@ export * from './knowledge.schema';
 export * from './taco.schema';
 export * from './exercise-catalog.schema';
 
-// Treino multimodal, Estado do Aluno, nutrição, corpo, check-in, decisões e eventos.
 export * from './training/modality.schema';
 export * from './training/strength.schema';
 export * from './training/endurance.schema';

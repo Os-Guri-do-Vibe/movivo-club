@@ -39,12 +39,6 @@ const AVAILABLE_ITEMS = AVAILABLE_MINUTES_OPTIONS.map((value) => ({
   label: AVAILABLE_LABELS[value],
 }));
 
-/**
- * Etapa 4, "Sua semana". A ordem vai do que já está decidido ao que é preferência: o esporte
- * que o aluno já pratica, quando ele pode treinar, o teto de treinos que topa e, por último,
- * sono e estresse. Nada aqui monta o plano: quantos treinos, quais e em que dias quem decide
- * é a MOVIVO.
- */
 export function StepRoutine({
   data,
   modalities,
@@ -54,14 +48,12 @@ export function StepRoutine({
   saving,
 }: {
   data: RoutineDraft;
-  /** Modalidades escolhidas na etapa 3 (só para o texto da etapa). */
   modalities: readonly CoachedModalityKey[];
   onChange: (data: RoutineDraft) => void;
   onContinue: () => void;
   onBack?: () => void;
   saving: boolean;
 }) {
-  /** Liga/desliga o dia e mantém a lista na ordem da semana. */
   const toggleDay = (day: Weekday) => {
     const next = data.days.includes(day) ? data.days.filter((d) => d !== day) : [...data.days, day];
     const overrides = { ...data.overrides };
@@ -69,7 +61,6 @@ export function StepRoutine({
     onChange({
       ...data,
       days: WEEKDAY_ITEMS.map((item) => item.value).filter((value) => next.includes(value)),
-      // Com menos de 2 dias não há "dia diferente": a pergunta some e as diferenças também.
       ...(next.length < 2 ? { hasDayOverrides: undefined, overrides: {} } : { overrides }),
     });
   };

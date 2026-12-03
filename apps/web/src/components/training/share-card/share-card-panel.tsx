@@ -23,14 +23,8 @@ const ACTIONS: ReadonlyArray<{ action: CardAction; label: string; icon: typeof S
 
 type Loaded = { blob: Blob; url: string };
 
-/** Distância mínima do deslize (px) para trocar de modelo no celular. */
 const SWIPE = 40;
 
-/**
- * Cartão do treino para o Story, em carrossel (como no Strava): as setas ‹ › trocam o modelo, que
- * começa no clássico e segue com os da modalidade. Todo PNG sai com fundo transparente, para colar
- * sobre a foto. A imagem é desenhada no servidor; aqui só chegam os bytes.
- */
 export function ShareCardPanel({ executionId }: { executionId: string }) {
   const api = useTrainingApi();
   const [options, setOptions] = useState<ShareCardOptions | null>(null);
@@ -64,7 +58,6 @@ export function ShareCardPanel({ executionId }: { executionId: string }) {
     };
   }, [api, executionId, attempt]);
 
-  // Libera as imagens ao sair da tela.
   useEffect(
     () => () => {
       for (const url of urls.current) URL.revokeObjectURL(url);
@@ -75,7 +68,6 @@ export function ShareCardPanel({ executionId }: { executionId: string }) {
   const layouts = useMemo(() => options?.layouts ?? [], [options]);
   const layout = layouts[index];
 
-  // Carrega o modelo da vez e já adianta os vizinhos, para a seta trocar sem espera.
   useEffect(() => {
     if (!options || layouts.length === 0) return;
     const wanted = [index, index + 1, index - 1]
@@ -136,7 +128,6 @@ export function ShareCardPanel({ executionId }: { executionId: string }) {
       link.remove();
     };
     try {
-      // PNG pronto ANTES do toque: o Safari exige ativação recente para compartilhar e copiar.
       if (
         action === 'copy' &&
         typeof ClipboardItem !== 'undefined' &&
@@ -161,7 +152,6 @@ export function ShareCardPanel({ executionId }: { executionId: string }) {
         );
       }
     } catch (caught) {
-      // Cancelar o menu do sistema é uma escolha: nunca dispara um download inesperado.
       if (!(caught instanceof DOMException && caught.name === 'AbortError')) {
         download();
         setMessage('Este navegador não permitiu a ação. O download da imagem foi iniciado.');
@@ -173,7 +163,6 @@ export function ShareCardPanel({ executionId }: { executionId: string }) {
   }
 
   const name = layout ? SHARE_CARD_LAYOUT_LABELS[layout] : '';
-  // Setas fora da imagem, dos dois lados: a prévia nunca fica coberta.
   const arrow =
     'grid size-10 shrink-0 place-items-center rounded-full border border-verde-pulso bg-card text-petroleo shadow-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-verde-pulso disabled:opacity-40';
   return (

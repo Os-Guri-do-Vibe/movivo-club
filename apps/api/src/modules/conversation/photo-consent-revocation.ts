@@ -1,20 +1,11 @@
-/**
- * Pedido do aluno, pelo WhatsApp, para retirar a autorização das fotos do corpo (LGPD art. 8º,
- * §5º). Reconhecimento por regras determinísticas, antes de qualquer modelo: um pedido de
- * privacidade nunca depende de a IA entender a frase. Reconhecer só abre a confirmação; apagar
- * exige um "sim" explícito logo em seguida.
- */
 import { foldText } from '../../core/attendance-rules/text-normalize';
 
-/** De quem são as fotos: as do corpo do aluno, ou a autorização delas. */
 const PHOTO_SUBJECT =
   /\b(minhas? fotos?|fotos? (do|de) (meu )?corpo|fotos? corporais?|(autorizacao|consentimento|permissao) (d\w+ |para |de )?fotos?|uso d\w+ fotos?)\b/;
 
-/** O que ele quer fazer com elas. */
 const REVOKE_ACTION =
   /\b(apag\w*|exclu\w*|delet\w*|remov\w*|retir\w*|revog\w*|cancel\w*|tire|tirar|tira|nao autorizo|nao quero mais)\b/;
 
-/** "Quero apagar minhas fotos", "retirar a autorização das fotos", "não quero mais que usem minhas fotos". */
 export function asksToRevokePhotoConsent(text: string): boolean {
   const folded = foldText(text);
   return PHOTO_SUBJECT.test(folded) && REVOKE_ACTION.test(folded);
@@ -23,7 +14,6 @@ export function asksToRevokePhotoConsent(text: string): boolean {
 const YES = /^(sim|s|confirmo|confirmado|pode( sim| apagar)?|apague|apaga|quero|isso|claro)\b/;
 const NO = /^(nao|n|cancela\w*|deixa|melhor nao|manter|mantenha|mantem)\b/;
 
-/** `true` = confirmou, `false` = recusou, `null` = outra coisa (a conversa segue normal). */
 export function answersConfirmation(text: string): boolean | null {
   const folded = foldText(text).trim();
   if (YES.test(folded)) return true;

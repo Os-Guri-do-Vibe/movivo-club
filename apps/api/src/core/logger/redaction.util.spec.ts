@@ -1,6 +1,3 @@
-/**
- * TASK-0.3.5 — "nunca logar PII em claro" precisa ser um teste, não um comentário.
- */
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { Socket } from 'node:net';
 import { describe, expect, it } from 'vitest';
@@ -69,7 +66,7 @@ describe('redactObject', () => {
       status: 'active',
     }) as Record<string, unknown>;
 
-    expect(result.userId).toBe('3f1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'); // UUID pode logar
+    expect(result.userId).toBe('3f1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d');
     expect(result.phone).toBe(REDACTED);
     expect(result.anamnesis).toBe(REDACTED);
     expect(result.status).toBe('active');
@@ -148,9 +145,6 @@ describe('REDACT_PATHS (redação estrutural do pino)', () => {
     }
   });
 
-  // TASK-8.9.1 (Sato): o payload bruto do gateway trafega no `data` do job de conciliação
-  // e o `DeadLetterRecord` copia `job.data` inteiro. Redigir pelo nome do campo fecha o
-  // vazamento para qualquer handler de DLQ futuro que serialize o record.
   it('redige o payload bruto do gateway de pagamento, na raiz e dentro de `data`', () => {
     for (const path of ['rawPayload', 'data.rawPayload', 'raw_payload']) {
       expect(REDACT_PATHS).toContain(path);

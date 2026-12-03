@@ -1,4 +1,3 @@
-/** Textos do painel para a fila de exceções: nada aqui decide, só descreve em português claro. */
 import {
   DECLARED_GOAL_LABELS,
   type DeclaredGoalKind,
@@ -16,7 +15,6 @@ export const KIND_LABEL: Record<ExceptionListItem['kind'], string> = {
   MEDICAL_EXAM: 'Exame com ponto de atenção',
 };
 
-/** De onde veio o alerta que "precisa de decisão humana": o rótulo genérico esconde o motivo. */
 const ALERT_SOURCE_LABEL: Readonly<Record<string, string>> = {
   MESSAGE_QUALITY: 'Auditoria de qualidade',
   MISSED_SESSIONS: 'Treinos perdidos',
@@ -27,7 +25,6 @@ const ALERT_SOURCE_LABEL: Readonly<Record<string, string>> = {
   CYCLE_REASSESSMENT: 'Reavaliação do ciclo',
 };
 
-/** Textos dos casos abertos pelo chat, que chegam todos com a mesma origem. */
 const CHAT_ALERT_PREFIXES: readonly (readonly [string, string])[] = [
   ['Pergunta que exige profissional', 'Pergunta para o profissional'],
   ['Resposta retida', 'Resposta retida por segurança'],
@@ -36,7 +33,6 @@ const CHAT_ALERT_PREFIXES: readonly (readonly [string, string])[] = [
   ['A política exige decisão humana', 'Mudança aguardando decisão'],
 ];
 
-/** Tipo do alerta para a lista e para o título: o motivo real, não a categoria interna. */
 export function alertTypeLabel(item: {
   kind: ExceptionListItem['kind'];
   source?: string | null;
@@ -65,7 +61,6 @@ export const PRIORITY_LABEL: Record<ExceptionListItem['priority'], string> = {
 
 export const UNCERTAINTY_LABEL = { LOW: 'baixa', MEDIUM: 'média', HIGH: 'alta' } as const;
 
-/** Como o caso foi encerrado. */
 export const OUTCOME_LABEL: Record<string, string> = {
   APPROVED: 'Aprovado',
   AUTO_RELEASED: 'Liberado automaticamente após a janela de revisão',
@@ -76,7 +71,6 @@ export const OUTCOME_LABEL: Record<string, string> = {
   MANUAL_DRAFT: 'Substituído por um protocolo montado pelo profissional',
 };
 
-/** Ações cuja proposta é um protocolo inteiro, revisado na própria tela do caso. */
 export function isProtocolAction(action: Record<string, unknown>): boolean {
   return action.type === 'PUBLISH_TRAINING_PLAN' || action.type === 'PUBLISH_NUTRITION_PLAN';
 }
@@ -87,7 +81,6 @@ export function goalLabel(primary: unknown): string | null {
     : null;
 }
 
-/** A mudança proposta, em uma frase que o profissional entende sem abrir o JSON. */
 export function describeAction(
   action: Record<string, unknown>,
   names: Readonly<Record<string, string>> = {},
@@ -138,7 +131,6 @@ export function describeAction(
   }
 }
 
-/** Idade do caso em linguagem curta (“há 3 h”, “há 2 dias”). */
 export function ageLabel(createdAt: string, now: Date = new Date()): string {
   const minutes = Math.max(0, Math.round((now.getTime() - new Date(createdAt).getTime()) / 60_000));
   if (minutes < 60) return `há ${minutes} min`;
@@ -147,7 +139,6 @@ export function ageLabel(createdAt: string, now: Date = new Date()): string {
   return `há ${Math.round(hours / 24)} dias`;
 }
 
-/** Quanto falta para a liberação automática (“em 1 h 12 min”, “em 8 min”, “agora”). */
 export function releaseCountdown(autoReleaseAt: string, now: Date = new Date()): string {
   const minutes = Math.ceil((new Date(autoReleaseAt).getTime() - now.getTime()) / 60_000);
   if (minutes <= 0) return 'agora';

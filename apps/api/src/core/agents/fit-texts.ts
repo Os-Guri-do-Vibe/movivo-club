@@ -1,12 +1,3 @@
-/**
- * Texto do modelo que passou do limite do contrato.
- *
- * O contrato limita cada texto (nota de 300 caracteres, resumo de 600…). Recusar o protocolo
- * inteiro porque uma nota veio 20 caracteres maior é desproporcional: o texto é cortado na última
- * frase completa que cabe (ou na última palavra, com reticências) e segue para os validadores de
- * verdade. Tudo que não é texto longo demais continua sendo validado como antes.
- */
-
 type JsonSchema = {
   type?: string | string[];
   maxLength?: number;
@@ -18,10 +9,8 @@ type JsonSchema = {
 };
 
 const SENTENCE_END = /[.!?…](?=\s|$)/g;
-/** Cortar muito cedo deixa o texto sem sentido: abaixo disto a frase inteira não vale. */
 const MIN_KEPT_RATIO = 0.4;
 
-/** O texto cabendo em `max`: na última frase completa; senão, na última palavra com reticências. */
 export function cutAtSentence(text: string, max: number): string {
   const trimmed = text.trim();
   if (trimmed.length <= max) return trimmed;
@@ -40,7 +29,6 @@ export function cutAtSentence(text: string, max: number): string {
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** Schema do campo `key` de um objeto: direto ou, em união discriminada, do ramo que combina. */
 function propertySchema(schema: JsonSchema, value: Record<string, unknown>, key: string) {
   if (schema.properties?.[key]) return schema.properties[key];
   for (const branch of [...(schema.anyOf ?? []), ...(schema.oneOf ?? [])]) {
@@ -52,7 +40,6 @@ function propertySchema(schema: JsonSchema, value: Record<string, unknown>, key:
   return undefined;
 }
 
-/** Corta os textos que passam do `maxLength` do JSON Schema; o resto do valor não muda. */
 export function fitLongTexts(value: unknown, schema: JsonSchema | undefined): unknown {
   if (!schema) return value;
   if (typeof value === 'string') {

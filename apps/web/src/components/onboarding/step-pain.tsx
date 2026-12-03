@@ -4,7 +4,6 @@ import { painComplete } from './onboarding-drafts';
 import { PainSection, type PainData } from './pain-section';
 import { StepFrame } from './step-frame';
 
-/** Dores e limitações: tela própria, só com esta pergunta (e o que ela abre). */
 export function StepPain({
   data,
   onChange,

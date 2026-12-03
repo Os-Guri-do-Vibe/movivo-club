@@ -1,20 +1,12 @@
-/**
- * Qualidade das mensagens que os agentes enviam, medida em produção. Duas camadas:
- *  · checagens do código, em TODA mensagem (repetição, tamanho, culpa, promessa, dado clínico);
- *  · juiz por rubrica (modelo), em uma amostra e sempre que o código desconfia.
- * O resultado alimenta a auditoria humana: mensagem fraca vira alerta para a equipe.
- */
 import { fold } from '../planning/tasks/common';
 
 export interface QualityChecks {
   repeated: boolean;
-  /** Maior similaridade (0 a 1) com as últimas mensagens da MOVIVO ao aluno. */
   maxSimilarity: number;
   tooLong: boolean;
   guilt: boolean;
   promise: boolean;
   clinical: boolean;
-  /** Mensagem sem nenhum ponto concreto do aluno (nome, número ou dia): pode ser genérica. */
   noAnchor: boolean;
 }
 
@@ -28,10 +20,8 @@ export const QUALITY_CRITERIA = [
 ] as const;
 export type QualityCriterion = (typeof QUALITY_CRITERIA)[number];
 
-/** Média mínima e nota mínima por critério para a mensagem passar sem olhar humano. */
 export const MIN_OVERALL = 3.5;
 export const MIN_CRITERION = 3;
-/** Fração das mensagens sem desconfiança que o juiz também lê. */
 export const JUDGE_SAMPLE_RATE = 0.2;
 
 const GUILT =
@@ -46,7 +36,6 @@ const words = (text: string): Set<string> =>
       .filter((w) => w.length > 3),
   );
 
-/** Similaridade de Jaccard entre os conjuntos de palavras (0 = nada em comum, 1 = idênticas). */
 export function similarity(a: string, b: string): number {
   const wa = words(a);
   const wb = words(b);
@@ -78,7 +67,6 @@ export function qualityChecks(input: {
   };
 }
 
-/** O código desconfia: a mensagem vai ao juiz mesmo fora da amostra. */
 export function suspicious(c: QualityChecks): boolean {
   return c.repeated || c.tooLong || c.guilt || c.promise || c.clinical;
 }
@@ -94,7 +82,6 @@ export function overallOf(scores: Partial<Record<QualityCriterion, number>>): nu
     : null;
 }
 
-/** Veredito final: o código reprova sozinho culpa, promessa e rótulo clínico; o juiz, notas baixas. */
 export function verdictOf(
   checks: QualityChecks,
   scores: Partial<Record<QualityCriterion, number>> | null,

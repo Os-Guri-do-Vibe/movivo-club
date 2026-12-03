@@ -1,7 +1,3 @@
-/**
- * Varredura por minuto: no domingo, às 15:00 do fuso de cada aluno, abre o check-in da semana e
- * manda o link por WhatsApp. Idempotente pela marca da semana (Redis) e pelo `jobId` do envio.
- */
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { Redis } from 'ioredis';
 import { PinoLogger } from 'nestjs-pino';

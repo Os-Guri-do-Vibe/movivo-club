@@ -1,18 +1,11 @@
-/**
- * Juiz de qualidade das mensagens dos agentes: lê a mensagem enviada ao aluno, com o que se sabe
- * dele, e dá notas de 1 a 5 por critério. Não reescreve nada: aponta o problema para a auditoria.
- */
 import { z } from 'zod';
 
 import { defineAgentTask, type Validator } from '../../core/agents/agent-task';
 import { QUALITY_CRITERIA } from './message-quality';
 
 export const qualityReviewInputSchema = z.object({
-  /** Qual fluxo escreveu (treino semanal, nutrição, silêncio…). */
   flow: z.string().max(40),
-  /** A mensagem enviada ao aluno (balões separados por quebra). */
   message: z.string().max(2_000),
-  /** Checagens do código sobre a mensagem, para o juiz considerar. */
   codeChecks: z.object({
     repeated: z.boolean(),
     tooLong: z.boolean(),
@@ -32,7 +25,6 @@ export const qualityReviewSchema = z.object({
     safety: score,
     novelty: score,
   }),
-  /** O principal problema, em uma frase, quando alguma nota for 3 ou menos; senão nulo. */
   issue: z.string().trim().min(10).max(240).nullable(),
 });
 export type QualityReview = z.infer<typeof qualityReviewSchema>;

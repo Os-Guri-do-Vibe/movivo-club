@@ -4,7 +4,6 @@ import { authenticatedBackendFetch, BffError, errorResponse } from '../../../../
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-/** Arquivo de uma mídia do calendário editorial (miniatura, prévia e download). */
 export async function GET(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await context.params;

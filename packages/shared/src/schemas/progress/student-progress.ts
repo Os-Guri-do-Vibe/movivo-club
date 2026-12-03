@@ -1,8 +1,3 @@
-/**
- * A evolução que o aluno vê: o pulso (dias ativos seguidos, sem quebrar no descanso),
- * consistência, progressão nos treinos de cada modalidade, recordes e previsões de prova. Funções puras:
- * a API busca os registros e entrega aqui (a demonstração local usa as mesmas).
- */
 import { HYROX_STATION_LABELS, type HyroxStation } from '../training/endurance.schema';
 import type { EnduranceMetrics } from '../training/execution.schema';
 import type {
@@ -15,27 +10,23 @@ import type {
   StudentProgress,
 } from './student-progress.schema';
 
-/** Datas ISO (AAAA-MM-DD) ao meio-dia UTC: sem efeito de fuso nem de horário de verão. */
 function addDays(date: string, days: number): string {
   const value = new Date(`${date}T12:00:00Z`);
   value.setUTCDate(value.getUTCDate() + days);
   return value.toISOString().slice(0, 10);
 }
 
-/** Segunda-feira da semana da data. */
 function mondayOf(date: string): string {
   const day = new Date(`${date}T12:00:00Z`).getUTCDay();
   return addDays(date, day === 0 ? -6 : 1 - day);
 }
 
 const FINISHED = new Set(['COMPLETED', 'PARTIAL']);
-/** Agenda que saiu da semana (remarcada ou retirada pelo treinador) não conta como falta. */
 const OFF_SCHEDULE = new Set(['SKIPPED', 'MOVED']);
 const STREAK_WEEKS = 4;
 const TOP_EXERCISES = 4;
 const MAX_POINTS = 24;
 const RUN_WEEKS = 8;
-/** Ritmo de corrida curta demais não vira recorde. */
 const MIN_RECORD_RUN_KM = 3;
 
 export interface ProgressInput {
@@ -47,10 +38,8 @@ export interface ProgressInput {
     status: string;
     modality: string;
     durationMinutes: number | null;
-    /** Só números confirmados pelo aluno. */
     metrics: EnduranceMetrics | null;
   }>;
-  /** Séries válidas e feitas (aquecimento fora). */
   sets: ReadonlyArray<{
     executionId: string;
     date: string;
@@ -73,16 +62,11 @@ const clock = (seconds: number) => {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
 };
 
-/** 1RM estimado (Epley). Só vale de 1 a 12 repetições: além disso a estimativa perde sentido. */
 export function estimatedOneRepMax(loadKg: number | null, reps: number | null): number | null {
   if (!loadKg || !reps || reps < 1 || reps > 12) return null;
   return round1(reps === 1 ? loadKg : loadKg * (1 + reps / 30));
 }
 
-/**
- * Estado de cada dia, do primeiro registro até hoje. Treino feito soma; descanso (dia sem treino
- * previsto) não soma nem quebra; treino previsto e não feito quebra; hoje ainda em aberto não quebra.
- */
 export function dayStates(
   input: Pick<ProgressInput, 'today' | 'scheduled' | 'executions'>,
   from: string,
@@ -136,7 +120,6 @@ export function consistencyOf(
 ): StudentProgress['consistency'] {
   const from = addDays(input.today, -27);
   const inWindow = (date: string) => date >= from && date <= input.today;
-  // Hoje ainda em aberto não entra na conta (não é falta).
   const planned = input.scheduled.filter(
     (s) =>
       inWindow(s.date) &&
@@ -263,12 +246,10 @@ export function hyroxOf(input: ProgressInput): StudentProgress['hyrox'] {
   };
 }
 
-/** Os recordes pessoais que valem comemorar (no máximo 6). */
 export function recordsOf(
   progress: Omit<StudentProgress, 'records' | 'predictions'>,
 ): PersonalRecord[] {
   const records: PersonalRecord[] = [];
-  // Dois exercícios no máximo, para corrida e HYROX também aparecerem.
   for (const exercise of progress.strength.slice(0, 2)) {
     const top = [...exercise.points]
       .filter((p) => p.topLoadKg)
@@ -328,9 +309,6 @@ export function recordsOf(
   return records.slice(0, 6);
 }
 
-// --- Previsões de prova ----------------------------------------------------------------------
-
-/** Expoente de Riegel: o ritmo cai um pouco a cada vez que a distância dobra. */
 const RIEGEL = 1.06;
 const RACES: ReadonlyArray<{ race: RacePrediction['race']; km: number }> = [
   { race: '5K', km: 5 },
@@ -338,27 +316,17 @@ const RACES: ReadonlyArray<{ race: RacePrediction['race']; km: number }> = [
   { race: 'HALF', km: 21.0975 },
   { race: 'MARATHON', km: 42.195 },
 ];
-/** Corrida curta demais não serve de base para estimar prova. */
 const MIN_BASE_KM = 3;
 
-/** Tempo previsto para outra distância (fórmula de Riegel). */
 export function riegel(seconds: number, fromKm: number, toKm: number): number {
   return seconds * (toKm / fromKm) ** RIEGEL;
 }
 
-/**
- * Confiança pela distância mais longa já corrida: perto da prova (≥ 50%) é boa; até 25% é média;
- * abaixo disso (ex.: maratona com treinos de 8 km) a estimativa é só um norte.
- */
 function confidenceOf(longestKm: number, targetKm: number): PredictionConfidence {
   const ratio = longestKm / targetKm;
   return ratio >= 0.5 ? 'HIGH' : ratio >= 0.25 ? 'MEDIUM' : 'LOW';
 }
 
-/**
- * Referência de tempo por estação numa prova HYROX Open (distâncias e cargas oficiais), usada
- * quando o aluno ainda não tem a estação medida nos treinos.
- */
 export const HYROX_STATION_REFERENCE_SECONDS: Readonly<Record<HyroxStation, number>> = {
   SKIERG: 285,
   SLED_PUSH: 210,
@@ -369,16 +337,13 @@ export const HYROX_STATION_REFERENCE_SECONDS: Readonly<Record<HyroxStation, numb
   SANDBAG_LUNGES: 300,
   WALL_BALLS: 390,
 };
-/** O km de corrida entre estações sai mais lento que o ritmo de 10 km (pernas já cansadas). */
 const HYROX_RUN_FATIGUE = 1.12;
-/** Trocas entre corrida e estação: cerca de 45 s em cada uma das 8. */
 const HYROX_ROXZONE_SECONDS = 8 * 45;
 
 export function predictionsOf(
   running: StudentProgress['running'],
   hyrox: StudentProgress['hyrox'],
 ): StudentPredictions {
-  // Base: o treino de 3 km para cima com o melhor desempenho equivalente em 10 km.
   const candidates = (running?.points ?? [])
     .filter((p) => p.distanceKm >= MIN_BASE_KM && p.paceSecondsPerKm)
     .map((p) => {

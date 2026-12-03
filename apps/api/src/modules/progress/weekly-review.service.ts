@@ -1,11 +1,3 @@
-/**
- * Revisão semanal do progresso: o código mede, o modelo interpreta como hipótese, o motor de
- * políticas decide o que vira ação.
- *
- *   semanas fechadas → sinais (sem modelo) → [sem sinais: ON_TRACK, sem custo]
- *                    → modelo explica (hipóteses) e propõe ≤ 2 ações autorizadas pelos sinais
- *                    → cada ação: proposta → política → execução na mesma transação.
- */
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { PinoLogger } from 'nestjs-pino';
@@ -85,9 +77,6 @@ export class WeeklyReviewService {
     private readonly store: ConversationStore,
     private readonly queues: QueueManager,
     private readonly logger: PinoLogger,
-    /** Busca nos artigos (RAG): sem ela, ou desligada, a leitura segue só pelos números. */
-    // `@Inject` explícito: com o tipo `X | null` o Nest não acha o provedor pelos metadados e a
-    // busca ficava sempre nula, mesmo com `RAG_ENABLED=true`.
     @Optional()
     @Inject(KnowledgeRetrievalService)
     private readonly retrieval: KnowledgeRetrievalService | null = null,
@@ -95,7 +84,6 @@ export class WeeklyReviewService {
     this.logger.setContext(WeeklyReviewService.name);
   }
 
-  /** Revisa a semana que acabou de fechar (ou `options.weekStart`). Idempotente por semana. */
   async review(
     userId: string,
     options: { now?: Date; weekStart?: string } = {},
@@ -175,7 +163,6 @@ export class WeeklyReviewService {
     const record: WeeklyReviewRecord = {
       status: output.status,
       summary: output.summary,
-      // Hipótese entra como hipótese e assim fica: só confirmação humana muda isso.
       hypotheses: output.hypotheses.map((h) => ({ ...h, status: 'HYPOTHESIS' as const })),
       interventions: output.interventions.map((item) => ({
         actionType: item.action.type,
@@ -198,7 +185,6 @@ export class WeeklyReviewService {
         .onConflictDoNothing()
         .returning({ id: weeklyReviews.id }),
     );
-    // Outra execução ganhou a corrida: a revisão e as ações já são dela.
     if (!saved) return { status: 'SKIPPED', reason: 'ALREADY_REVIEWED' };
 
     const outcome = await this.applyInterventions(userId, output, signals, today, modelRunId);
@@ -229,10 +215,6 @@ export class WeeklyReviewService {
     };
   }
 
-  /**
-   * Analistas do acompanhamento, só os da área dos sinais. Sem leitura válida, a revisão segue
-   * sem ela: a leitura enriquece a revisão, não a bloqueia.
-   */
   private async analyze(
     userId: string,
     input: AnalystInput,
@@ -245,7 +227,6 @@ export class WeeklyReviewService {
     ): Promise<FollowUpAnalysis | null> => {
       if (!kinds.some((kind) => area.has(kind))) return null;
       try {
-        // A evidência vem de rótulos fixos dos sinais (nunca de texto do aluno) e só embasa a leitura.
         const evidence = await collectEvidence(this.retrieval, input.signals, area);
         const withEvidence: AnalystInput = evidence.length > 0 ? { ...input, evidence } : input;
         return (
@@ -335,7 +316,6 @@ export class WeeklyReviewService {
     });
   }
 
-  /** Maior redução de volume que a política publicada deixa o sistema fazer sozinho (%). */
   private async volumeLimit(): Promise<number> {
     const policy = await this.policies.autonomy();
     return Math.max(MIN_VOLUME_STEP * -1, policy?.byAction.ADJUST_WEEKLY_VOLUME?.limit ?? 15);

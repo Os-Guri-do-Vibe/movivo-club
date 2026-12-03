@@ -9,7 +9,6 @@ import { useTrainingApi } from './training-api-context';
 import { durationLabel, enduranceLines, paceLabel } from './format';
 import { StudentAlert } from './student-nav';
 
-/** Ação secundária (contorno verde) no padrão do check-in. */
 const SECONDARY =
   'min-h-11 rounded-xl border border-verde-pulso bg-card px-4 text-label font-bold text-petroleo transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50';
 
@@ -43,7 +42,6 @@ export function MetricsSummary({ metrics }: { metrics: EnduranceMetrics }) {
   );
 }
 
-/** A prescrição de corrida e HYROX, trecho a trecho, como linhas numeradas do cartão. */
 export function EnduranceLines({ content }: { content: SessionContent }) {
   return (
     <ol className="divide-y divide-border">
@@ -62,11 +60,6 @@ export function EnduranceLines({ content }: { content: SessionContent }) {
   );
 }
 
-/**
- * Corrida e HYROX em andamento: a prescrição trecho a trecho e, para quem usa relógio, o envio do
- * arquivo (.fit/.gpx) ou de um print. Os números lidos entram já preenchidos no fechamento, onde
- * o aluno confere ou digita tudo à mão.
- */
 export function EnduranceSession({
   executionId,
   content,

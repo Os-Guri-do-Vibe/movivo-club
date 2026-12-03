@@ -55,7 +55,6 @@ import { StepRoutine } from './step-routine';
 import { Step3Parq, EMPTY_PARQ, type ParqState } from './step3-parq';
 import { SuccessScreen } from './success-screen';
 
-/** Registro da sessão (bloco `registration`) → rascunho do cadastro. */
 function step1FromServer(raw: unknown): Partial<Step1Data> {
   if (!raw || typeof raw !== 'object') return {};
   const r = raw as Record<string, unknown>;
@@ -72,7 +71,6 @@ function step1FromServer(raw: unknown): Partial<Step1Data> {
   };
 }
 
-/** Hoje no calendário do aluno (data das medidas). */
 function todayIso(): string {
   const now = new Date();
   const month = String(now.getMonth() + 1).padStart(2, '0');
@@ -83,7 +81,6 @@ function todayIso(): string {
 const INVALID_PAYLOAD_MESSAGE =
   'Algumas respostas estão incompletas ou fora do formato esperado. Confira os campos desta etapa e tente de novo.';
 
-/** Primeira etapa que ainda não foi salva (a retomada abre nela). */
 function firstPendingStep(session: SessionView): OnboardingStep {
   const first = session.flow === 'COMPLEMENTARY' ? 2 : 1;
   for (let step = first; step <= 8; step += 1) {
@@ -107,7 +104,6 @@ export function OnboardingWizard({
   const [error, setError] = React.useState<string | null>(null);
   const [parqScreen, setParqScreen] = React.useState(-1);
   const [outcome, setOutcome] = React.useState(initial.outcome);
-  // Etapas respondidas NESTA aba: as sensíveis não voltam do servidor ao retomar.
   const [answeredHere, setAnsweredHere] = React.useState<Set<number>>(new Set());
 
   const s1 = step1FromServer(initial.blocks.registration);
@@ -126,7 +122,6 @@ export function OnboardingWizard({
   const [modalities, setModalities] = React.useState(() =>
     modalitiesFromBlock(initial.blocks.modalities),
   );
-  // Sessões salvas antes da mudança guardavam o esporte externo na etapa 3.
   const [routine, setRoutine] = React.useState(() =>
     routineFromBlock(initial.blocks.routine, initial.blocks.modalities),
   );
@@ -149,13 +144,8 @@ export function OnboardingWizard({
   const [declarations, setDeclarations] = React.useState<Set<string>>(new Set());
 
   const resumed = (n: number) => session.completedSteps.includes(n) && !answeredHere.has(n);
-  // Trava síncrona contra clique duplo: o `saving` do estado só vale no próximo render.
   const inFlight = React.useRef(false);
 
-  /**
-   * Texto opcional em branco: se foi salvo nesta aba, o aluno o apagou (`""` apaga no servidor);
-   * numa etapa retomada ele nunca foi exibido, então fica omitido e o servidor mantém o salvo.
-   */
   function withClearedTexts<T extends object>(step: number, payload: T, fields: string[]): T {
     if (!answeredHere.has(step)) return payload;
     const out: Record<string, unknown> = { ...(payload as Record<string, unknown>) };
@@ -163,11 +153,9 @@ export function OnboardingWizard({
     return out as T;
   }
 
-  /** Salva uma etapa e vai para a seguinte (ou fica, se `advance` for falso). */
   async function save(target: OnboardingStep, payload: unknown, next: OnboardingStep | null) {
     if (inFlight.current) return false;
     setError(null);
-    // O servidor é a autoridade; aqui só se evita mandar o que ele recusaria com erro genérico.
     if (!ONBOARDING_STEP_SCHEMAS[target].safeParse(payload).success) {
       setError(INVALID_PAYLOAD_MESSAGE);
       return false;
@@ -245,13 +233,11 @@ export function OnboardingWizard({
     }
   }
 
-  /** Consentimento próprio das fotos: aceitar ou retirar é registrado na hora. */
   async function setPhotosConsent(accepted: boolean) {
     const consent = session.bodyPhotosConsent;
     await recordConsents(sessionRef, [{ type: consent.type, version: consent.version, accepted }]);
     setPhotosConsentAccepted(accepted);
     if (!accepted) {
-      // Retirar o aceite apaga as fotos já enviadas (o servidor faz o mesmo).
       setBodyPhotos({});
       setSentPhotos([]);
     }
@@ -273,7 +259,6 @@ export function OnboardingWizard({
     setSentPhotos((prev) => prev.filter((a) => a !== angle));
   }
 
-  /** Medidas e fotos (opcionais): salva e segue para o PAR-Q, que é sempre a última parte. */
   async function handleBody(withMeasurements: boolean) {
     if (!withMeasurements) {
       setStep(9);
@@ -282,7 +267,6 @@ export function OnboardingWizard({
     await save(8, bodyPayload(body, todayIso()), 9);
   }
 
-  /** PAR-Q: salva a última etapa e envia a anamnese inteira. */
   async function handleParqAndFinish() {
     const pending = PARQ_QUESTION_IDS.findIndex((id) => parqAnswers[id].answer === undefined);
     if (pending >= 0) {
@@ -301,7 +285,6 @@ export function OnboardingWizard({
             return {
               questionId,
               answer: a.answer === true,
-              // O detalhe só acompanha um "Sim": trocar para "Não" descarta o que foi escrito.
               detail: (a.answer === true && a.detail.trim()) || undefined,
             };
           }),
@@ -335,7 +318,6 @@ export function OnboardingWizard({
   }
 
   const back = (target: OnboardingStep) => (step > firstStep ? () => setStep(target) : undefined);
-  // Anamnese complementar: nenhuma etapa abre antes do novo aceite dos textos vigentes.
   const blockedByConsents = complementary && session.consentsPending;
   const strengthSelected = modalities.modalities.STRENGTH.selected;
 

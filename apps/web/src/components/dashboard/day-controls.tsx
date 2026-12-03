@@ -1,10 +1,5 @@
 'use client';
 
-/**
- * Mover uma sessão de dia na semana do protocolo, dos três jeitos: botões para o dia anterior e o
- * seguinte (toque e teclado), alça de arrastar (mouse; soltar sobre outro dia move, sobre outra
- * sessão troca os dias) e, na sessão aberta, a escolha direta do dia.
- */
 import { ArrowDown, ArrowUp, GripVertical } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
@@ -26,11 +21,8 @@ export function DayControls({
   onDragStart,
   onDragEnd,
 }: {
-  /** Prefixo dos ids dos botões: o foco volta para eles depois que a sessão muda de bloco. */
   id: string;
-  /** Nome da sessão nos rótulos ("Força A"). */
   name: string;
-  /** Posição do dia atual na lista de dias; `null` = ainda sem dia. */
   dayIndex: number | null;
   dayCount: number;
   onMoveTo: (dayIndex: number) => void;

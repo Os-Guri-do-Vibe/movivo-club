@@ -8,10 +8,6 @@ import { cn } from '@/lib/utils';
 
 import { ComboboxField, MultiComboboxField, NumberField, TextAreaField } from './fields';
 
-/**
- * Colunas da tabela a partir de `md` (rótulo da linha + N colunas de valor). Classes completas
- * e fixas: o CSP do painel bloqueia `style` inline e o Tailwind só gera classes escritas por extenso.
- */
 const TABLE_GRID: Readonly<Record<number, string>> = {
   1: '@2xl:grid-cols-[minmax(9rem,12rem)_minmax(0,1fr)]',
   2: '@2xl:grid-cols-[minmax(9rem,12rem)_repeat(2,minmax(0,1fr))]',
@@ -19,7 +15,6 @@ const TABLE_GRID: Readonly<Record<number, string>> = {
   4: '@2xl:grid-cols-[minmax(9rem,12rem)_repeat(4,minmax(0,1fr))]',
 };
 
-/** Texto curto da faixa usual (o que a literatura e a prática sustentam). */
 function plausibleText(
   field: FieldSpec | ColumnSpec,
   override?: readonly [number, number],
@@ -37,11 +32,6 @@ function toNumber(raw: string): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-/**
- * Campo numérico que deixa apagar e redigitar: enquanto o profissional digita, o texto fica
- * num rascunho local; só um número válido sobe para o formulário, e ao sair do campo o valor
- * confirmado volta a ser exibido.
- */
 function NumericInput({
   value,
   onCommit,
@@ -75,7 +65,6 @@ function NumericInput({
   );
 }
 
-/** Lista de itens, um por linha: o texto digitado fica local para a tecla Enter funcionar. */
 function LineListInput({
   value,
   onChange,
@@ -147,7 +136,6 @@ function Switch({
   );
 }
 
-/** Entrada de um campo simples (também usada nas células de tabela). */
 function SimpleInput({
   id,
   field,
@@ -165,7 +153,6 @@ function SimpleInput({
   disabled: boolean;
   ariaLabel: string;
   invalid?: boolean;
-  /** Dentro da tabela a escolha ocupa só a coluna, para não cobrir o campo ao lado. */
   inTable?: boolean;
 }) {
   switch (field.kind) {
@@ -288,11 +275,6 @@ function UsualChip({ text }: { text: string }) {
   );
 }
 
-/**
- * Um campo de metodologia com tudo o que o profissional precisa para preencher bem: o que é,
- * como preencher, a faixa usual e a referência. Fora da faixa usual, pede a justificativa ali
- * mesmo, ao lado do valor.
- */
 export function MethodologyField({
   id,
   path: fieldPath,
@@ -305,13 +287,11 @@ export function MethodologyField({
   onJustify,
 }: {
   id: string;
-  /** `seção.campo`: base dos caminhos usados nas justificativas. */
   path: string;
   field: FieldSpec;
   value: unknown;
   onChange: (value: unknown) => void;
   disabled: boolean;
-  /** Caminhos (dentro deste campo) com valor fora da faixa usual. */
   outOfRange: string[];
   justification: (path: string) => string;
   onJustify: (path: string, text: string) => void;
@@ -455,7 +435,6 @@ export function MethodologyField({
   );
 }
 
-/** " (Iniciante · Séries/semana)" para uma célula de tabela; vazio para campos simples. */
 function cellLabel(field: FieldSpec, fieldPath: string, path: string): string {
   if (field.kind !== 'table') return '';
   const [rowKey, columnKey] = path.slice(fieldPath.length + 1).split('.');

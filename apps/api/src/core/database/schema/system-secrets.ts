@@ -1,7 +1,3 @@
-/**
- * Chaves de integração trocadas pela tela (0126). `value_cipher` guarda só o envelope cifrado
- * (`HealthCipherService.encryptText`); o banco recusa qualquer outro formato.
- */
 import { boolean, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
 import { eventTimestamp } from './_shared';

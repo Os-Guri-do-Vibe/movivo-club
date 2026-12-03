@@ -20,10 +20,6 @@ import { PlanPublisher } from './plan-publisher.service';
 import { PlanViewService } from './plan-view.service';
 import { ProtocolReviewService } from './protocol-review.service';
 
-/**
- * Motor de Objetivos e plano integrado: estratégia, blocos por modalidade, reconciliação
- * híbrida, nutrição, publicação e leitura do plano pelo aluno.
- */
 @Module({
   imports: [
     PlanningTasksModule,

@@ -7,7 +7,6 @@ async function login(page: Page) {
   await page.getByLabel('E-mail corporativo').fill('profissional@movivo.test');
   await page.getByLabel('Senha').fill('senha-segura');
   await page.getByRole('button', { name: 'Acessar' }).click();
-  // Rota padrão por papel: o profissional cai na Fila de exceções do seu conselho.
   await expect(page).toHaveURL(/\/dashboard\/fila$/);
   await expect(page.getByRole('heading', { name: 'Fila de exceções' })).toBeVisible();
 }
@@ -55,32 +54,21 @@ test('aceita ADMIN e mostra o overview executivo', async ({ context, page }) => 
   ).toHaveLength(2);
 });
 
-/**
- * TASK-7.9.4 — o fluxo de integração completo num teste só: login → rota padrão do papel
- * → pilar → drill-down no item. É o caminho que o fundador percorre para responder "esse
- * aluno vai cancelar?"; quebrar qualquer elo dele quebra o produto, não só uma tela.
- */
 test('login → rota padrão do papel → pilar Alunos → ficha do aluno', async ({ page }) => {
-  // `login()` já assere a rota padrão do PROFESSIONAL (/dashboard/fila).
   await login(page);
 
   await page.getByRole('link', { name: 'Base de Alunos', exact: true }).first().click();
   await expect(page).toHaveURL(/\/dashboard\/alunos$/);
   await expect(page.getByRole('heading', { name: 'Base de Alunos' })).toBeVisible();
 
-  // Base de Alunos virou tabela (achado 2026-08-19, a pedido do fundador): a
-  // ordenação/filtro por coluna substituiu a lista de cards.
   const table = page.getByRole('region', { name: 'Tabela da base de alunos' });
-  await expect(table.getByRole('row')).toHaveCount(2); // cabeçalho + 1 aluno
+  await expect(table.getByRole('row')).toHaveCount(2);
   await expect(table.getByRole('link', { name: 'Pessoa Teste' })).toBeVisible();
 
   await table.getByRole('link', { name: 'Pessoa Teste' }).click();
   await expect(page).toHaveURL(/\/dashboard\/alunos\/[0-9a-f-]+$/);
   await expect(page.getByRole('heading', { name: 'Pessoa Teste' })).toBeVisible();
-  // O risco de cancelamento vem nomeado — número sozinho não gera ação (US-7.4).
-  // Na tabela não cabe o motivo do risco; ele mora na ficha do aluno.
   await expect(page.getByText('Sem mensagem recebida há 14 dias')).toBeVisible();
-  // Timeline única com as origens do Estado do Aluno.
   for (const label of [
     'Anamnese enviada',
     'Plano de treino v1 publicado',
@@ -104,15 +92,12 @@ test.describe('aba Conversas — o "WhatsApp dentro da plataforma"', () => {
   for (const [name, viewport] of [
     ['desktop', { width: 1280, height: 720 }],
     ['celular', { width: 390, height: 700 }],
-    // Janela baixa (ex.: DevTools aberto embaixo): o chat tinha altura mínima e empurrava a
-    // página para uma rolagem externa, sem nada abaixo dele.
     ['janela baixa', { width: 1100, height: 420 }],
   ] as const) {
     test(`sem rolagem da página: só a lista e as mensagens rolam (${name})`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await login(page);
       await page.goto('/dashboard/conversas');
-      // A lista de conversas (40 alunos) rola só por dentro e não estica a página.
       const conversations = page.getByRole('list', { name: 'Conversas' });
       await expect(conversations).toBeVisible();
       expect(await conversations.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
@@ -124,7 +109,6 @@ test.describe('aba Conversas — o "WhatsApp dentro da plataforma"', () => {
       const log = page.getByRole('log', { name: 'Mensagens' });
       await expect(log.getByText('Mensagem de teste 1', { exact: true })).toBeAttached();
 
-      // A página inteira cabe na janela: não existe barra de rolagem externa.
       const page_ = await page.evaluate(() => ({
         scrollHeight: document.documentElement.scrollHeight,
         innerHeight: window.innerHeight,
@@ -133,7 +117,6 @@ test.describe('aba Conversas — o "WhatsApp dentro da plataforma"', () => {
       expect(page_.scrollHeight).toBeLessThanOrEqual(page_.innerHeight);
       expect(page_.bodyScrollHeight).toBeLessThanOrEqual(page_.innerHeight);
 
-      // Já a conversa é longa e rola por dentro, terminando na última mensagem.
       const inner = await log.evaluate((el) => ({
         scrollable: el.scrollHeight > el.clientHeight,
         atBottom: el.scrollHeight - el.scrollTop - el.clientHeight < 4,
@@ -141,7 +124,6 @@ test.describe('aba Conversas — o "WhatsApp dentro da plataforma"', () => {
       expect(inner.scrollable).toBe(true);
       expect(inner.atBottom).toBe(true);
 
-      // Rolar a roda do mouse sobre o chat não move a página.
       await log.hover();
       await page.mouse.wheel(0, -2000);
       expect(await page.evaluate(() => window.scrollY)).toBe(0);

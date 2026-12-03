@@ -1,17 +1,3 @@
-/**
- * Sistema → Administração: a equipe interna.
- *
- * - Convidar: cria a conta com status `INVITED` e senha inutilizável, e gera um link de 72 h
- *   (token aleatório; só o hash fica no Redis). A pessoa cria a senha pelo link e, no primeiro
- *   login, cadastra o MFA. O e-mail sai pelo Resend quando configurado; o link também é mostrado
- *   uma vez para quem convidou.
- * - Mudar papel, desativar/reativar, resetar MFA e encerrar sessões. Mudar papel ou desativar
- *   derruba as sessões da pessoa na hora.
- * - Travas: ninguém mexe no próprio papel/status por aqui, e o último ADMIN ativo não pode ser
- *   rebaixado nem desativado.
- *
- * Tudo exige `STAFF_MANAGE` (só ADMIN) + reconfirmação de identidade, e é auditado.
- */
 import { createHash, randomBytes } from 'node:crypto';
 
 import {
@@ -111,7 +97,6 @@ export class StaffAdminService {
   async invite(actor: AuthenticatedUser, body: unknown) {
     const input = this.parse(staffInviteInputSchema, body);
     const email = input.email.trim().toLowerCase();
-    // Senha inutilizável até a pessoa criar a dela pelo link.
     const placeholder = await this.passwords.hash(randomBytes(48).toString('base64url'));
     const id = await this.db.runAsSystem(async (tx) => {
       const [clash] = await tx
@@ -238,8 +223,6 @@ export class StaffAdminService {
     return this.envelope({ message: 'Sessões encerradas. A pessoa precisa entrar de novo.' });
   }
 
-  // --- Convite (rotas públicas) -------------------------------------------------------------
-
   async inviteInfo(token: string) {
     const id = await this.inviteOwner(token);
     const member = await this.member(id);
@@ -282,8 +265,6 @@ export class StaffAdminService {
     if (!id) throw new NotFoundException('Convite inválido ou expirado.');
     return id;
   }
-
-  // --- Apoio --------------------------------------------------------------------------------
 
   private async member(id: string) {
     const [row] = await this.db.runAsSystem((tx) =>

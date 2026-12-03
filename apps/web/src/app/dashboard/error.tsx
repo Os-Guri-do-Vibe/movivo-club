@@ -13,7 +13,6 @@ export default function DashboardError({
   reset: () => void;
 }) {
   useEffect(() => {
-    // Sem conteúdo sensível: somente digest técnico gerado pelo Next.
     if (error.digest) console.error('dashboard_render_failed', error.digest);
   }, [error.digest]);
 

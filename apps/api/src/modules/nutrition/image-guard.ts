@@ -2,7 +2,6 @@ import { BadRequestException } from '@nestjs/common';
 
 export type ImageMediaType = 'image/jpeg' | 'image/png' | 'image/webp';
 
-/** Tipo pela ASSINATURA do arquivo (nunca pelo nome nem pelo `Content-Type` enviado). */
 export function sniffImage(bytes: Uint8Array): ImageMediaType | null {
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
   if (
@@ -23,7 +22,6 @@ export function sniffImage(bytes: Uint8Array): ImageMediaType | null {
   return null;
 }
 
-/** Valida e devolve a imagem em base64 para a visão. */
 export function imageForVision(file: { buffer: Buffer } | undefined): {
   mediaType: ImageMediaType;
   base64: string;

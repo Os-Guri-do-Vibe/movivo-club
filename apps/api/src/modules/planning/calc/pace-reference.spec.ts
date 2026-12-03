@@ -15,7 +15,6 @@ import {
 } from './pace-reference';
 import { zonePacePctOf5k } from './params';
 
-/** 5 km em 25:00 = 5:00/km. */
 const context = (over: Partial<PaceReferenceContext> = {}): PaceReferenceContext => ({
   recent5kSeconds: 1_500,
   zonePacePctOf5k: DEFAULT_ZONE_PACE_PCT_OF_5K,
@@ -46,7 +45,6 @@ const running = (
   over: Partial<Extract<PlanSession['content'], { modality: 'RUNNING' }>> = {},
 ) => session({ modality: 'RUNNING', kind: 'EASY', terrain: 'ANY', segments, ...over });
 
-/** Rótulo da referência de um trecho (vazio se ele não tem). */
 const labelOf = (item: { paceReference?: PaceReference } | undefined) =>
   item?.paceReference ? paceReferenceLabel(item.paceReference) : '';
 
@@ -77,7 +75,6 @@ describe('ritmo de referência · cálculo', () => {
     expect(zoneOfRpe(6)).toBe('Z3');
     expect(zoneOfRpe(8)).toBe('Z4');
     expect(zoneOfRpe(9)).toBe('Z5');
-    // Esforço 3 a 4 cobre Z1 e Z2: a faixa vai do mais rápido de Z2 ao mais lento de Z1.
     expect(paceRangeOf({ by: 'RPE', rpe: { min: 3, max: 4 } }, context())).toEqual({
       min: 360,
       max: 450,
@@ -98,7 +95,6 @@ describe('ritmo de referência · cálculo', () => {
   });
 
   it('ritmo fora do que o plano aceita não vira referência', () => {
-    // 5 km em 60:00 (12:00/km): Z1 passaria de 15:00/km.
     expect(paceRangeOf({ by: 'ZONE', zone: 'Z1' }, context({ recent5kSeconds: 3_600 }))).toBeNull();
   });
 });
@@ -145,7 +141,6 @@ describe('ritmo de referência · no plano', () => {
       ),
     )[0];
     expect(byVenue?.paceReference?.treadmill).toBe(true);
-    // Pista é rua, mesmo para quem treina em academia.
     const track = segmentsOf(
       withPaceReferences(
         plan(running(segments, { terrain: 'TRACK' })),
@@ -161,7 +156,6 @@ describe('ritmo de referência · no plano', () => {
     const outdoor = segmentsOf(withPaceReferences(plan(running(segments)), context()))[0];
     expect(outdoor?.paceReference).toEqual({ secondsPerKm: pace.secondsPerKm, treadmill: false });
     expect(labelOf(outdoor)).toBe('5:00–5:15/km · esteira 11,4–12,0 km/h');
-    // O ritmo do alvo vale mesmo sem 5 km informado.
     const noAnchor = segmentsOf(
       withPaceReferences(plan(running(segments)), context({ recent5kSeconds: null })),
     )[0];
@@ -241,7 +235,6 @@ describe('ritmo de referência · no plano', () => {
     });
     expect(station).not.toHaveProperty('paceReference');
     expect(rest).not.toHaveProperty('paceReference');
-    // HYROX feito em casa ou na rua: ritmo, não esteira.
     const outdoor = withPaceReferences(structure, context({ venues: { HYROX: 'HOME' } }));
     const outdoorContent = outdoor.sessions[0]?.content;
     if (outdoorContent?.modality !== 'HYROX') throw new Error('fixture');

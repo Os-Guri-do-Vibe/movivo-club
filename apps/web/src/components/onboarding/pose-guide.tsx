@@ -14,19 +14,10 @@ export const POSE_LABELS: Readonly<Record<PoseAngle, string>> = {
   LEFT: 'Lado esquerdo',
 };
 
-/**
- * Manequim 3D renderizado a partir do MakeHuman (CC0), o mesmo modelo nos quatro ângulos e já
- * com a roupa das orientações (bermuda; top e shorts). Na foto do lado direito a pessoa olha
- * para a direita da imagem; na do lado esquerdo, para a esquerda.
- */
 export function poseGuideImage(sex: PoseGuideSex, angle: PoseAngle): string {
   return `/assets/pose-guide/${sex}-${angle.toLowerCase()}.webp`;
 }
 
-/**
- * Guia da posição da foto. Uma linha de leitura percorre o corpo para mostrar o enquadramento:
- * da cabeça aos pés.
- */
 export function PoseGuide({
   angle,
   sex,

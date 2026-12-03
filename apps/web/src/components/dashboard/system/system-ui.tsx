@@ -1,9 +1,5 @@
 'use client';
 
-/**
- * Kit visual da categoria Sistema: selo de situação (ponto + rótulo), tempo de atividade e
- * datas relativas. A composição (Panel, KpiStrip, DataTable) é a mesma de Marketing e Financeiro.
- */
 import type { ComponentState } from '@movivo/shared';
 
 import { cn } from '@/lib/utils';
@@ -27,7 +23,6 @@ export function StateDot({ state, pulse = false }: { state: ComponentState; puls
   );
 }
 
-/** 93784 s → "1 d 2 h". */
 export function uptime(seconds: number): string {
   const days = Math.floor(seconds / 86_400);
   const hours = Math.floor((seconds % 86_400) / 3600);
@@ -60,5 +55,4 @@ export const num = (value: number | null | undefined) =>
 export const ms = (value: number | null | undefined) =>
   value === null || value === undefined ? '—' : `${integer.format(value)} ms`;
 
-/** Nome em português das ações e registros da trilha (dicionário em `@movivo/shared`). */
 export { auditActionLabel as actionLabel, auditEntityLabel as entityLabel } from '@movivo/shared';

@@ -26,7 +26,7 @@ function event(over: Partial<GatewayEvent> = {}): GatewayEvent {
 
 interface Deps {
   parsed?: GatewayEvent | IgnoredWebhookEvent | null;
-  fresh?: boolean; // SET NX devolve OK?
+  fresh?: boolean;
   applyResult?: { status: string };
   applyThrows?: Error;
 }
@@ -73,7 +73,6 @@ describe('PaymentWebhookService.ingest (US-4.2)', () => {
     const { svc, applyGatewayEvent, enqueue } = make({ parsed: null });
     await expect(svc.ingest(input)).resolves.toBe('REJECTED');
     expect(applyGatewayEvent).not.toHaveBeenCalled();
-    // US-8.5: nada é persistido nem enfileirado antes da assinatura passar.
     expect(enqueue).not.toHaveBeenCalled();
   });
 
@@ -142,10 +141,6 @@ describe('PaymentWebhookService.ingest (US-4.2)', () => {
     await expect(svc.ingest(input)).resolves.toBe('ACCEPTED');
   });
 
-  /**
-   * O Asaas trata qualquer resposta ≠ 200 como falha e, no envio sequencial, segura os
-   * eventos seguintes até pausar a fila. `PAYMENT_CREATED` chega antes de toda confirmação.
-   */
   it('evento autenticado sem efeito → 200, sem transição nem conciliação', async () => {
     const { svc, applyGatewayEvent, enqueue, logger } = make({
       parsed: { ignored: true, eventName: 'PAYMENT_CREATED' },
@@ -153,7 +148,7 @@ describe('PaymentWebhookService.ingest (US-4.2)', () => {
     await expect(svc.ingest(input)).resolves.toBe('ACCEPTED');
     expect(applyGatewayEvent).not.toHaveBeenCalled();
     expect(enqueue).not.toHaveBeenCalled();
-    expect(logger.warn).not.toHaveBeenCalled(); // não é tentativa de forja
+    expect(logger.warn).not.toHaveBeenCalled();
     expect(logger.info).toHaveBeenCalledWith(
       expect.objectContaining({ event: 'webhook_ignored', eventName: 'PAYMENT_CREATED' }),
       expect.any(String),
@@ -198,16 +193,10 @@ describe('PaymentWebhookService — conciliação da liquidação (US-8.5)', () 
         event: expect.objectContaining({ eventId: 'evt_1' }),
         rawPayload: { x: 1 },
       }),
-      // Sem `:` — o BullMQ recusa custom id com dois-pontos (regressão pega no int-spec).
       expect.objectContaining({ jobId: expect.stringMatching(/^MOCK_[0-9a-f]{64}$/) }),
     );
   });
 
-  /**
-   * O dedup em Redis protege a MÁQUINA DE ESTADOS, não a receita. A idempotência de
-   * `payments` é a UNIQUE do banco — por isso a reentrega precisa continuar chegando à
-   * fila, senão uma queda entre o `SET NX` e a gravação perderia a liquidação para sempre.
-   */
   it('reentrega (dedup do Redis) ainda enfileira a conciliação, mas não reaplica a transição', async () => {
     const { svc, enqueue, applyGatewayEvent } = make({ fresh: false });
     await svc.ingest(input);

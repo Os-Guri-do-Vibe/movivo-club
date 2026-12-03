@@ -1,7 +1,3 @@
-/**
- * Integração — ficha dos agentes: rascunho → teste → publicação, e a ficha publicada entra no
- * prompt das tarefas do agente. Pré-requisito: `pnpm run infra:up`, com `movivo-api` parado.
- */
 import 'reflect-metadata';
 
 import { BadRequestException, ConflictException, type INestApplication } from '@nestjs/common';

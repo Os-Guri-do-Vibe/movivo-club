@@ -1,11 +1,3 @@
-/**
- * Estatísticas de custos/uso por titular.
- *
- * Custos individuais são assimétricos: a média estima o total esperado, enquanto P50/P90/P95
- * descrevem o caso típico e a cauda. O intervalo da média usa bootstrap percentual e só é
- * publicado com uma base minimamente madura; antes disso, esconder a incerteza seria pior que
- * não exibir uma previsão.
- */
 export interface CostDistribution {
   samples: number;
   total: number;
@@ -13,7 +5,6 @@ export interface CostDistribution {
   median: number;
   p90: number;
   p95: number;
-  /** Curva acumulada em marcos de 5 p.p.; não expõe nenhum titular individual. */
   cdf: Array<{ percentile: number; value: number }>;
   meanConfidence95: { lower: number; upper: number } | null;
 }
@@ -25,7 +16,6 @@ const CDF_PERCENTILES = Array.from({ length: 21 }, (_, index) => index / 20);
 const mean = (values: readonly number[]) =>
   values.reduce((sum, value) => sum + value, 0) / values.length;
 
-/** Percentil por interpolação linear, inclusive para amostras pequenas. */
 function percentile(sorted: readonly number[], ratio: number): number {
   const index = (sorted.length - 1) * ratio;
   const low = Math.floor(index);
@@ -36,7 +26,6 @@ function percentile(sorted: readonly number[], ratio: number): number {
   return lowValue + (highValue - lowValue) * (index - low);
 }
 
-/** Gerador determinístico: o painel não pode mudar o IC sem os dados mudarem. */
 function seededRandom(seed: number): () => number {
   let state = seed >>> 0;
   return () => {

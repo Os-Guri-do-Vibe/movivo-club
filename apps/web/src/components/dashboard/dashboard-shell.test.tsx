@@ -54,17 +54,13 @@ describe('DashboardShell', () => {
         <p>Conteúdo</p>
       </DashboardShell>,
     );
-    // Categoria começa recolhida (a rota atual do mock é de Marketing, não Financeiro).
     for (const toggle of screen.getAllByRole('button', { name: 'Financeiro' })) {
       await userEvent.click(toggle);
     }
     expect(screen.getAllByRole('link', { name: 'Receita & Assinaturas' })).not.toHaveLength(0);
     expect(screen.queryByRole('link', { name: 'Base de Alunos' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Aquisição & Canais' })).not.toBeInTheDocument();
-    // US-8.7: cap table é exclusivo do ADMIN — FINANCE não alcança nem o item.
     expect(screen.queryByRole('link', { name: 'Sócios & Distribuição' })).not.toBeInTheDocument();
-    // Ausência, não desabilitação (TASK-7.9.1): dentro do menu o rótulo não existe
-    // em elemento nenhum — nem link, nem botão inerte, nem texto cinza.
     for (const nav of screen.getAllByRole('navigation')) {
       expect(within(nav).queryByText('Base de Alunos')).not.toBeInTheDocument();
       expect(within(nav).queryByText('Aquisição & Canais')).not.toBeInTheDocument();
@@ -118,8 +114,6 @@ describe('DashboardShell', () => {
 
   it('agrupa o menu e omite grupos cujos itens foram todos filtrados pelo RBAC', () => {
     const admin = navigationGroupsFor(ADMIN_CAPABILITIES);
-    // Ordem das categorias (a pedido do fundador, 2026-08-20): Visão Geral (null) →
-    // Alunos → IA → Marketing → Financeiro → Sistema.
     expect(admin.map((group) => group.label)).toEqual([
       null,
       'Alunos',
@@ -155,7 +149,6 @@ describe('DashboardShell', () => {
     ]);
     expect(alunos?.items[2]).toMatchObject({ href: '/dashboard/fila', badge: 'queue' });
     expect(alunos?.items[3]).toMatchObject({ href: '/dashboard/alertas', badge: 'alerts' });
-    // Suporte lê a base de alunos, mas não o conteúdo das conversas (dado de saúde) nem a fila.
     const suporte = navigationFor(['control_center.students.read']).map((item) => item.label);
     expect(suporte).not.toContain('Conversas');
     expect(suporte).not.toContain('Fila do Profissional');
@@ -175,7 +168,6 @@ describe('DashboardShell', () => {
       route.pathname = '/dashboard/analytics';
     });
 
-    // Sem a capability da fila não há provider de contagem (que faz polling).
     const shell = () =>
       render(
         <DashboardShell

@@ -23,7 +23,6 @@ describe('parseCycleMessage', () => {
       onDate: '2026-10-29',
     });
     expect(parseCycleMessage('menstruei dia 28', TODAY)).toMatchObject({ onDate: '2026-10-28' });
-    // "dia 30" ainda não chegou neste mês: é o do mês anterior.
     expect(parseCycleMessage('fiquei menstruada dia 30', '2026-10-05')).toMatchObject({
       onDate: '2026-09-30',
     });
@@ -35,7 +34,6 @@ describe('parseCycleMessage', () => {
   it('ignora o que não é registro', () => {
     expect(parseCycleMessage('treino de hoje feito', TODAY)).toBeNull();
     expect(parseCycleMessage(`menstruei hoje ${'e '.repeat(100)}`, TODAY)).toBeNull();
-    // "dia 30" no futuro deste mês e fevereiro sem dia 30.
     expect(parseCycleMessage('menstruei dia 30', '2026-03-01')).toBeNull();
   });
 });
@@ -103,7 +101,6 @@ describe('pedido de ligar e desligar o acompanhamento', () => {
 });
 
 describe('previsão e lembretes do ciclo', () => {
-  // Ciclo de 28 dias iniciado em 01/10: ovulação estimada no dia 14 (14/10), próxima em 29/10.
   const view = (today: string) => {
     const found = cycleView(['2026-10-01'], today);
     if (!found) throw new Error('sem ciclo');
@@ -132,7 +129,6 @@ describe('previsão e lembretes do ciclo', () => {
     ['2026-10-29', []],
     ['2026-11-02', ['PERIOD_LATE']],
     ['2026-11-06', ['PERIOD_LATE']],
-    // Atraso longo: ciclo irregular ou registro esquecido, não se insiste nem se especula.
     ['2026-11-07', []],
     ['2026-12-15', []],
   ])('em %s os marcos do dia são %j', (today, expected) => {

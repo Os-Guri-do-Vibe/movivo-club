@@ -8,7 +8,6 @@ import { SectionIndex } from '../ui/section-index';
 import { FaqList } from './faq-list';
 import styles from './faq.module.css';
 
-/** Perguntas frequentes: as mesmas do `FAQPage` em JSON-LD (`lib/landing/faq.ts`). */
 export function Faq() {
   return (
     <section

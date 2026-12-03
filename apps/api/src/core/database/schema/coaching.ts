@@ -1,12 +1,3 @@
-/**
- * Trilha de decisões: proposta (agente) → decisão (motor de políticas ou equipe) → execução
- * (comando determinístico de domínio). Toda ação que mexe no aluno deixa as três linhas, com a
- * versão da política aplicada — é isso que permite responder "por que a MOVIVO fez isso?" e
- * atender a revisão humana de decisão automatizada (LGPD art. 20).
- *
- * `safety_events` e `exception_cases` são o lado humano: sinais que suspendem autonomia e a
- * fila que a equipe trabalha por exceção.
- */
 import { sql } from 'drizzle-orm';
 import { check, index, jsonb, pgTable, smallint, text, uuid, varchar } from 'drizzle-orm/pg-core';
 
@@ -46,9 +37,7 @@ export const coachingProposals = pgTable(
   {
     id: primaryKeyColumn(),
     userId: ownerColumn(),
-    /** Evento de domínio que disparou a análise (`domain_events.id`). */
     triggerEventId: uuid('trigger_event_id'),
-    /** Tarefa de agente que produziu a proposta (ex.: `running.adjust_block`). */
     taskId: varchar('task_id', { length: 60 }).notNull(),
     actionType: varchar('action_type', { length: 32 }).notNull(),
     action: jsonb('action').$type<CoachingAction>().notNull(),
@@ -57,7 +46,6 @@ export const coachingProposals = pgTable(
     assumptions: jsonb('assumptions').$type<string[]>().notNull(),
     uncertainty: varchar('uncertainty', { length: 8 }).notNull(),
     expectedOutcome: text('expected_outcome').notNull(),
-    /** Versão do Estado do Aluno lida pelo agente (controle otimista na execução). */
     stateVersion: smallint('state_version').notNull(),
     modelRunId: uuid('model_run_id'),
     status: varchar('status', { length: 16 }).notNull().default('PENDING'),
@@ -81,9 +69,7 @@ export const coachingDecisions = pgTable(
       .notNull()
       .references(() => coachingProposals.id, { onDelete: 'cascade' }),
     verdict: varchar('verdict', { length: 16 }).notNull(),
-    /** Documento de autonomia publicado (`methodology_documents.id`) aplicado à decisão. */
     policyVersionId: uuid('policy_version_id'),
-    /** Regras que levaram ao veredito, em linguagem legível (para o painel e para o aluno). */
     reasons: jsonb('reasons').$type<string[]>().notNull(),
     decidedBy: varchar('decided_by', { length: 16 }).notNull(),
     staffId: uuid('staff_id').references(() => staff.id, { onDelete: 'restrict' }),
@@ -110,10 +96,8 @@ export const decisionExecutions = pgTable(
       .notNull()
       .unique()
       .references(() => coachingDecisions.id, { onDelete: 'cascade' }),
-    /** Comando de domínio chamado (ex.: `training.reschedule`). */
     command: varchar('command', { length: 60 }).notNull(),
     status: varchar('status', { length: 16 }).notNull(),
-    /** Ids do que foi criado/alterado, ou o motivo da falha. */
     result: jsonb('result').$type<Record<string, unknown>>().notNull(),
     ...timestampColumns,
   },
@@ -123,7 +107,6 @@ export const decisionExecutions = pgTable(
   ],
 );
 
-/** Sinal de segurança. Enquanto `ACTIVE`, suspende as ações automáticas do seu escopo. */
 export const safetyEvents = pgTable(
   'safety_events',
   {
@@ -132,7 +115,6 @@ export const safetyEvents = pgTable(
     kind: varchar('kind', { length: 32 }).notNull(),
     severity: varchar('severity', { length: 16 }).notNull(),
     scope: varchar('scope', { length: 16 }).notNull(),
-    /** Origem do sinal: regra determinística ou detector sobre texto livre. */
     detectedBy: varchar('detected_by', { length: 16 }).notNull(),
     evidence: text('evidence').notNull(),
     status: varchar('status', { length: 16 }).notNull().default('ACTIVE'),
@@ -153,7 +135,6 @@ export const safetyEvents = pgTable(
   ],
 );
 
-/** Fila humana por exceção. */
 export const exceptionCases = pgTable(
   'exception_cases',
   {
@@ -162,27 +143,15 @@ export const exceptionCases = pgTable(
     kind: varchar('kind', { length: 32 }).notNull(),
     priority: varchar('priority', { length: 8 }).notNull(),
     status: varchar('status', { length: 16 }).notNull().default('OPEN'),
-    /** Domínio profissional que responde (treino → CREF, nutrição → CRN). */
     domain: varchar('domain', { length: 16 }).notNull(),
-    /** Referências do caso (proposta, decisão, sinal de segurança, conversa). */
     subject: jsonb('subject').$type<Record<string, string>>().notNull(),
-    /** Resumo preparado pelo copiloto profissional — dispensa ler a conversa inteira. */
     summary: text('summary').notNull(),
     assignedStaffId: uuid('assigned_staff_id').references(() => staff.id, {
       onDelete: 'restrict',
     }),
-    /**
-     * Só nos casos de protocolo (`PROTOCOL_REVIEW`): `MANDATORY` exige a liberação de um
-     * profissional; `OPTIONAL` é liberado sozinho em `auto_release_at`. Nasce com o caso e a
-     * edição manual não o altera.
-     */
     reviewUrgency: varchar('review_urgency', { length: 9 }),
     autoReleaseAt: eventTimestamp('auto_release_at'),
     resolution: jsonb('resolution').$type<Record<string, unknown>>(),
-    /**
-     * Só nas falhas de geração (`DECISION_FAILURE`): a tarefa, as violações e a última saída
-     * reprovada do agente — o que falta para diagnosticar sem reproduzir a chamada ao modelo.
-     */
     diagnostics: jsonb('diagnostics').$type<Record<string, unknown>>(),
     resolvedAt: eventTimestamp('resolved_at'),
     ...timestampColumns,
@@ -197,7 +166,6 @@ export const exceptionCases = pgTable(
     checkOneOf('ck_exception_cases_status', t.status, exceptionStatusSchema.options),
     checkOneOf('ck_exception_cases_domain', t.domain, exceptionDomainSchema.options),
     checkOneOf('ck_exception_cases_review_urgency', t.reviewUrgency, reviewUrgencySchema.options),
-    // Revisão opcional sempre tem prazo de liberação; a obrigatória nunca tem.
     check(
       'ck_exception_cases_auto_release',
       sql`(${t.reviewUrgency} = 'OPTIONAL') = (${t.autoReleaseAt} IS NOT NULL)`,

@@ -1,9 +1,3 @@
-/**
- * PDFs do protocolo enviados ao aluno pelo WhatsApp: o de treino (semana distribuída e cada
- * sessão em detalhe) e o de alimentação (metas por tipo de dia, refeições e orientações).
- * Gerados na hora a partir do plano vigente e nunca armazenados. Fontes padrão do PDF
- * (Helvetica, WinAnsi): texto vindo do modelo passa por `pdfText` para não sair corrompido.
- */
 import PDFDocument from 'pdfkit';
 
 import {
@@ -58,13 +52,10 @@ export const TECHNIQUE_LABELS: Record<string, string> = {
 
 type Doc = PDFKit.PDFDocument;
 
-/** Segmento da URL pública (`/pdf/treino`) → protocolo. */
 export const PLAN_PDF_KINDS = { treino: 'training', alimentacao: 'nutrition' } as const;
 export type PlanPdfKind = keyof typeof PLAN_PDF_KINDS;
 
-/** Mantém o que a fonte padrão do PDF desenha (Latin-1 e pontuação comum); o resto sai. */
 export function pdfText(text: string): string {
-  // Sem travessão no documento do aluno (decisão de 2026-11-29): vira pontuação comum.
   const drawable = text.normalize('NFC').replace(/[^\n\x20-\x7E\u00A0-\u00FF–—‘’“”•…]/gu, '');
   return withoutEmDash(drawable)
     .replace(/[ \t]+,/g, ',')
@@ -88,10 +79,6 @@ export function targetLabel(target: EnduranceTarget): string {
   }
 }
 
-/**
- * Referência ao lado do alvo, nos dois formatos: " (ref. ~6:00–6:45/km · esteira ~8,9–10,0 km/h)".
- * Quando o alvo já é o ritmo, só a velocidade da esteira acrescenta algo. Vazio sem referência.
- */
 export function referenceNote(
   reference: PaceReference | undefined,
   target?: EnduranceTarget,
@@ -113,7 +100,6 @@ export function volume(distanceMeters?: number, durationSeconds?: number): strin
   return seconds >= 60 && seconds % 60 === 0 ? `${seconds / 60} min` : `${seconds} s`;
 }
 
-/** Linhas de detalhe de uma sessão, por modalidade. */
 export function sessionLines(session: PlanSession): string[] {
   const { content } = session;
   if (content.modality === 'STRENGTH') {
@@ -202,7 +188,7 @@ function footers(doc: Doc): void {
   for (let i = range.start; i < range.start + range.count; i += 1) {
     doc.switchToPage(i);
     const bottom = doc.page.margins.bottom;
-    doc.page.margins.bottom = 0; // escrever no rodapé não pode abrir página nova
+    doc.page.margins.bottom = 0;
     const y = doc.page.height - MARGIN;
     doc
       .fillColor(COLOR.musgo)

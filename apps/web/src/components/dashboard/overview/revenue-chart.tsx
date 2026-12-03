@@ -1,10 +1,5 @@
 'use client';
 
-/**
- * "Receita ao longo do tempo": a área grande da Visão Geral. Uma série por vez (MRR, recebido,
- * resultado ou pagantes), 12 meses, com o mês sob o cursor destacado no eixo como na referência.
- * Monocromática de propósito: o verde fica para o que é bom/ruim (a variação), não para a série.
- */
 import type { OverviewRevenueMonth } from '@movivo/shared';
 import { Info } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
@@ -217,7 +212,6 @@ export function RevenueChart({ months }: { months: readonly OverviewRevenueMonth
   );
 }
 
-/** Rótulo do mês no eixo. O mês sob o cursor vira uma pílula, como na referência. */
 function MonthTick({
   x,
   y,

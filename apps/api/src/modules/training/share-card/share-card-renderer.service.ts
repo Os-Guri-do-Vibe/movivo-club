@@ -12,20 +12,12 @@ import { SHARE_CARD_WIDTH, buildShareCardSvg, type ShareCardSvgInput } from './s
 
 export interface ShareCardImage {
   png: Buffer;
-  /** Hash do conteúdo: serve de ETag e de chave de cache. */
   etag: string;
 }
 
-/** Cada PNG tem entre 60 e 400 KB: 48 MB guardam centenas de cartões. */
 const CACHE_MAX_BYTES = 48 * 1024 * 1024;
-/** `renderAsync` roda no threadpool do libuv; limitar protege o event loop de uma rajada. */
 const MAX_CONCURRENT_RENDERS = 2;
 
-/**
- * Desenha o cartão no servidor (SVG → PNG via resvg). O PNG é endereçado pelo conteúdo (dados,
- * modelo e fundo), com cache LRU em memória e *single-flight*: pedidos simultâneos do mesmo
- * cartão disparam UM desenho. Trocar de modelo e voltar é sempre cache hit.
- */
 @Injectable()
 export class ShareCardRenderer {
   private readonly logger = new Logger(ShareCardRenderer.name);
@@ -39,7 +31,6 @@ export class ShareCardRenderer {
     const key = createHash('sha256').update(JSON.stringify(input)).digest('hex');
     const hit = this.cache.get(key);
     if (hit) {
-      // LRU: reinserir move a entrada para o fim da ordem de iteração.
       this.cache.delete(key);
       this.cache.set(key, hit);
       return hit;

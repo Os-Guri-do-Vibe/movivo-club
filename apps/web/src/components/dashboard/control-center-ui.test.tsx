@@ -85,13 +85,7 @@ describe('SectorHeader', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
-  /*
-   * Achado 2026-09-04 (a pedido do fundador, "de todos os painéis"): o título ganha o
-   * mesmo ícone do item correspondente na sidebar, sempre em verde-pulso — nunca mais
-   * um subtítulo de descrição embaixo (removido do componente, não só escondido).
-   */
   it('sem `meta` do servidor, mostra a hora da última carga no mesmo formato', () => {
-    // 00:19 UTC = 21:19 em São Paulo (UTC-3)
     render(<SectorHeader title="Agentes" updatedAt={new Date('2026-11-02T00:19:00Z')} />);
     expect(screen.getByText(/Atualizado em/)).toBeVisible();
     expect(screen.getByText('01/11/2026, 21:19')).toHaveAttribute(
@@ -141,12 +135,6 @@ describe('SectorHeader', () => {
     expect(screen.getByRole('button', { name: /Atualizando/ })).toBeDisabled();
   });
 
-  /*
-   * Achado 2026-08-19 (a pedido do fundador): "Atualizar" ficava mais alto que
-   * "Limpar filtro"/"Buscar" da faixa de filtros logo abaixo — o tamanho padrão do
-   * Button é `h-11` fixo, e os controles da faixa usam `CONTROL_H` (44px em toque,
-   * 40px em ponteiro fino). Agora os três compartilham a mesma constante.
-   */
   it('usa a altura de controle da faixa de filtros no botão "Atualizar"', () => {
     render(<SectorHeader title="Financeiro" onRefresh={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'Atualizar' })).toHaveClass('h-11', 'lg:h-10');

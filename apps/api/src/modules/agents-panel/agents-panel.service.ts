@@ -1,7 +1,3 @@
-/**
- * Painel de agentes: o que cada tarefa é (nível, versão do prompt), como foi o último teste,
- * qual modelo atende cada nível e quanto a IA custa por aluno e por tarefa.
- */
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { desc, eq, gte, sql } from 'drizzle-orm';
@@ -28,7 +24,6 @@ export class AgentsPanelService {
     private readonly profiles: PublishedAgentProfiles,
   ) {}
 
-  /** Tarefas com o resultado da avaliação mais recente e se ela vale para o prompt atual. */
   async tasks() {
     const runs = await this.db.runAsSystem((tx) =>
       tx.select().from(evalRuns).orderBy(desc(evalRuns.finishedAt)).limit(500),
@@ -52,7 +47,6 @@ export class AgentsPanelService {
                 casesTotal: run.casesTotal,
                 finishedAt: run.finishedAt,
                 costBrl: run.costBrl,
-                // Prompt ou ficha mudou depois do último teste: o resultado não vale mais.
                 current: run.promptVersion === promptVersion,
               }
             : null,
@@ -61,7 +55,6 @@ export class AgentsPanelService {
     );
   }
 
-  /** Rotas efetivas de cada nível e se vêm do banco (painel) ou do padrão do código. */
   async tierRoutes() {
     const configured = await this.db.runAsSystem((tx) =>
       tx.select({ tier: modelTiers.tier }).from(modelTiers).where(eq(modelTiers.enabled, true)),
@@ -110,7 +103,6 @@ export class AgentsPanelService {
     return this.tierRoutes();
   }
 
-  /** Custo de IA nos últimos `days` dias: por tarefa e por aluno (os 50 que mais custam). */
   async costs(days: number, now: Date = new Date()) {
     const since = new Date(now.getTime() - days * DAY_MS);
     return this.db.runAsSystem(async (tx) => {

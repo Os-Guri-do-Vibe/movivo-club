@@ -5,7 +5,6 @@ import { CycleCareService } from './cycle-care.service';
 import { FERTILE_WINDOW_DISCLAIMER } from './cycle-care-tasks';
 
 const USER = '11111111-1111-4111-8111-111111111111';
-/** 12:00 UTC = 09:00 em São Paulo. */
 const at = (day: string) => new Date(`${day}T12:00:00Z`);
 const CYCLE = { lastStart: '2026-10-01', typicalLength: 28, cyclesLogged: 2 };
 
@@ -86,7 +85,6 @@ describe('CycleCareService', () => {
       'cycle_PERIOD_SOON_2026-10-01',
     );
     expect(outreach.record).toHaveBeenCalledWith(USER, 'CYCLE_CARE', { strategy: 'PERIOD_SOON' });
-    // No dia seguinte a janela do marco ainda está aberta, mas ele já foi enviado.
     expect(await service.run(USER, at('2026-10-28'))).toEqual({ status: 'NOTHING_TO_DO' });
     expect(messenger.send).toHaveBeenCalledOnce();
   });

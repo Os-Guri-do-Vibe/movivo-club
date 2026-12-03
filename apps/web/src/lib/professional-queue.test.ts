@@ -70,7 +70,6 @@ describe('linha da fila', () => {
         }),
       ).title,
     ).toBe('Falha ao gerar o novo ciclo');
-    // Resposta antiga, sem o tipo da ação: cai no domínio.
     expect(toQueueLine(item({ actionType: undefined, domain: 'NUTRITION' })).title).toBe(
       'Revisão do protocolo alimentar',
     );
@@ -93,7 +92,6 @@ describe('linha da fila', () => {
       toQueueLine(item({ kind: 'DECISION_FAILURE', actionType: null, reviewUrgency: 'MANDATORY' })),
     ).toMatchObject({
       canRegenerate: true,
-      // Editar fica à vista mesmo quando a geração falhou (abre o caso com os caminhos de edição).
       editLabel: 'Editar o protocolo',
       mandatory: true,
     });
@@ -252,7 +250,6 @@ describe('detalhes e auditoria', () => {
     ).toEqual({
       headline:
         'Não foi possível gerar o plano automaticamente: a etapa “Musculação: montar o bloco de treino” não produziu uma proposta válida.',
-      // Nada de id de agente nem caminho de campo cru; o ";" dentro do problema não o quebra.
       problems: ['Sessão 1: vazio; mais de 8 séries', 'Sessões da semana: acima do limite'],
     });
     expect(splitFailure('A reavaliação do ciclo não virou protocolo novo: sem check-in')).toEqual({

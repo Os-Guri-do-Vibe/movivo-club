@@ -1,13 +1,3 @@
-/**
- * Fotos do corpo enviadas durante a anamnese (etapa opcional de medidas).
- *
- * Regras que valem no servidor, não só na tela:
- *  - só com sessão ativa, consentimento de saúde E consentimento próprio `BODY_PHOTOS` vigentes;
- *  - o formato é reconhecido pelos primeiros bytes do arquivo (o `Content-Type` do cliente não
- *    é confiado) e o tamanho tem teto;
- *  - a imagem vai CIFRADA (`HealthCipherService`); nada da foto aparece em log;
- *  - uma foto por posição: enviar de novo substitui.
- */
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq, gt } from 'drizzle-orm';
 import { CONSENT_TEXTS, type PhotoAngle } from '@movivo/shared';
@@ -22,10 +12,8 @@ import {
 import { TenantDatabase } from '../../core/database/tenant-database.service';
 import { ConsentService } from './consent.service';
 
-/** Teto de cada foto: celular moderno em JPEG cabe com folga e o limite protege a cifra. */
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
-/** Formato pela assinatura dos primeiros bytes; `null` se não for JPEG, PNG ou WebP. */
 export function detectPhotoFormat(bytes: Buffer): PhotoFormat | null {
   if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
     return 'jpeg';
@@ -55,7 +43,6 @@ export class BodyPhotoService {
     private readonly healthConsent: HealthConsentService,
   ) {}
 
-  /** Salva (ou substitui) a foto da posição. */
   async put(token: string, angle: PhotoAngle, bytes: Buffer): Promise<{ angle: PhotoAngle }> {
     if (bytes.length === 0) throw new BadRequestException('Envie uma imagem.');
     if (bytes.length > MAX_PHOTO_BYTES) {
@@ -86,11 +73,8 @@ export class BodyPhotoService {
     return { angle };
   }
 
-  /** Apaga a foto da posição (o aluno desistiu dela). */
   async remove(token: string, angle: PhotoAngle): Promise<{ angle: PhotoAngle }> {
     const { id: sessionId } = await this.activeSession(token);
-    // O contexto anônimo não apaga (a RLS reserva DELETE ao sistema); a sessão já foi
-    // resolvida pelo token, que é a credencial.
     await this.db.runAsSystem((tx) =>
       tx
         .delete(anamnesisSessionPhotos)
@@ -104,7 +88,6 @@ export class BodyPhotoService {
     return { angle };
   }
 
-  /** Posições que já têm foto nesta sessão (o conteúdo nunca volta ao cliente). */
   async anglesOf(sessionId: string): Promise<PhotoAngle[]> {
     const rows = await this.db.runAsTokenScoped(sessionId, (tx) =>
       tx

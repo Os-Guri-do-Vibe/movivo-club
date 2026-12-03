@@ -1,8 +1,3 @@
-/**
- * Renderiza um documento de metodologia em texto para o prompt dos agentes: cada parâmetro com
- * o rótulo e a unidade que o profissional viu no estúdio, seguido das orientações em texto.
- * O agente recebe exatamente o que foi publicado — nenhuma regra fica só no código.
- */
 import type { ColumnSpec, DomainSpec, FieldSpec, MethodologyParameters } from '@movivo/shared';
 
 function formatValue(field: ColumnSpec | FieldSpec, value: unknown): string {
@@ -31,12 +26,6 @@ function formatValue(field: ColumnSpec | FieldSpec, value: unknown): string {
   }
 }
 
-/**
- * Um campo que entrou na especificação DEPOIS da publicação não existe no documento publicado
- * (ele só passa a existir quando o profissional publicar a próxima versão). O agente recebe
- * exatamente o que foi publicado, então o campo ausente simplesmente não aparece: nunca derruba
- * a geração nem vira "undefined" no prompt.
- */
 const missing = (value: unknown) => value === undefined || value === null;
 
 function renderField(field: FieldSpec, value: unknown): string[] {
@@ -76,7 +65,6 @@ export function renderMethodology(
   return lines.join('\n');
 }
 
-/** Diferença campo a campo entre duas versões (para o profissional revisar antes de publicar). */
 export interface MethodologyChange {
   path: string;
   label: string;

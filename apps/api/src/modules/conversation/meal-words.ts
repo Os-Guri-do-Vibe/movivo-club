@@ -1,8 +1,3 @@
-/**
- * A refeição e o dia que o ALUNO escreveu ("almocei isso", "lanche da tarde", "ontem comi
- * pizza") valem mais que o lembrete pendente, o palpite do modelo e o relógio (achado do teste
- * de 2026-11-25: 7 registros em 7 alunos foram para a refeição errada, e "ontem" foi para hoje).
- */
 import type { MealSlot } from '@movivo/shared';
 
 import { fold } from '../planning/tasks/common';
@@ -20,7 +15,6 @@ const MEAL_WORDS: ReadonlyArray<[RegExp, MealSlot]> = [
   [/^cafe\b|\btomei (o |um )?cafe\b/, 'BREAKFAST'],
 ];
 
-/** A refeição citada pelo aluno (a primeira que aparece no texto), ou `null`. */
 export function mealSlotFromText(text: string | null | undefined): MealSlot | null {
   if (!text) return null;
   const t = fold(text).trim();
@@ -32,17 +26,12 @@ export function mealSlotFromText(text: string | null | undefined): MealSlot | nu
   return best?.slot ?? null;
 }
 
-/** O aluno conta uma refeição de ontem ("ontem foi aniversário, comi pizza"). */
 export function mentionsYesterday(text: string | null | undefined): boolean {
   if (!text) return false;
   const t = fold(text);
   return /\bontem\b/.test(t) && !/\banteontem\b/.test(t);
 }
 
-/**
- * Pergunta de calorias ou nutrientes sem dizer que comeu: é consulta, não registro (achado: "quantas
- * calorias tem um açaí? não vou comer agora" virou registro e recebeu "aqui eu não informo calorias").
- */
 export function isFoodQuestion(text: string): boolean {
   const t = fold(text);
   const asks =

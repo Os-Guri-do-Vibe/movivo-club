@@ -77,7 +77,6 @@ describe('estudo do dia', () => {
         'SESSION_MISSED',
       ]),
     );
-    // O digest nunca carrega o texto livre do aluno.
     expect(JSON.stringify(digest)).not.toContain('garganta');
   });
 });

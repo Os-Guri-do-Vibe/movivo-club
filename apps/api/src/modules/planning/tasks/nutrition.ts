@@ -1,12 +1,3 @@
-/**
- * Tarefa `nutrition.build_plan` — o plano alimentar.
- *
- * O código calcula os LIMITES (gasto, faixa de energia da estratégia, proteína por kg, gordura
- * mínima, fibra, água) a partir dos parâmetros do nutricionista; o modelo escolhe as metas
- * dentro deles e monta a estrutura de refeições respeitando preferências, restrições e alergias.
- * O validador recusa o que sair dos limites, contrariar restrição ou sugerir suplemento fora da
- * lista permitida.
- */
 import { z } from 'zod';
 
 import {
@@ -46,42 +37,28 @@ const dayBoundsSchema = z.object({
   fatMinG: z.number().nullable(),
   fiberMinG: z.number().nullable(),
   waterMinMl: z.number().nullable(),
-  /** Gasto estimado do tipo de dia (referência para a perda semanal implícita). */
   expenditureKcal: z.number(),
 });
 
 export const nutritionInputSchema = z.object({
   strategy: energyStrategySchema,
   weightKg: z.number().min(30).max(300),
-  /** Tipos de dia e seus limites calculados pelo código. */
   bounds: z.object({ trainingDay: dayBoundsSchema, restDay: dayBoundsSchema }),
   mealsPerDay: z.number().int().min(1).max(8),
   usualMeals: z.array(mealSlotSchema).min(1).max(8),
   dietaryRestrictions: z.array(z.string()).max(8),
-  /** Suplementos que a metodologia permite sugerir (chaves). Vazio = nenhum. */
   allowedSupplements: z.array(z.string()).max(8),
   proteinPerMealMinG: z.number().nullable(),
   maxWeeklyWeightLossPct: z.number().nullable(),
   cookingCapacity: z.enum(['NONE', 'BASIC', 'GOOD']),
-  /** Orçamento mensal de alimentação, em reais; `null` = o aluno não informou. */
   foodBudgetMonthlyBrl: z.number().min(0).nullable(),
   mealsOutsideHomePerWeek: z.number().int().min(0).max(21),
-  /**
-   * Alimentos que o cardápio pode usar (por 100 g, da TACO): já sem restrição, alergia e o que o
-   * aluno evita, com o que ele gosta primeiro. O cardápio só usa alimentos desta lista.
-   */
   foods: z.array(foodCandidateSchema).max(220).default([]),
-  /** Orçamento de um dia (mensal ÷ 30); `null` = o aluno não informou. */
   dailyBudgetBrl: z.number().min(0).nullable().default(null),
   professionalInstruction: professionalInstructionSchema,
 });
 export type NutritionInput = z.infer<typeof nutritionInputSchema>;
 
-/**
- * Rascunho do agente: metas e, por refeição, as opções de cardápio só com alimento e proporção.
- * Quantidades finais, nutrientes e trocas equivalentes são calculados pelo código
- * (`finalizeNutrition`); o plano gravado é `NutritionPlanStructure`.
- */
 export const nutritionOutputSchema = nutritionPlanBaseSchema
   .omit({ meals: true, estimatedDailyCostBrl: true })
   .extend({ meals: z.array(draftMealSchema).min(2).max(8) })
@@ -99,7 +76,6 @@ export type NutritionOutput = z.infer<typeof nutritionOutputSchema>;
 const foodMap = (input: NutritionInput): ReadonlyMap<string, FoodCandidate> =>
   new Map(input.foods.map((food) => [food.id, food]));
 
-/** Tolerâncias: a meta pode sair do limite por arredondamento, não por escolha. */
 const KCAL_TOLERANCE = 50;
 const MACRO_ENERGY_TOLERANCE = 0.1;
 
@@ -119,9 +95,7 @@ function allergenTerms(state: Record<string, unknown>): string[] {
     .filter((t) => t.length >= 3);
 }
 
-/** Metas, refeições, restrições e suplementos: valem na geração e na edição do profissional. */
 export const nutritionEditValidators: Validator<NutritionInput, NutritionOutput>[] = [
-  // A estratégia do plano é a definida pelo Motor de Objetivos.
   (input, output) =>
     output.strategy === input.strategy
       ? []
@@ -132,7 +106,6 @@ export const nutritionEditValidators: Validator<NutritionInput, NutritionOutput>
           },
         ],
 
-  // Metas dentro dos limites calculados, em cada tipo de dia.
   (input, output) => {
     const violations: Violation[] = [];
     for (const dayKey of ['trainingDay', 'restDay'] as const) {
@@ -181,7 +154,6 @@ export const nutritionEditValidators: Validator<NutritionInput, NutritionOutput>
           message: `água de ${target.waterMl} ml abaixo do mínimo (${bound.waterMinMl} ml)`,
         });
       }
-      // Macros precisam fechar com a energia (4/4/9), dentro de uma tolerância.
       const midpoint = (target.energyKcal.min + target.energyKcal.max) / 2;
       const fromMacros = macroKcal(target);
       if (Math.abs(fromMacros - midpoint) / midpoint > MACRO_ENERGY_TOLERANCE) {
@@ -190,7 +162,6 @@ export const nutritionEditValidators: Validator<NutritionInput, NutritionOutput>
           message: `proteína, carboidrato e gordura somam ${Math.round(fromMacros)} kcal, mas a meta de energia é ~${Math.round(midpoint)} kcal`,
         });
       }
-      // Ritmo de perda de peso implícito.
       if (input.maxWeeklyWeightLossPct !== null) {
         const loss = weeklyLossPct(bound.expenditureKcal, target.energyKcal.min, input.weightKg);
         if (loss > input.maxWeeklyWeightLossPct) {
@@ -204,7 +175,6 @@ export const nutritionEditValidators: Validator<NutritionInput, NutritionOutput>
     return violations;
   },
 
-  // Refeições: usam as do aluno, fecham a proteína do dia e cumprem o mínimo por refeição.
   (input, output) => {
     const violations: Violation[] = [];
     const slots = new Set(output.meals.map((m) => m.slot));
@@ -243,7 +213,6 @@ export const nutritionEditValidators: Validator<NutritionInput, NutritionOutput>
     return violations;
   },
 
-  // Restrições alimentares e alergias: nenhum alimento do cardápio contraria.
   (input, output, context) => {
     const violations: Violation[] = [];
     const allergens = allergenTerms(context.state);
@@ -273,7 +242,6 @@ export const nutritionEditValidators: Validator<NutritionInput, NutritionOutput>
     return violations;
   },
 
-  // Suplementos só os permitidos pela metodologia.
   (input, output) => {
     const violations: Violation[] = [];
     output.supplements.forEach((supplement, index) => {
@@ -294,7 +262,6 @@ export const nutritionEditValidators: Validator<NutritionInput, NutritionOutput>
   (_input, output) => outputLanguageViolations(output),
 ];
 
-/** Cardápio: opções por refeição, quantidades que fecham a meta e custo dentro do orçamento. */
 const menuValidators: Validator<NutritionInput, NutritionOutput>[] = [
   (input, output) => {
     const violations: Violation[] = [];
@@ -326,7 +293,6 @@ const menuValidators: Validator<NutritionInput, NutritionOutput>[] = [
     return violations;
   },
 
-  // Orçamento: o custo de um dia (média das opções de cada refeição) cabe no orçamento do aluno.
   (input, output) => {
     if (input.dailyBudgetBrl === null) return [];
     const cost = dailyCost(output.meals);
@@ -342,11 +308,6 @@ const menuValidators: Validator<NutritionInput, NutritionOutput>[] = [
   },
 ];
 
-/**
- * Qualidade do cardápio (garantia, não meta): um nutricionista não monta prato só para fechar
- * macros. Almoço e jantar levam vegetais, o dia leva fruta e as opções de uma refeição principal
- * não repetem a mesma proteína. Só cobra quando a lista de alimentos do aluno permite.
- */
 const qualityValidators: Validator<NutritionInput, NutritionOutput>[] = [
   (input, output) => {
     const foods = foodMap(input);
@@ -404,14 +365,9 @@ const qualityValidators: Validator<NutritionInput, NutritionOutput>[] = [
   },
 ];
 
-/** Linguagem de culpa ou de proibição não cabe numa refeição livre. */
 const FREE_MEAL_GUILT =
   /\bproibid|\bliberad|\bcheat\b|\bcompens(ar|e|ac)|\bpagar\b|\bculpa|\bsair da dieta|\bpecado|\blixo\b|\bbesteira/;
 
-/**
- * Refeições livres: obrigatórias (3 opções) salvo quando o perfil de saúde não recomenda, em
- * frequência compatível com a estratégia e com energia que cabe no dia.
- */
 export const freeMealValidators: Validator<NutritionInput, NutritionOutput>[] = [
   (input, output, context) => {
     const violations: Violation[] = [];
@@ -477,11 +433,6 @@ export const nutritionValidators: Validator<NutritionInput, NutritionOutput>[] =
   ...freeMealValidators,
 ];
 
-/**
- * Do rascunho do agente ao plano gravado: ajusta as porções à meta de cada refeição, calcula os
- * nutrientes e as trocas equivalentes e resume as opções em `examples`. Só roda depois de o
- * rascunho passar nos validadores, então não produz cardápio fora da tolerância.
- */
 export function finalizeNutrition(
   draft: NutritionOutput,
   input: NutritionInput,
@@ -509,7 +460,6 @@ export function finalizeNutrition(
   };
 }
 
-/** Ids dos alimentos citados num plano (itens e trocas). */
 export function foodIdsOf(structure: NutritionPlanStructure): string[] {
   return [
     ...new Set(
@@ -522,10 +472,6 @@ export function foodIdsOf(structure: NutritionPlanStructure): string[] {
   ];
 }
 
-/**
- * Edição do profissional: as quantidades ficam como ele prescreveu; o servidor só recalcula
- * nutrientes, totais e a quantidade das trocas equivalentes (nunca confia em número do cliente).
- */
 export function rebuildNutrition(
   structure: NutritionPlanStructure,
   input: NutritionInput,

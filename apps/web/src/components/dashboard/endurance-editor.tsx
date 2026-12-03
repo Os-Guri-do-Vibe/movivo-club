@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * Edição de corrida e HYROX no protocolo: tipo da sessão, trechos (aquecimento, estímulo…) e
- * blocos (corrida, estação, descanso), cada um com o volume (duração ou distância) e a zona.
- * Com isto o profissional monta um protocolo dessas modalidades do zero, sem depender dos
- * agentes. A conferência do servidor continua valendo ao salvar.
- */
 import {
   HYROX_STATION_LABELS,
   RUNNING_SESSION_KIND_LABELS,
@@ -79,7 +73,6 @@ const ADD = cn(
   'flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-dashed border-input text-label font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:pointer-events-none disabled:opacity-50 lg:min-h-10',
 );
 
-/** Campo de zona: o alvo por ritmo/FC/PSE vindo dos agentes aparece como "personalizado". */
 function ZoneField({
   target,
   ariaLabel,
@@ -104,10 +97,6 @@ function ZoneField({
     />
   );
 }
-
-/* -------------------------------------------------------------------------- */
-/* Corrida                                                                    */
-/* -------------------------------------------------------------------------- */
 
 function RunningEditor({
   session,
@@ -252,10 +241,6 @@ function RunningEditor({
     </div>
   );
 }
-
-/* -------------------------------------------------------------------------- */
-/* HYROX                                                                      */
-/* -------------------------------------------------------------------------- */
 
 const BLOCK_TYPES = [
   { value: 'RUN', label: 'Corrida' },
@@ -456,7 +441,6 @@ function HyroxEditor({
   );
 }
 
-/** Editor do conteúdo de corrida ou HYROX; `null` para as outras modalidades. */
 export function EnduranceEditor({
   session,
   onSession,

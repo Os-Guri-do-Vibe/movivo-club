@@ -1,10 +1,5 @@
 'use client';
 
-/**
- * Agentes de IA: a lista de quem trabalha na MOVIVO (cada um com a sua ficha, que se vê e se
- * edita aqui), o resultado dos testes de cada tarefa, o modelo que atende cada nível e o custo
- * por aluno. A lista é a aba inicial; o restante é operação e fica uma aba adiante.
- */
 import { Bot } from 'lucide-react';
 import { useCallback, useState, type KeyboardEvent } from 'react';
 import type { ModelTierName } from '@movivo/shared';
@@ -99,7 +94,6 @@ export function AgentsPanel({
   const costs = useControlCenterResource(loadCosts);
   const profiles = useControlCenterResource(loadProfiles);
   const [tab, setTab] = useState<TabId>('agentes');
-  // O painel junta três cargas (tarefas e modelos, custos, fichas): vale a mais recente.
   const updatedAt = [updated, costs.updatedAt, profiles.updatedAt].reduce<Date | null>(
     (latest, at) => (at && (!latest || at > latest) ? at : latest),
     null,

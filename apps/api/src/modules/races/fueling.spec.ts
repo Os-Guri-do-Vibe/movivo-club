@@ -31,7 +31,6 @@ describe('fuelingLimits', () => {
     expect(limits.trialsRequired).toBe(3);
     const caffeine = limits.ergogenics.find((e) => e.kind === 'CAFFEINE');
     expect(caffeine?.dose).toEqual({ min: 200, max: 425 });
-    // Bicarbonato só em esforço curto e intenso (ou HYROX).
     expect(limits.ergogenics.some((e) => e.kind === 'SODIUM_BICARBONATE')).toBe(false);
   });
 

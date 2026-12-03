@@ -1,10 +1,3 @@
-/**
- * Retorno depois de cada treino concluído, em qualquer modalidade: o especialista lê o resumo
- * técnico (feito × previsto × última vez, carga, prontidão) e devolve uma leitura específica; a
- * persona transforma essa leitura em conversa didática no WhatsApp. O especialista não fala com o
- * aluno e nenhum dos dois diagnostica ou promete resultado. O treinador pode sugerir que o aluno
- * TENTE subir a carga (com critério), sempre como tentativa e não como obrigação.
- */
 import { z } from 'zod';
 
 import { defineAgentTask, type Validator } from '../../core/agents/agent-task';
@@ -18,13 +11,10 @@ export const workoutReviewInputSchema = z.object({
   modality: z.enum(['STRENGTH', 'RUNNING', 'HYROX', 'EXTERNAL_SPORT']),
   title: z.string().max(80).nullable(),
   status: z.enum(['COMPLETED', 'PARTIAL']),
-  /** Esforço percebido (0 a 10) e duração informados pelo aluno. */
   rpe: z.number().nullable(),
   durationMinutes: z.number().int().nullable(),
   load: z.number().int().nullable(),
-  /** Aceitação da sessão, 1 a 5. */
   enjoyment: z.number().int().nullable(),
-  /** O que o aluno contou do treino ao fechar, nas palavras dele (pode vir vazio). */
   feedback: z.string().max(1_000).nullable().optional(),
   planned: z.object({
     minutes: z.number().int().nullable(),
@@ -33,7 +23,6 @@ export const workoutReviewInputSchema = z.object({
   }),
   strength: z.custom<StrengthDigest>().nullable(),
   endurance: z.custom<EnduranceDigest>().nullable(),
-  /** Sessões concluídas nos últimos 28 dias e esforço médio delas. */
   recent: z.object({ sessions28d: z.number().int(), avgRpe28d: z.number().nullable() }),
   checkIn: z
     .object({
@@ -45,10 +34,6 @@ export const workoutReviewInputSchema = z.object({
     })
     .nullable(),
   loadMetrics: loadMetricsViewSchema.nullable(),
-  /**
-   * A sessão lado a lado com a disposição do dia (sono, energia, corpo, relatos do chat, ajuste do
-   * treinador) e com as últimas vezes que o aluno fez a MESMA sessão.
-   */
   sessionComparison: z.custom<SessionSnapshotView>().nullable(),
 });
 export type WorkoutReviewInput = z.infer<typeof workoutReviewInputSchema>;
@@ -66,20 +51,14 @@ const FOCUS = [
 
 const pointSchema = z.object({
   focus: z.enum(FOCUS),
-  /** A leitura técnica, citando os números do resumo (exercício, séries, ritmo, comparação). */
   statement: z.string().trim().min(10).max(300),
 });
 
 export const workoutReviewSchema = z.object({
-  /** Como a sessão foi contra o previsto. */
   verdict: z.enum(['AS_PLANNED', 'ABOVE_PLAN', 'BELOW_PLAN', 'MIXED']),
-  /** O que foi bem, com número (1 a 3). */
   strengths: z.array(pointSchema).min(1).max(3),
-  /** O que merece ajuste ou atenção (0 a 2), sem culpa. */
   attention: z.array(pointSchema).max(2),
-  /** Orientação para a próxima sessão do mesmo tipo: foco, critério de progressão e, se fizer sentido, uma tentativa de carga. */
   nextFocus: z.string().trim().min(10).max(300),
-  /** Recado de recuperação quando os dados pedem (sono, carga acumulada); senão ausente. */
   recoveryNote: z.string().trim().max(240).nullable(),
 });
 export type WorkoutReview = z.infer<typeof workoutReviewSchema>;
@@ -146,8 +125,6 @@ ${REVIEW_RULES}
   maxCorrectionRounds: 2,
 });
 
-// --- Comunicação ---------------------------------------------------------------------------
-
 export const workoutFeedbackInputSchema = z.object({
   firstName: z.string().max(60).nullable(),
   modality: workoutReviewInputSchema.shape.modality,
@@ -158,7 +135,6 @@ export const workoutFeedbackInputSchema = z.object({
 export type WorkoutFeedbackInput = z.infer<typeof workoutFeedbackInputSchema>;
 
 export const workoutFeedbackSchema = z.object({
-  /** Mensagens curtas de WhatsApp, na ordem em que o aluno lê (2 a 3). */
   messages: z.array(z.string().trim().min(1).max(480)).min(2).max(3),
 });
 export type WorkoutFeedback = z.infer<typeof workoutFeedbackSchema>;

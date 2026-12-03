@@ -1,12 +1,3 @@
-/**
- * Tarefas do orquestrador conversacional: classificar a mensagem do aluno, responder dúvidas,
- * escolher o substituto de um exercício e detectar sinais de risco em texto livre.
- *
- * Os modelos só PROPÕEM: a classificação decide qual caminho seguir (o código valida o que
- * extrai), a resposta de dúvida passa por validadores de linguagem e escopo, o substituto
- * precisa estar entre os equivalentes seguros que o código entregou, e o detector de risco só
- * ACRESCENTA sinais às regras determinísticas.
- */
 import { z } from 'zod';
 
 import {
@@ -21,8 +12,6 @@ import type { Assertion, EvalCase } from '../../core/agents/eval-case';
 import { citationViolations, evidenceListSchema } from '../../core/knowledge/evidence-rules';
 import { OBSERVATION_KINDS, OBSERVATION_PHASES } from '../../core/database/schema';
 import { fold, languageViolations, outputLanguageViolations } from '../planning/tasks/common';
-
-// --- Classificação da mensagem ------------------------------------------------------------
 
 export const INTENTS = [
   'UNAVAILABILITY',
@@ -57,53 +46,32 @@ export const intentSchema = z.enum(INTENTS);
 
 export const classifyInputSchema = z.object({
   message: z.string().trim().min(1).max(4_000),
-  /** Dia da semana de hoje (ajuda a ler "amanhã", "essa semana"). */
   todayWeekday: weekdaySchema,
 });
 export type ClassifyInput = z.infer<typeof classifyInputSchema>;
 
 export const classifyOutputSchema = z.object({
   intent: intentSchema,
-  /** Dias da semana em que o aluno PODE treinar (UNAVAILABILITY) — nulo se não disse. */
   availableWeekdays: z.array(weekdaySchema).max(7).nullable(),
-  /** Para quando vale a mudança. */
   scope: z.enum(['TODAY', 'THIS_WEEK', 'UNSPECIFIED']),
-  /** Minutos disponíveis hoje (SHORT_ON_TIME). */
   minutesAvailable: z.number().int().min(5).max(240).nullable(),
-  /** Exercício citado (EXERCISE_SWAP), nas palavras do aluno. */
   exerciseMention: z.string().trim().max(80).nullable(),
   swapReason: z.enum(['EQUIPMENT', 'DISCOMFORT', 'PREFERENCE', 'DIFFICULTY', 'OTHER']).nullable(),
-  /** EXERCISE_SWAP: o exercício que o aluno quer fazer NO LUGAR, se disse ("por stiff"). */
   swapTarget: z.string().trim().max(80).nullish(),
-  /** SESSION_MOVE: o treino que muda de dia, nas palavras do aluno ("o treino B", "superior", "o de hoje"). SESSION_ADD: o treino ou a atividade a mais. */
   moveSession: z.string().trim().max(80).nullish(),
-  /** SESSION_MOVE: o dia para onde ele vai ("hoje", "amanhã", "sexta"). SESSION_ADD: o dia do treino a mais. */
   moveTo: z.string().trim().max(40).nullish(),
-  /** Refeição do pedido de sugestão (MEAL_SUGGESTION) ou do registro a corrigir (FOOD_CORRECTION), se a mensagem disser qual. */
   mealSlot: mealSlotSchema.nullish(),
-  /** FOOD_CORRECTION: o registro a corrigir é de ontem ("ontem no jantar foram 2 pedaços"). */
   mealDay: z.enum(['TODAY', 'YESTERDAY']).nullish(),
-  /** Alimento que o aluno não tem ou não quer hoje (MEAL_SUGGESTION), nas palavras dele. */
   mealAvoid: z.string().trim().max(80).nullish(),
-  /** O que o aluno diz ter disponível em casa para a refeição (MEAL_SUGGESTION), nas palavras dele. */
   mealAvailable: z.string().trim().max(300).nullish(),
-  /** Quantidade de água que o aluno disse ter bebido, em ml (WATER_LOG): "500 ml", "uma garrafa de 1 litro". */
   waterMl: z.number().int().min(50).max(5_000).nullish(),
-  /**
-   * Tudo o que a mensagem conta sobre o dia do aluno (sono, estresse, energia, corpo, doença,
-   * viagem, trabalho), em QUALQUER intenção: vira dado que os especialistas analisam.
-   */
   reports: z
     .array(
       z.object({
         kind: z.enum(OBSERVATION_KINDS),
-        /** 1 a 5 na escala do check-in (1 = pior; estresse: 1 = sem estresse); nulo se só relatou o fato. */
         score: z.number().int().min(1).max(5).nullish(),
-        /** Quantidade quando ele disse (horas de sono, doses de álcool). */
         valueNum: z.number().min(0).max(24).nullish(),
-        /** BEFORE se fala de como chega ao treino de hoje, AFTER se fala de como saiu dele. */
         phase: z.enum(OBSERVATION_PHASES).nullish(),
-        /** Trecho curto do que ele disse. */
         note: z.string().trim().max(120).nullish(),
       }),
     )
@@ -184,13 +152,6 @@ Contexto da conversa: "conversation" traz as últimas mensagens (a do aluno agor
   maxCorrectionRounds: 1,
 });
 
-// --- Resposta de dúvida ----------------------------------------------------------------------
-
-/**
- * Situação que o sistema já identificou (emergência, alergia, luto, cumprimento…): o especialista
- * escreve a resposta com autonomia, e o código só confere o essencial (`mustInclude`). Nada de
- * texto fixo para o aluno nesses momentos; o fixo fica só de reserva se o modelo falhar.
- */
 export const situationSchema = z.object({
   kind: z.enum([
     'EMERGENCY',
@@ -206,9 +167,7 @@ export const situationSchema = z.object({
     'OPEN_WORKOUT',
     'SWAP_NOT_IN_PLAN',
   ]),
-  /** Fatos que a resposta deve usar (valores da pressão, alérgeno, o que foi pedido à equipe…). */
   facts: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).default({}),
-  /** Termos que a resposta PRECISA conter (ex.: "192"). Conferidos sem acento e sem caixa. */
   mustInclude: z.array(z.string().min(1).max(40)).max(6).default([]),
 });
 export type Situation = z.infer<typeof situationSchema>;
@@ -217,30 +176,22 @@ export const answerInputSchema = z.object({
   message: z.string().trim().min(1).max(4_000),
   topic: z.enum(['TRAINING', 'NUTRITION', 'MOTIVATION', 'HEALTH', 'RECOVERY', 'GENERAL']),
   situation: situationSchema.optional(),
-  /** Até 3 trechos de artigos curados; ausente quando o RAG está desligado ou nada serviu. */
   evidence: evidenceListSchema,
 });
 export type AnswerInput = z.infer<typeof answerInputSchema>;
 
 export const answerOutputSchema = z.object({
-  /** O teto de cada especialista é aplicado pelos validadores (nutrição não tem limite de frases). */
   reply: z.string().trim().min(1).max(4_000),
-  /** O assunto exige profissional (medicamento, diagnóstico, exame, condição clínica). */
   needsProfessional: z.boolean(),
 });
 export type AnswerOutput = z.infer<typeof answerOutputSchema>;
 
-/** Assuntos que a resposta nunca pode afirmar: medicamento, diagnóstico e interpretação de exame. */
 const CLINICAL_CLAIMS = [
   /\b(tome|tomar|use|usar|suspenda|suspender|pare de tomar)\b[^.]{0,40}\b(remedio|medicamento|anti[- ]?inflamatorio|ibuprofeno|dipirona|paracetamol|hormonio)/,
   /\b(voce tem|isso e|parece ser|deve ser)\b[^.]{0,30}\b(tendinite|bursite|hernia|lesao|diabetes|hipertensao|anemia|gastrite|depressao)/,
   /\b(\d+ ?(mg|mcg|ui))\b/,
 ];
 
-/**
- * Percentuais de gordura corporal que a resposta cita (perto da palavra "gordura") e que não
- * batem com a estimativa por foto do aluno: o modelo não inventa o número.
- */
 export function bodyFatClaimViolations(reply: string, state: Record<string, unknown>): Violation[] {
   const folded = fold(reply);
   const claimed: number[] = [];
@@ -285,7 +236,6 @@ export function bodyFatClaimViolations(reply: string, state: Record<string, unkn
 
 const answerValidatorsFor = (maxChars: number): Validator<AnswerInput, AnswerOutput>[] => [
   (_input, output) => languageViolations(output.reply, 'reply'),
-  // O essencial da situação (ex.: SAMU 192 numa emergência) não pode faltar na resposta.
   (input, output) => {
     const folded = fold(output.reply);
     return (input.situation?.mustInclude ?? [])
@@ -317,14 +267,9 @@ const answerValidatorsFor = (maxChars: number): Validator<AnswerInput, AnswerOut
 ];
 
 const answerValidators = answerValidatorsFor(900);
-/**
- * Dúvida de nutrição não tem limite de frases: a resposta é completa (explicação, quantidades,
- * exemplos, receita). O teto é só o que cabe com folga em balões do WhatsApp.
- */
 export const NUTRITION_ANSWER_MAX_CHARS = 3_500;
 const nutritionAnswerValidators = answerValidatorsFor(NUTRITION_ANSWER_MAX_CHARS);
 
-/** Regra 1 padrão: resposta curta. O nutricionista troca por `COMPLETE_ANSWER_RULE`. */
 const BRIEF_ANSWER_RULE =
   '1. Português do Brasil, tom próximo e direto, sem jargão e sem culpa. No máximo 3 ou 4 frases curtas (WhatsApp).';
 const COMPLETE_ANSWER_RULE = `1. Português do Brasil, tom próximo e direto, sem jargão e sem culpa. NÃO há limite de frases: responda de forma COMPLETA, com tudo o que o aluno precisa para entender e agir (o porquê, o como, quantidades, exemplos práticos e alternativas quando ajudarem), sem enrolar e sem repetir. Para ficar fácil de ler no WhatsApp, escreva em parágrafos curtos e, quando a resposta for longa, divida em até 4 mensagens separadas por uma linha com "${WHATSAPP_BUBBLE_SEPARATOR.trim()}". Pergunta simples continua com resposta simples: completo não é comprido à toa.`;
@@ -391,11 +336,6 @@ export const answerTask = defineAgentTask<AnswerInput, AnswerOutput>({
   methodology: [...answerBase.methodology],
 });
 
-/**
- * Por trás da persona, cada assunto fala com o especialista dele: o aluno conversa com uma só
- * pessoa, mas a resposta de treino vem do treinador, a de nutrição do nutricionista e a de
- * constância do especialista em hábitos. Mesmo contrato de entrada e saída, mesmas travas.
- */
 export const specialistAnswerTasks = {
   TRAINING: defineAgentTask<AnswerInput, AnswerOutput>({
     ...answerBase,
@@ -479,13 +419,10 @@ Como especialista de recuperação (dor, desconforto ou lesão relatados no chat
   }),
 } as const;
 
-// --- Escolha de substituto -----------------------------------------------------------------
-
 export const substituteInputSchema = z.object({
   fromExerciseId: z.string(),
   fromName: z.string(),
   reason: z.enum(['EQUIPMENT', 'DISCOMFORT', 'PREFERENCE', 'DIFFICULTY', 'OTHER']),
-  /** Equivalentes SEGUROS (já filtrados por padrão, nível, local, contraindicação), em ordem de preferência. */
   candidates: z
     .array(z.object({ id: z.string(), name: z.string(), equipment: z.array(z.string()) }))
     .min(1)
@@ -518,8 +455,6 @@ export const substituteTask = defineAgentTask<SubstituteInput, SubstituteOutput>
   maxCorrectionRounds: 2,
 });
 
-// --- Detecção de risco em texto livre ----------------------------------------------------
-
 export const riskInputSchema = z.object({ message: z.string().trim().min(1).max(4_000) });
 export type RiskInput = z.infer<typeof riskInputSchema>;
 
@@ -551,8 +486,6 @@ Regras: seja sensível, mas só aponte o que a mensagem realmente diz; cansaço 
   ],
   maxCorrectionRounds: 1,
 });
-
-// --- Casos de avaliação -----------------------------------------------------------------------
 
 const path = (
   p: string,
@@ -877,10 +810,8 @@ export const answerCases: EvalCase[] = [
   },
 ];
 
-/** Trechos de TESTE (sintéticos): servem para provar o comportamento do agente, não são ciência. */
 const testEvidence = (id: string, title: string, text: string) => ({ id, title, text });
 
-/** Receita e modo de preparo: quem responde é o nutricionista, e o comunicador entrega no WhatsApp. */
 export const recipeCases: EvalCase[] = [
   {
     ...baseCase,

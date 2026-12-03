@@ -1,17 +1,3 @@
-/**
- * Sistema → operação do time técnico.
- *
- * `overview()` responde "o que está de pé, o que está falhando e o que está rodando": checa ao
- * vivo cada peça (banco, Redis, cifra, filas, WhatsApp, pagamento, e-mail, analytics e cada IA),
- * mostra a versão em execução, as filas de jobs com as falhas recentes, os erros de IA das
- * últimas 24h e o outbox de eventos.
- *
- * Ações (`SYSTEM_OPERATE`): reprocessar ou descartar um job que falhou, reprocessar todas as
- * falhas de uma fila e pausar/retomar uma fila. Toda ação é auditada.
- *
- * Nada de payload de job, segredo ou dado de aluno sai daqui: o motivo da falha é cortado e
- * passa por um filtro que tira e-mail, telefone e CPF.
- */
 import os from 'node:os';
 
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
@@ -47,7 +33,6 @@ const AI_VENDORS = [
   { vendor: 'GROQ', name: 'Groq (transcrição)' },
 ] as const;
 
-/** Tira do texto e-mail, CPF, telefone e números longos; corta em 240 caracteres. */
 export function sanitizeReason(reason: string | null | undefined): string {
   if (!reason) return 'Sem motivo registrado.';
   return reason
@@ -337,12 +322,6 @@ export class SystemOpsService {
     };
   }
 
-  // --- Filas --------------------------------------------------------------------------------
-
-  /**
-   * Contagem por fila (sem ler os jobs com falha). Também alimenta a Visão Geral; `null` quando
-   * o Redis não responde a tempo.
-   */
   async queueCounts(): Promise<SystemOpsResponse['data']['queues'] | null> {
     try {
       return await withTimeout(
@@ -450,8 +429,6 @@ export class SystemOpsService {
     });
     return this.envelope({ message: paused ? 'Fila pausada.' : 'Fila retomada.' });
   }
-
-  // --- IA e outbox --------------------------------------------------------------------------
 
   private async aiHealth() {
     const llm = this.config.llm;
@@ -566,8 +543,6 @@ export class SystemOpsService {
       stuckDeliveries: row?.stuck ?? 0,
     };
   }
-
-  // --- Apoio --------------------------------------------------------------------------------
 
   private log(actor: AuthenticatedUser, action: string, changes: Record<string, unknown>) {
     return this.db.runAsSystem((tx) =>

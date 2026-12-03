@@ -1,8 +1,3 @@
-/*
- * CTA final. Desktop: a frase em corpo de cartaz à esquerda e a foto (sombras de
- * corredores) ocupando a coluna direita até a borda. Mobile: a foto vira o fundo, escura.
- */
-
 .final {
   position: relative;
   display: grid;
@@ -16,7 +11,6 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  /* A foto entra com escala 1.08 → 1: sem o recorte, a borda vazaria para fora do degradê. */
   overflow: hidden;
 }
 
@@ -66,7 +60,6 @@
 }
 
 .accent {
-  /* Tracking um pouco mais aberto: em tom claro, a sobreposição das letras aparece. */
   letter-spacing: -0.03em;
   color: var(--color-text-secondary-dark);
 }

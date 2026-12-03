@@ -102,7 +102,6 @@ describe('SystemScriptsService.list', () => {
           returnvalue: { status: 'SCANNED', eligible: 10, sent: 4 },
         },
       ),
-      // Job do agendamento regular (sem `manual`) nunca aparece como execução manual.
       fakeJob(
         { kind: 'SCAN' },
         { processedOn: 9_000, finishedOn: 9_500, returnvalue: { sent: 99 } },

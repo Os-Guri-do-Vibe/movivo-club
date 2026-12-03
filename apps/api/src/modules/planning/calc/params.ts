@@ -1,11 +1,3 @@
-/**
- * Leitura tipada dos parâmetros publicados da metodologia.
- *
- * O documento publicado é um JSON genérico (`seção → campo → valor`; tabelas viram
- * `linha → coluna → valor`). Aqui ele vira regras com tipo para os validadores e os cálculos.
- * Campo ausente vira `null`: o validador correspondente deixa de checar aquela regra (a
- * publicação exige o documento completo, então em produção nada fica ausente).
- */
 import {
   DEFAULT_ZONE_PACE_PCT_OF_5K,
   type ExperienceLevel,
@@ -57,8 +49,6 @@ function rowsAsRanges(params: Params, section: string, name: string, column: str
   return out;
 }
 
-// --- Força --------------------------------------------------------------------------------
-
 export interface StrengthRules {
   weeklySetsPerMuscle: Range | null;
   maxSetsPerMusclePerSession: number | null;
@@ -101,8 +91,6 @@ export function strengthRules(params: Params, level: RulesLevel): StrengthRules 
   };
 }
 
-// --- Corrida ------------------------------------------------------------------------------
-
 export interface RunningRules {
   easySharePct: number | null;
   qualitySessionsPerWeekMax: number | null;
@@ -111,11 +99,9 @@ export interface RunningRules {
   longRunMaxSharePct: number | null;
   longRunMaxMinutes: number | null;
   zoneBoundsPctHrMax: Record<string, Range>;
-  /** Ritmo de referência por zona, em % do ritmo de 5 km (padrão enquanto não for publicado). */
   zonePacePctOf5k: Record<string, Range>;
 }
 
-/** A tabela publicada, completada pelo padrão nas zonas que ela não trouxer. */
 export function zonePacePctOf5k(params: Params): Record<string, Range> {
   return {
     ...DEFAULT_ZONE_PACE_PCT_OF_5K,
@@ -138,13 +124,10 @@ export function runningRules(params: Params, level: RulesLevel): RunningRules {
   };
 }
 
-// --- HYROX --------------------------------------------------------------------------------
-
 export interface HyroxRules {
   simulationEveryWeeks: number | null;
   compromisedRunningPerWeek: number | null;
   taperWeeks: number | null;
-  /** Carga de prova (kg) por estação para a categoria; 0 = estação sem carga. */
   raceLoadKg: Record<string, number>;
 }
 
@@ -167,8 +150,6 @@ export function hyroxRules(
   };
 }
 
-// --- Híbrido ------------------------------------------------------------------------------
-
 export interface HybridRules {
   hoursBetweenHeavyLowerAndIntenseRun: number | null;
   allowTwoSessionsSameDay: boolean;
@@ -189,11 +170,6 @@ export function hybridRules(params: Params): HybridRules {
   };
 }
 
-/**
- * Regras da metodologia HYBRID quando a semana NÃO combina modalidades: nenhuma. Plano de uma
- * modalidade só segue apenas a metodologia dela — sem interferência, carga combinada, sessão dupla
- * nem descanso da semana híbrida. Uma sessão por dia é o natural de quem treina uma coisa só.
- */
 export const SINGLE_MODALITY_RULES: HybridRules = {
   hoursBetweenHeavyLowerAndIntenseRun: null,
   allowTwoSessionsSameDay: false,
@@ -202,17 +178,13 @@ export const SINGLE_MODALITY_RULES: HybridRules = {
   weeklyLoadIncreaseMaxPct: null,
 };
 
-/** A semana combina modalidades (2+, contando o esporte externo como uma delas)? */
 export function combinesModalities(modalities: Iterable<string>): boolean {
   return new Set(modalities).size >= 2;
 }
 
-/** As regras HYBRID só valem quando a semana combina modalidades. */
 export function hybridRulesFor(rules: HybridRules, modalities: Iterable<string>): HybridRules {
   return combinesModalities(modalities) ? rules : SINGLE_MODALITY_RULES;
 }
-
-// --- Nutrição -----------------------------------------------------------------------------
 
 export type ProteinGoalKey = 'HYPERTROPHY' | 'FAT_LOSS' | 'RECOMPOSITION' | 'ENDURANCE' | 'HEALTH';
 

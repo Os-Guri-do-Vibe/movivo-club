@@ -186,7 +186,6 @@ export class ControlCenterApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
-    /** Código de negócio vindo da API (ex.: `STEP_UP_REQUIRED`). */
     readonly code?: string,
   ) {
     super(message);
@@ -214,7 +213,6 @@ function optionalString(value: unknown): string | null {
   return typeof value === 'string' ? value : null;
 }
 
-/** Aceita o contrato legado e a evolução assíncrona sem afrouxar campos essenciais. */
 const knowledgeDocumentsViewResponseSchema: Parser<KnowledgeDocumentsViewResponse> = {
   parse(value) {
     const strict = knowledgeDocumentsResponseSchema.safeParse(value);
@@ -305,7 +303,6 @@ export function getOverview(signal?: AbortSignal): Promise<ControlCenterOverview
   return request('overview', controlCenterOverviewResponseSchema, signal);
 }
 
-/** Visão Geral em atalhos: indicadores, série de receita e o compilado de cada categoria. */
 export function getOverviewDigest(signal?: AbortSignal): Promise<OverviewDigestResponse> {
   return request('overview/digest', overviewDigestResponseSchema, signal);
 }
@@ -314,7 +311,6 @@ export function getMarketing(signal?: AbortSignal): Promise<ControlCenterMarketi
   return request('marketing', controlCenterMarketingResponseSchema, signal);
 }
 
-/** Tráfego do site (PostHog lido pela API). `refresh` fura o cache (no máximo 1×/min). */
 export function getWebAnalytics(
   days: MarketingPeriodDays,
   { refresh = false, signal }: { refresh?: boolean; signal?: AbortSignal } = {},
@@ -326,7 +322,6 @@ export function getWebAnalytics(
   );
 }
 
-/** Aquisição no período, do banco da MOVIVO (coorte, ritmo, tempos, origem, planos). */
 export function getMarketingInsights(
   days: MarketingPeriodDays,
   signal?: AbortSignal,
@@ -363,7 +358,6 @@ export function getConversations(
   return request('conversations', controlCenterConversationsResponseSchema, signal);
 }
 
-/** Uma página do histórico; `before` (ISO) pede as mensagens anteriores a esse instante. */
 export function getConversationMessages(
   studentId: string,
   before?: string,
@@ -377,7 +371,6 @@ export function getConversationMessages(
   );
 }
 
-/** Só o que chegou desde `after` (ISO, inclusive) — o que o tempo real usa para atualizar o chat. */
 export function getNewerConversationMessages(
   studentId: string,
   after: string,
@@ -390,10 +383,6 @@ export function getNewerConversationMessages(
   );
 }
 
-/**
- * Só UMA mensagem, pelo id. O tempo real usa quando o aviso traz uma mensagem com horário
- * anterior à última exibida (a digitada no celular entra no painel depois de confirmada).
- */
 export function getConversationMessage(
   studentId: string,
   messageId: string,
@@ -412,7 +401,6 @@ const CONVERSATION_ACTION_MESSAGES = {
   contract: 'A operação devolveu dados fora do contrato esperado.',
 };
 
-/** Pausa (`true`) ou reativa (`false`) o atendimento automático de um aluno. */
 export function setConversationAiPaused(
   studentId: string,
   paused: boolean,
@@ -425,10 +413,6 @@ export function setConversationAiPaused(
   );
 }
 
-/**
- * Marca a conversa como lida até `upTo` (a última mensagem vista; sem ele, "agora"). Devolve
- * a contagem de não lidas DEPOIS da marca — pode ser > 0 se chegou mensagem no meio.
- */
 export function markConversationRead(
   studentId: string,
   upTo?: string,
@@ -441,7 +425,6 @@ export function markConversationRead(
   );
 }
 
-/** Envia ao WhatsApp do aluno uma mensagem escrita à mão (só com o atendimento pausado). */
 export function sendConversationMessage(
   studentId: string,
   text: string,
@@ -462,12 +445,10 @@ export function getFinanceSummary(signal?: AbortSignal): Promise<ControlCenterFi
   return request('finance', controlCenterFinanceResponseSchema, signal);
 }
 
-/** Financeiro → Receita & Assinaturas. */
 export function getRevenueDashboard(signal?: AbortSignal): Promise<RevenueDashboardResponse> {
   return request('finance/revenue', revenueDashboardResponseSchema, signal);
 }
 
-/** Financeiro → Resultado & Projeção (inclui as despesas lançadas). */
 export function getResultDashboard(signal?: AbortSignal): Promise<ResultDashboardResponse> {
   return request('finance/result', resultDashboardResponseSchema, signal);
 }
@@ -492,11 +473,6 @@ export function getAuditEvents(
   return request(`audit?${params.toString()}`, auditSearchResponseSchema, signal);
 }
 
-/**
- * Mutações do pilar IA. O servidor é a autoridade: a validação client-side existe para dar
- * erro cedo, e a capability `AI_CONFIG_WRITE` é exigida no endpoint — esconder o botão na UI
- * nunca foi o controle de acesso.
- */
 async function mutate<T>(
   path: string,
   body: unknown,
@@ -507,7 +483,6 @@ async function mutate<T>(
     contract: 'A publicação devolveu dados fora do contrato esperado.',
   },
 ): Promise<T> {
-  // Multipart (upload) deixa o `fetch` montar o Content-Type com o boundary.
   const isForm = body instanceof FormData;
   const response = await fetch(`/api/dashboard/control/${path}`, {
     method: 'POST',
@@ -621,7 +596,6 @@ export function getKnowledgeDocumentContent(
   );
 }
 
-/** Upload de um artigo científico (PDF, Word, planilha, CSV, Markdown ou TXT). */
 export function uploadKnowledgeArticle(file: File): Promise<KnowledgeDocumentsViewResponse> {
   const form = new FormData();
   form.set('file', file, file.name);
@@ -636,12 +610,10 @@ export function getTacoCatalog(signal?: AbortSignal): Promise<TacoCatalogRespons
   return request('ai/taco', tacoCatalogResponseSchema, signal);
 }
 
-/** Todos os alimentos da TACO já importados, com a composição por 100 g. */
 export function getTacoFoods(signal?: AbortSignal): Promise<TacoFoodsResponse> {
   return request('ai/taco/foods', tacoFoodsResponseSchema, signal);
 }
 
-/** Importa a TACO (CSV exportado da planilha oficial). Idempotente pelo número do alimento. */
 export function importTacoCsv(input: ImportTacoInput): Promise<TacoCatalogResponse> {
   return mutate('ai/taco/import', input, tacoCatalogResponseSchema, {
     forbidden: 'Seu papel não pode importar a TACO.',
@@ -656,12 +628,10 @@ const FOOD_MESSAGES = {
   contract: 'A base de alimentos respondeu fora do contrato esperado.',
 };
 
-/** Alimento novo da equipe na base (devolve a lista atualizada). */
 export function createTacoFood(input: TacoFoodInput): Promise<TacoFoodsResponse> {
   return mutate('ai/taco/foods', input, tacoFoodsResponseSchema, FOOD_MESSAGES);
 }
 
-/** Exclui (logicamente) um alimento da base: sai das buscas e das próximas refeições. */
 export function deleteTacoFood(id: string): Promise<TacoFoodsResponse> {
   return mutate(`ai/taco/foods/${id}/retire`, {}, tacoFoodsResponseSchema, {
     ...FOOD_MESSAGES,
@@ -669,7 +639,6 @@ export function deleteTacoFood(id: string): Promise<TacoFoodsResponse> {
   });
 }
 
-/** Edita um alimento da base (TACO ou da equipe). */
 export async function updateTacoFood(id: string, input: TacoFoodInput): Promise<TacoFoodsResponse> {
   const response = await fetch(`/api/dashboard/control/ai/taco/foods/${id}`, {
     method: 'PUT',
@@ -692,7 +661,6 @@ export async function updateTacoFood(id: string, input: TacoFoodInput): Promise<
   return parsed.data;
 }
 
-/** Exclui o artigo da base ativa. Sem justificativa. */
 export function deleteKnowledgeDocument(id: string): Promise<KnowledgeDocumentsViewResponse> {
   return mutate(
     `ai/knowledge/${encodeURIComponent(id)}/delete`,
@@ -731,13 +699,9 @@ export function archiveKnowledgeDocument(
   );
 }
 
-/* ------------------------- Sócios & Distribuição (US-8.7) ------------------------- */
-
 export function getPartnerDistribution(signal?: AbortSignal): Promise<PartnerDistributionResponse> {
   return request('partners', partnerDistributionResponseSchema, signal);
 }
-
-/* --------- Sistema → Integração (EvolutionAPI, ferramenta INTERNA de teste) -------- */
 
 export function getIntegration(signal?: AbortSignal): Promise<ControlCenterIntegrationResponse> {
   return request('integration', controlCenterIntegrationResponseSchema, signal);
@@ -749,13 +713,10 @@ export function createWhatsappInstance(
   return mutate('integration/whatsapp/instance', input, controlCenterIntegrationResponseSchema);
 }
 
-/* --------- Sistema → Scripts (catálogo de crons/rotinas e execução manual forçada) -------- */
-
 export function getSystemScripts(signal?: AbortSignal): Promise<ControlCenterScriptsResponse> {
   return request('scripts', controlCenterScriptsResponseSchema, signal);
 }
 
-/** Sem `userIds`, roda para toda a base elegível; com, só para esses alunos. */
 export function runSystemScript(
   id: string,
   userIds?: readonly string[],
@@ -768,9 +729,6 @@ export function runSystemScript(
   });
 }
 
-/* --------- Fila de exceções (por conselho profissional) -------- */
-
-/** `scope`: `QUEUE` = Fila do Profissional; `ALERTS` = Alertas. */
 export function getExceptions(
   status?: 'OPEN' | 'IN_REVIEW' | 'RESOLVED',
   scope?: ExceptionScope,
@@ -787,7 +745,6 @@ export function getExceptionsSummary(signal?: AbortSignal): Promise<ExceptionsSu
   return request('exceptions/summary', exceptionsSummarySchema, signal);
 }
 
-/** "Marcar todas como lidas" no sino: devolve o resumo com o número de não lidas zerado. */
 export function markNotificationsRead(): Promise<ExceptionsSummary> {
   return mutate('exceptions/notifications/read', {}, exceptionsSummarySchema, {
     forbidden: 'Seu papel não pode marcar as notificações.',
@@ -807,7 +764,6 @@ export function getExceptionDecisions(
   return request(`exceptions/${id}/decisions`, exceptionDecisionsResponseSchema, signal);
 }
 
-/** Respostas da anamnese do aluno do caso (dado de saúde; cada leitura fica na auditoria). */
 export function getExceptionAnamnesis(
   id: string,
   signal?: AbortSignal,
@@ -815,12 +771,10 @@ export function getExceptionAnamnesis(
   return request(`exceptions/${id}/anamnesis`, anamnesisAnswersViewSchema, signal);
 }
 
-/** Exercícios que a equipe pode escolher numa troca sem equivalente seguro. */
 export function getSwapOptions(id: string, signal?: AbortSignal): Promise<SwapOptions> {
   return request(`exceptions/${id}/swap-options`, swapOptionsResponseSchema, signal);
 }
 
-/** A equipe escolhe o exercício: a troca entra no protocolo e o aluno recebe o protocolo novo. */
 export function substituteExercise(id: string, toExerciseId: string) {
   return mutate(
     `exceptions/${id}/substitute`,
@@ -830,7 +784,6 @@ export function substituteExercise(id: string, toExerciseId: string) {
   );
 }
 
-/** Arquivo original do exame do caso (PDF ou foto, em base64). */
 export function getExceptionExamFile(id: string, signal?: AbortSignal) {
   return request(`exceptions/${id}/exam-file`, exceptionExamFileSchema, signal);
 }
@@ -872,12 +825,10 @@ export function resolveException(id: string, note: string) {
   );
 }
 
-/** Protocolo em revisão do caso (plano completo, prévia da semana e opções de troca). */
 export function getExceptionProtocol(id: string, signal?: AbortSignal): Promise<ProtocolReview> {
   return request(`exceptions/${id}/protocol`, protocolReviewSchema, signal);
 }
 
-/** Pede aos agentes um novo protocolo com a orientação do profissional (encerra o caso). */
 export function requestProtocolAdjustment(id: string, instruction: string) {
   return mutate(
     `exceptions/${id}/request-adjustment`,
@@ -887,11 +838,6 @@ export function requestProtocolAdjustment(id: string, instruction: string) {
   );
 }
 
-/**
- * Descarta a proposta e manda os agentes gerarem o protocolo INTEIRO de novo, do zero e sem
- * orientação (publicação de treino ou alimentar). O caso é encerrado; o novo protocolo volta
- * para a fila como caso novo. Falha de geração continua usando `resolveException`.
- */
 export function regenerateProtocol(id: string) {
   return mutate(
     `exceptions/${id}/regenerate`,
@@ -901,10 +847,6 @@ export function regenerateProtocol(id: string) {
   );
 }
 
-/**
- * O profissional monta um protocolo: treino do zero com as modalidades escolhidas ou o plano
- * alimentar a partir da última proposta da IA que falhou. Devolve o caso, que abre no editor.
- */
 export function startManualProtocol(studentId: string, input: ManualProtocolRequest) {
   return mutate(
     `protocols/${studentId}/manual`,
@@ -914,7 +856,6 @@ export function startManualProtocol(studentId: string, input: ManualProtocolRequ
   );
 }
 
-/** Define as modalidades do aluno e pede aos agentes o protocolo novo (chega à Fila). */
 export function requestModalityProtocol(studentId: string, input: ModalityProtocolRequest) {
   return mutate(
     `protocols/${studentId}/modalities`,
@@ -924,19 +865,16 @@ export function requestModalityProtocol(studentId: string, input: ModalityProtoc
   );
 }
 
-/** Um problema da conferência do servidor, com o caminho do campo (`sessions.0.content…`). */
 export interface ProtocolEditIssue {
   path: readonly (string | number)[];
   message: string;
 }
 
-/** Erro da edição com cada problema apontado pela conferência do servidor, em PT-BR. */
 export class ProtocolEditError extends ControlCenterApiError {
   constructor(
     status: number,
     message: string,
     readonly issues: readonly string[],
-    /** Os mesmos problemas com o caminho, para apontar a sessão, o exercício ou a refeição. */
     readonly details: readonly ProtocolEditIssue[] = issues.map((text) => ({
       path: [],
       message: text,
@@ -997,8 +935,6 @@ export async function saveExceptionProtocol(
   if (!parsed.success) throw new ControlCenterApiError(502, EXCEPTION_MESSAGES.contract);
   return parsed.data;
 }
-
-/* --------- Agentes de IA: tarefas, níveis de modelo e custo -------- */
 
 export function getAgents(signal?: AbortSignal): Promise<AgentsOverview> {
   return request('agents', agentsOverviewSchema, signal);
@@ -1097,7 +1033,6 @@ export async function saveTierRoutes(
   return parsed.data;
 }
 
-/** Protocolo ativo do aluno, aberto para emenda pelo profissional do domínio. */
 export function getActiveProtocol(
   studentId: string,
   kind: 'TRAINING' | 'NUTRITION',
@@ -1106,7 +1041,6 @@ export function getActiveProtocol(
   return request(`protocols/${studentId}/${kind}`, protocolReviewSchema, signal);
 }
 
-/** Emenda o protocolo ativo: a conferência é a mesma da edição; o aluno recebe a versão nova. */
 export async function amendActiveProtocol(
   studentId: string,
   input: EditProtocolRequest,
@@ -1134,14 +1068,10 @@ export async function amendActiveProtocol(
   );
 }
 
-/* --------- Provas: avaliação da meta e protocolo de suplementação -------- */
-
-/** Provas do aluno (da mais nova para a mais antiga), com avaliação, protocolo e testes. */
 export function getStudentRaces(studentId: string, signal?: AbortSignal): Promise<RaceView[]> {
   return request(`races/students/${encodeURIComponent(studentId)}`, raceViewSchema.array(), signal);
 }
 
-/** Protocolo de prova em revisão num caso da fila, com a prova, a avaliação e os testes. */
 export interface RaceFuelingCaseView {
   protocol: FuelingProtocolView;
   race: RaceDetails | null;
@@ -1180,7 +1110,6 @@ const RACE_FUELING_MESSAGES = {
   contract: 'A resposta veio fora do contrato esperado.',
 };
 
-/** Grava a edição do nutricionista; o servidor recusa (400) o que sair dos limites calculados. */
 export async function saveRaceFueling(
   protocolId: string,
   protocol: FuelingProtocol,
@@ -1209,7 +1138,6 @@ export async function saveRaceFueling(
   return parsed.data;
 }
 
-/** Os agentes refazem o protocolo com a orientação; o novo chega à fila como caso novo. */
 export function regenerateRaceFueling(
   protocolId: string,
   instruction: string,

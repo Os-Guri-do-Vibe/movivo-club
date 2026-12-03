@@ -1,23 +1,3 @@
-/**
- * Sistema → Integrações & Chaves: trocar as chaves de integração pela tela, sem redeploy.
- *
- * ## Como o valor chega à aplicação
- * O valor salvo pelo painel é cifrado (`HealthCipherService.encryptText`, Vault Transit em
- * produção) e gravado em `system_secrets`; o banco recusa qualquer coisa fora do envelope cifrado.
- * Na subida e a cada 30 s a API decifra e aplica em memória (`AppConfigService.setPanelOverride`).
- * Os clientes (IA, WhatsApp, Asaas, e-mail...) leem a chave a cada chamada, então a troca vale na
- * hora. O valor do painel tem prioridade sobre o arquivo de segredo do servidor; "voltar para a do
- * servidor" apaga o do painel.
- *
- * ## Proteções
- * - Segredo nunca volta para a tela nem para log: a resposta só diz se está configurado, de onde
- *   vem, quando e por quem mudou e o último teste. Auditoria guarda só o nome da chave.
- * - Escrever exige `SYSTEM_SECRETS_WRITE` (só ADMIN) e reconfirmação (senha + código) há menos de
- *   5 minutos na mesma sessão; teste e escrita têm limite de frequência.
- * - Só chaves do catálogo; formato do provedor e as mesmas regras da subida da API são conferidos;
- *   chave testável só é salva se o provedor aceitar (ou com "salvar sem testar", explícito).
- * - Segredo de infraestrutura (banco, Redis, JWT, cifra, Vault) não é gerenciável pela tela.
- */
 import {
   BadRequestException,
   Injectable,
@@ -78,7 +58,6 @@ export class SystemSecretsService implements OnModuleInit, OnModuleDestroy {
     if (this.timer) clearInterval(this.timer);
   }
 
-  /** Aplica em memória as chaves do painel (só quando algo mudou). */
   async sync(force = false): Promise<void> {
     const rows = await this.db.runAsSystem((tx) => tx.select().from(systemSecrets));
     const signature = rows
@@ -101,8 +80,6 @@ export class SystemSecretsService implements OnModuleInit, OnModuleDestroy {
     }
     this.lastSync = signature;
   }
-
-  // --- Leitura ------------------------------------------------------------------------------
 
   async list(actor: AuthenticatedUser): Promise<SystemSecretsResponse> {
     const { rows, tests } = await this.db.runAsSystem(async (tx) => ({
@@ -136,7 +113,6 @@ export class SystemSecretsService implements OnModuleInit, OnModuleDestroy {
         key,
         configured: source !== 'MISSING',
         source,
-        // Ajuste não secreto (ex.: repositório) aparece; segredo NUNCA.
         value: item.kind === 'SETTING' ? (this.config.managedValue(key) ?? null) : null,
         updatedAt: source === 'PANEL' ? (row?.updatedAt.toISOString() ?? null) : null,
         updatedByName:
@@ -180,8 +156,6 @@ export class SystemSecretsService implements OnModuleInit, OnModuleDestroy {
       },
     };
   }
-
-  // --- Escrita ------------------------------------------------------------------------------
 
   async set(actor: AuthenticatedUser, key: string, body: unknown) {
     const definition = this.definition(key);
@@ -232,7 +206,6 @@ export class SystemSecretsService implements OnModuleInit, OnModuleDestroy {
         action: 'system.secret.set',
         entityType: 'system_secrets',
         entityId: actor.userId,
-        // Nunca o valor: só a chave e se foi testada.
         changes: { key: definition.key, tested: test !== null, skippedTest: parsed.data.skipTest },
       });
     });
@@ -282,7 +255,6 @@ export class SystemSecretsService implements OnModuleInit, OnModuleDestroy {
     return this.envelope(result);
   }
 
-  /** Apaga o valor do painel: volta a valer o do servidor (arquivo/ambiente), se houver. */
   async remove(actor: AuthenticatedUser, key: string) {
     const definition = this.definition(key);
     await this.db.runAsSystem(async (tx) => {
@@ -310,8 +282,6 @@ export class SystemSecretsService implements OnModuleInit, OnModuleDestroy {
           : `${definition.label}: removida. Não há valor no servidor; a integração fica desligada.`,
     });
   }
-
-  // --- Apoio --------------------------------------------------------------------------------
 
   private isManaged(key: string): key is PanelManagedKey {
     return (PANEL_MANAGED_KEYS as readonly string[]).includes(key);
@@ -343,7 +313,6 @@ export class SystemSecretsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /** Testa um valor (o novo ou o atual) contra o provedor. Nunca registra o valor. */
   async probe(key: PanelManagedKey, value: string): Promise<TestResult> {
     const other = (name: PanelManagedKey) => this.config.managedValue(name);
     switch (key) {

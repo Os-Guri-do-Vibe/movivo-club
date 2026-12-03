@@ -58,7 +58,6 @@ const EXTERNAL: ShareCardData = {
 
 describe('cartão de compartilhamento · modelos por modalidade', () => {
   it('cada modalidade oferece os modelos que fazem sentido para ela', () => {
-    // O clássico (cartão de sempre) abre o carrossel; o específico da modalidade vem em seguida.
     expect(shareCardLayoutsFor(STRENGTH)).toEqual(['CLASSIC', 'MUSCLES', 'SUMMARY', 'HIGHLIGHT']);
     expect(shareCardLayoutsFor(RUNNING)).toEqual(['CLASSIC', 'SPLITS', 'SUMMARY', 'HIGHLIGHT']);
     expect(shareCardLayoutsFor(HYROX)).toEqual(['CLASSIC', 'STATIONS', 'SUMMARY', 'HIGHLIGHT']);
@@ -79,7 +78,6 @@ describe('cartão de compartilhamento · modelos por modalidade', () => {
       { label: 'TEMPO', value: '28:14', unit: null },
     ]);
     expect(statsOf(STRENGTH)[1]).toEqual({ label: 'VOLUME', value: '12.340', unit: 'kg' });
-    // Só peso do corpo: sem "volume 0 kg" no cartão.
     expect(statsOf({ ...STRENGTH, volumeKg: 0 }).map((s) => s.label)).not.toContain('VOLUME');
     expect(statsOf({ ...EXTERNAL, rpe: null }).map((s) => s.label)).toEqual(['TEMPO']);
   });
@@ -111,9 +109,7 @@ describe('cartão de compartilhamento · desenho', () => {
       for (const layout of shareCardLayoutsFor(data)) {
         const svg = buildShareCardSvg(assets, { data, layout });
         expect(svg, `${data.modality}/${layout}`).toMatch(/^<svg[\s\S]*<\/svg>$/);
-        // As imagens embutidas (base64) ficam de fora: "null" pode aparecer nos bytes.
         expect(svg.replace(/data:[^"]+/g, '')).not.toMatch(/undefined|NaN|null/);
-        // Nada pinta a tela inteira: o PNG sai transparente para colar sobre a foto.
         expect(svg).not.toContain('width="1080" height="1920" fill=');
       }
     }
@@ -126,12 +122,10 @@ describe('cartão de compartilhamento · desenho', () => {
     expect(strength).toContain('MOVE YOUR POTENTIAL.');
     expect(strength).toContain(formatShareCardClock(3_120));
     expect(formatShareCardClock(3_909)).toBe('01:05:09');
-    // Silhueta feminina leva o cabelo desenhado; a masculina não.
     expect(strength).not.toContain('hair-front');
     expect(
       buildShareCardSvg(assets, { data: { ...STRENGTH, body: 'female' }, layout: 'CLASSIC' }),
     ).toContain('hair-front');
-    // Fora da musculação, os números ocupam o lugar das silhuetas.
     const running = buildShareCardSvg(assets, { data: RUNNING, layout: 'CLASSIC' });
     expect(running).not.toContain('MÚSCULOS TRABALHADOS');
     expect(running).toContain('DISTÂNCIA');
@@ -176,7 +170,6 @@ describe('cartão de compartilhamento · dados do treino gravado', () => {
       sets: [
         { exerciseId: 'supino', setNumber: 1, reps: 10, loadKg: 40, completed: true },
         { exerciseId: 'supino', setNumber: 2, reps: 8, loadKg: 40, completed: true },
-        // Aquecimento e série não feita não entram.
         { exerciseId: 'supino', setNumber: 0, reps: 15, loadKg: 20, completed: true },
         { exerciseId: 'agachamento', setNumber: 1, reps: 10, loadKg: 60, completed: false },
         { exerciseId: 'burpee', setNumber: 1, reps: 10, loadKg: null, completed: true },
@@ -190,7 +183,6 @@ describe('cartão de compartilhamento · dados do treino gravado', () => {
       durationSeconds: 3_000,
       body: 'female',
     });
-    // "Corpo todo" do burpee não pinta o corpo inteiro quando há músculo específico.
     expect(data.modality === 'STRENGTH' && data.muscles.sort()).toEqual(['chest', 'triceps']);
   });
 

@@ -12,10 +12,6 @@ export const STEP_LABELS = [
   'Segurança',
 ] as const;
 
-/**
- * Progresso das 9 etapas: uma faixa segmentada (cada segmento é uma etapa) e o nome da etapa
- * atual. Etapas já salvas ficam cheias, inclusive as que o aluno pulou e voltou.
- */
 export function ProgressBar({
   currentStep,
   completedSteps,
@@ -24,7 +20,6 @@ export function ProgressBar({
 }: {
   currentStep: number;
   completedSteps: readonly number[];
-  /** Na anamnese complementar o cadastro (etapa 1) não existe: a contagem começa na 2. */
   firstStep?: number;
   context?: string;
 }) {
@@ -65,7 +60,6 @@ export function ProgressBar({
                 aria-label={`Etapa ${step.number}: ${step.label}${done ? ', concluída' : current ? ', atual' : ''}`}
                 className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-border"
               >
-                {/* O preenchimento cresce da esquerda quando a etapa vira atual ou concluída. */}
                 <span
                   aria-hidden="true"
                   className={cn(

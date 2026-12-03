@@ -1,10 +1,5 @@
 'use client';
 
-/**
- * Monta o comando de um script de terminal a partir dos argumentos. O painel não roda o
- * comando: ele sai pronto para copiar. Cada valor passa por uma validação estrita (sem espaço,
- * aspas ou caracteres de shell), então colar o comando no terminal não executa nada além dele.
- */
 import type { ControlCenterScript } from '@movivo/shared';
 import { useState } from 'react';
 
@@ -32,7 +27,6 @@ const KIND_ERROR: Partial<Record<Param['kind'], string>> = {
   TEXT: 'Use só letras, números, ponto, hífen, barra e dois-pontos.',
 };
 
-/** Monta o comando. Devolve os erros por argumento quando algum valor não passa. */
 export function buildCommand(
   command: string,
   params: readonly Param[],

@@ -17,7 +17,6 @@ import { ReassessmentPhotosService } from './reassessment-photos.service';
 import { ReassessmentService } from './reassessment.service';
 import { ReassessmentWorker } from './reassessment.worker';
 
-/** Reavaliação de fim de ciclo: link no vencimento, formulário, análise e protocolo do próximo ciclo. */
 @Module({
   imports: [
     AnamnesisModule,

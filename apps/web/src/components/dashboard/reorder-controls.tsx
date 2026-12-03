@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * Reordenar uma lista (sessões do plano, exercícios da sessão) dos três jeitos:
- * - toque: botões ↑ e ↓ com alvo de 44px (arrastar no toque é impreciso e briga com a rolagem);
- * - mouse: arrastar pela alça (HTML5 nativo, sem dependência), visível só com ponteiro fino;
- * - teclado: ↑/↓ nos botões ou as setas do teclado com o foco na alça.
- * Cada movimento é anunciado pela região `aria-live` do editor e o foco segue o item movido.
- */
 import { ArrowDown, ArrowUp, GripVertical } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState, type DragEvent } from 'react';
 
@@ -27,12 +20,10 @@ export function ReorderControls({
   onMove,
   dragHandle,
 }: {
-  /** Nome do item no rótulo dos botões ("Agachamento", "sessão Força A"). */
   name: string;
   index: number;
   count: number;
   onMove: (to: number) => void;
-  /** Props da alça de arrastar (de `useDragReorder`); sem ela, só os botões. */
   dragHandle?: { onPointerDown: () => void };
 }) {
   const hintId = useId();
@@ -41,7 +32,6 @@ export function ReorderControls({
   const gripRef = useRef<HTMLButtonElement>(null);
   const pending = useRef<'up' | 'down' | 'grip' | null>(null);
 
-  // O item muda de lugar no DOM: o foco volta para o mesmo controle (ou o vizinho, no limite).
   useLayoutEffect(() => {
     const which = pending.current;
     if (!which) return;
@@ -120,10 +110,6 @@ export function ReorderControls({
   );
 }
 
-/**
- * Arrastar e soltar nativo numa lista vertical. A linha só fica arrastável depois de pressionar a
- * alça (texto e campos da linha continuam selecionáveis); soltar sobre outra linha move para lá.
- */
 export function useDragReorder(onMove: (from: number, to: number) => void) {
   const [armed, setArmed] = useState<number | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
@@ -143,8 +129,6 @@ export function useDragReorder(onMove: (from: number, to: number) => void) {
       'data-drop-target':
         over === index && dragging !== null && dragging !== index ? '' : undefined,
       onDragStart: (event: DragEvent) => {
-        // Só a linha armada pela própria alça; listas aninhadas (exercícios dentro da sessão)
-        // não disparam a de fora.
         if (armed !== index) return;
         event.stopPropagation();
         event.dataTransfer.effectAllowed = 'move';

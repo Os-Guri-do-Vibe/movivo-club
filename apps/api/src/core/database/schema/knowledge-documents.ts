@@ -1,4 +1,3 @@
-/** Documentos enviados para o corpus RAG e suas revisoes profissionais imutaveis. */
 import { index, integer, pgEnum, pgTable, text, unique, uuid, varchar } from 'drizzle-orm/pg-core';
 
 import { bytea, eventTimestamp, primaryKeyColumn } from './_shared';
@@ -46,7 +45,6 @@ export const knowledgeDocuments = pgTable(
     mimeType: varchar('mime_type', { length: 100 }).notNull(),
     sizeBytes: integer('size_bytes').notNull(),
     sha256: varchar('sha256', { length: 64 }).notNull().unique(),
-    /** Nulo nos artigos padrão da aplicação (carga do sistema no deploy), como nas fichas dos agentes. */
     uploadedBy: uuid('uploaded_by').references(() => staff.id, { onDelete: 'restrict' }),
     createdAt: eventTimestamp('created_at').notNull().defaultNow(),
   },
@@ -56,7 +54,6 @@ export const knowledgeDocuments = pgTable(
   ],
 );
 
-/** Payload em quarentena. Pode ser apagado ao vencer a retencao; metadados ficam. */
 export const knowledgeDocumentBlobs = pgTable('knowledge_document_blobs', {
   documentId: uuid('document_id')
     .primaryKey()
@@ -85,7 +82,6 @@ export const knowledgeDocumentReviews = pgTable(
   ],
 );
 
-/** Eventos append-only: o estado atual é sempre o último `sequence` do documento. */
 export const knowledgeDocumentEvents = pgTable(
   'knowledge_document_events',
   {
@@ -107,7 +103,6 @@ export const knowledgeDocumentEvents = pgTable(
   ],
 );
 
-/** Texto canônico extraído e atestado por hash; nunca é alterado após o parsing. */
 export const knowledgeDocumentExtractions = pgTable('knowledge_document_extractions', {
   documentId: uuid('document_id')
     .primaryKey()
@@ -119,7 +114,6 @@ export const knowledgeDocumentExtractions = pgTable('knowledge_document_extracti
   createdAt: eventTimestamp('created_at').notNull().defaultNow(),
 });
 
-/** Chunks canônicos, imutáveis e vinculados ao hash da extração. */
 export const knowledgeStagedChunks = pgTable(
   'knowledge_staged_chunks',
   {
@@ -136,7 +130,6 @@ export const knowledgeStagedChunks = pgTable(
   (table) => [unique('uq_knowledge_staged_document_chunk').on(table.documentId, table.chunkIndex)],
 );
 
-/** Embedding calculado fora da transação de aprovação, atestado pelo hash do chunk. */
 export const knowledgeChunkEmbeddings = pgTable('knowledge_chunk_embeddings', {
   stagedChunkId: uuid('staged_chunk_id')
     .primaryKey()

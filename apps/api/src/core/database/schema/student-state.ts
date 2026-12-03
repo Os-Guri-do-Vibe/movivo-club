@@ -1,15 +1,3 @@
-/**
- * Estado do Aluno — a representação longitudinal de cada pessoa que os agentes consultam.
- *
- * Separa, de propósito, o que o aluno DECLAROU (perfil, objetivo, restrições, preferências
- * declaradas), o que os eventos MOSTRARAM (observações) e o que o sistema INFERIU
- * (preferências `INFERRED`, sempre com confiança). Uma inferência nunca vira fato em silêncio:
- * cada linha guarda origem e data, e mudanças criam linha nova (a anterior ganha
- * `superseded_at`) em vez de sobrescrever.
- *
- * Todas as tabelas daqui são dado de titular sob FORCE RLS (`security-policies.ts`). Dado de
- * saúde só existe cifrado (`student_health_records.payload`, `HealthCipherService`).
- */
 import { sql } from 'drizzle-orm';
 import {
   check,
@@ -58,7 +46,6 @@ const ownerColumn = () =>
     .notNull()
     .references(() => users.id, { onDelete: 'cascade' });
 
-/** Perfil estável (1 por aluno), versionado por contador para leitura otimista. */
 export const studentProfiles = pgTable('student_profiles', {
   id: primaryKeyColumn(),
   userId: ownerColumn().unique(),
@@ -67,10 +54,6 @@ export const studentProfiles = pgTable('student_profiles', {
   ...timestampColumns,
 });
 
-/**
- * Registros de saúde (PAR-Q, condições, lesões, medicamentos…). `payload` é o `bytea` do
- * `pgp_sym_encrypt` de um `HealthRecordPayload` — nunca JSON em claro.
- */
 export const studentHealthRecords = pgTable(
   'student_health_records',
   {
@@ -92,7 +75,6 @@ export const studentHealthRecords = pgTable(
   ],
 );
 
-/** Objetivo declarado + estratégia escolhida pelo Motor de Objetivos (versionados). */
 export const studentGoals = pgTable(
   'student_goals',
   {
@@ -101,7 +83,6 @@ export const studentGoals = pgTable(
     version: integer('version').notNull(),
     status: varchar('status', { length: 16 }).notNull().default('ACTIVE'),
     declared: jsonb('declared').$type<DeclaredGoal>().notNull(),
-    /** Nula até o Motor de Objetivos decidir; a decisão fica em `strategy_decision_id`. */
     strategy: jsonb('strategy').$type<GoalStrategy>(),
     strategyDecisionId: uuid('strategy_decision_id').references(() => coachingDecisions.id, {
       onDelete: 'set null',
@@ -129,7 +110,6 @@ export const goalMilestones = pgTable(
     milestone: jsonb('milestone').$type<GoalMilestone>().notNull(),
     dueOn: date('due_on').notNull(),
     status: varchar('status', { length: 16 }).notNull().default('PENDING'),
-    /** Evidência da conclusão/perda (ids de medidas, execuções, check-ins). */
     evidence: jsonb('evidence')
       .$type<string[]>()
       .notNull()
@@ -144,7 +124,6 @@ export const goalMilestones = pgTable(
   ],
 );
 
-/** Microtarefa numa janela (dia/semana). Concluída por EVENTO, nunca só por declaração. */
 export const goalTasks = pgTable(
   'goal_tasks',
   {
@@ -171,7 +150,6 @@ export const goalTasks = pgTable(
   ],
 );
 
-/** Restrições (disponibilidade, movimento, equipamento, alimentação). Append-only. */
 export const studentConstraints = pgTable(
   'student_constraints',
   {
@@ -205,7 +183,6 @@ export const studentPreferences = pgTable(
     strength: varchar('strength', { length: 16 }).notNull(),
     origin: varchar('origin', { length: 16 }).notNull(),
     confidence: smallint('confidence').notNull(),
-    /** Ids de eventos/observações que sustentam a preferência. */
     evidence: jsonb('evidence')
       .$type<string[]>()
       .notNull()
@@ -220,7 +197,6 @@ export const studentPreferences = pgTable(
     checkOneOf('ck_student_preferences_domain', t.domain, preferenceDomainSchema.options),
     checkOneOf('ck_student_preferences_strength', t.strength, preferenceStrengthSchema.options),
     checkOneOf('ck_student_preferences_origin', t.origin, informationOriginSchema.options),
-    // Regra do Estado do Aluno repetida no banco: inferência não vira obrigatória sozinha.
     check(
       'ck_student_preferences_inferred_not_required',
       sql`not (${t.origin} = 'INFERRED' and ${t.strength} = 'REQUIRED')`,
@@ -228,7 +204,6 @@ export const studentPreferences = pgTable(
   ],
 );
 
-/** Fatos derivados de eventos reais, com os eventos de origem. */
 export const studentObservations = pgTable(
   'student_observations',
   {
@@ -243,10 +218,6 @@ export const studentObservations = pgTable(
   (t) => [index('idx_student_observations_user').on(t.userId, t.observedAt)],
 );
 
-/**
- * Projeção materializada do Estado do Aluno para leitura rápida pelos agentes. Não é fonte da
- * verdade: é recalculada por evento e pode ser apagada e reconstruída a qualquer momento.
- */
 export const studentStateSnapshots = pgTable('student_state_snapshots', {
   id: primaryKeyColumn(),
   userId: ownerColumn().unique(),

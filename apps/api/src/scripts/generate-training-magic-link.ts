@@ -1,17 +1,3 @@
-/**
- * Gera um magic link de check-in diário pra um titular, sem esperar o scheduler das 4h —
- * uso: teste manual local do fluxo `/hoje/acessar` (achado 2026-09-10).
- *
- * Não sobe Nest/DI (mesmo motivo de `resend-protocol-delivery.ts`): replica exatamente a
- * lógica de `TrainingAccessService.createMagicLink` (token opaco de 32 bytes, hash SHA-256
- * guardado, TTL de 48h) falando direto com Postgres.
- *
- * Uso:
- *   cd apps/api
- *   pnpm exec tsx src/scripts/generate-training-magic-link.ts <phoneNumberE164>
- *
- * Script descartável — não faz parte do pipeline de nenhuma sprint, é só operação manual.
- */
 import { createHash, randomBytes } from 'node:crypto';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { eq } from 'drizzle-orm';

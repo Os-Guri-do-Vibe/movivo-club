@@ -1,11 +1,3 @@
-/**
- * Integração — o dia do aluno além do treino: print do relógio e registro alimentar.
- * Pré-requisito: `pnpm run infra:up`, com o contêiner `movivo-api` parado.
- *
- * O treinador de IA é falso (saídas conhecidas): o que se prova com Postgres real é que NADA
- * conta antes da confirmação do aluno, que os totais saem da base de alimentos e que cada
- * aluno só enxerga o que é dele.
- */
 import 'reflect-metadata';
 
 import { type INestApplication } from '@nestjs/common';
@@ -143,7 +135,6 @@ describe('registro alimentar', () => {
       'Feijão carioca cozido',
       'Peito de frango grelhado sem pele',
     ]);
-    // 150 g de arroz, 90 g de feijão, 120 g de frango: proteína = 0,15·2,5 + 0,9·4,8 + 1,2·32 (valores por 100 g da base).
     expect(draft.totals.proteinG).toBeGreaterThan(40);
     expect(draft.totals.unmatchedItems).toBe(0);
 
@@ -243,7 +234,6 @@ describe('registro alimentar', () => {
 });
 
 describe('check-in adaptativo', () => {
-  // 20 dias depois: a medida de peso do cadastro já ficou antiga e a pergunta entra.
   it('abre um check-in só (idempotente), com a pergunta de segurança, e grava as respostas', async () => {
     const userId = await studentWithPlan();
     const first = await checkInService.open(userId, LATER);

@@ -219,7 +219,6 @@ describe('QueuesDashboard', () => {
     await waitFor(() => expect(api.setQueuePaused).toHaveBeenCalledWith('student-follow-up', true));
     await userEvent.click(screen.getByRole('button', { name: 'Retomar Verificação de saúde' }));
     await waitFor(() => expect(api.setQueuePaused).toHaveBeenCalledWith('sanity', false));
-    // O registro de falhas definitivas não tem ações.
     expect(screen.queryByRole('button', { name: /Falhas definitivas/ })).toBeNull();
   });
 });

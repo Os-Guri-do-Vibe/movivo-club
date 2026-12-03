@@ -1,10 +1,3 @@
-/**
- * Integração — provas e suplementação. Pré-requisito: `pnpm run infra:up`, com o contêiner
- * `movivo-api` parado. O modelo é falso (o protocolo sai pela reserva do código); o que se prova
- * com Postgres e Redis reais: cadastro pelo WhatsApp sem nova anamnese, meta realista no objetivo,
- * plano refeito por evento, protocolo na fila do nutricionista com liberação em 24 h, testes
- * encaixados nos longões, lembrete, retorno do aluno adaptando o protocolo e o cancelamento.
- */
 import 'reflect-metadata';
 
 import { type INestApplication } from '@nestjs/common';
@@ -95,7 +88,6 @@ beforeAll(async () => {
               question: '',
             };
           default:
-            // O agente de nutrição "falha": vale o protocolo de reserva, validado pelo código.
             throw new AgentTaskError(task.id, [], []);
         }
       })();
@@ -142,7 +134,6 @@ afterAll(async () => {
   await app?.close();
 });
 
-/** Plano ativo com três longões de corrida nas próximas semanas. */
 async function longRuns(userId: string, days: number[]): Promise<string[]> {
   return db.runAsSystem(async (tx) => {
     const [plan] = await tx
@@ -194,7 +185,6 @@ describe('provas e suplementação', () => {
     const userId = await createStudent(db, created);
     const now = new Date();
 
-    // 1. Cadastro pelo WhatsApp: meia em 2h58 querendo 1h30.
     const intake = await races.inbound({
       userId,
       text: 'Quero correr a Meia do Rio em 13 de junho de 2027 e fazer em 1h30. Fiz minha meia em 2h58.',
@@ -212,7 +202,6 @@ describe('provas e suplementação', () => {
     const recommended = race?.recommendedTargetSeconds ?? 0;
     expect(recommended).toBeGreaterThan(2 * 3600);
 
-    // A meta do plano é a realista; o objetivo ganhou a prova; o perfil ganhou a corrida.
     const [goal] = await db.runAsSystem((tx) =>
       tx
         .select()
@@ -233,7 +222,6 @@ describe('provas e suplementação', () => {
     );
     expect(events.map((e) => e.type)).toContain('RaceRegistered');
 
-    // 2. Protocolo de suplementação: reserva do código, na fila do nutricionista por 24 h.
     const job = enqueue.mock.calls.find(([queue]) => queue === 'race-fueling')?.[2] as FuelingJob;
     expect(job).toMatchObject({ userId, raceId: race?.id, stage: 'INITIAL' });
     expect(await fueling.generate(job)).toBe('ASK');
@@ -256,7 +244,6 @@ describe('provas e suplementação', () => {
       reviewUrgency: 'OPTIONAL',
     });
 
-    // 3. A janela vence sem ação: a fila libera; o módulo de provas ativa e entrega (com PDF).
     const runs = await longRuns(userId, [3, 10, 17]);
     expect((await app.get(ExceptionsService).autoRelease(must(exception).id)).released).toBe(true);
     const [resolved] = await db.runAsSystem((tx) =>
@@ -275,18 +262,15 @@ describe('provas e suplementação', () => {
     const pdf = await fueling.renderPdf(userId);
     expect(pdf?.buffer.subarray(0, 4).toString()).toBe('%PDF');
 
-    // 4. Testes encaixados nos longões, um por semana.
     const trials = await db.runAsSystem((tx) =>
       tx.select().from(fuelingTrials).where(eq(fuelingTrials.userId, userId)),
     );
     expect(trials.map((t) => t.scheduledSessionId).sort()).toEqual([...runs].sort());
 
-    // 5. Lembrete na véspera do primeiro teste.
     enqueue.mockClear();
     expect(await fueling.remind(userId, { date: isoIn(2), hour: 19 })).toBe(1);
     expect(sentTexts().some((t) => t.includes('testar a suplementação'))).toBe(true);
 
-    // 6. Treino feito: pede o retorno; o aluno conta que deu enjoo; o protocolo se adapta.
     const [execution] = await db.runAsSystem((tx) =>
       tx
         .insert(sessionExecutions)
@@ -316,7 +300,6 @@ describe('provas e suplementação', () => {
     );
     expect(adapted?.protocol.targets.carbGPerHour).toBe(before - 15);
 
-    // 7. Desistiu: a prova sai do objetivo, o protocolo e os testes pendentes são encerrados.
     const reply = await races.cancel(userId, must(race).id, new Date());
     expect(reply).toMatch(/tirei/);
     const after = await db.runAsSystem(async (tx) => ({

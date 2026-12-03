@@ -4,10 +4,6 @@ import { PublishedMethodologyReader } from '../../methodology/published-methodol
 import { type SentinelParams, sentinelParamsFrom } from '../safety/sentinel-rules';
 import { type AutonomyPolicy, autonomyPolicyFrom } from './autonomy-policy';
 
-/**
- * Políticas em vigor, lidas dos documentos AUTONOMY e SAFETY publicados. Sem documento
- * publicado, devolve `null` e o motor usa os padrões conservadores.
- */
 @Injectable()
 export class PublishedPolicies {
   constructor(private readonly methodology: PublishedMethodologyReader) {}

@@ -1,8 +1,3 @@
-/**
- * Leitura, numa transação do titular, de tudo o que a avaliação da prova e o protocolo de
- * suplementação precisam: corridas registradas, perfil de corrida, peso, sinais de segurança,
- * registros de saúde (só o TIPO, nunca o conteúdo cifrado) e provas anteriores.
- */
 import { and, desc, eq, gte, inArray } from 'drizzle-orm';
 
 import {
@@ -37,9 +32,7 @@ import {
 const RUN_HISTORY_DAYS = 84;
 const PAIN_RECORD_DAYS = 60;
 const PAIN_SIGNALS: readonly string[] = ['SEVERE_PAIN', 'PERSISTENT_PAIN', 'NEW_INJURY'];
-/** Registros de saúde que tiram o protocolo de prova do automático (o nutricionista decide). */
 const CLINICAL_RECORD_KINDS = ['CONDITION', 'MEDICATION', 'PREGNANCY', 'EATING_DISORDER_HISTORY'];
-/** Sinais que, ativos, levam o protocolo de prova ao nutricionista. */
 const CLINICAL_SIGNALS: readonly string[] = [
   'HIGH_BLOOD_PRESSURE',
   'CHEST_PAIN',
@@ -78,7 +71,6 @@ export interface AthleteSnapshot {
   runs: FeasibilityRun[];
   activePain: boolean;
   blockingSignal: boolean;
-  /** Caso clínico para o protocolo de prova (sem detalhe: só se há). */
   clinical: boolean;
   clinicalReasons: string[];
 }
@@ -188,7 +180,6 @@ export async function readAthlete(
   };
 }
 
-/** Resultados de provas anteriores do aluno (viram referência de verdade). */
 export async function pastResults(
   tx: TenantTransaction,
   userId: string,
@@ -215,7 +206,6 @@ export async function pastResults(
   );
 }
 
-/** O que os testes de suplementação desta prova já mediram. */
 export async function measuredByTrials(tx: TenantTransaction, userId: string, raceId: string) {
   const rows = await tx
     .select({ status: fuelingTrials.status, feedback: fuelingTrials.feedback })
@@ -233,7 +223,6 @@ export async function measuredByTrials(tx: TenantTransaction, userId: string, ra
   };
 }
 
-/** Monta a entrada do motor de viabilidade para uma prova. */
 export function feasibilityInputOf(input: {
   today: string;
   details: RaceDetails;

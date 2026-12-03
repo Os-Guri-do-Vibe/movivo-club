@@ -21,37 +21,25 @@ describe('jobs.config', () => {
       [
         'ai-response',
         'conversion-sequence',
-        // US-8.5 — conciliacao da liquidacao do gateway.
         'payment-reconciliation',
-        // Fim do período pago sem renovação (ACTIVE → EXPIRED).
         'subscription-period-scan',
         'knowledge-processing',
         'dead-letter',
         'sanity',
-        // Espelho da aba "Conversas": baixa a mídia e confirma a mensagem digitada no celular.
         'whatsapp-mirror',
         'whatsapp-outbound',
-        // Link diário v2 (qualquer modalidade).
         'training-daily',
-        // Check-in adaptativo semanal (v2).
         'check-in',
         'weekly-review',
-        // Agenda de treino sempre à frente (completa as semanas seguintes).
         'plan-rollover',
         'cycle-reassessment',
-        // Acompanhamento em tempo real (dor relatada no treino).
         'student-follow-up',
-        // Outbox de eventos de domínio: relé + despacho aos consumidores.
         'outbox-relay',
         'domain-events',
-        // Geração do plano integrado depois do onboarding.
         'plan-generation',
         'protocol-auto-release',
-        // Exame recebido no WhatsApp (leitura + comentário).
         'medical-exam',
-        // Atividades do Strava (webhook).
         'wearable-sync',
-        // Provas: suplementação, testes nos treinos e reavaliação.
         'race-fueling',
       ].sort(),
     );
@@ -79,7 +67,7 @@ describe('jobs.config', () => {
   it('backoffDelay devolve o atraso da tentativa e satura no último', () => {
     expect(backoffDelay(QUEUE.planGeneration, 1)).toBe(10_000);
     expect(backoffDelay(QUEUE.planGeneration, 2)).toBe(60_000);
-    expect(backoffDelay(QUEUE.planGeneration, 9)).toBe(300_000); // satura
+    expect(backoffDelay(QUEUE.planGeneration, 9)).toBe(300_000);
     expect(backoffDelay(QUEUE.conversionSequence, 1)).toBe(5_000);
   });
 

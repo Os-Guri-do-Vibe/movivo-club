@@ -1,22 +1,3 @@
-/**
- * `ForbiddenTopicsService` — avaliação determinística dos **temas proibidos** aprovados.
- *
- * Mora no CORE (DI global, §12.5) pelo mesmo motivo de `L1GuardrailService` e
- * `AgentPersonaService`: o worker da IA e o painel de admin precisam da mesma lista sem
- * importar módulo de domínio um do outro.
- *
- * ## Fail-safe: last-known-good e cold start fechado
- * Se o banco falhar depois de uma leitura válida, a última lista conhecida continua valendo.
- * Num cold start sem cache, o serviço lança `ForbiddenTopicsUnavailableError`: o worker não
- * chama FAQ nem LLM, registra handoff operacional e entrega a resposta-padrão. Assim uma
- * dependência indisponível nunca reduz silenciosamente o perímetro publicado.
- *
- * ## Cache com pub/sub desde o nascimento
- * Cache local de 60s + canal de invalidação no Redis. O `L1GuardrailService` não tem pub/sub
- * (lacuna conhecida, fora do escopo desta entrega); este serviço nasce com ele porque uma
- * publicação de bloqueio que demora 60s para valer é exatamente o intervalo em que alguém
- * observa "o painel diz que está bloqueado e a agente respondeu assim mesmo".
- */
 import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { MAX_ACTIVE_FORBIDDEN_TOPICS } from '@movivo/shared';
 import { desc } from 'drizzle-orm';
@@ -33,7 +14,6 @@ import { matchesTerm, normalizeForMatch } from './text-normalize';
 export const FORBIDDEN_TOPICS_CACHE_TTL_MS = 60_000;
 export const FORBIDDEN_TOPICS_CHANNEL_SEGMENTS = ['forbidden-topics', 'invalidate'] as const;
 
-/** Tema aprovado, na forma que o runtime usa. `phrases` nunca sai deste processo. */
 export interface ActiveForbiddenTopic {
   topicKey: string;
   label: string;
@@ -41,14 +21,12 @@ export interface ActiveForbiddenTopic {
   version: number;
 }
 
-/** Resultado de um match. `label` serve ao log/auditoria — **nunca** à resposta do aluno. */
 export interface ForbiddenTopicHit {
   topicKey: string;
   label: string;
   version: number;
 }
 
-/** Cold start sem banco/cache: o worker deve responder de forma segura, nunca gerar. */
 export class ForbiddenTopicsUnavailableError extends Error {
   constructor() {
     super('A configuração de temas proibidos está indisponível.');
@@ -105,21 +83,13 @@ export class ForbiddenTopicsService implements OnModuleInit, OnModuleDestroy {
     this.cached = null;
   }
 
-  /** Avisa as demais instâncias que a lista mudou. Redis fora do ar não derruba a publicação. */
   async propagate(): Promise<void> {
     try {
       await this.redis.publish(this.channel, '1');
-    } catch {
-      // silêncio proposital: o TTL de 60s ainda propaga.
-    }
+    } catch {}
     this.invalidate();
   }
 
-  /**
-   * Primeiro tema cujo termo casa na mensagem, ou `null`. O match é por
-   * limite de palavra sobre texto normalizado (`text-normalize.ts`) — nunca substring crua,
-   * nunca regex vinda do painel.
-   */
   async evaluate(message: string): Promise<ForbiddenTopicHit | null> {
     const topics = await this.activeTopics();
     if (topics.length === 0) return null;
@@ -132,16 +102,10 @@ export class ForbiddenTopicsService implements OnModuleInit, OnModuleDestroy {
     return null;
   }
 
-  /** Rótulos que entram no bloco de reforço do prompt. Só `label`, jamais `phrases`. */
   async activeLabels(): Promise<string[]> {
     return (await this.activeTopics()).map((topic) => topic.label);
   }
 
-  /**
-   * Temas vigentes: para cada `topic_key`, a maior `version`; entra na lista só se o status
-   * dessa versão for `APPROVED`. Teto de `MAX_ACTIVE_FORBIDDEN_TOPICS` aplicado também na
-   * leitura — se alguém contornar o gate de escrita, o custo de token do prompt não explode.
-   */
   async activeTopics(): Promise<ActiveForbiddenTopic[]> {
     if (this.cached && this.cached.expiresAt > Date.now()) return this.cached.topics;
     let topics: ActiveForbiddenTopic[] = [];
@@ -176,8 +140,6 @@ export class ForbiddenTopicsService implements OnModuleInit, OnModuleDestroy {
         { event: 'forbidden_topics_fallback', err: err instanceof Error ? err.message : err },
         'lista de temas proibidos indisponível',
       );
-      // Last-known-good continua valendo mesmo expirado. Só um cold start sem nenhuma
-      // leitura válida interrompe a geração; falha de dependência nunca abre o perímetro.
       if (this.cached) {
         this.cached.expiresAt = Date.now() + 10_000;
         return this.cached.topics;

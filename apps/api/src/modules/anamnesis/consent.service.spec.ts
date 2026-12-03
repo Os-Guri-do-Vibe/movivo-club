@@ -1,11 +1,3 @@
-/**
- * Unitários do `ConsentService` (US-1.2).
- *
- * Complementam `test/consent.int-spec.ts`: a integração prova o comportamento
- * contra o banco real (RLS, append-only, idempotência pelo índice único); aqui
- * ficam as ramificações que não dependem de I/O — sobretudo a **paridade
- * texto↔versão**, que é a regra que transforma o registro em prova.
- */
 import { CONSENT_TEXTS } from '@movivo/shared';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -16,10 +8,6 @@ const ORIGIN = { ip: '203.0.113.7', userAgent: 'vitest' };
 const SESSION = '11111111-1111-4111-8111-111111111111';
 const USER = '22222222-2222-4222-8222-222222222222';
 
-/**
- * `tx` falso: cobre o encadeamento do Drizzle usado pelo serviço sem banco.
- * Cada builder devolve `this`, e o `await` final resolve para `rows`.
- */
 function makeTx(rows: unknown[] = [], executed: unknown[] = []): TenantTransaction {
   const chain: Record<string, unknown> = {};
   for (const m of ['select', 'from', 'where', 'limit', 'insert', 'values', 'set', 'update']) {
@@ -30,7 +18,6 @@ function makeTx(rows: unknown[] = [], executed: unknown[] = []): TenantTransacti
     executed.push(command);
     return Promise.resolve(rows);
   });
-  // `where` encerra os UPDATEs; um thenable resolve tanto encadeado quanto awaited.
   chain.then = (resolve: (v: unknown) => unknown) => resolve(rows);
   return chain as unknown as TenantTransaction;
 }
@@ -71,7 +58,6 @@ describe('ConsentService', () => {
       ),
     ).rejects.toThrow(/desatualizada/i);
 
-    // A recusa acontece antes de abrir transação: nada é persistido nem tentado.
     expect(run).not.toHaveBeenCalled();
   });
 
@@ -98,7 +84,6 @@ describe('ConsentService', () => {
   });
 
   it('preserva o registro independente de marketing e recusa dos Termos', async () => {
-    // O lookup por token precisa encontrar a sessão ativa.
     const { db } = makeDb([{ id: SESSION }]);
     const svc = new ConsentService(db);
 
@@ -153,7 +138,6 @@ describe('ConsentService', () => {
     const { db } = makeDb();
     const svc = new ConsentService(db);
 
-    // Esconder o botão na UI não é controle: o serviço tem de recusar a operação.
     await expect(svc.revoke(USER, 'AI_DISCLOSURE')).rejects.toThrow(/não é revogável/i);
     expect(db.runAsUser).not.toHaveBeenCalled();
   });

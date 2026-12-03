@@ -150,7 +150,6 @@ export class MethodologyController {
     @Body() body: unknown,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    // O teste usa modelos de IA reais e gera custo: só começa com o limite de gasto confirmado.
     const { budgetBrl } = parseBody(methodologyStartTestSchema, body);
     return { data: await this.methodology.startTest(id, user.userId, budgetBrl) };
   }

@@ -1,8 +1,3 @@
-/**
- * Pedido da Fila (ajuste ou regerar do zero) com retry/reentrega do job: no máximo UM rascunho por
- * evento, e o aluno recebe a mensagem uma vez só. Cobre as três camadas: pré-checagem (não gasta
- * modelo), guarda dentro da transação (corrida entre execuções) e chave estável da entrega.
- */
 import { describe, expect, it, vi } from 'vitest';
 
 import { PlanDocumentRegistry } from '../jobs/plan-document.registry';
@@ -14,7 +9,6 @@ const USER = '11111111-1111-4111-8111-111111111111';
 const PLAN = '33333333-3333-4333-8333-333333333333';
 const EVENT = '44444444-4444-4444-8444-444444444444';
 
-/** `select()` devolve, em ordem, as linhas enfileiradas; `execute` registra o SQL (lock). */
 function fakeTx(rows: unknown[][]) {
   const queue = [...rows];
   const executed: unknown[] = [];
@@ -55,16 +49,16 @@ function build(rows: unknown[][]) {
   const unused = {} as never;
   const service = new PlanGenerationService(
     db as never,
-    unused, // runner
+    unused,
     stateReader as never,
-    unused, // methodology
-    unused, // catalog
+    unused,
+    unused,
     pipeline as never,
     publisher as never,
-    unused, // foods
+    unused,
     delivery as never,
     outbox as never,
-    unused, // physique
+    unused,
     { setContext: vi.fn() } as never,
   );
   return { service, tx, executed, stateReader, publisher, pipeline, delivery, outbox };
@@ -100,7 +94,6 @@ describe('adjust — pré-checagem (retry depois do commit)', () => {
   });
 
   it('primeira execução do pedido (nenhuma proposta ainda): segue para a geração normal', async () => {
-    // Sem proposta anterior o fluxo segue e para na leitura do estado (não é o foco aqui).
     const t = build([[]]);
     t.stateReader.read.mockRejectedValue(new Error('parou aqui'));
     await expect(

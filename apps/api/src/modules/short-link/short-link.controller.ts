@@ -1,12 +1,3 @@
-/**
- * Endpoint INTERNO de resolução do link curto — a API não é publicamente roteável (mesmo
- * motivo de `protocolo/[token]/pdf/route.ts`, que faz o mesmo proxy pro PDF). Quem o
- * navegador do aluno alcança é sempre uma rota do `apps/web` no domínio da marca
- * (`/check-in/[code]`, `/renovacao/[code]`), que chama este endpoint server-side e faz o
- * 302 de verdade. Sem guard de autenticação — é chamado antes de qualquer login existir
- * nesse fluxo (mesmo espírito de `WorkoutController#exchange`); `ThrottlerGuard` cobre o
- * único risco real (varredura de códigos).
- */
 import { Controller, Get, GoneException, Param, UseGuards } from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';

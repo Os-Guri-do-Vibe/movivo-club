@@ -1,9 +1,5 @@
 'use client';
 
-/**
- * Ficha do influenciador: o que ele trouxe, os cupons, os contratos com as entregas, as
- * comissões (geradas, pagas, a pagar) e os e-mails trocados — tudo numa tela.
- */
 import {
   AlertTriangle,
   ArrowLeft,

@@ -1,11 +1,3 @@
-/**
- * Integração — isolamento por titular das tabelas do Estado do Aluno, treino integrado,
- * nutrição, corpo, check-ins, trilha de decisões e outbox. Pré-requisito: `pnpm run infra:up`.
- *
- * Para cada tabela nova, grava uma linha do aluno A e uma do aluno B (como SYSTEM) e prova que,
- * sob a sessão do aluno A, um SELECT SEM filtro de titular devolve só a linha de A. Também prova
- * as regras de negócio que o banco repete (um plano ativo por aluno, inferência não obrigatória).
- */
 import 'reflect-metadata';
 
 import { readFileSync } from 'node:fs';
@@ -57,10 +49,6 @@ import {
 } from '../src/core/database/tenant-database.service';
 
 const { env } = loadEnv();
-/**
- * Superusuário só para a fixture de consentimento: o runtime (`movivo_app`) não tem INSERT em
- * `consents` (append-only, gravado pelo fluxo de consentimento).
- */
 const admin = postgres({
   host: env.MIGRATION_DATABASE_HOST ?? 'localhost',
   ssl: migrationPostgresTls(env, env.MIGRATION_DATABASE_HOST ?? 'localhost'),
@@ -72,9 +60,7 @@ const admin = postgres({
   ).trimEnd(),
   database: env.DATABASE_NAME ?? 'movivo',
   max: 1,
-  onnotice: () => {
-    /* Notices SQL não devem registrar valores da fixture. */
-  },
+  onnotice: () => {},
 });
 
 async function createConsent(userId: string): Promise<string> {
@@ -93,7 +79,6 @@ let userB: string;
 const TODAY = '2026-11-02';
 const NOW = new Date('2026-11-02T10:00:00.000Z');
 
-/** Primeira linha de um `returning`, ou falha explícita da fixture. */
 function one<T>(rows: T[]): T {
   const [row] = rows;
   if (row === undefined) throw new Error('fixture: insert sem linha devolvida');
@@ -111,7 +96,6 @@ async function createUser(tx: TenantTransaction): Promise<string> {
   return user.id;
 }
 
-/** Uma linha por tabela nova para o titular, respeitando as dependências entre elas. */
 async function seedStudent(
   tx: TenantTransaction,
   userId: string,
@@ -354,8 +338,6 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (db && userA && userB) {
-    // `body_photos` segura o consentimento (RESTRICT): sai primeiro, depois o consentimento,
-    // depois o titular (as demais tabelas novas são CASCADE a partir de `users`).
     await db.runAsSystem((tx) =>
       tx.delete(bodyPhotos).where(inArray(bodyPhotos.userId, [userA, userB])),
     );

@@ -32,7 +32,6 @@ describe('MarkdownView', () => {
     expect(items).toHaveLength(2);
     expect(screen.getByText('preparador de força').tagName).toBe('STRONG');
     expect(screen.getByText('weeklyFrequency').tagName).toBe('CODE');
-    // nenhum símbolo de markdown sobra na tela
     expect(document.body.textContent).not.toMatch(/\*\*|^##|`/m);
   });
 

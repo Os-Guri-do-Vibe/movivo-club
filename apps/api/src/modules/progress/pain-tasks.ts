@@ -1,9 +1,3 @@
-/**
- * Dor relatada no fechamento do treino: o especialista de recuperação interpreta (hipóteses,
- * sinais de alerta, o que adaptar, quando procurar um profissional) e o comunicador, na voz da
- * persona, conversa com o aluno. O especialista nunca fala com o aluno e nenhum dos dois
- * diagnostica: o que muda no treino é decidido pelo código dentro das políticas.
- */
 import { z } from 'zod';
 
 import { painReportSchema } from '@movivo/shared';
@@ -12,7 +6,6 @@ import { defineAgentTask, type Validator, type Violation } from '../../core/agen
 import { fold, outputLanguageViolations } from '../planning/tasks/common';
 import { toneViolations } from './tasks';
 
-/** Regiões do corpo que o catálogo de exercícios sabe contraindicar. */
 export const BODY_REGIONS = [
   'SHOULDER',
   'ELBOW',
@@ -25,7 +18,6 @@ export const BODY_REGIONS = [
 ] as const;
 export type BodyRegion = (typeof BODY_REGIONS)[number];
 
-/** Texto livre do formulário ("ombro", "joelho"…) → região do catálogo; `null` se não houver. */
 export function regionOf(text: string): BodyRegion | null {
   const folded = fold(text);
   const table: ReadonlyArray<[RegExp, BodyRegion]> = [
@@ -49,11 +41,8 @@ export const painAssessmentInputSchema = z.object({
     rpe: z.number().nullable(),
     status: z.string().max(16),
   }),
-  /** Dias com dor por região nos últimos 21 dias (sem contar hoje). */
   history: z.array(z.object({ region: z.string().max(40), days: z.number().int() })).max(8),
-  /** Sinais de segurança ativos (tipos). */
   activeSignals: z.array(z.string().max(40)).max(8),
-  /** Sessões dos próximos 7 dias e os exercícios de cada uma. */
   upcoming: z
     .array(
       z.object({
@@ -63,7 +52,6 @@ export const painAssessmentInputSchema = z.object({
       }),
     )
     .max(8),
-  /** Contexto de hoje no check-in diário. */
   checkIn: z
     .object({
       energy: z.number().nullable(),
@@ -75,18 +63,10 @@ export const painAssessmentInputSchema = z.object({
 export type PainAssessmentInput = z.infer<typeof painAssessmentInputSchema>;
 
 export const painAssessmentSchema = z.object({
-  /**
-   * MONITOR: segue treinando e observa. ADAPT: troca o que sobrecarrega a região. REST: poupa a
-   * região e alivia o volume por alguns dias. REFER: procurar um profissional.
-   */
   level: z.enum(['MONITOR', 'ADAPT', 'REST', 'REFER']),
-  /** Leituras cautelosas do que pode estar por trás (nunca diagnóstico). */
   hypotheses: z.array(z.string().trim().min(1).max(200)).max(3),
-  /** Sinais de alerta presentes no relato. */
   redFlags: z.array(z.string().trim().min(1).max(160)).max(4),
-  /** Regiões a poupar nos próximos treinos. */
   avoidRegions: z.array(z.enum(BODY_REGIONS)).max(3),
-  /** Redução do volume da semana (0–30%); 0 = não mexe. */
   volumeReductionPercent: z.number().int().min(0).max(30),
   referral: z
     .object({
@@ -95,14 +75,12 @@ export const painAssessmentSchema = z.object({
       reason: z.string().trim().min(1).max(200),
     })
     .nullable(),
-  /** Pontos que o comunicador deve passar ao aluno, na ordem. */
   guidance: z.array(z.string().trim().min(1).max(220)).min(1).max(4),
 });
 export type PainAssessment = z.infer<typeof painAssessmentSchema>;
 
 const SEVERE = 8;
 
-/** Regras determinísticas sobre a leitura do especialista (a segurança não depende do modelo). */
 export const painAssessmentValidators: Validator<PainAssessmentInput, PainAssessment>[] = [
   (input, output) => {
     const violations: Violation[] = [];
@@ -179,13 +157,10 @@ Regras:
   maxCorrectionRounds: 2,
 });
 
-// --- Comunicação ---------------------------------------------------------------------------
-
 export const painGuidanceInputSchema = z.object({
   firstName: z.string().max(60).nullable(),
   assessment: painAssessmentSchema,
   reports: z.array(painReportSchema).min(1).max(6),
-  /** Trocas já feitas nos próximos treinos (o aluno precisa saber). */
   adaptations: z
     .array(
       z.object({
@@ -196,13 +171,11 @@ export const painGuidanceInputSchema = z.object({
       }),
     )
     .max(8),
-  /** Redução de volume aplicada nesta semana (%), 0 se nenhuma. */
   volumeReductionApplied: z.number().int().min(0).max(30),
 });
 export type PainGuidanceInput = z.infer<typeof painGuidanceInputSchema>;
 
 export const painGuidanceSchema = z.object({
-  /** Mensagens curtas de WhatsApp, na ordem em que o aluno lê (1 a 3). */
   messages: z.array(z.string().trim().min(1).max(420)).min(1).max(3),
 });
 export type PainGuidance = z.infer<typeof painGuidanceSchema>;

@@ -3,12 +3,6 @@ import type { ControlCenterTimelineEvent } from '@movivo/shared';
 import { anamnesisStatus, modalityLabel, planLabel, subscriptionStatus } from './student-labels';
 import { KIND_LABEL } from '@/lib/exception-copy';
 
-/**
- * Texto de cada marco da linha do tempo. O servidor manda `code` + `params` crus
- * (`ControlCenterTimelineEvent`); a frase em português nasce aqui, na apresentação.
- * Parâmetro ausente simplesmente não entra na frase — nunca aparece "undefined".
- */
-
 export interface TimelineText {
   title: string;
   detail: string | null;

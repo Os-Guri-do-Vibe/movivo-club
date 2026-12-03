@@ -1,9 +1,5 @@
 'use client';
 
-/**
- * Lançar e estornar despesa. Despesa lançada não se edita: corrigir é estornar (entra uma
- * linha negativa que anula a original, as duas ficam no histórico) e lançar de novo.
- */
 import { useState } from 'react';
 import {
   EXPENSE_CATEGORY_HINTS,

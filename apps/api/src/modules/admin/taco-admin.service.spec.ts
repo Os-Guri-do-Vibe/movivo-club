@@ -18,7 +18,6 @@ const HEADER =
 const csv = (...rows: string[]) => [HEADER, ...rows].join('\n');
 const ARROZ = '1;Arroz, integral, cozido;124;2,6;1,0;25,8';
 
-/** Cada `tx.select(...)` resolve com a próxima resposta da fila, qualquer que seja a cadeia. */
 function build(selects: unknown[][] = []) {
   const queue = [...selects];
   const chain: Record<string, unknown> = {};

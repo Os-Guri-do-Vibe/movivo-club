@@ -1,11 +1,3 @@
-/**
- * Cartão de compartilhamento de um treino registrado: monta os dados a partir do que o aluno
- * gravou (séries, números do relógio, fechamento) e desenha o modelo escolhido.
- *
- * Só treino fechado (concluído ou em parte) tem cartão. Os músculos saem do catálogo de
- * exercícios (nunca do nome do exercício), e a silhueta segue o sexo biológico do cadastro;
- * sem ele, o modelo "Músculos" não é oferecido em vez de presumir um corpo.
- */
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 
@@ -37,7 +29,6 @@ export class ShareCardService {
     private readonly renderer: ShareCardRenderer,
   ) {}
 
-  /** Os modelos disponíveis e os dados do cartão de um treino fechado. */
   async options(userId: string, executionId: string): Promise<ShareCardOptions> {
     const data = await this.dataOf(userId, executionId);
     return { data, layouts: shareCardLayoutsFor(data) };
@@ -55,7 +46,6 @@ export class ShareCardService {
     return this.renderer.render({ data, ...request });
   }
 
-  /** Pré-visualização a partir de dados enviados (demonstração local). */
   preview(data: ShareCardData, request: ShareCardRequest): Promise<ShareCardImage> {
     if (!shareCardLayoutsFor(data).includes(request.layout)) {
       throw new BadRequestException('Este modelo não está disponível para estes dados.');
@@ -94,7 +84,6 @@ export class ShareCardService {
         rpe: execution.rpe,
         durationMinutes: execution.durationMinutes,
         sets,
-        // Número lido de arquivo e não confirmado pelo aluno não vai para a imagem.
         metrics: metrics?.confirmed ? metrics.metrics : null,
         biologicalSex: user?.biologicalSex ?? null,
         muscleGroupsOf: (id) => this.catalog.getById(id)?.muscleGroups ?? [],

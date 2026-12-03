@@ -14,7 +14,6 @@ import {
   secondsToRaceTime,
 } from './masks';
 
-/** Digita um texto caractere a caractere, como o navegador entrega ao `onChange`. */
 function type(mask: (input: string, previous: string) => string, keys: string): string {
   let text = '';
   for (const key of keys) text = mask(text + key, text);

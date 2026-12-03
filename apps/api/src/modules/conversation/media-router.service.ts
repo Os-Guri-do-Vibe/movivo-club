@@ -1,12 +1,3 @@
-/**
- * Roteador das fotos e PDFs que chegam no WhatsApp. Antes toda imagem era tratada como exame;
- * agora a foto do prato vira registro alimentar (ou só consulta, se a legenda pergunta as
- * calorias), o exame segue para a leitura da medicina e o resto recebe uma resposta honesta do
- * que dá para fazer por aqui.
- *
- * PDF é sempre exame. Para imagem, um classificador visual barato decide o destino (com a legenda
- * e o lembrete de refeição mais recente como pistas).
- */
 import { Inject, Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Redis } from 'ioredis';
 import { PinoLogger } from 'nestjs-pino';
@@ -68,7 +59,6 @@ export class MediaRouterService implements OnModuleInit, OnModuleDestroy {
     this.unregister?.();
   }
 
-  /** `true` = recebido por quem cuida do assunto. */
   async route(event: InboundMediaEvent): Promise<boolean> {
     if (event.mediaType === 'application/pdf') return this.toExam(event);
 
@@ -91,7 +81,6 @@ export class MediaRouterService implements OnModuleInit, OnModuleDestroy {
       query = run.output.kind === 'MEAL' && run.output.mealIntent === 'QUERY';
     } catch (error) {
       if (!(error instanceof AgentTaskError)) throw error;
-      // Sem classificação, o comportamento antigo (exame) segue: nunca perder um exame.
       this.logger.warn({ userId: event.userId }, 'foto sem classificação: segue como exame');
       return this.toExam(event);
     }
@@ -119,10 +108,6 @@ export class MediaRouterService implements OnModuleInit, OnModuleDestroy {
     );
   }
 
-  /**
-   * Foto de comida: registra no dia (padrão) ou, se a legenda só pergunta ("quantas calorias tem
-   * isso?"), responde os números sem registrar nada.
-   */
   private async meal(event: InboundMediaEvent, query: boolean): Promise<boolean> {
     if (event.mediaType === 'application/pdf') return false;
     try {

@@ -10,8 +10,6 @@
     border-color var(--dur-state) var(--ease-out);
 }
 
-/* Material de cromo flutuante: translúcido, com o desfoque aplicado de uma vez (o filtro
- * nunca anima). Só o tom do fundo transita. */
 .scrolled {
   background: rgba(3, 17, 14, 0.9);
   border-bottom-color: rgba(255, 255, 255, 0.06);
@@ -27,7 +25,6 @@
   }
 }
 
-/* Sem backdrop-filter (navegadores antigos): fundo sólido, nunca texto ilegível. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .scrolled {
     background: rgba(3, 17, 14, 0.96);
@@ -114,7 +111,6 @@
   gap: var(--space-3);
 }
 
-/* No mobile o CTA vive no menu e na barra fixa inferior — não duplicar no topo. */
 .cta {
   display: none;
 }
@@ -163,7 +159,6 @@
   justify-self: end;
 }
 
-/* --- Menu em tela cheia ------------------------------------------------- */
 .menuOverlay {
   position: fixed;
   inset: 0;

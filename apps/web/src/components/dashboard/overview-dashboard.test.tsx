@@ -200,12 +200,10 @@ describe('OverviewDashboard (atalhos por categoria)', () => {
     expect(mrr).toHaveTextContent('20%');
     expect(mrr).toHaveTextContent(/\+R\$\s?200 vs\. mês passado/);
 
-    // Queda em algo que deveria subir: variação marcada como queda.
     const paying = within(kpis).getByRole('link', { name: /Alunos pagantes/ });
     expect(paying).toHaveTextContent('−2');
     expect(within(paying).getByText(/de queda/)).toBeInTheDocument();
 
-    // Sem base anterior não inventa porcentagem.
     expect(within(kpis).getByRole('link', { name: /Novos cadastros/ })).toHaveTextContent(
       'sem base',
     );
@@ -243,7 +241,6 @@ describe('OverviewDashboard (atalhos por categoria)', () => {
     expect(within(alunos).getByRole('link', { name: /Alunos cadastrados/ })).toHaveTextContent(
       '27',
     );
-    // Indisponível aparece como traço, nunca como zero.
     expect(within(alunos).getByRole('link', { name: /Em risco/ })).toHaveTextContent('—');
 
     await userEvent.click(within(alunos).getByRole('tab', { name: 'Fila' }));
@@ -254,7 +251,6 @@ describe('OverviewDashboard (atalhos por categoria)', () => {
       '/dashboard/fila',
     );
 
-    // Navegação por teclado entre as abas (setas).
     within(alunos).getByRole('tab', { name: 'Fila' }).focus();
     await userEvent.keyboard('{ArrowRight}');
     expect(within(alunos).getByRole('tab', { name: 'Base' })).toHaveAttribute(

@@ -1,9 +1,3 @@
-/**
- * Integração — base de alimentos. Pré-requisito: `pnpm run infra:up`.
- *
- * Importação idempotente da TACO (pelo número do alimento), busca sem acento com todos os
- * termos e totais de refeição calculados no servidor.
- */
 import 'reflect-metadata';
 
 import { type INestApplication } from '@nestjs/common';

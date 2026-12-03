@@ -1,13 +1,3 @@
-/**
- * Smoke E2E da landing pública.
- *
- * Num browser real, prova que a landing sobe e que o funil existente continua intacto:
- *  - hero com o H1 que explica a oferta e o CTA direto para a anamnese;
- *  - planos com valores do catálogo e o plano preservado até `/anamnese?plano=ID`;
- *  - respaldo CREF sempre visível (guardrail inegociável de linguagem);
- *  - navegação, menu mobile, CTA fixo mobile, movimento reduzido e reveals das fotos;
- *  - nenhuma largura com overflow horizontal.
- */
 import { expect, test } from '@playwright/test';
 
 test('a landing carrega com hero, CTA e respaldo CREF', async ({ page }) => {
@@ -21,7 +11,6 @@ test('a landing carrega com hero, CTA e respaldo CREF', async ({ page }) => {
     }),
   ).toBeVisible();
 
-  // CTA principal sem plano escolhido vai direto à anamnese com o plano mensal.
   const cta = page.locator('[data-analytics-event="hero_start_trial"]');
   await expect(cta).toBeVisible();
   await expect(cta).toHaveAttribute('href', '/anamnese?plano=MONTHLY');
@@ -30,7 +19,6 @@ test('a landing carrega com hero, CTA e respaldo CREF', async ({ page }) => {
   ).toBeVisible();
   await expect(page.locator('#topo')).toContainText('67,90/mês');
 
-  // Guardrail de linguagem: o respaldo do profissional CREF é visível.
   await expect(page.getByText(/profissionais registrados/i).first()).toBeAttached();
   await expect(page.getByText(/Regulamentado CREF sob o nº 206778-G\/SP/).first()).toBeAttached();
 });
@@ -47,7 +35,6 @@ test('a landing expõe navegação e seções principais', async ({ page }) => {
     await expect(page.locator(id)).toBeAttached();
   }
 
-  // A seção chega sem `#hash` na URL: F5 e "voltar" nunca caem no meio da página.
   await nav.getByRole('link', { name: 'Planos' }).click();
   await expect(page.locator('#planos')).toBeInViewport();
   expect(new URL(page.url()).hash).toBe('');
@@ -82,11 +69,9 @@ test('oferta no desktop: plano único, valores do catálogo e período preservad
 
   const offer = page.locator('#planos article');
   await expect(offer).toHaveCount(1);
-  // O que está incluso fica logo abaixo do cartão, na mesma seção.
   await expect(page.locator('#planos')).toContainText('Plano alimentar integrado');
   await expect(page.getByText(/mais vendido|mais popular/i)).toHaveCount(0);
 
-  // Começa no período recomendado pelo catálogo, com selo factual.
   await expect(offer.getByRole('radio', { name: /Semestral/ })).toBeChecked();
   await expect(offer).toContainText('Recomendado');
 
@@ -111,7 +96,6 @@ test('mobile: seletor de plano leva o plano escolhido à anamnese', async ({ pag
   await expect(detailCta).toHaveCount(1);
   await expect(page.locator('#planos')).toContainText('227,70 a cada 3 meses');
 
-  // Depois da escolha, os CTAs genéricos já levam o plano escolhido.
   await expect(page.locator('[data-analytics-event="hero_start_trial"]')).toHaveAttribute(
     'href',
     '/anamnese?plano=QUARTERLY',
@@ -171,8 +155,6 @@ test('movimento reduzido: sem conteúdo escondido nem cortinas', async ({ browse
   await page.locator('#comecar').scrollIntoViewIfNeeded();
   await page.waitForTimeout(800);
   await expect(page.locator('canvas')).toHaveCount(0);
-  // Hero: com movimento reduzido fica só o pôster, nenhum vídeo.
-  // Conversa do Hero completa e parada, sem "digitando…".
   await expect(
     page.locator('#topo').getByRole('list', { name: /Conversa ilustrativa com a MOVIVO/ }),
   ).toContainText('Registrei seu almoço');
@@ -195,9 +177,7 @@ test('hero: a conversa do WhatsApp acontece sozinha, com o aluno digitando no ca
   const hero = page.locator('#topo');
   await expect(hero.locator('video')).toHaveCount(0);
   const thread = hero.getByRole('list', { name: /Conversa ilustrativa com a MOVIVO/ });
-  // Abre com os protocolos já recebidos (o aparelho nunca começa vazio).
   await expect(thread).toContainText('seu protocolo de treino e dieta estão prontos');
-  // O pedido de troca é digitado no campo antes de virar mensagem; depois a MOVIVO "digita".
   await expect(thread).toContainText('Dá pra trocar?', { timeout: 15_000 });
   await expect(hero.getByText('digitando…')).toBeVisible({ timeout: 10_000 });
 });

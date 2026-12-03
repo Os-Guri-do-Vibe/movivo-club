@@ -9,7 +9,6 @@ import { Button } from '@/components/ui/button';
 import { answerCheckIn, getCurrentCheckIn, type CurrentCheckIn } from '@/lib/checkin-api';
 import { TrainingApiError } from '@/lib/training-api';
 
-/** Check-in da semana: só as perguntas que podem mudar a próxima decisão. */
 export function CheckInForm() {
   const [checkIn, setCheckIn] = useState<CurrentCheckIn | null | undefined>(undefined);
   const [answers, setAnswers] = useState<CheckInAnswers>({});
@@ -44,8 +43,6 @@ export function CheckInForm() {
     }
   }
 
-  // Pergunta de acompanhamento ("Onde foi?") só aparece quando a anterior pede; ao mudar a
-  // resposta anterior, a resposta dependente sai junto para não ir sem sentido.
   const visible = (checkIn?.questions ?? []).filter(
     (q) => !q.showIf || answers[q.showIf.key] === q.showIf.equals,
   );

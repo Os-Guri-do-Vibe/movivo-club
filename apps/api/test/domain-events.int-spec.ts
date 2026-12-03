@@ -1,12 +1,3 @@
-/**
- * Integração — outbox de eventos de domínio. Pré-requisito: `pnpm run infra:up`.
- *
- * Prova as três garantias do outbox com Postgres real:
- *  1. o evento vive e morre com a transação que mudou o estado (rollback = sem evento);
- *  2. o relé publica cada evento uma vez (marca `published_at`);
- *  3. o dispatcher entrega a cada consumidor uma vez — entregas concorrentes e reenvios são
- *     pulados, e a falha de um consumidor libera a reivindicação para o retry.
- */
 import 'reflect-metadata';
 
 import { type INestApplication } from '@nestjs/common';
@@ -104,8 +95,6 @@ describe('outbox de eventos de domínio', () => {
     expect(published?.publishedAt).not.toBeNull();
     expect(await relay.relay()).toBe(0);
 
-    // O relé também enfileira o evento para o worker da própria aplicação: o despacho manual
-    // concorre com ele. A reivindicação garante que o consumidor roda uma vez, quem quer que ganhe.
     const attempts = await Promise.all([
       dispatcher.dispatch(eventId),
       dispatcher.dispatch(eventId),

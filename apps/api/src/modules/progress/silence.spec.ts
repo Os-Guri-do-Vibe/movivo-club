@@ -33,7 +33,6 @@ describe('escada de silêncio', () => {
       { level: 1, sentAt: daysAgo(12) },
       { level: 2, sentAt: daysAgo(9) },
     ];
-    // Deu sinal há 4 dias: os contatos de antes não contam mais.
     expect(levelToSend({ daysSilent: 4, lastSignalAt: daysAgo(4), outreaches, now })).toBe(1);
   });
 

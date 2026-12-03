@@ -1,10 +1,5 @@
 'use client';
 
-/**
- * Tela de autorização do conector: o Claude ou o ChatGPT pediu acesso ao marketing da MOVIVO.
- * Aprovar pede reconfirmação de identidade (senha + autenticador); depois o navegador volta ao
- * app com o código de uso único. Recusar também volta, sem acesso.
- */
 import { CheckCircle2, Plug, ShieldCheck, XCircle } from 'lucide-react';
 import { useCallback, useState } from 'react';
 

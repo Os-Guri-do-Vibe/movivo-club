@@ -1,8 +1,3 @@
-/**
- * Relatório mensal do aluno: consistência no mês (contra o próprio mês anterior), check-ins,
- * peso, uma estimativa de ritmo de prova para quem corre e o foco sugerido para o mês que vem.
- * Tudo calculado pelo código a partir do que já está no banco; nada de modelo e nada armazenado.
- */
 import { and, desc, eq, gte, lte } from 'drizzle-orm';
 
 import type { FollowUpAnalysis, WeekMetrics } from '@movivo/shared';
@@ -32,7 +27,6 @@ const MONTHS = [
   'novembro',
   'dezembro',
 ];
-/** Riegel (1981): T2 = T1 × (D2/D1)^1,06. Só extrapola até 4× a distância do treino-base. */
 const RIEGEL_EXPONENT = 1.06;
 const MAX_EXTRAPOLATION = 4;
 const MIN_RUN_METERS = 3_000;
@@ -65,14 +59,12 @@ export function monthLabel(month: string): string {
   return `${MONTHS[(index ?? 1) - 1] ?? ''} de ${year}`;
 }
 
-/** Mês anterior ao dia informado (`YYYY-MM`). */
 export function previousMonth(today: string): string {
   const [year, month] = today.split('-').map(Number);
   const date = new Date(Date.UTC(year ?? 2000, (month ?? 1) - 2, 1));
   return date.toISOString().slice(0, 7);
 }
 
-/** Segundas-feiras do mês (as semanas do mês são as que começam nele). */
 function mondaysOf(month: string): string[] {
   const first = mondayOf(`${month}-01`);
   const start = first.startsWith(month) ? first : addDays(first, 7);
@@ -87,7 +79,6 @@ const average = (values: number[]) =>
     ? Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10
     : null;
 
-/** Melhor corrida do período, pela marca equivalente nos 5 km; estima as provas ao alcance. */
 export function raceEstimate(
   runs: readonly { date: string; meters: number; seconds: number }[],
 ): RaceEstimate | null {
@@ -211,7 +202,6 @@ export async function loadMonthlyReport(
 
 const percent = (value: number | null) => (value === null ? '—' : `${Math.round(value * 100)}%`);
 
-/** Resumo para o WhatsApp: celebra o que foi feito, compara só com o próprio mês anterior. */
 export function reportMessage(report: MonthlyReport): string {
   const { sessions } = report;
   const current = rate(sessions.done, sessions.planned);

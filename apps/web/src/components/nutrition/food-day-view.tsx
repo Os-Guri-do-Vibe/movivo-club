@@ -19,7 +19,6 @@ import { TrainingApiError } from '@/lib/training-api';
 
 const KCAL = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
 
-/** Ordem do dia para as refeições registradas. */
 const MEAL_ORDER = [
   'BREAKFAST',
   'MORNING_SNACK',
@@ -31,7 +30,6 @@ const MEAL_ORDER = [
   'SUPPER',
 ] as const;
 
-/** Um nutriente do dia: nome, barra e "120 de 160 g" embaixo (cabe em meia coluna no celular). */
 function Progress({ label, value, target }: { label: string; value: number; target: number }) {
   const pct = target > 0 ? Math.min(100, Math.round((value / target) * 100)) : 0;
   return (
@@ -54,7 +52,6 @@ function Progress({ label, value, target }: { label: string; value: number; targ
   );
 }
 
-/** Revisão do rascunho: o aluno confere o que foi entendido e corrige as porções antes de contar. */
 function DraftReview({
   draft,
   onConfirmed,
@@ -166,10 +163,6 @@ type FoodLogView = FoodDay['logs'][number];
 
 const FIELD = 'min-h-11 rounded-xl border border-verde-pulso bg-card px-3 text-body';
 
-/**
- * Edição de uma refeição já registrada (no site ou pelo WhatsApp): troca a refeição, corrige as
- * porções ou tira um item. Os totais são recalculados na base ao salvar.
- */
 function MealEditor({
   log,
   onSaved,
@@ -286,7 +279,6 @@ function MealEditor({
   );
 }
 
-/** De quanto em quanto tempo a tela busca refeições novas (ex.: registradas pelo WhatsApp). */
 const REFRESH_MS = 20_000;
 
 export function FoodDayView() {
@@ -317,8 +309,6 @@ export function FoodDayView() {
     void load();
   }, [load]);
 
-  // O que o aluno registra pelo WhatsApp aparece aqui sozinho: ao voltar para a aba e, com a aba
-  // aberta, a cada 20 s. Com rascunho ou edição em andamento, nada é recarregado por baixo.
   const paused = Boolean(draft) || editing !== null || busy;
   useEffect(() => {
     if (paused) return;

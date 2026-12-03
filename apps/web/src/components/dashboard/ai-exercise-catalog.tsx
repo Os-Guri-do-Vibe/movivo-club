@@ -52,8 +52,6 @@ export const CATALOG_INPUT_CLASS =
   'mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-body focus-visible:ring-[3px] focus-visible:ring-verde-pulso focus-visible:outline-none';
 const INPUT_CLASS = CATALOG_INPUT_CLASS;
 
-/** Vocabulário hoje em uso no catálogo (`exercise-catalog.ts`) — texto livre no schema,
- *  lista fechada aqui só pra dar um seletor em vez de digitar à mão. */
 export const CATALOG_MUSCLE_GROUPS = [
   'peito',
   'costas',
@@ -74,11 +72,6 @@ export const CATALOG_MUSCLE_OPTIONS = CATALOG_MUSCLE_GROUPS.map((muscle) => ({
   value: muscle,
   label: muscle,
 }));
-/**
- * Nível do exercício (achado 2026-09-29, decisão do fundador): a IA só recebe o exercício
- * para alunos dos níveis marcados. Não há mapa de rótulos no `@movivo/shared`; exportado
- * daqui pro "Adicionar exercício ao catálogo" (`substitution-catalog-gap-dialog.tsx`).
- */
 export const EXERCISE_LEVEL_LABELS: Record<ExerciseLevel, string> = {
   INICIANTE: 'Iniciante',
   INTERMEDIARIO: 'Intermediário',
@@ -90,7 +83,6 @@ export const EXERCISE_LEVEL_OPTIONS = exerciseLevelSchema.options.map((level) =>
   label: EXERCISE_LEVEL_LABELS[level],
 }));
 
-/** Ordem canônica (Iniciante → Avançado), sem repetição — o schema recusa nível repetido. */
 export function canonicalExerciseLevels(levels: readonly ExerciseLevel[]): ExerciseLevel[] {
   return exerciseLevelSchema.options.filter((level) => levels.includes(level));
 }
@@ -100,7 +92,6 @@ const LOCATION_FILTER_OPTIONS = trainingLocationSchema.options.map((loc) => ({
   label: TRAINING_LOCATION_LABELS[loc],
 }));
 
-/** `''` = "Todos" (sem filtro) — mesma convenção do `FilterSelect` (`NO_FILTER`). */
 type FavoriteFilter = '' | 'only' | 'none';
 
 const FAVORITE_FILTER_LABELS: Record<Exclude<FavoriteFilter, ''>, string> = {
@@ -124,13 +115,6 @@ const EMPTY_FILTERS: ExerciseFilters = {
   favorite: '',
 };
 
-/**
- * Campos "técnicos" do exercício (padrão de movimento, contraindicações, substitutos,
- * equipamento) — o modal deste painel só edita nome/músculo/nível/local/vídeo
- * (decisão do fundador, achados 2026-09-02 e 2026-09-29 — nível). Editar um exercício EXISTENTE preserva esses
- * campos tal como estavam (nunca zera contraindicação de segurança já cadastrada); só um
- * exercício NOVO nasce com os defaults abaixo — mais permissivo, sem restrição marcada.
- */
 const DEFAULT_TECHNICAL_FIELDS: Pick<
   CatalogExerciseCandidate,
   'pattern' | 'contraindicatedFor' | 'substitutes' | 'equipment'
@@ -141,8 +125,6 @@ const DEFAULT_TECHNICAL_FIELDS: Pick<
   equipment: [],
 };
 
-/** Exportadas pra reaproveitar em `queue-detail.tsx` (achado 2026-09-09 — "Adicionar
- * exercício ao catálogo" a partir de uma proposta de substituição `catalogGap`). */
 export function slugifyExerciseName(name: string): string {
   const base = name
     .normalize('NFD')
@@ -349,29 +331,16 @@ export function AiExerciseCatalogDashboard({ canWrite = false }: { canWrite?: bo
   >(null);
   const [feedback, setFeedback] = useState('');
   const [retiringKey, setRetiringKey] = useState<string | null>(null);
-  /**
-   * Favorito OTIMISTA: a estrela (e a posição na lista) mudam no clique, antes da API
-   * responder. O override vive até TODAS as chamadas de favorito em voo terminarem; aí a
-   * última resposta do servidor (o catálogo inteiro) vira a fonte de verdade de uma vez.
-   * Falha desfaz só o override daquela chave. Sincronizar só no fim evita que a resposta
-   * de A (sem B ainda) apague a estrela recém-clicada em B.
-   */
   const [favoriteOverrides, setFavoriteOverrides] = useState<Record<string, boolean>>({});
   const favoritesInFlight = useRef(new Set<string>());
   const latestFavoriteResponse = useRef<ExerciseCatalogResponse | null>(null);
-  /** Chave cuja estrela deve recuperar o foco se a linha for reordenada (ver efeito abaixo). */
   const refocusFavoriteKey = useRef<string | null>(null);
   const listRef = useRef<HTMLOListElement>(null);
-  // `form` é o rascunho editado nos campos; `applied` só muda ao clicar "Buscar" (ou
-  // "Limpar filtro"/remover um chip, que sincronizam os dois) — mesmo padrão da Base de
-  // Alunos (`StudentsDashboard`).
   const [form, setForm] = useState<ExerciseFilters>(EMPTY_FILTERS);
   const [applied, setApplied] = useState<ExerciseFilters>(EMPTY_FILTERS);
   const [page, setPage] = useState(1);
 
   const versions = useMemo(() => data?.data.versions ?? [], [data]);
-  // "Se excluir, deve ser removido da lista" — só a linha PUBLISHED mais recente de cada
-  // chave aparece; retirado some da tela (o histórico continua no banco, não na UI).
   const published = useMemo(
     () =>
       versions
@@ -390,12 +359,8 @@ export function AiExerciseCatalogDashboard({ canWrite = false }: { canWrite?: bo
     setApplied(form);
   }
 
-  /** `entry` já chega com o `isFavorite` efetivo (override otimista aplicado). */
   async function toggleFavorite(entry: ExerciseCatalogEntryVersion) {
     const key = entry.exerciseKey;
-    // Clique repetido na mesma estrela enquanto a chamada anterior não voltou: ignora.
-    // Sem `disabled` de propósito — o `disabled:opacity-50` do botão apagaria o dourado
-    // justo no instante em que ele acabou de acender.
     if (favoritesInFlight.current.has(key)) return;
     const next = !entry.isFavorite;
     favoritesInFlight.current.add(key);
@@ -436,8 +401,6 @@ export function AiExerciseCatalogDashboard({ canWrite = false }: { canWrite?: bo
     setApplied(EMPTY_FILTERS);
   }
 
-  /** Remover um chip age no rascunho E no aplicado de uma vez — o chip representa o que
-   *  já está valendo, então tirá-lo muda a lista na hora, sem exigir "Buscar" de novo. */
   function removeFilter(patch: Partial<ExerciseFilters>) {
     setForm((current) => ({ ...current, ...patch }));
     setApplied((current) => ({ ...current, ...patch }));
@@ -455,17 +418,11 @@ export function AiExerciseCatalogDashboard({ canWrite = false }: { canWrite?: bo
         return false;
       if (applied.locations.length > 0 && !applied.locations.some((l) => v.locations.includes(l)))
         return false;
-      // Nível: OR dentro do filtro (ao menos um nível marcado bate), como Músculo e Local.
       if (applied.levels.length > 0 && !applied.levels.some((l) => v.levels.includes(l)))
         return false;
       if (!q) return true;
       return v.name.toLowerCase().includes(q);
     });
-    // Favoritos primeiro, sobre o conjunto JÁ filtrado e ANTES de paginar — um favorito
-    // que cairia na página 2 sobe para a 1. `sort` é estável (ES2019): dentro de cada
-    // grupo a ordem do catálogo se mantém. Ao (des)favoritar, o item migra de grupo na
-    // hora e a página atual NÃO muda: comportamento simples e previsível — se ele sair
-    // da página, o aviso de status diz o que aconteceu.
     return matches.sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite));
   }, [published, applied]);
 
@@ -515,8 +472,6 @@ export function AiExerciseCatalogDashboard({ canWrite = false }: { canWrite?: bo
     return active;
   })();
 
-  // Nova busca volta pra página 1 — senão o item fica "perdido" numa página que pode
-  // nem existir mais no recorte atual.
   useEffect(() => {
     setPage(1);
   }, [applied]);
@@ -527,8 +482,6 @@ export function AiExerciseCatalogDashboard({ canWrite = false }: { canWrite?: bo
   const rangeStart = filtered.length === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1;
   const rangeEnd = Math.min(currentPage * PAGE_SIZE, filtered.length);
 
-  // Reordenar move o `<li>` no DOM, e mover um nó focado derruba o foco para o `<body>`
-  // (WCAG 2.4.3). Se a estrela recém-clicada continua na página, devolve o foco a ela.
   useLayoutEffect(() => {
     const key = refocusFavoriteKey.current;
     if (!key) return;
@@ -541,7 +494,6 @@ export function AiExerciseCatalogDashboard({ canWrite = false }: { canWrite?: bo
         .find((star) => star.dataset.favoriteKey === key)
         ?.focus();
     }
-    // Depois do último render da rodada (sync com o servidor), para de vigiar o foco.
     if (favoritesInFlight.current.size === 0) refocusFavoriteKey.current = null;
   });
 
@@ -557,8 +509,6 @@ export function AiExerciseCatalogDashboard({ canWrite = false }: { canWrite?: bo
   }
 
   return (
-    // Largura máxima: em monitor grande e ultrawide a lista não estica por milhares de pixels
-    // (nome à esquerda, ações a um metro de distância). Abaixo disso, ocupa o espaço todo.
     <div className="mx-auto w-full max-w-7xl">
       <SectorHeader
         title="Exercícios"
@@ -638,7 +588,6 @@ export function AiExerciseCatalogDashboard({ canWrite = false }: { canWrite?: bo
           <FilterMultiSelect
             options={EXERCISE_LEVEL_OPTIONS}
             selected={form.levels}
-            // Ordem canônica (Iniciante → Avançado) no chip, independente da ordem do clique.
             onChange={(next) =>
               setForm((current) => ({
                 ...current,
@@ -722,11 +671,6 @@ export function AiExerciseCatalogDashboard({ canWrite = false }: { canWrite?: bo
                       }
                       title={entry.isFavorite ? 'Remover dos favoritos' : 'Favoritar'}
                     >
-                      {/*
-                       * A cor vai no PRÓPRIO ícone, não no botão: assim nenhuma variante
-                       * `hover:text-*` do `ghost` alcança o dourado. Tokens em globals.css
-                       * (`--favorite`/`--favorite-stroke`, contraste por tema).
-                       */}
                       <Star
                         aria-hidden="true"
                         className={cn(entry.isFavorite && 'fill-favorite text-favorite-stroke')}

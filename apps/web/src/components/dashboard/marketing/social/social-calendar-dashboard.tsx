@@ -1,13 +1,5 @@
 'use client';
 
-/**
- * Marketing → Calendário editorial: a agenda das redes da MOVIVO.
- *
- * Ordem da tela: o resumo (publicados, próximos, em produção, ideias), a agenda (mês, semana ou
- * lista), o que vem por aí e o banco de ideias, o assistente de ideias (Gemini no painel ou o
- * conector do Claude/ChatGPT), as redes da marca com seus números, o equilíbrio de pautas e a
- * biblioteca de mídia.
- */
 import {
   CalendarDays,
   ChevronLeft,
@@ -228,8 +220,6 @@ export function SocialCalendarDashboard({ canWrite = false }: { canWrite?: boole
   );
 }
 
-// --- Resumo -------------------------------------------------------------------------------
-
 function Summary({ data }: { data: SocialCalendar }) {
   const month = data.today.slice(0, 7);
   const weekEnd = addDays(data.today, 7);
@@ -280,8 +270,6 @@ function Summary({ data }: { data: SocialCalendar }) {
     />
   );
 }
-
-// --- Agenda -------------------------------------------------------------------------------
 
 function CalendarPanel({
   data,
@@ -681,8 +669,6 @@ function PostList({
   );
 }
 
-// --- Próximas publicações e ideias --------------------------------------------------------
-
 function Upcoming({
   data,
   canWrite,
@@ -853,8 +839,6 @@ function Ideas({
     </Panel>
   );
 }
-
-// --- Redes --------------------------------------------------------------------------------
 
 function latestMetrics(data: SocialCalendar, network: string) {
   const list = data.metrics
@@ -1084,8 +1068,6 @@ function PillarBalance({ data }: { data: SocialCalendar }) {
     </Panel>
   );
 }
-
-// --- Biblioteca de mídia ------------------------------------------------------------------
 
 function MediaLibrary({
   media,

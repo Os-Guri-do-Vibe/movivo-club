@@ -1,12 +1,3 @@
-/**
- * Provas do aluno: cadastro pelo WhatsApp (sem nova anamnese), avaliação de viabilidade,
- * mudança, cancelamento e resultado, reavaliação semanal e as leituras para o painel.
- *
- * Fluxo do cadastro: o agente de recepção extrai o que o aluno disse (pergunta o que falta) →
- * o código avalia a meta (motor de viabilidade) → a prova-alvo entra no objetivo com a meta
- * RECOMENDADA → evento `RaceRegistered` refaz o plano → o protocolo de suplementação é gerado e
- * vai para a fila do nutricionista (liberado sozinho em 24 h) → o agente explica ao aluno.
- */
 import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { and, asc, desc, eq, gt, gte, inArray, lte, ne } from 'drizzle-orm';
 import { Redis } from 'ioredis';
@@ -77,9 +68,7 @@ import {
 } from './race-tasks';
 
 const DRAFT_TTL_SECONDS = 24 * 3_600;
-/** Depois do cadastro, a resposta às perguntas que fizemos volta para a prova por 24 h. */
 const FOLLOW_UP_TTL_SECONDS = 24 * 3_600;
-/** Teste de calibração: só com prova a 3+ semanas, no próximo treino de qualidade (até 14 dias). */
 const CALIBRATION_MIN_DAYS_BEFORE = 21;
 const CALIBRATION_WINDOW_DAYS = 14;
 const CALIBRATION_REMINDER_HOUR = 18;
@@ -90,14 +79,12 @@ const CALIBRATION_KINDS: readonly (string | undefined)[] = [
   'FARTLEK',
   'MODERATE',
 ];
-/** Mudança da meta realista que vale avisar o aluno na reavaliação semanal. */
 const MEANINGFUL_CHANGE = 0.02;
 
 export interface FuelingJob {
   userId: string;
   raceId: string;
   stage: 'INITIAL' | 'FINAL';
-  /** Orientação do nutricionista ao pedir ajuste na fila. */
   instruction?: string;
 }
 
@@ -106,7 +93,6 @@ interface DraftState {
   asked: number;
 }
 
-/** Perguntas para o que falta e é essencial (no máximo duas). */
 export function questionsFor(assessment: RaceAssessment): string[] {
   const out: string[] = [];
   const keys = new Set(assessment.gaps.map((gap) => gap.key));
@@ -118,7 +104,6 @@ export function questionsFor(assessment: RaceAssessment): string[] {
   return out.slice(0, 2);
 }
 
-/** O que acontece depois do cadastro, para a mensagem ao aluno. */
 export function nextStepsFor(input: {
   assessment: RaceAssessment;
   primary: boolean;
@@ -177,8 +162,6 @@ export class RaceService implements OnModuleInit, OnModuleDestroy {
   onModuleDestroy(): void {
     this.unregister?.();
   }
-
-  // --- Conversa --------------------------------------------------------------------------
 
   async inbound(event: RaceInboundEvent): Promise<RaceInboundResult> {
     const notHandled: RaceInboundResult = {
@@ -336,8 +319,6 @@ export class RaceService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  // --- Cadastro e mudanças -----------------------------------------------------------------
-
   async register(
     userId: string,
     input: {
@@ -409,7 +390,6 @@ export class RaceService implements OnModuleInit, OnModuleDestroy {
       if (!row) throw new Error('falha ao registrar a prova');
       let goalUpdated = false;
       if (priority === 'A' && input.source === 'ANAMNESIS') {
-        // O plano já foi feito com a prova da anamnese: só a meta realista entra no objetivo.
         await this.updateGoalTarget(tx, userId, details, assessment);
       } else if (priority === 'A') {
         goalUpdated = await applyRaceToGoal(tx, userId, details, assessment, today);
@@ -639,7 +619,6 @@ export class RaceService implements OnModuleInit, OnModuleDestroy {
     return raceResultText(outcome.details, resultSeconds, outcome.planned);
   }
 
-  /** Protocolos pendentes saem da fila e os testes que faltavam são encerrados. */
   private async closeFueling(tx: TenantTransaction, raceId: string): Promise<void> {
     await tx
       .update(raceFuelingProtocols)
@@ -656,7 +635,6 @@ export class RaceService implements OnModuleInit, OnModuleDestroy {
       .where(and(eq(fuelingTrials.raceId, raceId), eq(fuelingTrials.status, 'PLANNED')));
   }
 
-  /** O que o aluno contou vira dado: perfil de corrida e peso. */
   private async recordStudentData(
     tx: TenantTransaction,
     userId: string,
@@ -707,7 +685,6 @@ export class RaceService implements OnModuleInit, OnModuleDestroy {
       nextSteps: nextStepsFor(registered),
       questions: questionsFor(registered.assessment),
     };
-    // Perguntamos algo: a resposta do aluno volta para a prova (e só então).
     if (input.questions.length > 0) {
       await this.redis.set(
         this.followUpKey(userId),
@@ -731,12 +708,6 @@ export class RaceService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  // --- Anamnese e reavaliação --------------------------------------------------------------
-
-  /**
-   * A prova informada na anamnese vira prova da MOVIVO (sem nova pergunta ao aluno). Idempotente:
-   * só cria se não há prova ativa com a mesma data.
-   */
   async syncFromGoal(
     userId: string,
     now: Date = new Date(),
@@ -798,10 +769,6 @@ export class RaceService implements OnModuleInit, OnModuleDestroy {
     return registered.raceId;
   }
 
-  /**
-   * Reavaliação semanal das provas ativas com os treinos da semana. A meta realista acompanha a
-   * evolução: quando muda de verdade, o objetivo é atualizado e o aluno é avisado.
-   */
   async reassess(userId: string, now: Date = new Date()): Promise<number> {
     const today = await this.todayOf(userId, now);
     const running = await this.methodology.publishedOf('RUNNING');
@@ -867,7 +834,6 @@ export class RaceService implements OnModuleInit, OnModuleDestroy {
     return changes.length;
   }
 
-  /** Só a meta do evento muda: a estratégia do objetivo continua valendo. */
   private async updateGoalTarget(
     tx: TenantTransaction,
     userId: string,
@@ -887,12 +853,6 @@ export class RaceService implements OnModuleInit, OnModuleDestroy {
       .where(eq(studentGoals.id, goal.id));
   }
 
-  // --- Teste de calibração -------------------------------------------------------------------
-
-  /**
-   * Falta marca recente: escolhe o próximo treino de qualidade (até 2 semanas) para um teste de
-   * 3 km e avisa na véspera. Nunca perto da prova nem para quem está começando a correr.
-   */
   async calibrate(userId: string, local: { date: string; hour: number }): Promise<boolean> {
     const today = local.date;
     const reminder = await this.db.runAsUser(userId, 'USER', async (tx) => {
@@ -977,7 +937,6 @@ export class RaceService implements OnModuleInit, OnModuleDestroy {
     return true;
   }
 
-  /** O treino de calibração foi registrado: a marca vira referência e a avaliação é refeita. */
   async onCalibrationExecuted(
     userId: string,
     executionId: string,
@@ -1010,7 +969,6 @@ export class RaceService implements OnModuleInit, OnModuleDestroy {
         .where(eq(studentRaces.id, race.id));
       const meters = execution.metrics?.distanceMeters ?? 0;
       const seconds = execution.metrics?.movingSeconds ?? execution.metrics?.elapsedSeconds ?? 0;
-      // Só vale como teste o trecho de 2,5 a 6 km com tempo (o treino inteiro com aquecimento não serve).
       if (meters < 2_500 || meters > 6_000 || seconds <= 0) return { usable: false as const };
       const reference: ReferencePerformance = {
         distanceMeters: Math.round(meters),
@@ -1039,9 +997,6 @@ export class RaceService implements OnModuleInit, OnModuleDestroy {
     return true;
   }
 
-  // --- Leituras ------------------------------------------------------------------------------
-
-  /** Provas do aluno com avaliação, protocolo vigente (ou pendente) e testes. */
   async list(userId: string): Promise<RaceView[]> {
     return this.db.runAsSystem(async (tx) => {
       const races = await tx
@@ -1093,8 +1048,6 @@ export class RaceService implements OnModuleInit, OnModuleDestroy {
       return views;
     });
   }
-
-  // --- Internos -----------------------------------------------------------------------------
 
   async enqueueFueling(job: FuelingJob, fresh = false): Promise<void> {
     const suffix = fresh ? `_${Date.now()}` : '';
@@ -1162,7 +1115,6 @@ function addDays(day: string, days: number): string {
   return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 }
 
-/** Só os campos preenchidos (o resto não sobrescreve o rascunho). */
 function compact<T extends Record<string, unknown>>(value: T): Partial<T> {
   return Object.fromEntries(
     Object.entries(value).filter(([, v]) => v !== null && v !== undefined),
@@ -1189,7 +1141,6 @@ function referenceFrom(decided: RaceIntakeOutput): ReferencePerformance | null {
     : null;
 }
 
-/** Junta a saída com o rascunho e valida: sem distância e data válidas, não há prova. */
 export function detailsFrom(
   decided: RaceIntakeOutput,
   draft: Record<string, unknown>,

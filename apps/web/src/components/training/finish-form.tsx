@@ -16,7 +16,6 @@ import { INPUT_CLASS, NEUTRAL_INPUT_CLASS, strengthProgress } from './strength-s
 import { StudentAlert } from './student-nav';
 import { useTrainingApi } from './training-api-context';
 
-/** Campo de seleção no padrão do check-in (mesma altura e borda dos campos de número). */
 const SELECT_CLASS =
   'mt-1 min-h-12 w-full rounded-xl border border-input bg-card px-3 text-body text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
@@ -48,7 +47,6 @@ const OUTCOMES: ReadonlyArray<{ value: Outcome; label: string }> = [
   { value: 'ABANDONED', label: 'Não consegui' },
 ];
 
-/** "28:14", "1:05:30" ou "01:05:30" → segundos; `null` se o formato não for reconhecido. */
 export function parseClock(text: string): number | null {
   const parts = text.trim().split(':');
   if (parts.length < 2 || parts.length > 3) return null;
@@ -58,7 +56,6 @@ export function parseClock(text: string): number | null {
   return numbers.reduce((total, n) => total * 60 + n, 0);
 }
 
-/** 2_745 → "00:45:45" (o formato do campo de tempo total). */
 function clockText(seconds: number | undefined): string {
   if (seconds === undefined) return '';
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -66,7 +63,6 @@ function clockText(seconds: number | undefined): string {
   return `${pad(Math.floor(total / 3600))}:${pad(Math.floor((total % 3600) / 60))}:${pad(total % 60)}`;
 }
 
-/** Minutos desde o "Iniciar" (o cronômetro do treino), nunca menos de 1. */
 export function elapsedMinutes(
   startedAt: string | null | undefined,
   now = Date.now(),
@@ -98,10 +94,6 @@ function numbersFrom(metrics: EnduranceMetrics | null): Numbers {
   };
 }
 
-/**
- * Lê os números digitados. Devolve as métricas (mantendo o que veio do arquivo e não aparece
- * aqui, como parciais e estações) ou a mensagem do primeiro campo inválido.
- */
 export function metricsFrom(
   numbers: Numbers,
   base: EnduranceMetrics | null,
@@ -134,7 +126,6 @@ export function metricsFrom(
   if (avg.value !== null && max.value !== null && avg.value > max.value) {
     return { error: 'A FC média não pode ser maior que a FC máxima.' };
   }
-  // Sem ritmo digitado, ele sai da distância e do tempo.
   const pace = typedPace ?? (seconds !== null && km !== null ? Math.round(seconds / km) : null);
   return {
     metrics: {
@@ -148,11 +139,6 @@ export function metricsFrom(
   };
 }
 
-/**
- * Questionário pós-treino, uma tela só: como foi o treino, os números (corrida e HYROX), o esforço
- * percebido (PSE), o que o aluno sentiu, em texto, e se sentiu dor. "Enviar e finalizar" fecha o
- * treino e leva à tela de conclusão com o cartão para o Story.
- */
 export function FinishForm({
   session,
   execution,
@@ -215,7 +201,6 @@ export function FinishForm({
     }
     setBusy(true);
     try {
-      // Os números digitados (ou conferidos) valem como confirmados pelo aluno.
       if (metrics) await api.saveMetrics(execution.id, { metrics, confirmed: true });
       const view = await api.finishExecution(execution.id, {
         status: outcome,

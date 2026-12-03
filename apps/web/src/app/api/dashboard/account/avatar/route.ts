@@ -8,11 +8,6 @@ import {
   forwardBackendJson,
 } from '../../_lib/bff';
 
-/**
- * Mesmo teto absoluto do multer no backend (`AVATAR_UPLOAD_HARD_CEILING_BYTES`) — só
- * pra recusar cedo, antes de bufferizar o multipart inteiro na Route Handler. O limite
- * de verdade, configurável, continua sendo enforced pela API.
- */
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 const MAX_MULTIPART_BYTES = MAX_AVATAR_BYTES + 64 * 1024;
 
@@ -58,7 +53,6 @@ export async function POST(request: NextRequest) {
     const outgoing = new FormData();
     outgoing.set('avatar', new Blob([await file.arrayBuffer()], { type: file.type }), file.name);
 
-    // Sem `Content-Type` manual: o `fetch` monta o boundary do multipart sozinho.
     const response = await authenticatedBackendFetch('/account/avatar', {
       method: 'POST',
       body: outgoing,

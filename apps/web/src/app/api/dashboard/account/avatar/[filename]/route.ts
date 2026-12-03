@@ -2,16 +2,6 @@ import { NextResponse } from 'next/server';
 
 import { authenticatedBackendFetch, BffError } from '../../../_lib/bff';
 
-/**
- * Proxy de leitura da foto de perfil — same-origin de propósito.
- *
- * A URL absoluta que a API devolve (`http://<api-host>/api/v1/account/avatar/<file>`)
- * nunca pode ir direto num `<img src>`: a CSP deste app restringe `img-src` a `'self'`
- * (+ `blob:`/`data:`) — ver `src/proxy.ts`. Sem este proxy, o navegador bloqueia
- * silenciosamente o carregamento da imagem (foto "some" depois do upload).
- *
- * A API exige JWT. O BFF valida a sessão antes de encaminhar a imagem.
- */
 const AVATAR_FILENAME_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$/;
 

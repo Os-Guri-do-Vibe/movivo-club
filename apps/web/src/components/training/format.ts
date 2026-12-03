@@ -18,7 +18,6 @@ const SEGMENT_LABELS: Record<RunningSegment['type'], string> = {
   COOLDOWN: 'Desaquecimento',
 };
 
-/** 330 → "5:30". */
 export function paceLabel(secondsPerKm: number): string {
   const minutes = Math.floor(secondsPerKm / 60);
   const seconds = Math.round(secondsPerKm % 60);
@@ -48,10 +47,6 @@ function volumeLabel(distanceMeters?: number, durationSeconds?: number): string 
   return seconds >= 60 ? `${Math.round(seconds / 60)} min` : `${seconds} s`;
 }
 
-/**
- * Referência visual ao lado do alvo, nos dois formatos: ritmo para a rua e velocidade para a
- * esteira. O alvo é quem manda. Quando o alvo já é o ritmo, só a velocidade acrescenta algo.
- */
 export function referenceNote(
   reference: PaceReference | undefined,
   target?: EnduranceTarget,
@@ -81,7 +76,6 @@ export function hyroxBlockLine(block: HyroxBlock): string {
   return `${HYROX_STATION_LABELS[block.station]}: ${volume}${block.loadKg ? ` com ${block.loadKg} kg` : ''}`;
 }
 
-/** Linhas de prescrição para modalidades de resistência (corrida, HYROX). */
 export function enduranceLines(content: SessionContent): string[] {
   if (content.modality === 'RUNNING') {
     return [runningSessionLabel(content), ...content.segments.map(segmentLine)];
@@ -93,7 +87,6 @@ export function enduranceLines(content: SessionContent): string[] {
   return [];
 }
 
-/** "1h05" / "28 min" a partir de segundos. */
 export function durationLabel(totalSeconds: number): string {
   const minutes = Math.round(totalSeconds / 60);
   if (minutes < 60) return `${minutes} min`;

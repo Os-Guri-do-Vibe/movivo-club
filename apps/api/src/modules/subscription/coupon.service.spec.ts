@@ -60,7 +60,6 @@ describe('preço com cupom', () => {
   });
 });
 
-/** `select` encadeável que devolve `rows` em `.limit()` e no `await` direto. */
 function chain(rows: unknown[]) {
   const value: Record<string, unknown> = {};
   for (const name of ['from', 'innerJoin', 'leftJoin', 'where', 'orderBy'])

@@ -42,13 +42,7 @@ const chatRow = (over: object = {}) => ({
 
 function setup(gatewayResult: unknown, chat = chatRow()) {
   const inserted: Record<string, unknown>[] = [];
-  const selects: unknown[][] = [
-    [chat], // send: chat
-    [], // send: histórico
-    [{ chat, createdByName: 'Rodrigo' }], // load: conversa
-    [], // load: mensagens
-    [], // load: contagem de ideias
-  ];
+  const selects: unknown[][] = [[chat], [], [{ chat, createdByName: 'Rodrigo' }], [], []];
   const tx = {
     select: vi.fn(() => chain(selects.shift() ?? [])),
     insert: vi.fn(() => ({

@@ -1,14 +1,5 @@
 'use client';
 
-/**
- * Sistema → Scripts: tudo que roda sozinho (crons e rotinas) e os scripts de terminal do
- * repositório. Para cada cron: agenda, próximo disparo, última execução automática e última
- * manual. Executar aqui NÃO muda o agendamento: a API enfileira um job extra com `force`, e a
- * idempotência de cada envio continua valendo (ninguém recebe a mesma mensagem duas vezes).
- *
- * Execução de cron é assíncrona (fila): a tela consulta de novo a cada 3 s enquanto houver uma
- * execução manual em andamento.
- */
 import { CalendarClock, Play, Terminal, Users, Wrench } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type {
@@ -121,7 +112,6 @@ export function ScriptsDashboard() {
   const history = state.data?.data.history ?? [];
   const anyInFlight = scripts.some(isInFlight);
 
-  // Polling só enquanto há execução manual em andamento; para quando todas terminam.
   useEffect(() => {
     if (!anyInFlight) return;
     const id = window.setInterval(() => void refresh(), POLL_INTERVAL_MS);

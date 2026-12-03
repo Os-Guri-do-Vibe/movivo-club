@@ -1,10 +1,3 @@
-/**
- * Análise do fim de ciclo: o especialista faz o que uma assessoria de alta performance faria na
- * virada de fase. Compara o começo (anamnese, medidas) com o agora (medidas, treinos, carga,
- * check-ins, relato do aluno), diz o que funcionou e o que não, e orienta o próximo ciclo de
- * treino e de alimentação. O texto vai para a Fila do Profissional como contexto e para os
- * agentes que montam os protocolos novos; o aluno recebe a conversa da persona.
- */
 import { z } from 'zod';
 
 import { cycleReassessmentAnswersSchema, mesocycleSchema, weekMetricsSchema } from '@movivo/shared';
@@ -27,7 +20,6 @@ export const cycleReviewInputSchema = z.object({
     startsOn: z.iso.date(),
     endedOn: z.iso.date(),
     weeks: z.number().int(),
-    /** Fases do protocolo que terminou (nome, foco e se previa semana de recuperação). */
     phases: z
       .array(
         z.object({
@@ -39,7 +31,6 @@ export const cycleReviewInputSchema = z.object({
       )
       .max(8),
   }),
-  /** Semanas do ciclo (planejado × feito, carga, esforço, dor, registro de alimentação). */
   weeks: z.array(weekMetricsSchema).max(16),
   measurements: z.array(measurementSnapshotSchema).max(8),
   answers: cycleReassessmentAnswersSchema,
@@ -51,14 +42,12 @@ export const cycleReviewInputSchema = z.object({
     avgStress: z.number().nullable(),
     avgMood: z.number().nullable(),
   }),
-  /** Dores relatadas no ciclo, por região. */
   pain: z
     .array(
       z.object({ region: z.string().max(40), reports: z.number().int(), maxIntensity: z.number() }),
     )
     .max(8),
   goal: z.object({ primary: z.string().nullable(), summary: z.string().max(300).nullable() }),
-  /** Comparação visual início × agora, quando o aluno enviou fotos e autorizou o uso. */
   photos: z
     .object({
       comparable: z.boolean(),
@@ -78,7 +67,6 @@ export const cycleReviewSchema = z.object({
   summary: z.string().trim().min(40).max(600),
   achievements: textList(4).min(1),
   gaps: textList(4),
-  /** Início × agora, métrica a métrica (só as que os dados sustentam). */
   comparison: z
     .array(
       z.object({
@@ -92,32 +80,24 @@ export const cycleReviewSchema = z.object({
   goalStatus: z.enum(['AHEAD', 'ON_TRACK', 'BEHIND', 'CHANGED']),
   nextCycle: z.object({
     training: z.object({
-      /**
-       * Mesociclo de musculação do próximo ciclo. Depois da Adaptação vem Hipertrofia ou Força;
-       * Recuperação (deload) só quando os dados pedem.
-       */
       mesocycle: mesocycleSchema,
       focus: z.string().trim().min(10).max(300),
       volume: z.enum(['INCREASE', 'MAINTAIN', 'DECREASE']),
       changes: textList(5, 240),
-      /** Só quando os dados do aluno pedem recuperação programada no próximo bloco. */
       includeDeloadMesocycle: z.boolean(),
     }),
     nutrition: z.object({
       focus: z.string().trim().min(10).max(300),
       energy: z.enum(['INCREASE', 'MAINTAIN', 'DECREASE']),
-      /** Micronutrientes e hábitos de saúde a priorizar (ferro, cálcio, vitamina D, fibras…). */
       healthFocus: textList(5, 120),
       changes: textList(5, 240),
     }),
   }),
-  /** Pontos que o profissional deve olhar com atenção (dor nova, condição nova, sinal de alerta). */
   professionalFlags: textList(3, 240),
 });
 export type CycleReview = z.infer<typeof cycleReviewSchema>;
 
 export const cycleReviewValidators: Validator<CycleReviewInput, CycleReview>[] = [
-  // O aluno disse que tem dor ou condição nova: o profissional precisa ser avisado.
   (input, output) =>
     (input.answers.health.newPainOrInjury || input.answers.health.newCondition) &&
     output.professionalFlags.length === 0
@@ -128,7 +108,6 @@ export const cycleReviewValidators: Validator<CycleReviewInput, CycleReview>[] =
           },
         ]
       : [],
-  // Semana de recuperação só com mesociclo planejado, nunca por padrão.
   (input, output): Violation[] =>
     output.nextCycle.training.includeDeloadMesocycle && input.weeks.length < 4
       ? [
@@ -138,7 +117,6 @@ export const cycleReviewValidators: Validator<CycleReviewInput, CycleReview>[] =
           },
         ]
       : [],
-  // Cada linha de comparação cita as duas pontas.
   (_input, output) =>
     output.comparison.some((c) => c.start === c.now && c.reading.length < 12)
       ? [{ path: 'comparison', message: 'compare o começo com o agora com leitura própria' }]
@@ -190,8 +168,6 @@ Como analisar:
   maxCorrectionRounds: 2,
 });
 
-// --- Comunicação ---------------------------------------------------------------------------
-
 export const cycleWrapUpInputSchema = z.object({
   firstName: z.string().max(60).nullable(),
   review: cycleReviewSchema.pick({ summary: true, achievements: true, goalStatus: true }),
@@ -199,7 +175,6 @@ export const cycleWrapUpInputSchema = z.object({
 export type CycleWrapUpInput = z.infer<typeof cycleWrapUpInputSchema>;
 
 export const cycleWrapUpSchema = z.object({
-  /** Mensagens de WhatsApp (2 a 3): leitura do ciclo e o que vem a seguir. */
   messages: z.array(z.string().trim().min(1).max(480)).min(2).max(3),
 });
 export type CycleWrapUp = z.infer<typeof cycleWrapUpSchema>;

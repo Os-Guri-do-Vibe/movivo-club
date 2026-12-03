@@ -1,15 +1,3 @@
-/**
- * Teste-semente (a) — smoke de `GET /api/v1/health` (US-0.8 / TASK-0.8.3).
- *
- * Sobe o `AppModule` REAL contra o stack Docker (US-0.2) e prova, por I/O de verdade,
- * o contrato que Leonardo (US-0.3) deixou para este teste:
- *   · 200 com db.status = 'up' e redis.status = 'up';
- *   · db.port corresponde à porta configurada do PgBouncer, sem a 5432 direta;
- *   · db.preparedStatements === false → PgBouncer transaction mode (ADR-003).
- *
- * Pré-requisito: `pnpm run infra:up`. Sem infra, o boot falha rápido — que é o
- * comportamento correto, não um flake.
- */
 import 'reflect-metadata';
 
 import { type INestApplication } from '@nestjs/common';

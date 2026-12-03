@@ -1,8 +1,3 @@
-/**
- * Sinais da revisão semanal: fatos derivados dos números, sem modelo. Funções puras — o mesmo
- * histórico dá sempre os mesmos sinais, e é daqui que vêm as únicas evidências que o modelo
- * pode citar e as únicas ações que ele pode propor.
- */
 import type {
   CoachingActionType,
   ReviewSignal,
@@ -14,7 +9,6 @@ export type GoalDirection = 'LOSE' | 'GAIN' | 'MAINTAIN' | 'NONE';
 
 export interface ReviewContext {
   goal: GoalDirection;
-  /** Há plano alimentar ativo (sem plano, falta de registro não é sinal). */
   hasNutritionPlan: boolean;
 }
 
@@ -26,14 +20,12 @@ const PLATEAU_KG_PER_WEEK = 0.1;
 const WRONG_WAY_KG_PER_WEEK = 0.15;
 const RAPID_KG_PER_WEEK = 1;
 const MIN_WEIGHT_POINTS = 3;
-/** Escala do check-in em que a resposta já é sinal (1 = péssimo, 5 = ótimo). */
 const LOW_SCALE = 2;
 const HEAVY = 'Pesado demais';
 
 const rate = (done: number, planned: number): number | null =>
   planned > 0 ? done / planned : null;
 
-/** Inclinação (kg/semana) por mínimos quadrados sobre as semanas com peso. */
 export function weightSlope(weeks: readonly WeekMetrics[]): number | null {
   const points = weeks.flatMap((week, index) =>
     week.weightKg === null ? [] : [{ x: index, y: week.weightKg }],
@@ -53,7 +45,6 @@ const signal = (kind: ReviewSignalKind, detail: string): ReviewSignal => ({
   detail,
 });
 
-/** `weeks` em ordem cronológica; a última é a semana recém-fechada. */
 export function computeSignals(
   weeks: readonly WeekMetrics[],
   context: ReviewContext,
@@ -95,7 +86,6 @@ export function computeSignals(
     );
   }
 
-  // Só semanas com atividade formam a base: um aluno novo não tem "média das anteriores".
   const prior = weeks.slice(-4, -1).filter((w) => w.planned > 0 || w.load > 0);
   if (prior.length === 3) {
     const baseline = prior.reduce((sum, w) => sum + w.load, 0) / prior.length;
@@ -173,12 +163,10 @@ export function computeSignals(
   return found;
 }
 
-/** Ações que a revisão pode propor, dado o conjunto de sinais. Vazio = nada a fazer. */
 export function allowedActions(signals: readonly ReviewSignal[]): CoachingActionType[] {
   if (signals.length === 0) return [];
   const kinds = new Set(signals.map((s) => s.kind));
   const allowed = new Set<CoachingActionType>(['ASK_STUDENT']);
-  // Sinal de segurança ou de mudança rápida: só perguntar (o profissional entra pela sentinela).
   if (kinds.has('PAIN_REPORTED') || kinds.has('WEIGHT_RAPID_CHANGE')) return ['ASK_STUDENT'];
   if (
     kinds.has('ADHERENCE_LOW') ||
@@ -196,7 +184,6 @@ export function allowedActions(signals: readonly ReviewSignal[]): CoachingAction
   ) {
     allowed.add('ADJUST_WEEKLY_VOLUME');
   }
-  // Mexer na energia exige peso confiável: sem adesão ao registro e ao treino, só perguntar.
   const weightSignal = kinds.has('WEIGHT_PLATEAU') || kinds.has('WEIGHT_WRONG_DIRECTION');
   if (weightSignal && !kinds.has('NUTRITION_UNDERLOGGED') && !kinds.has('ADHERENCE_LOW')) {
     allowed.add('ADJUST_ENERGY_TARGET');
@@ -204,7 +191,6 @@ export function allowedActions(signals: readonly ReviewSignal[]): CoachingAction
   return [...allowed];
 }
 
-/** Sinais que pedem a leitura de cada analista do acompanhamento. */
 export const RECOVERY_SIGNALS: ReadonlySet<ReviewSignalKind> = new Set([
   'EFFORT_HIGH',
   'LOAD_SPIKE',
@@ -218,12 +204,10 @@ export const HABITS_SIGNALS: ReadonlySet<ReviewSignalKind> = new Set([
   'BARRIER_REPORTED',
 ]);
 
-/** Faixa permitida para o ajuste de energia (kcal/dia), na direção do objetivo. */
 export function energyDeltaBounds(goal: GoalDirection): { min: number; max: number } | null {
   if (goal === 'LOSE') return { min: -150, max: 0 };
   if (goal === 'GAIN') return { min: 0, max: 150 };
   return null;
 }
 
-/** Menor redução que vale a pena propor (%); o teto vem do limite da política publicada. */
 export const MIN_VOLUME_STEP = -5;

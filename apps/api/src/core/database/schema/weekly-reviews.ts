@@ -1,8 +1,3 @@
-/**
- * Revisão semanal do progresso: uma por aluno por semana fechada. Guarda os números, os sinais
- * (fatos) e o parecer com as hipóteses, sempre marcadas como hipótese. As ações propostas ficam
- * na trilha de decisões (`proposal_ids`).
- */
 import { date, index, jsonb, pgTable, unique, uuid, varchar } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
@@ -23,7 +18,6 @@ export const weeklyReviews = pgTable(
     userId: userIdColumn()
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    /** Segunda-feira da semana revisada. */
     weekStart: date('week_start').notNull(),
     status: varchar('status', { length: 16 }).notNull(),
     metrics: jsonb('metrics').$type<WeekMetrics[]>().notNull(),
