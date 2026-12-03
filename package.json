@@ -30,6 +30,7 @@
     "infra:restart": "docker compose stop && pnpm run infra:up",
     "infra:rebuild": "docker compose build --no-cache api web && pnpm run infra:up",
     "infra:ps": "docker compose ps",
+    "infra:health": "docker compose ps --format \"{{.Name}}\\t{{.Status}}\"",
     "infra:logs": "docker compose logs -f --tail=100",
     "infra:config": "docker compose config",
     "infra:verify": "bash scripts/verify-infra.sh",
@@ -41,7 +42,8 @@
     "infra:knowledge:status": "bash scripts/infra.sh knowledge-status",
     "infra:knowledge:verify": "bash scripts/verify-knowledge-infra.sh config",
     "infra:knowledge:verify:runtime": "bash scripts/verify-knowledge-infra.sh runtime",
-    "infra:reset": "docker compose down --volumes --remove-orphans && pnpm run infra:up"
+    "infra:reset": "docker compose down --volumes --remove-orphans && pnpm run infra:up",
+    "infra:nuke": "docker compose down --volumes --remove-orphans --rmi local"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

@@ -44,7 +44,7 @@ Dez atos (antes eram treze seções). Blocos fundidos mantêm a própria âncora
 | 08  | FAQ (`faq.tsx`)                    | `perguntas-frequentes` | Objeções de compra, risco e confiança primeiro (mesma lista do JSON-LD `FAQPage`).                                                     |
 | —   | CTA final (`final-cta.tsx`)        | `comecar`              | Responde o H1 em corpo de cartaz ("Desta vez, o plano acompanha você.") + foto dos corredores.                                         |
 
-Racional da copy, variações testáveis e guardrails: [`docs/landing-copy/17-relatorio-bruno.md`](../../docs/landing-copy/17-relatorio-bruno.md).
+Racional da copy, variações testáveis e guardrails: `movivo-docs/docs/landing-copy/17-relatorio-bruno.md` (fora deste repositório).
 
 Temas: escuro (Hero) → Névoa (01) → branco (02) → escuro (03) → Névoa (04) → escuro (05) →
 Névoa (06) → escuro (07) → Névoa (08) → escuro (CTA final). A ordem das seções preserva essa

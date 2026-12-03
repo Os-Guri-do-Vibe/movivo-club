@@ -6,7 +6,7 @@
 
 ## O que este PR faz
 
-<!-- 1–3 frases. Uma responsabilidade por PR (convenção de commits do README). -->
+<!-- 1–3 frases. Uma responsabilidade por PR. -->
 
 ## Por que
 

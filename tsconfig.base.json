@@ -28,7 +28,6 @@
     "incremental": true,
     "disableSourceOfProjectReferenceRedirect": true,
 
-    "baseUrl": ".",
     "paths": {
       "@movivo/shared": ["./packages/shared/dist/index.d.ts"],
       "@movivo/shared/*": ["./packages/shared/dist/*"]

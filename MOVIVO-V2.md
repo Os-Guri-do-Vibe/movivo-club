@@ -3,7 +3,6 @@
 Documento único para quem continua o desenvolvimento (pessoa ou agente de IA). Explica o que a MOVIVO 2.0 é, como funciona, o que já existe, como e por que foi feito, e o que falta.
 
 - Branch de trabalho: `movivo-app-v2`. Produção só recebe deploy no push para `main` (PR de integração ainda em rascunho).
-- Setup, comandos e infraestrutura detalhados: [README.md](README.md).
 - Documentos de planejamento originais (inventário, especificação, plano M0–M11, relatórios de entrega): fora do repositório, em `movivo-docs/v2/` (`01-inventario.md`, `02-especificacao.md`, `03-plano-de-entregas.md`, `PROGRESSO.md`, `entregas/`).
 
 ---

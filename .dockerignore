@@ -40,11 +40,10 @@ apps/api/uploads
 **/test-results
 **/playwright-report
 
-# Git, docs e ferramental que a imagem não usa
+# Git e ferramental que a imagem não usa
 .git
 .github
 .claude
-docs
 infra/vps
 VIDEOS-TUTORIAL
 **/*.md

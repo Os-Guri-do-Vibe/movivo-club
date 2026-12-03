@@ -29,7 +29,7 @@ updates:
     labels:
       - 'dependencies'
     commit-message:
-      # Conventional Commits (README §Convenção de commits): tipo em inglês, descrição PT-BR.
+      # Conventional Commits: tipo em inglês, descrição PT-BR.
       prefix: 'chore'
       prefix-development: 'chore'
       include: 'scope'
@@ -51,7 +51,7 @@ updates:
           - '@vitest/*'
     ignore:
       # typescript fixado em 5.9.x de propósito: o typescript-eslint (v8) exige
-      # `typescript <6.1.0`. Subir major quebra o lint de todo o monorepo (README §Requisitos).
+      # `typescript <6.1.0`. Subir major quebra o lint de todo o monorepo.
       - dependency-name: 'typescript'
         update-types: ['version-update:semver-major']
       # @types/node acompanha o runtime (Node 22). Não subir o major dos tipos além

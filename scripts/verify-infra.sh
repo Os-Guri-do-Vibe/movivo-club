@@ -8,7 +8,7 @@
 # incluindo o checklist de segurança de Sato. Existe para que "está verde" seja
 # um comando reproduzível por qualquer dev, e não um print colado num PR.
 #
-# Uso:  bash scripts/verify-infra.sh      (ou `make verify` / `pnpm run infra:verify`)
+# Uso:  bash scripts/verify-infra.sh      (ou `pnpm run infra:verify`)
 # Saída: relatório linha a linha; exit 1 se QUALQUER checagem falhar.
 #
 # Roda em Git Bash (Windows), WSL, Linux e macOS.

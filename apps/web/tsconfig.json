@@ -23,10 +23,9 @@
     /*
      * `paths` NÃO é mesclado com o do `tsconfig.base.json` — ele é substituído por
      * inteiro. Por isso os aliases de `@movivo/shared` são redeclarados aqui, agora
-     * relativos a `baseUrl: "."` (= `apps/web`), junto do alias `@/*` que o shadcn/ui
+     * relativos a este arquivo (`apps/web`), junto do alias `@/*` que o shadcn/ui
      * assume. O bundler do Next lê este mesmo bloco para montar seus aliases.
      */
-    "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"],
       "@movivo/shared": ["../../packages/shared/dist/index.d.ts"],

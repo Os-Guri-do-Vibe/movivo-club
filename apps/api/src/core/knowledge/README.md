@@ -174,7 +174,7 @@ Os 48 artigos validados vêm no repositório (`apps/api/assets/knowledge/`) e en
 rede e sem chave no deploy) e são reconferidos por hash antes de gravar. Só entra o que a equipe ainda não tem
 nem excluiu pelo painel. Como mudar, gerar o manifesto e o que a carga garante:
 [`assets/knowledge/README.md`](../../../assets/knowledge/README.md). Fontes de cada artigo, para os
-profissionais validarem: [`docs/base-conhecimento/`](../../../../../docs/base-conhecimento/).
+profissionais validarem: `movivo-docs/docs/base-conhecimento/` (fora deste repositório).
 
 ## Operação
 

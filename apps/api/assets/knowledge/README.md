@@ -4,7 +4,7 @@ Os 48 artigos de `articles/` são carregados no banco a cada deploy pelo `migrat
 ([`default-articles.ts`](../../src/core/database/default-articles.ts)). É o conteúdo que a busca (RAG) consulta
 ao responder o aluno e na revisão semanal: musculação, corrida, treino híbrido, HYROX, nutrição, recuperação e
 hábitos. Cada arquivo é uma síntese curta de um tema, escrita para a busca (conclusão no começo, um assunto por
-arquivo), a partir das fontes listadas em [`docs/base-conhecimento/`](../../../../docs/base-conhecimento/).
+arquivo), a partir das fontes listadas em `docs/base-conhecimento/` do repositório de documentação (`movivo-docs`).
 
 ## Como a carga funciona
 
@@ -26,7 +26,7 @@ arquivo), a partir das fontes listadas em [`docs/base-conhecimento/`](../../../.
 1. Edite ou crie o `.md` em `articles/`. Formato: título `# …` na primeira linha, depois o cabeçalho
    (`Tipo:`, `Domínio:`, `População:`, uma linha por campo), a `Conclusão:` e as seções. Nome do arquivo em
    minúsculas, com hífens. Sem autor, estudo, DOI ou link no corpo: o agente não pode citar, e a rastreabilidade
-   fica em `docs/base-conhecimento/`.
+   fica em `movivo-docs/docs/base-conhecimento/`.
 2. Gere o manifesto, com o embedding **real** (precisa de `OPENAI_API_KEY` e
    `KNOWLEDGE_OPENAI_EMBEDDING_HEALTH_DATA_APPROVED=true`):
    `pnpm --filter @movivo/api knowledge:build-defaults`. Só o que mudou paga embedding.
